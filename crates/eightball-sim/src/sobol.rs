@@ -57,6 +57,9 @@ pub fn sobol(model: &Model, opts: &RunOptions, n: u64) -> Result<SobolResult, Si
         ));
     }
     let mut warnings = Vec::new();
+    if model.assumptions.values().any(|a| a.per_period) {
+        warnings.push("per_period assumptions are redrawn identically across the Sobol design and are not attributed; their effect shows up as unexplained variance".into());
+    }
     if plan.correlator.is_some() {
         warnings
             .push("Sobol indices assume independent assumptions; correlations were ignored".into());
@@ -85,13 +88,13 @@ pub fn sobol(model: &Model, opts: &RunOptions, n: u64) -> Result<SobolResult, Si
             };
             let (a, b) = (draw(0), draw(k));
             let mut per_matrix = vec![
-                plan.evaluate(&a, len).outputs,
-                plan.evaluate(&b, len).outputs,
+                plan.evaluate(&a, start, len).outputs,
+                plan.evaluate(&b, start, len).outputs,
             ];
             for i in 0..k {
                 let mut ab = a.clone();
                 ab[i] = b[i].clone();
-                per_matrix.push(plan.evaluate(&ab, len).outputs);
+                per_matrix.push(plan.evaluate(&ab, start, len).outputs);
             }
             per_matrix
         })

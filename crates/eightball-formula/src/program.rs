@@ -17,6 +17,8 @@ pub enum Val {
     Trials(Vec<f64>),
     /// A constant list (vector input); only valid as an aggregate argument.
     List(Arc<Vec<f64>>),
+    /// One row of `periods` values per trial (row-major): a per-period node after the period loop.
+    Matrix { periods: usize, data: Arc<Vec<f64>> },
 }
 
 impl Val {
@@ -25,14 +27,17 @@ impl Val {
         match self {
             Val::Const(c) => *c,
             Val::Trials(v) => v[t],
-            Val::List(_) => f64::NAN,
+            Val::List(_) | Val::Matrix { .. } => f64::NAN,
         }
     }
 
-    /// Materialize as `n` per-trial values.
+    /// Materialize as `n` per-trial values. For a matrix, the last period.
     pub fn to_trials(&self, n: usize) -> Vec<f64> {
         match self {
             Val::Trials(v) => v.clone(),
+            Val::Matrix { periods, data } => {
+                (0..n).map(|t| data[t * periods + periods - 1]).collect()
+            }
             other => (0..n).map(|t| other.at(t)).collect(),
         }
     }
@@ -43,6 +48,17 @@ pub enum Shape {
     Scalar,
     List,
     Text,
+}
+
+/// When a node is evaluated relative to the period loop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    /// Independent of per-period values: evaluated once, before the loop.
+    Pre,
+    /// Evaluated once per period inside the loop.
+    Periodic,
+    /// Aggregates whole per-period rows (NPV, SUM, …): evaluated after the loop.
+    Post,
 }
 
 #[derive(Debug, Clone)]
@@ -66,18 +82,30 @@ pub struct Node {
     pub name: String,
     pub kind: NodeKind,
     pub shape: Shape,
+    pub phase: Phase,
     pub def: Def,
 }
 
 #[derive(Debug, Clone)]
 pub struct Program {
     pub nodes: Vec<Node>,
-    /// Topological evaluation order (dependencies first).
+    /// Topological evaluation order (same-period dependencies first).
     pub order: Vec<usize>,
     names: HashMap<String, usize>,
     cells: HashMap<String, String>,
-    /// Direct dependencies of each node.
+    /// Direct same-period dependencies of each node.
     pub deps: Vec<Vec<usize>>,
+    /// Number of periods (1 without a timeline).
+    pub periods: usize,
+}
+
+/// Evaluation context inside the period loop.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Ctx<'a> {
+    /// 0-based period being evaluated.
+    pub period: usize,
+    /// Node values in the previous period (for `PREV`); `None` in the first period.
+    pub prev: Option<&'a [Val]>,
 }
 
 fn diag(code: &'static str, path: String, message: String) -> Diagnostic {
@@ -89,11 +117,36 @@ fn diag(code: &'static str, path: String, message: String) -> Diagnostic {
     }
 }
 
+/// How an expression uses per-period values.
+#[derive(Default, Clone, Copy)]
+struct Usage {
+    /// Uses a per-period value element-wise (or PREV / PERIOD): the result is per-period.
+    elementwise: bool,
+    /// Uses a whole per-period row inside an aggregate.
+    aggregated: bool,
+    /// References a post-loop node.
+    post: bool,
+    prev_or_period: bool,
+}
+
 impl Program {
     /// Compile a model. Returns every formula/graph problem at once on failure.
     /// Assumes the model passed `eightball_model::validate` (names unique and well-formed).
     pub fn compile(model: &Model) -> Result<Program, Vec<Diagnostic>> {
+        let periods = model
+            .timeline
+            .as_ref()
+            .map_or(1, |t| t.periods.max(1) as usize);
         let mut nodes = Vec::new();
+        let mut push = |name: &str, kind, shape, def| {
+            nodes.push(Node {
+                name: name.to_string(),
+                kind,
+                shape,
+                phase: Phase::Pre,
+                def,
+            });
+        };
         for (name, v) in &model.inputs {
             let (shape, val) = match v {
                 InputValue::Number(x) => (Shape::Scalar, Val::Const(*x)),
@@ -101,12 +154,7 @@ impl Program {
                 InputValue::Vector(xs) => (Shape::List, Val::List(Arc::new(xs.clone()))),
                 InputValue::Text(_) => (Shape::Text, Val::Const(f64::NAN)),
             };
-            nodes.push(Node {
-                name: name.clone(),
-                kind: NodeKind::Input,
-                shape,
-                def: Def::Const(val),
-            });
+            push(name, NodeKind::Input, shape, Def::Const(val));
         }
         for (name, a) in &model.assumptions {
             let def = if a.from_forecast.is_some() {
@@ -114,28 +162,18 @@ impl Program {
             } else {
                 Def::Assumption { params: vec![] }
             };
-            nodes.push(Node {
-                name: name.clone(),
-                kind: NodeKind::Assumption,
-                shape: Shape::Scalar,
-                def,
-            });
+            push(name, NodeKind::Assumption, Shape::Scalar, def);
         }
         for name in model.formulas.keys() {
-            nodes.push(Node {
-                name: name.clone(),
-                kind: NodeKind::Formula,
-                shape: Shape::Scalar,
-                def: Def::Formula(Expr::Num(0.0)),
-            });
+            push(
+                name,
+                NodeKind::Formula,
+                Shape::Scalar,
+                Def::Formula(Expr::Num(0.0)),
+            );
         }
         for name in model.decisions.keys() {
-            nodes.push(Node {
-                name: name.clone(),
-                kind: NodeKind::Decision,
-                shape: Shape::Scalar,
-                def: Def::Decision,
-            });
+            push(name, NodeKind::Decision, Shape::Scalar, Def::Decision);
         }
         let names: HashMap<String, usize> = nodes
             .iter()
@@ -159,6 +197,7 @@ impl Program {
             names,
             cells,
             deps: vec![],
+            periods,
         };
         let mut errors = Vec::new();
 
@@ -201,12 +240,8 @@ impl Program {
             .iter()
             .map(|n| {
                 let mut r = Vec::new();
-                match &n.def {
-                    Def::Formula(e) => e.refs(&mut r),
-                    Def::Assumption { params } => {
-                        params.iter().flatten().for_each(|e| e.refs(&mut r))
-                    }
-                    _ => {}
+                for e in node_exprs(&n.def) {
+                    e.refs(&mut r);
                 }
                 r.sort_unstable();
                 r.dedup();
@@ -241,19 +276,105 @@ impl Program {
                 .collect();
             for &name in &stuck {
                 let i = program.names[&name.to_ascii_lowercase()];
-                let section = match program.nodes[i].kind {
-                    NodeKind::Assumption => "assumptions",
-                    _ => "formulas",
-                };
                 errors.push(diag(
                     "E022",
-                    format!("{section}.{name}"),
+                    format!("{}.{name}", section(program.nodes[i].kind)),
                     format!("circular reference among: {}", stuck.join(", ")),
                 ));
             }
             return Err(errors);
         }
-        Ok(program)
+
+        program.assign_phases(model, &mut errors);
+        if errors.is_empty() {
+            Ok(program)
+        } else {
+            Err(errors)
+        }
+    }
+
+    /// Classify each node as before / inside / after the period loop.
+    fn assign_phases(&mut self, model: &Model, errors: &mut Vec<Diagnostic>) {
+        let timeline = model.timeline.is_some();
+        for k in 0..self.order.len() {
+            let i = self.order[k];
+            let node = &self.nodes[i];
+            let path = format!("{}.{}", section(node.kind), node.name);
+            let mut u = Usage::default();
+            for e in node_exprs(&node.def) {
+                self.usage(e, false, &mut u);
+            }
+            if !timeline && u.prev_or_period {
+                errors.push(diag("E025", path, "PREV and PERIOD need a timeline".into()));
+                continue;
+            }
+            let per_period_assumption = node.kind == NodeKind::Assumption
+                && model
+                    .assumptions
+                    .get(&node.name)
+                    .is_some_and(|a| a.per_period)
+                && timeline;
+            let phase = if per_period_assumption || u.elementwise {
+                if u.aggregated || u.post {
+                    errors.push(diag(
+                        "E025",
+                        path,
+                        "a per-period formula cannot aggregate whole per-period rows (e.g. SUM or NPV of a per-period value); move the aggregate into its own formula".into(),
+                    ));
+                    continue;
+                }
+                Phase::Periodic
+            } else if u.aggregated || u.post {
+                if node.kind == NodeKind::Assumption {
+                    errors.push(diag(
+                        "E025",
+                        path,
+                        "distribution parameters cannot aggregate per-period rows".into(),
+                    ));
+                    continue;
+                }
+                Phase::Post
+            } else {
+                Phase::Pre
+            };
+            self.nodes[i].phase = phase;
+        }
+    }
+
+    fn usage(&self, e: &Expr, in_agg: bool, u: &mut Usage) {
+        match e {
+            Expr::Num(_) => {}
+            Expr::Period => {
+                u.elementwise = true;
+                u.prev_or_period = true;
+            }
+            Expr::Prev(_, init) => {
+                u.elementwise = true;
+                u.prev_or_period = true;
+                self.usage(init, in_agg, u);
+            }
+            Expr::Node(i) => match self.nodes[*i].phase {
+                Phase::Periodic if in_agg => u.aggregated = true,
+                Phase::Periodic => u.elementwise = true,
+                Phase::Post => u.post = true,
+                Phase::Pre => {}
+            },
+            Expr::Unary(_, a) => self.usage(a, in_agg, u),
+            Expr::Bin(_, a, b) => {
+                self.usage(a, in_agg, u);
+                self.usage(b, in_agg, u);
+            }
+            Expr::Call(f, args) => {
+                for (j, a) in args.iter().enumerate() {
+                    self.usage(a, in_agg || f.accepts_list(j), u);
+                }
+            }
+        }
+    }
+
+    /// Whether any node is evaluated per period.
+    pub fn has_periodic(&self) -> bool {
+        self.nodes.iter().any(|n| n.phase == Phase::Periodic)
     }
 
     /// Compile an expression against this program's names (formulas, constraints, parameters).
@@ -271,7 +392,8 @@ impl Program {
 
     fn check_shapes(&self, e: &Expr, list_ok: bool) -> Result<(), LowerError> {
         match e {
-            Expr::Num(_) => Ok(()),
+            Expr::Num(_) | Expr::Period => Ok(()),
+            Expr::Prev(_, init) => self.check_shapes(init, false),
             Expr::Node(i) => {
                 let n = &self.nodes[*i];
                 match n.shape {
@@ -311,20 +433,30 @@ impl Program {
         self.names.get(&name.to_ascii_lowercase()).copied()
     }
 
-    /// Evaluate `e` over a block of `n` trials given the values of all nodes it references.
+    /// Evaluate `e` over a block of `n` trials (outside the period loop).
     pub fn eval(&self, e: &Expr, env: &[Val], n: usize) -> Val {
+        self.eval_at(e, env, n, Ctx::default())
+    }
+
+    /// Evaluate `e` over a block of `n` trials in a given period context.
+    pub fn eval_at(&self, e: &Expr, env: &[Val], n: usize, ctx: Ctx) -> Val {
         match e {
             Expr::Num(v) => Val::Const(*v),
+            Expr::Period => Val::Const((ctx.period + 1) as f64),
+            Expr::Prev(i, init) => match ctx.prev {
+                Some(prev) if ctx.period > 0 => prev[*i].clone(),
+                _ => self.eval_at(init, env, n, ctx),
+            },
             Expr::Node(i) => env[*i].clone(),
             Expr::Unary(op, a) => {
-                let a = self.eval(a, env, n);
+                let a = self.eval_at(a, env, n, ctx);
                 match op {
                     UnOp::Neg => map1(&a, n, |x| -x),
                     UnOp::Pct => map1(&a, n, |x| x / 100.0),
                 }
             }
             Expr::Bin(op, a, b) => {
-                let (a, b) = (self.eval(a, env, n), self.eval(b, env, n));
+                let (a, b) = (self.eval_at(a, env, n, ctx), self.eval_at(b, env, n, ctx));
                 let t = |c: bool| f64::from(u8::from(c));
                 match op {
                     BinOp::Add => map2(&a, &b, n, |x, y| x + y),
@@ -341,10 +473,36 @@ impl Program {
                 }
             }
             Expr::Call(f, args) => {
-                let vals: Vec<Val> = args.iter().map(|a| self.eval(a, env, n)).collect();
+                let vals: Vec<Val> = args.iter().map(|a| self.eval_at(a, env, n, ctx)).collect();
                 call(*f, &vals, n)
             }
         }
+    }
+}
+
+fn section(kind: NodeKind) -> &'static str {
+    match kind {
+        NodeKind::Input => "inputs",
+        NodeKind::Assumption => "assumptions",
+        NodeKind::Formula => "formulas",
+        NodeKind::Decision => "decisions",
+    }
+}
+
+fn node_exprs(def: &Def) -> Vec<&Expr> {
+    match def {
+        Def::Formula(e) => vec![e],
+        Def::Assumption { params } => params.iter().flatten().collect(),
+        _ => vec![],
+    }
+}
+
+/// Value at (trial, period) for broadcasting a scalar-or-matrix operand over periods.
+#[inline]
+fn at2(v: &Val, t: usize, p: usize) -> f64 {
+    match v {
+        Val::Matrix { periods, data } => data[t * periods + p],
+        other => other.at(t),
     }
 }
 
@@ -352,6 +510,10 @@ fn map1(a: &Val, n: usize, f: impl Fn(f64) -> f64) -> Val {
     match a {
         Val::Const(x) => Val::Const(f(*x)),
         Val::Trials(v) => Val::Trials(v.iter().map(|&x| f(x)).collect()),
+        Val::Matrix { periods, data } => Val::Matrix {
+            periods: *periods,
+            data: Arc::new(data.iter().map(|&x| f(x)).collect()),
+        },
         Val::List(_) => Val::Trials(vec![f64::NAN; n]),
     }
 }
@@ -364,12 +526,25 @@ fn map2(a: &Val, b: &Val, n: usize, f: impl Fn(f64, f64) -> f64) -> Val {
         (Val::Trials(v), Val::Trials(w)) => {
             Val::Trials(v.iter().zip(w).map(|(&x, &y)| f(x, y)).collect())
         }
+        (Val::Matrix { periods, .. }, Val::Const(_) | Val::Trials(_) | Val::Matrix { .. })
+        | (Val::Const(_) | Val::Trials(_), Val::Matrix { periods, .. }) => {
+            let p = *periods;
+            let data = (0..n * p)
+                .map(|k| f(at2(a, k / p, k % p), at2(b, k / p, k % p)))
+                .collect();
+            Val::Matrix {
+                periods: p,
+                data: Arc::new(data),
+            }
+        }
         _ => Val::Trials(vec![f64::NAN; n]),
     }
 }
 
 fn call(f: Func, vals: &[Val], n: usize) -> Val {
-    let varying = vals.iter().any(|v| matches!(v, Val::Trials(_)));
+    let varying = vals
+        .iter()
+        .any(|v| matches!(v, Val::Trials(_) | Val::Matrix { .. }));
     let mut single = vec![0.0; vals.len()];
     let mut at = |t: usize| {
         for (k, v) in vals.iter().enumerate() {
@@ -380,6 +555,7 @@ fn call(f: Func, vals: &[Val], n: usize) -> Val {
             .enumerate()
             .map(|(k, v)| match v {
                 Val::List(l) => l.as_slice(),
+                Val::Matrix { periods, data } => &data[t * periods..(t + 1) * periods],
                 _ => std::slice::from_ref(&single[k]),
             })
             .collect();

@@ -160,6 +160,7 @@ pub fn validate(model: &Model) -> Vec<Diagnostic> {
     check_optimize(model, &mut c);
     check_data_and_forecasts(model, &mut c);
     check_grid(model, &mut c);
+    check_timeline(model, &mut c);
 
     if model.outputs.is_empty() {
         c.warn(
@@ -654,6 +655,38 @@ fn check_grid(model: &Model, c: &mut Ctx) {
                 &path,
                 format!("node '{node}' is also mapped to {prev}"),
             );
+        }
+    }
+}
+
+fn check_timeline(model: &Model, c: &mut Ctx) {
+    match &model.timeline {
+        Some(t) => {
+            if t.periods == 0 || t.periods > 10_000 {
+                c.err(
+                    "E014",
+                    "timeline.periods",
+                    "periods must be between 1 and 10,000",
+                );
+            }
+            if !t.labels.is_empty() && t.labels.len() != t.periods as usize {
+                c.err(
+                    "E014",
+                    "timeline.labels",
+                    format!("{} labels given for {} periods", t.labels.len(), t.periods),
+                );
+            }
+        }
+        None => {
+            for (name, a) in &model.assumptions {
+                if a.per_period {
+                    c.err(
+                        "E014",
+                        format!("assumptions.{name}.per_period"),
+                        "per_period needs a timeline",
+                    );
+                }
+            }
         }
     }
 }

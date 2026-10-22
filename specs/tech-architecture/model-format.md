@@ -99,6 +99,27 @@ assumptions:
     from_forecast: { forecast: sales_fc, aggregate: sum }   # stochastic paths → MC samples
 ```
 
+## Timeline (multi-period models)
+
+```yaml
+timeline: { periods: 5, start: 2027 }      # or labels: [Q1, Q2, Q3, Q4]
+assumptions:
+  growth: { dist: { type: normal, mean: 0.3, sd: 0.08 }, per_period: true }   # fresh draw each period
+  churn:  { dist: { type: beta_pert, min: 0.05, mode: 0.08, max: 0.15 } }       # one draw per trial
+formulas:
+  arr: PREV(arr, 10) * (1 + growth - churn)   # PREV(name, initial): previous period's value
+  margin: MIN(0.35, -0.1 + 0.06 * PERIOD())   # PERIOD(): 1-based period number
+  fcf: arr * margin
+  ev: NPV(0.10, fcf)                          # inside aggregates a per-period name is the whole row
+```
+
+Rules:
+- A formula is **per-period** if it uses a per-period name element-wise, or uses `PREV` / `PERIOD`. It is evaluated once per period.
+- Inside aggregates (SUM, AVERAGE, MIN, MAX, PRODUCT, COUNT, MEDIAN, SUMPRODUCT, NPV, IRR, INDEX), a per-period name means **the whole row**, as with a spreadsheet range. Such formulas are evaluated after the period loop. To take an element-wise maximum inside a per-period formula, write `IF(x > 0, x, 0)` rather than `MAX(x, 0)`.
+- A per-period formula cannot aggregate whole per-period rows (`share: r / SUM(r)` is error E025). Move the aggregate into its own formula; per-period formulas can't read it, because it depends on future periods.
+- Per-period outputs report statistics for every period (fan chart). The headline statistics and the sensitivity analysis use the final period, and per-period assumptions enter sensitivity as their mean over periods.
+- Not yet supported: correlating `per_period` assumptions, and Sobol attribution for them.
+
 ## Formula language
 
 - Excel-compatible syntax and function names (SUM, IF, MAX, MIN, NPV, IRR, PMT, ROUND, LN, EXP, ABS, AND/OR, INDEX/lookup subset, etc.), plus vectors for time-indexed rows (`cashflow[t]`).

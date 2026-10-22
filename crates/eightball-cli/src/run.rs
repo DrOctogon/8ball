@@ -54,6 +54,13 @@ fn report(r: &SimResult) -> String {
                 .map(|l| format!(" — {l}"))
                 .unwrap_or_default()
         );
+        if let Some(periods) = &out.periods {
+            let last = periods.last().map(|p| p.label.clone()).unwrap_or_default();
+            let _ = writeln!(
+                o,
+                "  (per period; statistics below are for the final period, {last})"
+            );
+        }
         let Some(s) = &out.summary else {
             let _ = writeln!(o, "  (no valid trials)");
             continue;
@@ -104,6 +111,23 @@ fn report(r: &SimResult) -> String {
                     "    {:<20}{:>7.1}%  {bar}",
                     se.assumption,
                     se.contribution_to_variance * 100.0
+                );
+            }
+        }
+        if let Some(periods) = &out.periods {
+            let _ = writeln!(
+                o,
+                "  {:<10}{:>14}{:>14}{:>14}",
+                "period", "P5", "mean", "P95"
+            );
+            for p in periods {
+                let _ = writeln!(
+                    o,
+                    "  {:<10}{:>14}{:>14}{:>14}",
+                    p.label,
+                    fmt_num(p.p5),
+                    fmt_num(p.mean),
+                    fmt_num(p.p95)
                 );
             }
         }

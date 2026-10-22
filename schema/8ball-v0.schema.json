@@ -35,6 +35,17 @@
         "sampling": "monte_carlo"
       }
     },
+    "timeline": {
+      "description": "Multi-period axis (DCFs, budgets, cohorts). Absent = single-period model.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Timeline"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "inputs": {
       "description": "Deterministic constants.",
       "type": "object",
@@ -256,6 +267,43 @@
         "percentile"
       ]
     },
+    "Timeline": {
+      "description": "Time axis for multi-period models. Formulas that reference per-period values are\nevaluated once per period; `PREV(x, initial)` reads the previous period and `PERIOD()`\nis the 1-based period number. Inside aggregates (SUM, NPV, IRR, …) a per-period name means\nthe whole row of periods, like a spreadsheet range.",
+      "type": "object",
+      "properties": {
+        "periods": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "start": {
+          "description": "Label of the first period, e.g. 2027 (labels then count up by `step`).",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "step": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "labels": {
+          "description": "Explicit period labels (overrides start/step), e.g. [\"Q1\", \"Q2\", …].",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "periods"
+      ]
+    },
     "InputValue": {
       "description": "A deterministic input constant.",
       "anyOf": [
@@ -317,6 +365,10 @@
               "type": "null"
             }
           ]
+        },
+        "per_period": {
+          "description": "With a timeline: draw independently in every period (default: one draw per trial).",
+          "type": "boolean"
         }
       },
       "additionalProperties": false

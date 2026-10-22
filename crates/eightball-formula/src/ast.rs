@@ -37,13 +37,19 @@ pub enum Expr {
     Unary(UnOp, Box<Expr>),
     Bin(BinOp, Box<Expr>, Box<Expr>),
     Call(Func, Vec<Expr>),
+    /// `PREV(node, initial)`: the node's value in the previous period (`initial` in period 1).
+    Prev(usize, Box<Expr>),
+    /// `PERIOD()`: the 1-based period number.
+    Period,
 }
 
 impl Expr {
-    /// Node indices referenced by this expression.
+    /// Node indices this expression needs *in the same period*. `PREV(x)` does not depend on
+    /// the current value of `x`, so it is excluded (its initial value is included).
     pub fn refs(&self, out: &mut Vec<usize>) {
         match self {
-            Expr::Num(_) => {}
+            Expr::Num(_) | Expr::Period => {}
+            Expr::Prev(_, init) => init.refs(out),
             Expr::Node(i) => out.push(*i),
             Expr::Unary(_, a) => a.refs(out),
             Expr::Bin(_, a, b) => {
@@ -196,12 +202,27 @@ fn lower(n: &IcNode, r: &Resolver) -> Result<Expr, LowerError> {
             f.check_arity(args.len()).map_err(|m| err("E023", m))?;
             Expr::Call(f, args)
         }
-        N::NamedFunctionKind { name, .. } => {
-            return Err(err(
-                "E023",
-                format!("function {} is not supported", name.to_ascii_uppercase()),
-            ));
-        }
+        N::NamedFunctionKind { name, args, .. } => match name.to_ascii_uppercase().as_str() {
+            "PERIOD" if args.is_empty() => Expr::Period,
+            "PERIOD" => return Err(err("E023", "PERIOD takes no arguments")),
+            "PREV" if (1..=2).contains(&args.len()) => {
+                let Expr::Node(i) = lower(&args[0], r)? else {
+                    return Err(err("E023", "the first argument of PREV must be a name"));
+                };
+                let init = match args.get(1) {
+                    Some(a) => lower(a, r)?,
+                    None => Expr::Num(0.0),
+                };
+                Expr::Prev(i, Box::new(init))
+            }
+            "PREV" => {
+                return Err(err(
+                    "E023",
+                    "PREV takes 1 or 2 arguments: PREV(name, initial)",
+                ));
+            }
+            other => return Err(err("E023", format!("function {other} is not supported"))),
+        },
         N::ParseErrorKind { message, .. } => {
             return Err(err("E020", format!("syntax error: {message}")));
         }

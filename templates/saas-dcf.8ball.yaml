@@ -1,0 +1,58 @@
+# Five-year DCF for a SaaS business, showing the multi-period timeline.
+# Not a Crystal Ball tutorial: an 8ball example for analysts. Units: USD millions.
+schema: 8ball/v0
+name: SaaS DCF
+description: Enterprise value of a SaaS company with uncertain yearly growth, churn and margin expansion.
+units:
+  currency: USD millions
+
+settings:
+  trials: 10000
+  sampling: latin_hypercube
+
+timeline:
+  periods: 5
+  start: 2027
+
+inputs:
+  starting_arr: 10
+  discount_rate: 0.10
+  terminal_growth: 0.03
+  starting_margin: -0.10
+  margin_cap: 0.35
+
+assumptions:
+  new_business_growth:
+    label: Gross new ARR growth (each year)
+    dist: { type: normal, mean: 0.30, sd: 0.08 }
+    truncate: { min: 0 }
+    per_period: true
+  churn:
+    label: Annual churn
+    dist: { type: beta_pert, min: 0.05, mode: 0.08, max: 0.15 }
+  margin_step:
+    label: Operating margin gain per year
+    dist: { type: triangular, min: 0.02, mode: 0.06, max: 0.09 }
+
+formulas:
+  arr: PREV(arr, starting_arr) * (1 + new_business_growth - churn)
+  operating_margin: MIN(margin_cap, starting_margin + margin_step * PERIOD())
+  free_cash_flow: arr * operating_margin
+  terminal_value: INDEX(free_cash_flow, 5) * (1 + terminal_growth) / (discount_rate - terminal_growth)
+  enterprise_value: NPV(discount_rate, free_cash_flow) + terminal_value / (1 + discount_rate) ^ 5
+
+outputs:
+  enterprise_value:
+    label: Enterprise value
+    format: currency
+    certainty: { min: 50 }
+  arr:
+    label: Annual recurring revenue
+    format: currency
+  free_cash_flow:
+    label: Free cash flow
+    format: currency
+
+meta:
+  created_by: human
+  tags: [template, finance, dcf, timeline]

@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use eightball_formula::{Def, Program, Val};
+use eightball_formula::{Ctx, Def, Phase, Program, Val};
 use eightball_model::{Decision, Diagnostic, Model, Sampling, Severity, content_hash, validate};
 use eightball_stats::{
     Dist, Summary, UniformSource, certainty, percentile, rng::stream_id, sampling::LHS_BLOCK,
@@ -96,6 +96,17 @@ pub struct CertaintyRange {
     pub certainty: f64,
 }
 
+/// Distribution of a per-period output in one period (fan / trend charts).
+#[derive(Debug, Clone, Serialize)]
+pub struct PeriodStats {
+    pub label: String,
+    pub mean: f64,
+    pub std: f64,
+    pub p5: f64,
+    pub p50: f64,
+    pub p95: f64,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct OutputResult {
     pub name: String,
@@ -108,6 +119,10 @@ pub struct OutputResult {
     pub sensitivity: Vec<Sensitivity>,
     /// Trials whose value was NaN (e.g. 0/0, invalid parameters); excluded from statistics.
     pub invalid_trials: usize,
+    /// For per-period outputs: statistics in every period. The headline statistics above
+    /// describe the final period.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub periods: Option<Vec<PeriodStats>>,
     #[serde(skip)]
     pub values: Vec<f64>,
 }
@@ -143,6 +158,7 @@ pub(crate) struct Sampled {
     dist: Option<Dist>,
     model_dist: eightball_model::Distribution,
     truncate: Option<eightball_model::Bounds>,
+    per_period: bool,
 }
 
 pub(crate) struct Plan<'m> {
@@ -153,10 +169,13 @@ pub(crate) struct Plan<'m> {
     decisions: BTreeMap<String, f64>,
     pub(crate) outputs: Vec<(String, usize)>,
     pub(crate) seed: u64,
+    by_node: BTreeMap<usize, usize>,
 }
 
 pub(crate) struct BlockOut {
     pub(crate) outputs: Vec<Vec<f64>>,
+    /// Row-major trials × periods for per-period outputs.
+    pub(crate) period_outputs: Vec<Option<Vec<f64>>>,
     pub(crate) assumptions: Vec<Vec<f64>>,
 }
 
@@ -230,6 +249,7 @@ impl<'m> Plan<'m> {
                 dist,
                 model_dist: d.clone(),
                 truncate: a.truncate.clone(),
+                per_period: a.per_period && model.timeline.is_some(),
             });
         }
         let correlator = match &model.correlations {
@@ -260,6 +280,19 @@ impl<'m> Plan<'m> {
             .keys()
             .map(|n| (n.clone(), program.index_of(n).expect("output node")))
             .collect();
+        if let Some(c) = &correlator {
+            if let Some(&m) = c.members.iter().find(|&&m| sampled[m].per_period) {
+                return Err(SimError::Unsupported(format!(
+                    "correlating per_period assumption '{}' is not supported yet",
+                    sampled[m].name
+                )));
+            }
+        }
+        let by_node = sampled
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (s.node, i))
+            .collect();
         Ok(Plan {
             model,
             program,
@@ -268,6 +301,7 @@ impl<'m> Plan<'m> {
             decisions,
             outputs,
             seed,
+            by_node,
         })
     }
 
@@ -284,59 +318,63 @@ impl<'m> Plan<'m> {
         if let Some(c) = &self.correlator {
             c.apply(self.seed, start, &mut u);
         }
-        self.evaluate(&u, len)
+        self.evaluate(&u, start, len)
     }
 
-    /// Evaluate the model for one block given each sampled assumption's uniforms.
-    pub(crate) fn evaluate(&self, u: &[Vec<f64>], len: usize) -> BlockOut {
+    /// Evaluate the model for one block (trials `start..start + len`) given each sampled
+    /// assumption's uniforms. Multi-period models run before / inside / after the period loop.
+    pub(crate) fn evaluate(&self, u: &[Vec<f64>], start: u64, len: usize) -> BlockOut {
         let p = &self.program;
         let mut env: Vec<Val> = vec![Val::Const(f64::NAN); p.nodes.len()];
-        let by_node: BTreeMap<usize, usize> = self
-            .sampled
-            .iter()
-            .enumerate()
-            .map(|(i, s)| (s.node, i))
-            .collect();
         for &i in &p.order {
-            let node = &p.nodes[i];
-            env[i] = match &node.def {
-                Def::Const(v) => v.clone(),
-                Def::Decision => Val::Const(self.decisions[&node.name]),
-                Def::Formula(e) => p.eval(e, &env, len),
-                Def::ForecastAssumption => Val::Const(f64::NAN),
-                Def::Assumption { params } => {
-                    let k = by_node[&i];
-                    let s = &self.sampled[k];
-                    let uk = &u[k];
-                    match &s.dist {
-                        Some(d) => Val::Trials(uk.iter().map(|&x| d.ppf(x)).collect()),
-                        None => {
-                            // Parameters are expressions: evaluate them, then build per trial.
-                            let lits = s.model_dist.params();
-                            let vals: Vec<Val> = params
-                                .iter()
-                                .zip(&lits)
-                                .map(|(e, (_, lit))| match e {
-                                    Some(e) => p.eval(e, &env, len),
-                                    None => Val::Const(lit.as_number().unwrap_or(f64::NAN)),
-                                })
-                                .collect();
-                            let mut buf = vec![0.0; vals.len()];
-                            Val::Trials(
-                                (0..len)
-                                    .map(|t| {
-                                        for (b, v) in buf.iter_mut().zip(&vals) {
-                                            *b = v.at(t);
-                                        }
-                                        Dist::with_params(&s.model_dist, &buf, s.truncate.as_ref())
-                                            .map_or(f64::NAN, |d| d.ppf(uk[t]))
-                                    })
-                                    .collect(),
-                            )
-                        }
+            if p.nodes[i].phase == Phase::Pre {
+                env[i] = self.eval_node(i, &env, u, start, len, Ctx::default());
+            }
+        }
+        let mut period_outputs: Vec<Option<Vec<f64>>> = vec![None; self.outputs.len()];
+        if p.has_periodic() {
+            let periods = p.periods;
+            let periodic: Vec<usize> = p
+                .order
+                .iter()
+                .copied()
+                .filter(|&i| p.nodes[i].phase == Phase::Periodic)
+                .collect();
+            let mut mats: Vec<Vec<f64>> =
+                periodic.iter().map(|_| vec![0.0; len * periods]).collect();
+            let mut prev = env.clone();
+            for t in 0..periods {
+                for (slot, &i) in periodic.iter().enumerate() {
+                    let ctx = Ctx {
+                        period: t,
+                        prev: (t > 0).then_some(prev.as_slice()),
+                    };
+                    let v = self.eval_node(i, &env, u, start, len, ctx);
+                    for (trial, x) in v.to_trials(len).into_iter().enumerate() {
+                        mats[slot][trial * periods + t] = x;
                     }
+                    env[i] = v;
                 }
-            };
+                for &i in &periodic {
+                    prev[i] = env[i].clone();
+                }
+            }
+            for (slot, &i) in periodic.iter().enumerate() {
+                env[i] = Val::Matrix {
+                    periods,
+                    data: std::sync::Arc::new(std::mem::take(&mut mats[slot])),
+                };
+            }
+            for &i in &p.order {
+                if p.nodes[i].phase == Phase::Post {
+                    env[i] = self.eval_node(i, &env, u, start, len, Ctx::default());
+                }
+            }
+            for (k, (_, i)) in self.outputs.iter().enumerate() {
+                if let Val::Matrix { data, .. } = &env[*i] {
+                    period_outputs[k] = Some(data.as_ref().clone());
+                }
+            }
         }
         BlockOut {
             outputs: self
@@ -344,13 +382,119 @@ impl<'m> Plan<'m> {
                 .iter()
                 .map(|(_, i)| env[*i].to_trials(len))
                 .collect(),
+            period_outputs,
             assumptions: self
                 .sampled
                 .iter()
-                .map(|s| env[s.node].to_trials(len))
+                .map(|s| per_trial_mean(&env[s.node], len))
                 .collect(),
         }
     }
+
+    /// Value of node `i` for one block (and period, inside the loop).
+    fn eval_node(
+        &self,
+        i: usize,
+        env: &[Val],
+        u: &[Vec<f64>],
+        start: u64,
+        len: usize,
+        ctx: Ctx,
+    ) -> Val {
+        let p = &self.program;
+        let node = &p.nodes[i];
+        match &node.def {
+            Def::Const(v) => v.clone(),
+            Def::Decision => Val::Const(self.decisions[&node.name]),
+            Def::Formula(e) => p.eval_at(e, env, len, ctx),
+            Def::ForecastAssumption => Val::Const(f64::NAN),
+            Def::Assumption { params } => {
+                let k = self.by_node[&i];
+                let s = &self.sampled[k];
+                // per_period assumptions draw fresh uniforms each period from their own stream.
+                let fresh;
+                let uk: &[f64] = if s.per_period {
+                    let mut v = vec![0.0; len];
+                    let src = UniformSource {
+                        stream: stream_id(&format!("{}@{}", s.name, ctx.period)),
+                        dimension: s.source.dimension + (ctx.period * self.sampled.len()) as u32,
+                        ..s.source
+                    };
+                    src.fill(start, &mut v);
+                    fresh = v;
+                    &fresh
+                } else {
+                    &u[k]
+                };
+                match &s.dist {
+                    Some(d) => Val::Trials(uk.iter().map(|&x| d.ppf(x)).collect()),
+                    None => {
+                        // Parameters are expressions: evaluate them, then build per trial.
+                        let lits = s.model_dist.params();
+                        let vals: Vec<Val> = params
+                            .iter()
+                            .zip(&lits)
+                            .map(|(e, (_, lit))| match e {
+                                Some(e) => p.eval_at(e, env, len, ctx),
+                                None => Val::Const(lit.as_number().unwrap_or(f64::NAN)),
+                            })
+                            .collect();
+                        let mut buf = vec![0.0; vals.len()];
+                        Val::Trials(
+                            (0..len)
+                                .map(|t| {
+                                    for (b, v) in buf.iter_mut().zip(&vals) {
+                                        *b = v.at(t);
+                                    }
+                                    Dist::with_params(&s.model_dist, &buf, s.truncate.as_ref())
+                                        .map_or(f64::NAN, |d| d.ppf(uk[t]))
+                                })
+                                .collect(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Per-trial value used for sensitivity: per-period nodes contribute their mean over periods.
+fn per_trial_mean(v: &Val, len: usize) -> Vec<f64> {
+    match v {
+        Val::Matrix { periods, data } => (0..len)
+            .map(|t| data[t * periods..(t + 1) * periods].iter().sum::<f64>() / *periods as f64)
+            .collect(),
+        other => other.to_trials(len),
+    }
+}
+
+fn period_stats(rows: &[f64], periods: usize, model: &Model) -> Vec<PeriodStats> {
+    let n = rows.len() / periods;
+    (0..periods)
+        .map(|t| {
+            let mut col: Vec<f64> = (0..n).map(|r| rows[r * periods + t]).collect();
+            sort_finite(&mut col);
+            let s = Summary::from_sorted(&col);
+            let q = |p: f64| {
+                if col.is_empty() {
+                    f64::NAN
+                } else {
+                    percentile(&col, p)
+                }
+            };
+            PeriodStats {
+                label: model
+                    .timeline
+                    .as_ref()
+                    .map_or_else(|| (t + 1).to_string(), |tl| tl.label(t)),
+                mean: s.as_ref().map_or(f64::NAN, |s| s.mean),
+                std: s.as_ref().map_or(f64::NAN, |s| s.std),
+                p5: q(0.05),
+                p50: q(0.5),
+                p95: q(0.95),
+            }
+        })
+        .collect()
 }
 
 fn hash_values(v: &[f64]) -> String {
@@ -380,6 +524,7 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
 
     let mut outputs: Vec<Vec<f64>> = vec![Vec::new(); plan.outputs.len()];
     let mut assumptions: Vec<Vec<f64>> = vec![Vec::new(); plan.sampled.len()];
+    let mut period_values: Vec<Option<Vec<f64>>> = vec![None; plan.outputs.len()];
     let mut done: u64 = 0;
     let mut stop = StopReason::TrialsReached;
 
@@ -403,6 +548,11 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
             }
             for (dst, src) in assumptions.iter_mut().zip(b.assumptions) {
                 dst.extend(src);
+            }
+            for (dst, src) in period_values.iter_mut().zip(b.period_outputs) {
+                if let Some(src) = src {
+                    dst.get_or_insert_with(Vec::new).extend(src);
+                }
             }
             done += *len as u64;
             if let (Some(p), Some(z)) = (precision, z) {
@@ -448,7 +598,8 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
         .outputs
         .iter()
         .zip(outputs)
-        .map(|((name, _), values)| {
+        .zip(period_values)
+        .map(|(((name, _), values), per_period)| {
             let spec = &model.outputs[name];
             let mut sorted = values.clone();
             let invalid = sort_finite(&mut sorted);
@@ -477,6 +628,7 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
                 summary,
                 percentiles,
                 invalid_trials: invalid,
+                periods: per_period.map(|m| period_stats(&m, plan.program.periods, model)),
                 values,
             }
         })

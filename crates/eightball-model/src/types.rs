@@ -27,6 +27,9 @@ pub struct Model {
     pub units: Option<Units>,
     #[serde(default)]
     pub settings: Settings,
+    /// Multi-period axis (DCFs, budgets, cohorts). Absent = single-period model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeline: Option<Timeline>,
     /// Deterministic constants.
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub inputs: NamedMap<InputValue>,
@@ -64,6 +67,43 @@ pub struct Model {
 pub struct Units {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub currency: Option<String>,
+}
+
+/// Time axis for multi-period models. Formulas that reference per-period values are
+/// evaluated once per period; `PREV(x, initial)` reads the previous period and `PERIOD()`
+/// is the 1-based period number. Inside aggregates (SUM, NPV, IRR, …) a per-period name means
+/// the whole row of periods, like a spreadsheet range.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Timeline {
+    pub periods: u32,
+    /// Label of the first period, e.g. 2027 (labels then count up by `step`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<f64>,
+    /// Explicit period labels (overrides start/step), e.g. ["Q1", "Q2", …].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<String>,
+}
+
+impl Timeline {
+    pub fn label(&self, t: usize) -> String {
+        if let Some(l) = self.labels.get(t) {
+            return l.clone();
+        }
+        match self.start {
+            Some(s) => {
+                let v = s + self.step.unwrap_or(1.0) * t as f64;
+                if v.fract() == 0.0 {
+                    format!("{}", v as i64)
+                } else {
+                    format!("{v}")
+                }
+            }
+            None => format!("{}", t + 1),
+        }
+    }
 }
 
 /// Simulation run settings.
@@ -186,6 +226,9 @@ pub struct Assumption {
     pub truncate: Option<Bounds>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_forecast: Option<FromForecast>,
+    /// With a timeline: draw independently in every period (default: one draw per trial).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub per_period: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

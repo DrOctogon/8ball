@@ -9,4 +9,4 @@ pub mod program;
 
 pub use ast::{BinOp, Expr, LowerError, UnOp};
 pub use func::Func;
-pub use program::{Def, Node, Program, Shape, Val};
+pub use program::{Ctx, Def, Node, Phase, Program, Shape, Val};

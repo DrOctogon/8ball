@@ -187,13 +187,17 @@ fn check_identifiers(model: &Model, c: &mut Ctx) {
         for k in keys {
             let path = format!("{section}.{k}");
             if !is_valid_identifier(k) {
-                c.err(
-                    "E002",
-                    &path,
+                let hint = if looks_like_cell_ref(k) {
+                    let letters = k.chars().take_while(|c| c.is_ascii_alphabetic()).count();
                     format!(
-                        "invalid identifier '{k}': use letters, digits and '_', start with a letter or '_', and avoid cell-reference shapes like 'AB12'"
-                    ),
-                );
+                        "'{k}' looks like a spreadsheet cell reference; rename it, e.g. '{}_{}'",
+                        &k[..letters],
+                        &k[letters..]
+                    )
+                } else {
+                    "use letters, digits and '_', and start with a letter or '_'".to_string()
+                };
+                c.err("E002", &path, format!("invalid identifier '{k}': {hint}"));
             }
             // Names are case-insensitive, like spreadsheet names.
             let key = k.to_ascii_lowercase();

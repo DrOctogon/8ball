@@ -8,6 +8,7 @@ pub mod analysis;
 pub mod correlate;
 pub mod linalg;
 pub mod runner;
+pub mod sobol;
 
 pub use runner::{
     AssumptionResult, OutputResult, PERCENTILES, Progress, Receipt, RunOptions, SimError,

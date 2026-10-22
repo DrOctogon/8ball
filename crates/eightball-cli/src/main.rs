@@ -101,6 +101,15 @@ enum Command {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+    /// Variance-based (Sobol) sensitivity indices: first-order and total effects.
+    Sensitivity {
+        file: PathBuf,
+        /// Base sample size N (cost: N × (assumptions + 2) model evaluations).
+        #[arg(long, default_value_t = 8192)]
+        samples: u64,
+        #[arg(long)]
+        seed: Option<u64>,
+    },
     /// Fit probability distributions to a column of data and rank them.
     Fit {
         /// CSV or TSV file with a header row.
@@ -179,6 +188,11 @@ fn main() -> ExitCode {
             out.as_deref(),
             cli.json,
         ),
+        Command::Sensitivity {
+            file,
+            samples,
+            seed,
+        } => run::cmd_sensitivity(&file, samples, seed, cli.json),
         Command::Fit {
             file,
             column,

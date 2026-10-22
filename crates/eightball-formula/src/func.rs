@@ -31,6 +31,16 @@ pub enum Func {
     Ceiling,
     Floor,
     Mround,
+    Sin,
+    Cos,
+    Tan,
+    Asin,
+    Acos,
+    Atan,
+    Atan2,
+    Sinh,
+    Cosh,
+    Tanh,
     // aggregates (accept lists)
     Sum,
     Product,
@@ -81,6 +91,16 @@ impl Func {
         Func::Ceiling,
         Func::Floor,
         Func::Mround,
+        Func::Sin,
+        Func::Cos,
+        Func::Tan,
+        Func::Asin,
+        Func::Acos,
+        Func::Atan,
+        Func::Atan2,
+        Func::Sinh,
+        Func::Cosh,
+        Func::Tanh,
         Func::Sum,
         Func::Product,
         Func::Average,
@@ -112,7 +132,9 @@ impl Func {
         use Func::*;
         match self {
             True | False | Pi => (0, Some(0)),
-            Not | Abs | Sqrt | Exp | Ln | Log10 | Int | Sign => (1, Some(1)),
+            Not | Abs | Sqrt | Exp | Ln | Log10 | Int | Sign | Sin | Cos | Tan | Asin | Acos
+            | Atan | Sinh | Cosh | Tanh => (1, Some(1)),
+            Atan2 => (2, Some(2)),
             Log | Trunc => (1, Some(2)),
             Round | Roundup | Rounddown | Power | Mod | Ceiling | Floor | Mround | Iferror => {
                 (2, Some(2))
@@ -208,6 +230,17 @@ impl Func {
             Rounddown => round_with(x(0), x(1), f64::trunc),
             Trunc => round_with(x(0), opt(1, 0.0), f64::trunc),
             Int => x(0).floor(),
+            Sin => x(0).sin(),
+            Cos => x(0).cos(),
+            Tan => x(0).tan(),
+            Asin => x(0).asin(),
+            Acos => x(0).acos(),
+            Atan => x(0).atan(),
+            // Excel's ATAN2(x, y) takes x first.
+            Atan2 => x(1).atan2(x(0)),
+            Sinh => x(0).sinh(),
+            Cosh => x(0).cosh(),
+            Tanh => x(0).tanh(),
             Mod => {
                 let (n, d) = (x(0), x(1));
                 if d == 0.0 {

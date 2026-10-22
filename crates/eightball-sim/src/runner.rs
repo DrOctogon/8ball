@@ -135,29 +135,29 @@ impl SimResult {
 }
 
 /// One sampled assumption.
-struct Sampled {
-    name: String,
+pub(crate) struct Sampled {
+    pub(crate) name: String,
     node: usize,
-    source: UniformSource,
+    pub(crate) source: UniformSource,
     /// Prebuilt when every parameter is a literal.
     dist: Option<Dist>,
     model_dist: eightball_model::Distribution,
     truncate: Option<eightball_model::Bounds>,
 }
 
-struct Plan<'m> {
+pub(crate) struct Plan<'m> {
     model: &'m Model,
     program: Program,
-    sampled: Vec<Sampled>,
-    correlator: Option<Correlator>,
+    pub(crate) sampled: Vec<Sampled>,
+    pub(crate) correlator: Option<Correlator>,
     decisions: BTreeMap<String, f64>,
-    outputs: Vec<(String, usize)>,
-    seed: u64,
+    pub(crate) outputs: Vec<(String, usize)>,
+    pub(crate) seed: u64,
 }
 
-struct BlockOut {
-    outputs: Vec<Vec<f64>>,
-    assumptions: Vec<Vec<f64>>,
+pub(crate) struct BlockOut {
+    pub(crate) outputs: Vec<Vec<f64>>,
+    pub(crate) assumptions: Vec<Vec<f64>>,
 }
 
 pub fn default_decision_value(d: &Decision) -> f64 {
@@ -181,7 +181,7 @@ fn now_ms() -> u128 {
 }
 
 impl<'m> Plan<'m> {
-    fn new(model: &'m Model, opts: &RunOptions) -> Result<Plan<'m>, SimError> {
+    pub(crate) fn new(model: &'m Model, opts: &RunOptions) -> Result<Plan<'m>, SimError> {
         let errors: Vec<Diagnostic> = validate(model)
             .into_iter()
             .filter(|d| d.severity == Severity::Error)
@@ -272,7 +272,6 @@ impl<'m> Plan<'m> {
     }
 
     fn run_block(&self, start: u64, len: usize) -> BlockOut {
-        let p = &self.program;
         let mut u: Vec<Vec<f64>> = self
             .sampled
             .iter()
@@ -285,6 +284,12 @@ impl<'m> Plan<'m> {
         if let Some(c) = &self.correlator {
             c.apply(self.seed, start, &mut u);
         }
+        self.evaluate(&u, len)
+    }
+
+    /// Evaluate the model for one block given each sampled assumption's uniforms.
+    pub(crate) fn evaluate(&self, u: &[Vec<f64>], len: usize) -> BlockOut {
+        let p = &self.program;
         let mut env: Vec<Val> = vec![Val::Const(f64::NAN); p.nodes.len()];
         let by_node: BTreeMap<usize, usize> = self
             .sampled

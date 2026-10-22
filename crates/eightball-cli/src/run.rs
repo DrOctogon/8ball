@@ -297,3 +297,53 @@ pub fn cmd_replay(receipt_path: &Path, model_path: &Path, as_json: bool) -> Exit
         ExitCode::from(1)
     }
 }
+
+pub fn cmd_sensitivity(file: &Path, samples: u64, seed: Option<u64>, as_json: bool) -> ExitCode {
+    let model = match io::load(file) {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(2);
+        }
+    };
+    let r = match eightball_sim::sobol::sobol(
+        &model,
+        &RunOptions {
+            seed,
+            ..Default::default()
+        },
+        samples,
+    ) {
+        Ok(r) => r,
+        Err(e) => return print_sim_error(&e, as_json),
+    };
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(&r).expect("json"));
+        return ExitCode::SUCCESS;
+    }
+    println!(
+        "Sobol indices · N = {} · {} evaluations · seed {}",
+        r.samples, r.evaluations, r.seed
+    );
+    for o in &r.outputs {
+        println!("\n{}  (variance {})", o.output, fmt_num(o.variance));
+        println!("  {:<22}{:>12}{:>12}", "assumption", "first-order", "total");
+        for i in &o.indices {
+            println!(
+                "  {:<22}{:>12.3}{:>12.3}",
+                i.assumption, i.first_order, i.total
+            );
+        }
+        let interaction = 1.0 - o.indices.iter().map(|i| i.first_order).sum::<f64>();
+        if interaction > 0.05 {
+            println!(
+                "  ≈{:.0}% of variance comes from interactions between assumptions",
+                interaction * 100.0
+            );
+        }
+    }
+    for w in &r.warnings {
+        println!("\nwarning: {w}");
+    }
+    ExitCode::SUCCESS
+}

@@ -1,0 +1,180 @@
+import { useEffect, useMemo, useState } from "react";
+import { api, errorText, type Model, type TornadoResult } from "../api";
+import { fmt } from "../format";
+import { Chart, themeColors } from "./Chart";
+
+const PRESETS = {
+  tornado: [0.1, 0.9],
+  spider: [0.1, 0.3, 0.5, 0.7, 0.9],
+} as const;
+
+type RenderApi = {
+  value: (i: number) => number;
+  coord: (v: [number, number]) => [number, number];
+  size: (v: [number, number]) => [number, number];
+  style: () => object;
+};
+
+/// Floating horizontal bar from `from` to `to` on category row `row` (works for negative values).
+const floatingBar = (_: unknown, a: RenderApi) => {
+  const row = a.value(0);
+  const [x0, y] = a.coord([a.value(1), row]);
+  const [x1] = a.coord([a.value(2), row]);
+  const h = a.size([0, 1])[1] * 0.55;
+  return { type: "rect", shape: { x: Math.min(x0, x1), y: y - h / 2, width: Math.max(Math.abs(x1 - x0), 1), height: h }, style: a.style() };
+};
+
+/// One-at-a-time sensitivity: each assumption swept alone while the others sit at their median.
+export function TornadoView({ text, model, selected, onSelect }: { text: string; model: Model | null; selected: string | null; onSelect: (o: string) => void }) {
+  const [mode, setMode] = useState<keyof typeof PRESETS>("tornado");
+  const [res, setRes] = useState<TornadoResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    setBusy(true);
+    const t = setTimeout(() => {
+      api.tornado(text, [...PRESETS[mode]]).then(
+        (r) => {
+          if (!live) return;
+          setRes(r);
+          setError(null);
+          setBusy(false);
+        },
+        (e) => {
+          if (!live) return;
+          setError(errorText(e));
+          setBusy(false);
+        },
+      );
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [text, mode]);
+
+  const outputs = Object.keys(model?.outputs ?? {});
+  const name = selected && outputs.includes(selected) ? selected : outputs[0];
+  const out = res?.outputs.find((o) => o.output === name);
+  const format = name ? model?.outputs?.[name]?.format : undefined;
+  const f = (v: number) => fmt(v, { format });
+  const c = themeColors();
+
+  const option = useMemo(() => {
+    if (!out || !res) return null;
+    if (mode === "spider") {
+      return {
+        animation: false,
+        grid: { left: 8, right: 24, top: 32, bottom: 24, containLabel: true },
+        legend: { type: "scroll", top: 0, textStyle: { color: c.muted } },
+        xAxis: { type: "category", data: res.percentiles.map((p) => `P${Math.round(p * 100)}`), axisLabel: { color: c.muted } },
+        yAxis: { type: "value", scale: true, axisLabel: { color: c.muted, formatter: f }, splitLine: { lineStyle: { color: c.line, opacity: 0.5 } } },
+        tooltip: { trigger: "axis", valueFormatter: (v: number) => f(v) },
+        series: out.bars.slice(0, 8).map((b) => ({ name: b.assumption, type: "line", data: b.points.map((p) => p.output), symbolSize: 6 })),
+      };
+    }
+    const bars = [...out.bars].reverse();
+    const ends = bars.flatMap((b) => b.points.map((p) => p.output)).concat(out.base);
+    const pad = (Math.max(...ends) - Math.min(...ends)) * 0.05 || 1;
+    const side = (pick: (n: number) => number, color: string, label: string) => ({
+      name: label,
+      type: "custom",
+      renderItem: floatingBar,
+      itemStyle: { color },
+      encode: { x: [1, 2], y: 0 },
+      data: bars.map((b, i) => [i, out.base, b.points[pick(b.points.length)].output]),
+    });
+    return {
+      animation: false,
+      grid: { left: 8, right: 24, top: 28, bottom: 36, containLabel: true },
+      legend: { top: 0, right: 0, textStyle: { color: c.muted } },
+      xAxis: {
+        type: "value",
+        min: Math.min(...ends) - pad,
+        max: Math.max(...ends) + pad,
+        axisLabel: { color: c.muted, formatter: f, hideOverlap: true },
+        splitLine: { lineStyle: { color: c.line, opacity: 0.5 } },
+      },
+      yAxis: { type: "category", data: bars.map((b) => b.assumption), axisLabel: { color: c.text }, axisTick: { show: false } },
+      tooltip: {
+        formatter: (p: { dataIndex: number }) => {
+          const b = bars[p.dataIndex];
+          const lines = b.points.map((q) => `P${Math.round(q.percentile * 100)}: input ${fmt(q.input)} → ${f(q.output)}`);
+          return `<b>${b.assumption}</b><br/>${lines.join("<br/>")}<br/>swing ${f(b.swing)}`;
+        },
+      },
+      series: [
+        side(() => 0, c.bad, `At P${Math.round(res.percentiles[0] * 100)}`),
+        {
+          ...side((n) => n - 1, c.assumption, `At P${Math.round(res.percentiles[res.percentiles.length - 1] * 100)}`),
+          markLine: {
+            symbol: "none",
+            silent: true,
+            lineStyle: { color: c.text, type: "dashed" },
+            label: { formatter: `base ${f(out.base)}`, color: c.muted, position: "end" },
+            data: [{ xAxis: out.base }],
+          },
+        },
+      ],
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [out, mode, res]);
+
+  return (
+    <div className="output-view">
+      <div className="certainty-bar">
+        <div className="segmented" role="radiogroup" aria-label="Chart type">
+          {(["tornado", "spider"] as const).map((m) => (
+            <button key={m} role="radio" aria-checked={mode === m} className={mode === m ? "active" : ""} onClick={() => setMode(m)}>
+              {m === "tornado" ? "Tornado" : "Spider"}
+            </button>
+          ))}
+        </div>
+        {outputs.length > 0 && (
+          <label className="field inline">
+            <span>Output</span>
+            <select value={name} onChange={(e) => onSelect(e.target.value)}>
+              {outputs.map((o) => <option key={o} value={o}>{model?.outputs?.[o]?.label ?? o}</option>)}
+            </select>
+          </label>
+        )}
+        <span className="muted right-push">Each assumption moves alone; the others stay at their median.</span>
+      </div>
+      {error && <p className="warn">{error}</p>}
+      <div className="chart-box">
+        {option ? (
+          <Chart option={option} height={mode === "tornado" ? Math.max(200, (out?.bars.length ?? 0) * 38 + 60) : 300} />
+        ) : (
+          <div className="chart-empty">{busy ? "Computing…" : "No assumptions to sweep."}</div>
+        )}
+      </div>
+      {out && mode === "tornado" && (
+        <table className="sobol">
+          <thead>
+            <tr>
+              <th>Assumption</th>
+              <th className="num">Input range</th>
+              <th className="num">Output at low</th>
+              <th className="num">Output at high</th>
+              <th className="num">Swing</th>
+            </tr>
+          </thead>
+          <tbody>
+            {out.bars.map((b) => (
+              <tr key={b.assumption}>
+                <td>{b.assumption}</td>
+                <td className="num">{fmt(b.points[0].input)} → {fmt(b.points[b.points.length - 1].input)}</td>
+                <td className="num">{f(b.points[0].output)}</td>
+                <td className="num">{f(b.points[b.points.length - 1].output)}</td>
+                <td className="num">{f(b.swing)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {res?.warnings.map((w) => <p key={w} className="warn">⚠ {w}</p>)}
+    </div>
+  );
+}

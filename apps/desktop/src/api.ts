@@ -84,6 +84,24 @@ export type SobolResult = {
   samples: number; evaluations: number; seed: number; warnings: string[];
   outputs: { output: string; variance: number; indices: { assumption: string; first_order: number; total: number }[] }[];
 };
+export type SweepPoint = { percentile: number; input: number; output: number };
+export type TornadoResult = {
+  percentiles: number[];
+  warnings: string[];
+  outputs: { output: string; base: number; bars: { assumption: string; swing: number; points: SweepPoint[] }[] }[];
+};
+export type OutputSummary = { mean: number; std: number; p5: number; p50: number; p95: number; certainty?: number };
+export type HistoryEntry = {
+  id: string; parent?: string; branch: string; time_ms: number; message: string; text_sha256: string;
+  run?: { run_id: string; seed: number; trials: number; sampling: string; outputs: Record<string, OutputSummary> };
+};
+export type HistoryView = { current: string; branches: Record<string, string>; entries: HistoryEntry[] };
+export type Change = { path: string; kind: "added" | "removed" | "changed"; detail: string };
+export type Contribution = { change: string; detail: string; delta_mean: number | null; delta_p5: number | null; delta_p95: number | null; note?: string };
+export type Explanation = {
+  trials: number; seed: number; changes: Change[];
+  outputs: { output: string; total: { delta_mean: number | null; delta_p5: number | null; delta_p95: number | null }; contributions: Contribution[]; interaction_mean: number | null }[];
+};
 export type Template = { id: string; name: string; text: string };
 export type UiError = { kind: "invalid"; diagnostics: Diagnostic[] } | { kind: "error"; message: string };
 
@@ -100,8 +118,19 @@ export const api = {
   templates: () => invoke<Template[]>("templates"),
   readText: (path: string) => invoke<string>("read_text", { path }),
   writeText: (path: string, text: string) => invoke<void>("write_text", { path, text }),
-  run: (text: string, trials?: number, seed?: number, sampling?: Sampling) =>
-    invoke<RunResponse>("run_simulation", { text, trials, seed, sampling }),
+  run: (text: string, trials?: number, seed?: number, sampling?: Sampling, path?: string | null) =>
+    invoke<RunResponse>("run_simulation", { text, trials, seed, sampling, path: path ?? undefined }),
+  tornado: (text: string, percentiles: number[]) => invoke<TornadoResult>("tornado", { text, percentiles }),
+  exportReport: (text: string, path: string, trials?: number, seed?: number) =>
+    invoke<void>("export_report", { text, path, trials, seed }),
+  historyLog: (path: string) => invoke<HistoryView>("history_log", { path }),
+  historySnapshot: (path: string, text: string, message: string) => invoke<HistoryEntry>("history_snapshot", { path, text, message }),
+  historyText: (path: string, id: string) => invoke<string>("history_text", { path, id }),
+  historyBranch: (path: string, name: string) => invoke<void>("history_branch", { path, name }),
+  historySwitch: (path: string, name: string) => invoke<string>("history_switch", { path, name }),
+  historyDiff: (path: string, from: string, text: string) => invoke<Change[]>("history_diff", { path, from, text }),
+  historyExplain: (path: string, from: string, text: string, trials = 20000) =>
+    invoke<Explanation>("history_explain", { path, from, text, trials }),
   cancel: () => invoke<void>("cancel_simulation"),
   certainty: (output: string, min: number | null, max: number | null) =>
     invoke<number>("certainty", { output, min, max }),

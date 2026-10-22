@@ -239,8 +239,10 @@ async fn run_simulation(
     trials: Option<u64>,
     seed: Option<u64>,
     sampling: Option<Sampling>,
+    path: Option<String>,
 ) -> Result<RunResponse, UiError> {
     let cancel = state.cancel.clone();
+    let record_text = text.clone();
     cancel.store(false, Ordering::Relaxed);
     let response = tauri::async_runtime::spawn_blocking(move || {
         let emit = |e: ProgressEvent| {
@@ -251,6 +253,14 @@ async fn run_simulation(
     .await
     .map_err(err)??;
     *state.last.lock().expect("lock") = Some(response.result.clone());
+    // Saved models keep a history of every run (model text + result summary).
+    if let Some(p) = path {
+        let _ = eightball_store::History::for_model(std::path::Path::new(&p)).record_run(
+            &record_text,
+            &response.result,
+            "run",
+        );
+    }
     Ok(response)
 }
 
@@ -366,6 +376,102 @@ pub fn model_schema() -> serde_json::Value {
     eightball_model::json_schema()
 }
 
+/// One-at-a-time sweep (tornado / spider).
+pub fn tornado_for(
+    text: &str,
+    percentiles: &[f64],
+) -> Result<eightball_sim::tornado::TornadoResult, UiError> {
+    let model = parse(text)?;
+    eightball_sim::tornado::tornado(&model, &RunOptions::default(), percentiles).map_err(Into::into)
+}
+
+/// Run the model and render the self-contained HTML report.
+pub fn report_for(text: &str, trials: Option<u64>, seed: Option<u64>) -> Result<String, UiError> {
+    let model = parse(text)?;
+    let result = eightball_sim::run(
+        &model,
+        &RunOptions {
+            trials,
+            seed,
+            ..Default::default()
+        },
+    )?;
+    Ok(eightball_report::render(
+        &model,
+        &result,
+        &eightball_report::today_utc(),
+    ))
+}
+
+#[derive(Serialize)]
+pub struct HistoryView {
+    current: String,
+    branches: std::collections::BTreeMap<String, String>,
+    entries: Vec<eightball_store::Entry>,
+}
+
+fn store_err(e: eightball_store::StoreError) -> UiError {
+    err(e)
+}
+
+pub fn history_log(path: &str) -> Result<HistoryView, UiError> {
+    let h = eightball_store::History::for_model(std::path::Path::new(path));
+    Ok(HistoryView {
+        current: h.current_branch(),
+        branches: h.branches().map_err(store_err)?,
+        entries: h.log(None).map_err(store_err)?,
+    })
+}
+
+pub fn history_snapshot(
+    path: &str,
+    text: &str,
+    message: &str,
+) -> Result<eightball_store::Entry, UiError> {
+    eightball_store::History::for_model(std::path::Path::new(path))
+        .snapshot(text, message)
+        .map_err(store_err)
+}
+
+pub fn history_text(path: &str, id: &str) -> Result<String, UiError> {
+    let h = eightball_store::History::for_model(std::path::Path::new(path));
+    h.entry(id).and_then(|e| h.text(&e)).map_err(store_err)
+}
+
+pub fn history_branch(path: &str, name: &str) -> Result<(), UiError> {
+    eightball_store::History::for_model(std::path::Path::new(path))
+        .create_branch(name, None)
+        .map_err(store_err)
+}
+
+pub fn history_switch(path: &str, name: &str) -> Result<String, UiError> {
+    let h = eightball_store::History::for_model(std::path::Path::new(path));
+    h.switch(name).map_err(store_err)?;
+    h.entry(name).and_then(|e| h.text(&e)).map_err(store_err)
+}
+
+/// Attribute the change between a history entry and the current text to each model edit.
+pub fn history_explain(
+    path: &str,
+    from: &str,
+    text: &str,
+    trials: u64,
+) -> Result<eightball_store::Explanation, UiError> {
+    let old_text = history_text(path, from)?;
+    let (old, new) = (parse(&old_text)?, parse(text)?);
+    eightball_store::explain(&old, &new, trials, 1).map_err(Into::into)
+}
+
+/// Model changes between a history entry and the current text.
+pub fn history_diff(
+    path: &str,
+    from: &str,
+    text: &str,
+) -> Result<Vec<eightball_store::Change>, UiError> {
+    let old = parse(&history_text(path, from)?)?;
+    Ok(eightball_store::model_diff(&old, &parse(text)?))
+}
+
 /// Tauri entry points for the plain functions above (kept in a module: the command macro
 /// cannot wrap `pub` functions at the crate root).
 mod commands {
@@ -398,6 +504,73 @@ mod commands {
     pub fn model_schema() -> serde_json::Value {
         super::model_schema()
     }
+    #[tauri::command]
+    pub async fn tornado(
+        text: String,
+        percentiles: Vec<f64>,
+    ) -> Result<eightball_sim::tornado::TornadoResult, UiError> {
+        tauri::async_runtime::spawn_blocking(move || super::tornado_for(&text, &percentiles))
+            .await
+            .map_err(err)?
+    }
+    #[tauri::command]
+    pub async fn export_report(
+        text: String,
+        path: String,
+        trials: Option<u64>,
+        seed: Option<u64>,
+    ) -> Result<(), UiError> {
+        let html =
+            tauri::async_runtime::spawn_blocking(move || super::report_for(&text, trials, seed))
+                .await
+                .map_err(err)??;
+        std::fs::write(&path, html).map_err(|e| err(format!("cannot write {path}: {e}")))
+    }
+    #[tauri::command]
+    pub fn history_log(path: String) -> Result<HistoryView, UiError> {
+        super::history_log(&path)
+    }
+    #[tauri::command]
+    pub fn history_snapshot(
+        path: String,
+        text: String,
+        message: String,
+    ) -> Result<eightball_store::Entry, UiError> {
+        super::history_snapshot(&path, &text, &message)
+    }
+    #[tauri::command]
+    pub fn history_text(path: String, id: String) -> Result<String, UiError> {
+        super::history_text(&path, &id)
+    }
+    #[tauri::command]
+    pub fn history_branch(path: String, name: String) -> Result<(), UiError> {
+        super::history_branch(&path, &name)
+    }
+    #[tauri::command]
+    pub fn history_switch(path: String, name: String) -> Result<String, UiError> {
+        super::history_switch(&path, &name)
+    }
+    #[tauri::command]
+    pub fn history_diff(
+        path: String,
+        from: String,
+        text: String,
+    ) -> Result<Vec<eightball_store::Change>, UiError> {
+        super::history_diff(&path, &from, &text)
+    }
+    #[tauri::command]
+    pub async fn history_explain(
+        path: String,
+        from: String,
+        text: String,
+        trials: u64,
+    ) -> Result<eightball_store::Explanation, UiError> {
+        tauri::async_runtime::spawn_blocking(move || {
+            super::history_explain(&path, &from, &text, trials)
+        })
+        .await
+        .map_err(err)?
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -419,7 +592,16 @@ pub fn run() {
             commands::dist_preview,
             sensitivity,
             commands::summarize,
-            commands::model_schema
+            commands::model_schema,
+            commands::tornado,
+            commands::export_report,
+            commands::history_log,
+            commands::history_snapshot,
+            commands::history_text,
+            commands::history_branch,
+            commands::history_switch,
+            commands::history_diff,
+            commands::history_explain
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

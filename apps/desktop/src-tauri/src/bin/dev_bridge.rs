@@ -52,6 +52,10 @@ fn main() {
             )
             .map(|r| {
                 *last.lock().expect("lock") = Some(r.result.clone());
+                if let Some(p) = arg::<String>(&args, "path") {
+                    let _ = eightball_store::History::for_model(std::path::Path::new(&p))
+                        .record_run(&s("text"), &r.result, "run");
+                }
                 json!(r)
             })
             .map_err(|e| json!(e)),
@@ -72,6 +76,44 @@ fn main() {
                 .map(|v| json!(v))
                 .map_err(|e| json!(e)),
             "cancel_simulation" => Ok(Value::Null),
+            "read_text" => std::fs::read_to_string(s("path"))
+                .map(|t| json!(t))
+                .map_err(|e| json!({ "kind": "error", "message": e.to_string() })),
+            "write_text" => std::fs::write(s("path"), s("text"))
+                .map(|()| Value::Null)
+                .map_err(|e| json!({ "kind": "error", "message": e.to_string() })),
+            "tornado" => app::tornado_for(
+                &s("text"),
+                &arg::<Vec<f64>>(&args, "percentiles").unwrap_or_default(),
+            )
+            .map(|v| json!(v))
+            .map_err(|e| json!(e)),
+            "history_log" => app::history_log(&s("path"))
+                .map(|v| json!(v))
+                .map_err(|e| json!(e)),
+            "history_snapshot" => app::history_snapshot(&s("path"), &s("text"), &s("message"))
+                .map(|v| json!(v))
+                .map_err(|e| json!(e)),
+            "history_text" => app::history_text(&s("path"), &s("id"))
+                .map(|v| json!(v))
+                .map_err(|e| json!(e)),
+            "history_branch" => app::history_branch(&s("path"), &s("name"))
+                .map(|v| json!(v))
+                .map_err(|e| json!(e)),
+            "history_switch" => app::history_switch(&s("path"), &s("name"))
+                .map(|v| json!(v))
+                .map_err(|e| json!(e)),
+            "history_diff" => app::history_diff(&s("path"), &s("from"), &s("text"))
+                .map(|v| json!(v))
+                .map_err(|e| json!(e)),
+            "history_explain" => app::history_explain(
+                &s("path"),
+                &s("from"),
+                &s("text"),
+                arg(&args, "trials").unwrap_or(20_000),
+            )
+            .map(|v| json!(v))
+            .map_err(|e| json!(e)),
             other => Err(
                 json!({ "kind": "error", "message": format!("dev bridge: unsupported command {other}") }),
             ),

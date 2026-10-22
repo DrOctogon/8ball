@@ -4,6 +4,7 @@ import {
   api,
   errorText,
   hasEngine,
+  isBridge,
   isTauri,
   type Histogram,
   type Model,
@@ -17,6 +18,8 @@ import { DistEditor } from "./components/DistEditor";
 import { ModelSheet } from "./components/ModelSheet";
 import { Results } from "./components/Results";
 import { CommandPalette, type Command } from "./components/CommandPalette";
+import { HistoryPanel } from "./components/HistoryPanel";
+import { TornadoView } from "./components/TornadoView";
 import "./App.css";
 
 const BLANK = `schema: 8ball/v0
@@ -63,6 +66,8 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
   const [ready, setReady] = useState(false);
+  const [rightView, setRightView] = useState<"forecast" | "tornado" | "history">("forecast");
+  const [historyVersion, setHistoryVersion] = useState(0);
 
   const debounced = useDebounced(text, 150);
   const model = validation?.model ?? lastGoodModel;
@@ -70,10 +75,16 @@ export default function App() {
 
   useEffect(() => {
     if (!hasEngine) return;
+    // Dev bridge only: ?path=/abs/model.8ball.yaml opens a file (the browser has no file dialog).
+    const devPath = isBridge ? new URLSearchParams(location.search).get("path") : null;
     api.templates().then(
-      (t) => {
+      async (t) => {
         setTemplates(t);
-        const start = t[0]?.text ?? BLANK;
+        let start = t[0]?.text ?? BLANK;
+        if (devPath) {
+          start = await api.readText(devPath).catch(() => start);
+          setPath(devPath);
+        }
         setText(start);
         setSavedText(start);
         setReady(true);
@@ -129,7 +140,9 @@ export default function App() {
         trials ? Number(trials) : undefined,
         seed ? Number(seed) : undefined,
         sampling || undefined,
+        path,
       );
+      if (path) setHistoryVersion((v) => v + 1);
       setResult(r.result);
       setHistograms(Object.fromEntries(r.histograms.map((h) => [h.output, h.histogram])));
     } catch (e) {
@@ -137,7 +150,7 @@ export default function App() {
     } finally {
       setRunning(false);
     }
-  }, [running, text, trials, seed, sampling]);
+  }, [running, text, trials, seed, sampling, path]);
 
   const stop = () => api.cancel();
 
@@ -148,6 +161,13 @@ export default function App() {
   };
 
   const saveFile = async (as = false) => {
+    if (isBridge && path && !as) {
+      await api.writeText(path, text);
+      await api.historySnapshot(path, text, "save");
+      setSavedText(text);
+      setHistoryVersion((v) => v + 1);
+      return;
+    }
     if (!isTauri) return;
     let p = path;
     if (!p || as) {
@@ -156,8 +176,22 @@ export default function App() {
       p = chosen;
     }
     await api.writeText(p, text);
+    await api.historySnapshot(p, text, "save").catch(() => undefined);
     setPath(p);
     setSavedText(text);
+    setHistoryVersion((v) => v + 1);
+  };
+
+  const exportReport = async () => {
+    if (!isTauri) return;
+    const base = (model?.name ?? "model").replace(/[^\w-]+/g, "-").toLowerCase();
+    const p = await save({ defaultPath: `${base}-report.html`, filters: [{ name: "HTML report", extensions: ["html"] }] });
+    if (!p) return;
+    try {
+      await api.exportReport(text, p, trials ? Number(trials) : undefined, seed ? Number(seed) : undefined);
+    } catch (e) {
+      setError(errorText(e));
+    }
   };
 
   const editModel = async (m: Model) => {
@@ -212,6 +246,10 @@ export default function App() {
     { id: "save", label: "Save", hint: "⌘S", action: () => saveFile() },
     { id: "saveas", label: "Save as…", hint: "⇧⌘S", action: () => saveFile(true) },
     { id: "new", label: "New model", action: () => loadText(BLANK, null) },
+    { id: "report", label: "Export HTML report…", action: exportReport },
+    { id: "v-forecast", label: "Show forecast", action: () => setRightView("forecast") },
+    { id: "v-tornado", label: "Show tornado / spider", action: () => setRightView("tornado") },
+    { id: "v-history", label: "Show history", action: () => setRightView("history") },
     { id: "sheet", label: "Show sheet", action: () => setView("sheet") },
     { id: "code", label: "Show YAML", action: () => setView("code") },
     ...templates.map((t) => ({ id: `tpl-${t.id}`, label: `Open template: ${t.name}`, action: () => loadText(t.text, null) })),
@@ -249,6 +287,7 @@ export default function App() {
         </select>
         <button className="ghost" onClick={openFile} title="Open (⌘O)">Open</button>
         <button className="ghost" onClick={() => saveFile()} title="Save (⌘S)">Save</button>
+        <button className="ghost" onClick={exportReport} title="Export an HTML report" disabled={!isTauri || errors > 0}>Report</button>
         <div className="spacer" />
         <label className="field inline compact">
           <span>Trials</span>
@@ -321,8 +360,22 @@ export default function App() {
         </section>
 
         <section className="pane right">
+          <nav className="tabs view-tabs" role="tablist" aria-label="Analysis">
+            {(["forecast", "tornado", "history"] as const).map((v) => (
+              <button key={v} role="tab" aria-selected={rightView === v} className={rightView === v ? "active" : ""} onClick={() => setRightView(v)}>
+                {v === "forecast" ? "Forecast" : v === "tornado" ? "Tornado" : "History"}
+              </button>
+            ))}
+          </nav>
           {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
-          <Results model={model} result={result} histograms={histograms} running={running} selected={selected} onSelect={setSelected} text={text} />
+          {rightView === "forecast" && (
+            <Results model={model} result={result} histograms={histograms} running={running} selected={selected} onSelect={setSelected} text={text} />
+          )}
+          {rightView === "tornado" && errors === 0 && <TornadoView text={text} model={model} selected={selected} onSelect={setSelected} />}
+          {rightView === "tornado" && errors > 0 && <div className="empty muted">Fix the model's errors to compute the tornado.</div>}
+          {rightView === "history" && (
+            <HistoryPanel path={path} text={text} model={model} selected={selected} version={historyVersion} onLoadText={(t) => setText(t)} />
+          )}
         </section>
       </main>
 

@@ -1,0 +1,179 @@
+import { useCallback, useEffect, useState } from "react";
+import { api, errorText, type Change, type Explanation, type HistoryEntry, type HistoryView, type Model } from "../api";
+import { fmt } from "../format";
+
+type Props = {
+  path: string | null;
+  text: string;
+  model: Model | null;
+  selected: string | null;
+  /** Bumped by the parent after saves and runs so the log refreshes. */
+  version: number;
+  onLoadText: (text: string) => void;
+};
+
+function ago(ms: number): string {
+  const s = Math.max(0, (Date.now() - ms) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return new Date(ms).toLocaleDateString();
+}
+
+const signed = (v: number | null | undefined, format?: string) =>
+  v == null ? "—" : `${v > 0 ? "+" : ""}${fmt(v, { format, digits: format === "currency" && Math.abs(v) < 1000 ? 2 : undefined })}`;
+
+/// Saved versions and runs of this model, with diffs and change attribution.
+export function HistoryPanel({ path, text, model, selected, version, onLoadText }: Props) {
+  const [view, setView] = useState<HistoryView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [picked, setPicked] = useState<HistoryEntry | null>(null);
+  const [changes, setChanges] = useState<Change[] | null>(null);
+  const [explanation, setExplanation] = useState<Explanation | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [branchName, setBranchName] = useState("");
+
+  const refresh = useCallback(() => {
+    if (!path) return;
+    api.historyLog(path).then(setView, (e) => setError(errorText(e)));
+  }, [path]);
+  useEffect(refresh, [refresh, version]);
+
+  useEffect(() => {
+    setChanges(null);
+    setExplanation(null);
+    if (path && picked) api.historyDiff(path, picked.id, text).then(setChanges, (e) => setError(errorText(e)));
+  }, [path, picked, text]);
+
+  if (!path) {
+    return (
+      <div className="empty">
+        <p>Save the model to keep its history.</p>
+        <p className="muted">Every save and every run is recorded next to the file in <code>.8ball/</code>, so you can compare versions and see why results changed.</p>
+      </div>
+    );
+  }
+
+  const outputs = Object.keys(model?.outputs ?? {});
+  const out = selected && outputs.includes(selected) ? selected : outputs[0];
+  const format = out ? model?.outputs?.[out]?.format : undefined;
+
+  const explain = () => {
+    if (!picked) return;
+    setBusy(true);
+    api.historyExplain(path, picked.id, text).then(
+      (e) => {
+        setExplanation(e);
+        setBusy(false);
+      },
+      (e) => {
+        setError(errorText(e));
+        setBusy(false);
+      },
+    );
+  };
+
+  const newBranch = () => {
+    const n = branchName.trim();
+    if (!n) return;
+    api.historySnapshot(path, text, "branch point")
+      .then(() => api.historyBranch(path, n))
+      .then(() => {
+        setBranchName("");
+        refresh();
+      }, (e) => setError(errorText(e)));
+  };
+
+  const switchTo = (name: string) =>
+    api.historySwitch(path, name).then((t) => {
+      onLoadText(t);
+      refresh();
+    }, (e) => setError(errorText(e)));
+
+  const oe = explanation?.outputs.find((o) => o.output === out);
+
+  return (
+    <div className="output-view">
+      <div className="certainty-bar">
+        <label className="field inline">
+          <span>Branch</span>
+          <select value={view?.current ?? "main"} onChange={(e) => switchTo(e.target.value)}>
+            {Object.keys(view?.branches ?? { main: "" }).map((b) => <option key={b}>{b}</option>)}
+          </select>
+        </label>
+        <label className="field inline">
+          <input value={branchName} onChange={(e) => setBranchName(e.target.value)} placeholder="new branch name" onKeyDown={(e) => e.key === "Enter" && newBranch()} />
+        </label>
+        <button className="ghost small" onClick={newBranch} disabled={!branchName.trim()}>Branch from here</button>
+      </div>
+      {error && <p className="warn">{error}</p>}
+      <ol className="history">
+        {(view?.entries ?? []).map((e) => {
+          const s = out ? e.run?.outputs[out] : undefined;
+          return (
+            <li key={e.id} className={picked?.id === e.id ? "active" : ""} onClick={() => setPicked(e)}>
+              <span className={`kind ${e.run ? "run" : "snap"}`}>{e.run ? "run" : "save"}</span>
+              <span className="msg">{e.message}</span>
+              <span className="muted">{ago(e.time_ms)}</span>
+              <span className="num">{s ? `mean ${fmt(s.mean, { format })}` : ""}</span>
+              <code className="muted">{e.id.slice(0, 7)}</code>
+            </li>
+          );
+        })}
+        {view && view.entries.length === 0 && <li className="muted">No history yet. Save or run the model.</li>}
+      </ol>
+
+      {picked && (
+        <section className="panel">
+          <h3>
+            Changes since <code>{picked.id.slice(0, 7)}</code>
+            <span className="muted">{picked.message}</span>
+            <button className="ghost small" onClick={() => api.historyText(path, picked.id).then(onLoadText)}>Restore this version</button>
+            <button className="primary small" onClick={explain} disabled={busy || !changes?.length}>{busy ? "Explaining…" : "Explain the difference"}</button>
+          </h3>
+          {changes && changes.length === 0 && <p className="muted">No model changes.</p>}
+          {changes && changes.length > 0 && (
+            <ul className="changes">
+              {changes.map((c) => (
+                <li key={c.path} className={c.kind}>
+                  <code>{c.path}</code> <span className="muted">{c.detail}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {oe && (
+            <>
+              <p className="lead-line">
+                {out}: mean {signed(oe.total.delta_mean, format)}, P5 {signed(oe.total.delta_p5, format)}, P95 {signed(oe.total.delta_p95, format)}
+                <span className="muted"> · same seed, {explanation!.trials.toLocaleString()} trials</span>
+              </p>
+              <table className="sobol">
+                <thead>
+                  <tr><th>Change</th><th className="num">Δ mean</th><th className="num">Δ P95</th><th>Detail</th></tr>
+                </thead>
+                <tbody>
+                  {oe.contributions.filter((c) => c.note || (c.delta_mean ?? 0) !== 0 || (c.delta_p95 ?? 0) !== 0).map((c) => (
+                    <tr key={c.change}>
+                      <td><code>{c.change}</code></td>
+                      <td className="num">{c.note ? "" : signed(c.delta_mean, format)}</td>
+                      <td className="num">{c.note ? "" : signed(c.delta_p95, format)}</td>
+                      <td className="muted">{c.note ?? c.detail}</td>
+                    </tr>
+                  ))}
+                  {oe.interaction_mean != null && Math.abs(oe.interaction_mean) > 1e-9 && (
+                    <tr>
+                      <td><i>changes acting together</i></td>
+                      <td className="num">{signed(oe.interaction_mean, format)}</td>
+                      <td />
+                      <td className="muted">interactions and edits that only work together</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

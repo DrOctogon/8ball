@@ -43,6 +43,11 @@ export function defaultDist(type: string): Dist {
 export function describeDist(d: Dist | undefined): string {
   if (!d) return "from forecast";
   const spec = specFor(d.type);
+  if (d.type === "custom") {
+    const n = Array.isArray(d.entries) ? d.entries.length : 0;
+    return `Custom (${n} ${n === 1 ? "entry" : "entries"})`;
+  }
+  if (d.type === "metalog") return "Metalog (expert quantiles)";
   if (!spec) return d.type;
   const args = spec.params.map((ps) => String(d[ps.key] ?? "?"));
   return `${spec.label}(${args.join(", ")})`;

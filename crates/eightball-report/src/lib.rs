@@ -183,6 +183,14 @@ svg .axis { stroke: #c8cdd5; } svg text { font: 11px system-ui, sans-serif; fill
 .warn { color: #a15c00; }
 "#;
 
+fn sampling_label(s: eightball_model::Sampling) -> &'static str {
+    match s {
+        eightball_model::Sampling::MonteCarlo => "Monte Carlo",
+        eightball_model::Sampling::LatinHypercube => "Latin hypercube",
+        eightball_model::Sampling::Sobol => "Sobol",
+    }
+}
+
 /// Render a full report.
 pub fn render(model: &Model, result: &SimResult, generated_at: &str) -> String {
     let mut h = String::new();
@@ -198,9 +206,9 @@ pub fn render(model: &Model, result: &SimResult, generated_at: &str) -> String {
     let rc = &result.receipt;
     let _ = write!(
         h,
-        r#"<p class="muted">{} trials · {:?} sampling · generated {}</p>"#,
+        r#"<p class="muted">{} trials · {} sampling · generated {}</p>"#,
         rc.trials_run,
-        rc.sampling,
+        sampling_label(rc.sampling),
         esc(generated_at)
     );
 
@@ -331,17 +339,34 @@ pub fn render(model: &Model, result: &SimResult, generated_at: &str) -> String {
     }
     let _ = write!(
         h,
-        r#"<h2>Reproducibility</h2><p class="receipt">Run <code>{}</code> · model <code>{}</code> · seed {} · {} trials · {:?} · 8ball {} on {} · {} ms.<br>Replay with <code>8ball replay receipt.json --model &lt;model file&gt;</code>.</p></body></html>"#,
+        r#"<h2>Reproducibility</h2><p class="receipt">Run <code>{}</code> · model <code>{}</code> · seed {} · {} trials · {} sampling · 8ball {} on {} · {} ms.<br>Replay with <code>8ball replay receipt.json --model &lt;model file&gt;</code>.</p></body></html>"#,
         esc(&rc.run_id),
         esc(&rc.model_sha256[..12.min(rc.model_sha256.len())]),
         rc.seed,
         rc.trials_run,
-        rc.sampling,
+        sampling_label(rc.sampling),
         rc.engine_version,
         esc(&rc.platform),
         rc.duration_ms
     );
     h
+}
+
+/// Today's UTC date as YYYY-MM-DD (civil-from-days; no time-zone database needed).
+pub fn today_utc() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs()) as i64;
+    let z = secs.div_euclid(86_400) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
 }
 
 #[cfg(test)]

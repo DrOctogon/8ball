@@ -1,5 +1,5 @@
 project: 8ball
-phase: M2 in progress (core desktop UI done; history, report export, tornado/overlay charts remaining)
+phase: M2 nearly complete (remaining: overlay/scatter charts, linter v1, UI tests in CI)
 updated: 2026-10-22
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
@@ -81,15 +81,18 @@ m2_done:
   - "Toolbar: templates, open/save (native dialogs), trials/sampling/seed overrides, Run/Stop; ⌘↵ run, Esc stop, ⌘O, ⌘S, ⌘K command palette"
   - "Validation reports schema and formula errors together (desktop + CLI)"
   - "Dev HTTP bridge (feature dev-bridge, 127.0.0.1:1430) for browser UI checks; see apps/desktop/e2e/README.md"
+  - "Tornado / spider sweeps (engine, CLI `8ball tornado`, UI view with floating bars and output selector)"
+  - "eightball-store: git-like history next to the model (.8ball/<file>/: objects, log.jsonl, branches, HEAD); snapshot on save, every run recorded for saved models; branches; restore"
+  - "Model diff per node with leaf detail; result diff; explain = per-change attribution with common random numbers (dependent edits reported as interaction). CLI `8ball history log|snapshot|branch|switch|show|restore|diff|explain`; UI History view"
+  - "Self-contained HTML report (inline SVG, no scripts/URLs, escaped): CLI `8ball report`, UI Report button"
+  - "Fixed: custom distribution quantiles now monotone in value order (affected LHS, correlation, sweeps for out-of-order entries)"
 m2_remaining:
-  - Version history with branches and result diffs
-  - HTML report export
-  - Tornado / spider (one-at-a-time sweep), overlay and trend charts, scatter
+  - Overlay and scatter charts
   - Linter v1 beyond validation (unused assumptions, implausible tails, missing correlations)
   - Dark-theme visual check (only light theme screenshotted so far); native-window check of live streaming and file dialogs
   - Automated UI tests (Playwright against the dev bridge) in CI
 open_questions:
   - "timeline: axis (SPIKE-periods-axis) — implement in M1 second half"
   - uv cannot reach PyPI on this machine (IPv6 route); oracles regenerated with pyenv python3.12 + scipy 1.17.1
-next_step: "M2 remaining: version history + result diffs, HTML report, tornado/overlay charts, linter v1"
+next_step: "Finish M2 (overlay/scatter, linter v1, Playwright UI tests) then M3 forecasting + data import"
 

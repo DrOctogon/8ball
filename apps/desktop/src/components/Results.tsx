@@ -1,0 +1,329 @@
+import { useEffect, useMemo, useState } from "react";
+import { api, errorText, type Histogram, type Model, type OutputResult, type SimResult, type SobolResult } from "../api";
+import { fmt, pct } from "../format";
+import { Chart, themeColors } from "./Chart";
+
+type Props = {
+  model: Model | null;
+  result: SimResult | null;
+  histograms: Record<string, Histogram>;
+  running: boolean;
+  selected: string | null;
+  onSelect: (name: string) => void;
+  text: string;
+};
+
+const num = (s: string): number | null => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Number(s));
+
+export function Results({ model, result, histograms, running, selected, onSelect, text }: Props) {
+  const outputs = Object.keys(model?.outputs ?? {});
+  const name = selected && outputs.includes(selected) ? selected : outputs[0] ?? null;
+  const out = result?.outputs.find((o) => o.name === name) ?? null;
+  const hist = name ? histograms[name] : undefined;
+
+  if (!model || outputs.length === 0) {
+    return (
+      <div className="empty">
+        <p>No forecasts yet.</p>
+        <p className="muted">Mark a formula with ◆ in the sheet (or add it under <code>outputs:</code>) to track it.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="results">
+      <nav className="tabs" role="tablist">
+        {outputs.map((o) => (
+          <button key={o} role="tab" aria-selected={o === name} className={o === name ? "active" : ""} onClick={() => onSelect(o)}>
+            {model.outputs?.[o]?.label ?? o}
+          </button>
+        ))}
+      </nav>
+      {name && (
+        <OutputView
+          key={name}
+          name={name}
+          format={model.outputs?.[name]?.format}
+          defaultRange={model.outputs?.[name]?.certainty}
+          out={out}
+          hist={hist}
+          running={running}
+        />
+      )}
+      {result && !running && <SobolPanel text={text} />}
+      {result && (
+        <footer className="receipt" title={`run ${result.receipt.run_id} · model ${result.receipt.model_sha256.slice(0, 12)}`}>
+          {result.receipt.trials_run.toLocaleString()} trials · {result.receipt.sampling.replace("_", " ")} · seed {result.receipt.seed} ·{" "}
+          {result.receipt.duration_ms} ms · {result.receipt.stop_reason.replace("_", " ")}
+          {result.warnings.map((w) => (
+            <div key={w} className="warn">⚠ {w}</div>
+          ))}
+        </footer>
+      )}
+    </div>
+  );
+}
+
+function OutputView({
+  name,
+  format,
+  defaultRange,
+  out,
+  hist,
+  running,
+}: {
+  name: string;
+  format?: string;
+  defaultRange?: { min?: number | null; max?: number | null };
+  out: OutputResult | null;
+  hist?: Histogram;
+  running: boolean;
+}) {
+  const [lo, setLo] = useState(defaultRange?.min?.toString() ?? "");
+  const [hi, setHi] = useState(defaultRange?.max?.toString() ?? "");
+  const [certainty, setCertainty] = useState<number | null>(null);
+  const min = num(lo);
+  const max = num(hi);
+  const f = (v: number | null | undefined) => fmt(v, { format });
+
+  useEffect(() => {
+    if (!out || running) return;
+    let live = true;
+    api.certainty(name, min, max).then((c) => live && setCertainty(c), () => live && setCertainty(null));
+    return () => {
+      live = false;
+    };
+  }, [name, min, max, out, running]);
+
+  const c = themeColors();
+  const option = useMemo(() => {
+    if (!hist || hist.counts.length === 0) return null;
+    const total = hist.total || 1;
+    const data = hist.counts.map((n, i) => {
+      const mid = (hist.edges[i] + hist.edges[i + 1]) / 2;
+      const inside = (min == null || mid >= min) && (max == null || mid <= max);
+      return { value: [mid, n / total], itemStyle: { color: inside ? c.forecast : c.faint } };
+    });
+    const width = hist.edges[1] - hist.edges[0];
+    const marks = [min, max].filter((v): v is number => v != null).map((v) => ({ xAxis: v }));
+    return {
+      animation: false,
+      grid: { left: 8, right: 16, top: 16, bottom: 28, containLabel: true },
+      xAxis: {
+        type: "value",
+        min: hist.edges[0],
+        max: hist.edges[hist.edges.length - 1],
+        axisLabel: { color: c.muted, formatter: (v: number) => f(v), showMinLabel: false, showMaxLabel: false, hideOverlap: true },
+        splitLine: { show: false },
+        axisLine: { lineStyle: { color: c.line } },
+      },
+      yAxis: {
+        type: "value",
+        axisLabel: { color: c.muted, formatter: (v: number) => pct(v, 0) },
+        splitLine: { lineStyle: { color: c.line, opacity: 0.5 } },
+      },
+      tooltip: {
+        trigger: "item",
+        formatter: (p: { value: [number, number] }) =>
+          `${f(p.value[0] - width / 2)} – ${f(p.value[0] + width / 2)}<br/>${pct(p.value[1], 2)} of trials`,
+      },
+      brush: { xAxisIndex: 0, brushType: "lineX", brushMode: "single", transformable: false, brushStyle: { color: "rgba(127,127,127,0.12)" } },
+      toolbox: { show: false },
+      series: [
+        {
+          type: "bar",
+          data,
+          barWidth: "96%",
+          markLine: marks.length
+            ? { symbol: "none", silent: true, label: { show: false }, lineStyle: { color: c.text, type: "dashed" }, data: marks }
+            : undefined,
+        },
+      ],
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hist, min, max, c.forecast, c.faint]);
+
+  const s = out?.summary;
+  const pctl = (p: number) => out?.percentiles.find(([q]) => Math.abs(q - p) < 1e-9)?.[1];
+
+  return (
+    <div className="output-view">
+      <div className="certainty-bar">
+        <label className="field inline">
+          <span>From</span>
+          <input value={lo} onChange={(e) => setLo(e.target.value)} placeholder="−∞" inputMode="decimal" aria-label="Certainty range minimum" />
+        </label>
+        <label className="field inline">
+          <span>to</span>
+          <input value={hi} onChange={(e) => setHi(e.target.value)} placeholder="+∞" inputMode="decimal" aria-label="Certainty range maximum" />
+        </label>
+        {out?.periods && <span className="muted">final period · {out.periods[out.periods.length - 1]?.label}</span>}
+        <div className="certainty" aria-live="polite">
+          <span className="big">{running || certainty == null ? "…" : pct(certainty, 2)}</span>
+          <span className="muted">certainty</span>
+        </div>
+      </div>
+      <div className="chart-box">
+        {option ? (
+          <Chart
+            option={option}
+            height={260}
+            onBrush={(r) => {
+              if (!r) return;
+              setLo(String(Number(r[0].toPrecision(4))));
+              setHi(String(Number(r[1].toPrecision(4))));
+            }}
+          />
+        ) : (
+          <div className="chart-empty">{running ? "Running…" : "Run the simulation to see the forecast."}</div>
+        )}
+        {hist && (hist.below > 0 || hist.above > 0) && (
+          <div className="hint right">{(hist.below + hist.above).toLocaleString()} extreme trials not shown</div>
+        )}
+      </div>
+
+      {s && (
+        <div className="stats-grid">
+          <Stat k="Mean" v={f(s.mean)} />
+          <Stat k="Median" v={f(s.median)} />
+          <Stat k="Std. dev." v={f(s.std)} />
+          <Stat k="P5" v={f(pctl(0.05))} />
+          <Stat k="P95" v={f(pctl(0.95))} />
+          <Stat k="Min" v={f(s.min)} />
+          <Stat k="Max" v={f(s.max)} />
+          <Stat k="Skewness" v={fmt(s.skewness, { digits: 3 })} />
+          <Stat k="Mean std. error" v={f(s.mean_std_error)} />
+        </div>
+      )}
+      {out?.capability && <CapabilityView c={out.capability} />}
+      {out?.periods && <FanChart periods={out.periods} format={format} />}
+      {out && out.sensitivity.length > 0 && <SensitivityChart out={out} />}
+      {out && out.invalid_trials > 0 && <p className="warn">{out.invalid_trials} trials produced no number (e.g. division by zero) and are excluded.</p>}
+    </div>
+  );
+}
+
+const Stat = ({ k, v }: { k: string; v: string }) => (
+  <div className="stat">
+    <dt>{k}</dt>
+    <dd>{v}</dd>
+  </div>
+);
+
+function CapabilityView({ c }: { c: NonNullable<OutputResult["capability"]> }) {
+  const d = (v: number | null) => (v == null ? "—" : fmt(v, { digits: 3 }));
+  return (
+    <section className="panel">
+      <h3>Process capability</h3>
+      <div className="stats-grid">
+        <Stat k="Cp" v={d(c.cp)} />
+        <Stat k="Cpk" v={d(c.cpk)} />
+        <Stat k="Cpm" v={d(c.cpm)} />
+        <Stat k="Z-LSL" v={d(c.z_lsl)} />
+        <Stat k="Z-USL" v={d(c.z_usl)} />
+        <Stat k="PPM out of spec" v={fmt(c.ppm_total, { digits: 0 })} />
+      </div>
+    </section>
+  );
+}
+
+function SensitivityChart({ out }: { out: OutputResult }) {
+  const c = themeColors();
+  const rows = out.sensitivity.slice(0, 10).reverse();
+  const option = {
+    animation: false,
+    grid: { left: 8, right: 48, top: 4, bottom: 4, containLabel: true },
+    xAxis: { type: "value", min: -1, max: 1, show: false },
+    yAxis: { type: "category", data: rows.map((r) => r.assumption), axisLabel: { color: c.text }, axisLine: { show: false }, axisTick: { show: false } },
+    tooltip: {
+      formatter: (p: { dataIndex: number }) => {
+        const r = rows[p.dataIndex];
+        return `${r.assumption}<br/>contribution ${pct(r.contribution_to_variance)}<br/>rank correlation ${fmt(r.rank_correlation, { digits: 3 })}`;
+      },
+    },
+    series: [
+      {
+        type: "bar",
+        data: rows.map((r) => ({ value: r.contribution_to_variance, itemStyle: { color: r.contribution_to_variance >= 0 ? c.assumption : c.bad } })),
+        label: { show: true, position: "right", color: c.muted, formatter: (p: { value: number }) => pct(p.value) },
+        barMaxWidth: 16,
+      },
+    ],
+  };
+  return (
+    <section className="panel">
+      <h3>Sensitivity <span className="muted">contribution to variance</span></h3>
+      <Chart option={option} height={Math.max(80, rows.length * 26 + 16)} />
+    </section>
+  );
+}
+
+function FanChart({ periods, format }: { periods: NonNullable<OutputResult["periods"]>; format?: string }) {
+  const c = themeColors();
+  const labels = periods.map((p) => p.label);
+  const option = {
+    animation: false,
+    grid: { left: 8, right: 16, top: 16, bottom: 24, containLabel: true },
+    xAxis: { type: "category", data: labels, boundaryGap: false, axisLabel: { color: c.muted } },
+    yAxis: { type: "value", scale: true, axisLabel: { color: c.muted, formatter: (v: number) => fmt(v, { format }) }, splitLine: { lineStyle: { color: c.line, opacity: 0.5 } } },
+    tooltip: { trigger: "axis", valueFormatter: (v: number) => fmt(v, { format }) },
+    series: [
+      { name: "P5", type: "line", data: periods.map((p) => p.p5), stack: "band", lineStyle: { opacity: 0 }, showSymbol: false },
+      { name: "P5–P95", type: "line", data: periods.map((p) => p.p95 - p.p5), stack: "band", lineStyle: { opacity: 0 }, areaStyle: { color: c.forecast, opacity: 0.2 }, showSymbol: false, tooltip: { show: false } },
+      { name: "Mean", type: "line", data: periods.map((p) => p.mean), lineStyle: { color: c.forecast, width: 2 }, itemStyle: { color: c.forecast } },
+    ],
+  };
+  return (
+    <section className="panel">
+      <h3>By period <span className="muted">mean and 5–95% band</span></h3>
+      <Chart option={option} height={200} />
+    </section>
+  );
+}
+
+function SobolPanel({ text }: { text: string }) {
+  const [res, setRes] = useState<SobolResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = () => {
+    setBusy(true);
+    setError(null);
+    api.sensitivity(text, 8192).then(
+      (r) => {
+        setRes(r);
+        setBusy(false);
+      },
+      (e) => {
+        setError(errorText(e));
+        setBusy(false);
+      },
+    );
+  };
+  return (
+    <section className="panel">
+      <h3>
+        Variance analysis <span className="muted">Sobol indices, including interactions</span>
+        <button className="ghost small" onClick={run} disabled={busy}>{busy ? "Analysing…" : res ? "Re-run" : "Analyse"}</button>
+      </h3>
+      {error && <p className="warn">{error}</p>}
+      {res?.outputs.map((o) => (
+        <table key={o.output} className="sobol">
+          <thead>
+            <tr><th>{o.output}</th><th className="num">First order</th><th className="num">Total</th></tr>
+          </thead>
+          <tbody>
+            {o.indices.map((i) => (
+              <tr key={i.assumption}>
+                <td>{i.assumption}</td>
+                <td className="num">{pct(i.first_order)}</td>
+                <td className="num"><Bar v={i.total} />{pct(i.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ))}
+      {res && <p className="hint">{res.evaluations.toLocaleString()} model evaluations</p>}
+    </section>
+  );
+}
+
+const Bar = ({ v }: { v: number }) => <span className="meter" style={{ width: `${Math.max(0, Math.min(1, v)) * 60}px` }} />;

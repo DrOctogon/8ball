@@ -24,6 +24,8 @@ export default defineConfig(() => ({
           port: 1421,
         }
       : undefined,
+    // Dev bridge (browser UI testing): forward command calls to the local HTTP bridge.
+    proxy: process.env.VITE_BRIDGE === "1" ? { "/invoke": "http://127.0.0.1:1430" } : undefined,
     fs: {
       // allow importing model templates from the repo root
       allow: ["..", "../../templates"],

@@ -215,3 +215,33 @@ fn decisions_feed_formulas() {
         20.0
     );
 }
+
+#[test]
+fn progress_streams_growing_partial_results() {
+    use std::sync::Mutex;
+    let seen = Mutex::new(Vec::new());
+    let cb = |p: eightball_sim::Progress, outputs: &[Vec<f64>]| {
+        assert_eq!(outputs[0].len() as u64, p.trials_done);
+        seen.lock().unwrap().push(p.trials_done);
+    };
+    let o = RunOptions {
+        trials: Some(100_000),
+        seed: Some(1),
+        progress: Some(&cb),
+        ..Default::default()
+    };
+    let streamed = run(&futura(), &o).unwrap();
+    let seen = seen.into_inner().unwrap();
+    // Rounds start at one block (4,096 trials) and double, so the first update comes early.
+    assert_eq!(seen[0], 4096);
+    assert!(
+        seen.windows(2).all(|w| w[0] < w[1]) && *seen.last().unwrap() == 100_000,
+        "{seen:?}"
+    );
+    // Streaming does not change the answer.
+    let plain = run(&futura(), &opts(100_000, 1)).unwrap();
+    assert_eq!(
+        streamed.receipt.outputs_sha256,
+        plain.receipt.outputs_sha256
+    );
+}

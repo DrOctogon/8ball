@@ -11,6 +11,6 @@ pub mod runner;
 pub mod sobol;
 
 pub use runner::{
-    AssumptionResult, OutputResult, PERCENTILES, PeriodStats, Progress, Receipt, RunOptions,
-    SimError, SimResult, StopReason, run,
+    AssumptionResult, Histogram, OutputResult, PERCENTILES, PeriodStats, Progress, Receipt,
+    RunOptions, SimError, SimResult, StopReason, histogram, run,
 };

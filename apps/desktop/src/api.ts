@@ -1,0 +1,112 @@
+// Typed wrappers over the Tauri commands in src-tauri/src/lib.rs.
+import { invoke as tauriInvoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+
+export const isTauri = "__TAURI_INTERNALS__" in window;
+/** Dev only: run the UI in a browser against the HTTP bridge (src-tauri/src/bin/dev_bridge.rs). */
+export const isBridge = !isTauri && import.meta.env.VITE_BRIDGE === "1";
+export const hasEngine = isTauri || isBridge;
+
+async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  if (isTauri) return tauriInvoke<T>(cmd, args);
+  const res = await fetch(`/invoke/${cmd}`, { method: "POST", body: JSON.stringify(args ?? {}) });
+  const body = await res.json();
+  if (!res.ok) throw body;
+  return body as T;
+}
+
+export type Severity = "error" | "warning";
+export type Diagnostic = { severity: Severity; code: string; path: string; message: string };
+export type ParseError = { message: string; line: number | null; column: number | null };
+
+export type Param = number | string;
+export type Dist = { type: string; [param: string]: unknown };
+export type Bounds = { min?: number | null; max?: number | null };
+export type Assumption = { label?: string; dist?: Dist; truncate?: Bounds; per_period?: boolean; from_forecast?: unknown };
+export type Output = { label?: string; format?: string; certainty?: Bounds; spec?: { lsl?: number; usl?: number; target?: number } };
+export type Sampling = "monte_carlo" | "latin_hypercube" | "sobol";
+
+export type Model = {
+  schema: string;
+  name: string;
+  description?: string;
+  settings?: { trials?: number; sampling?: Sampling; seed?: number };
+  timeline?: { periods: number; start?: number; step?: number; labels?: string[] };
+  inputs?: Record<string, number | boolean | number[] | string>;
+  assumptions?: Record<string, Assumption>;
+  formulas?: Record<string, string>;
+  outputs?: Record<string, Output>;
+  decisions?: Record<string, { type: string; [k: string]: unknown }>;
+  [section: string]: unknown;
+};
+
+export type Validation = {
+  ok: boolean;
+  content_hash: string | null;
+  parse_error: ParseError | null;
+  diagnostics: Diagnostic[];
+  model: Model | null;
+};
+
+export type Summary = {
+  count: number; mean: number; median: number; std: number; variance: number; skewness: number;
+  kurtosis: number; coeff_of_variation: number; min: number; max: number; range: number; mean_std_error: number;
+};
+export type Sensitivity = { assumption: string; rank_correlation: number; contribution_to_variance: number };
+export type Capability = {
+  lsl: number | null; usl: number | null; target: number | null; cp: number | null; cpk: number | null;
+  cpk_lower: number | null; cpk_upper: number | null; cpm: number | null; z_lsl: number | null; z_usl: number | null;
+  p_below: number | null; p_above: number | null; p_total: number; ppm_total: number;
+};
+export type PeriodStats = { label: string; mean: number; std: number; p5: number; p50: number; p95: number };
+export type OutputResult = {
+  name: string;
+  label: string | null;
+  summary: Summary | null;
+  percentiles: [number, number][];
+  certainty: { min: number | null; max: number | null; certainty: number } | null;
+  capability: Capability | null;
+  sensitivity: Sensitivity[];
+  invalid_trials: number;
+  periods?: PeriodStats[];
+};
+export type Receipt = {
+  run_id: string; model_sha256: string; engine_version: string; platform: string; seed: number;
+  sampling: Sampling; trials_requested: number; trials_run: number; stop_reason: string; duration_ms: number;
+};
+export type SimResult = { receipt: Receipt; outputs: OutputResult[]; warnings: string[] };
+export type Histogram = { edges: number[]; counts: number[]; below: number; above: number; total: number };
+export type OutputHistogram = { output: string; histogram: Histogram };
+export type RunResponse = { result: SimResult; histograms: OutputHistogram[] };
+export type Progress = { trials_done: number; trials_total: number; histograms: OutputHistogram[] };
+export type DistPreview = { discrete: boolean; points: [number, number][]; mean: number; sd: number; p5: number; p50: number; p95: number };
+export type SobolResult = {
+  samples: number; evaluations: number; seed: number; warnings: string[];
+  outputs: { output: string; variance: number; indices: { assumption: string; first_order: number; total: number }[] }[];
+};
+export type Template = { id: string; name: string; text: string };
+export type UiError = { kind: "invalid"; diagnostics: Diagnostic[] } | { kind: "error"; message: string };
+
+export function errorText(e: unknown): string {
+  const u = e as UiError;
+  if (u && u.kind === "invalid") return u.diagnostics.map((d) => `${d.code} ${d.path}: ${d.message}`).join("\n");
+  if (u && u.kind === "error") return u.message;
+  return String(e);
+}
+
+export const api = {
+  validate: (text: string) => invoke<Validation>("validate_model", { text, format: "yaml" }),
+  toYaml: (model: Model) => invoke<string>("model_to_yaml", { model }),
+  templates: () => invoke<Template[]>("templates"),
+  readText: (path: string) => invoke<string>("read_text", { path }),
+  writeText: (path: string, text: string) => invoke<void>("write_text", { path, text }),
+  run: (text: string, trials?: number, seed?: number, sampling?: Sampling) =>
+    invoke<RunResponse>("run_simulation", { text, trials, seed, sampling }),
+  cancel: () => invoke<void>("cancel_simulation"),
+  certainty: (output: string, min: number | null, max: number | null) =>
+    invoke<number>("certainty", { output, min, max }),
+  preview: (dist: Dist, truncate?: Bounds) => invoke<DistPreview>("dist_preview", { dist, truncate }),
+  sensitivity: (text: string, samples: number) => invoke<SobolResult>("sensitivity", { text, samples }),
+  onProgress: (cb: (p: Progress) => void): Promise<UnlistenFn> =>
+    isTauri ? listen<Progress>("sim-progress", (e) => cb(e.payload)) : Promise.resolve(() => {}),
+};

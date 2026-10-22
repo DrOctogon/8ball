@@ -25,7 +25,7 @@ pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 const BLOCK: usize = 4096;
 /// With precision control, check stopping rules every this many trials (Crystal Ball: 500).
 const PRECISION_BLOCK: usize = 1000;
-/// Blocks evaluated in parallel per round.
+/// Maximum blocks evaluated in parallel per round (rounds start at 1 and double).
 const ROUND_BLOCKS: usize = 32;
 /// Rank-correlation sensitivity uses at most this many leading trials (standard error of a
 /// rank correlation ≈ 1/√n ≈ 0.002), keeping memory bounded for very large runs.
@@ -42,6 +42,9 @@ pub struct Progress {
     pub trials_total: u64,
 }
 
+/// Progress callback: progress plus the output values collected so far (in output order).
+pub type ProgressFn<'a> = dyn Fn(Progress, &[Vec<f64>]) + Sync + 'a;
+
 #[derive(Default)]
 pub struct RunOptions<'a> {
     pub trials: Option<u64>,
@@ -51,7 +54,9 @@ pub struct RunOptions<'a> {
     pub decisions: BTreeMap<String, f64>,
     /// Set to stop the run early (UI "Stop").
     pub cancel: Option<&'a AtomicBool>,
-    pub progress: Option<&'a (dyn Fn(Progress) + Sync)>,
+    /// Called after each round with progress and the output values collected so far
+    /// (in output order), for live charts.
+    pub progress: Option<&'a ProgressFn<'a>>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -473,6 +478,69 @@ fn per_trial_mean(v: &Val, len: usize) -> Vec<f64> {
     }
 }
 
+/// Histogram for charts. The range defaults to the 0.5th–99.5th percentiles (Crystal Ball also
+/// hides extreme values from the chart); values outside are counted in `below` / `above`.
+#[derive(Debug, Clone, Serialize)]
+pub struct Histogram {
+    pub edges: Vec<f64>,
+    pub counts: Vec<u64>,
+    pub below: u64,
+    pub above: u64,
+    pub total: u64,
+}
+
+pub fn histogram(values: &[f64], bins: usize, range: Option<(f64, f64)>) -> Histogram {
+    let mut sorted: Vec<f64> = values.iter().copied().filter(|v| v.is_finite()).collect();
+    sorted.sort_unstable_by(f64::total_cmp);
+    let total = sorted.len() as u64;
+    let bins = bins.max(1);
+    if sorted.is_empty() {
+        return Histogram {
+            edges: vec![],
+            counts: vec![],
+            below: 0,
+            above: 0,
+            total,
+        };
+    }
+    let (mut lo, mut hi) =
+        range.unwrap_or_else(|| (percentile(&sorted, 0.005), percentile(&sorted, 0.995)));
+    let discrete = sorted.iter().all(|v| v.fract() == 0.0) && hi - lo <= bins as f64;
+    if discrete {
+        // One bar per integer value.
+        lo -= 0.5;
+        hi += 0.5;
+    }
+    if !(hi > lo) {
+        lo -= 0.5;
+        hi += 0.5;
+    }
+    let nb = if discrete {
+        (hi - lo).round().max(1.0) as usize
+    } else {
+        bins
+    };
+    let w = (hi - lo) / nb as f64;
+    let mut counts = vec![0u64; nb];
+    let (mut below, mut above) = (0, 0);
+    for &v in &sorted {
+        if v < lo {
+            below += 1;
+        } else if v > hi {
+            above += 1;
+        } else {
+            counts[(((v - lo) / w) as usize).min(nb - 1)] += 1;
+        }
+    }
+    Histogram {
+        edges: (0..=nb).map(|i| lo + w * i as f64).collect(),
+        counts,
+        below,
+        above,
+        total,
+    }
+}
+
 fn period_stats(rows: &[f64], periods: usize, model: &Model) -> Vec<PeriodStats> {
     let n = rows.len() / periods;
     (0..periods)
@@ -533,12 +601,14 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
     let mut done: u64 = 0;
     let mut stop = StopReason::TrialsReached;
 
+    let mut round_blocks = 1usize;
+
     'outer: while done < total {
         if opts.cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
             stop = StopReason::Cancelled;
             break;
         }
-        let starts: Vec<(u64, usize)> = (0..ROUND_BLOCKS)
+        let starts: Vec<(u64, usize)> = (0..round_blocks)
             .map(|b| done + (b * block) as u64)
             .take_while(|&s| s < total)
             .map(|s| (s, ((total - s) as usize).min(block)))
@@ -568,11 +638,16 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
             }
         }
         if let Some(cb) = opts.progress {
-            cb(Progress {
-                trials_done: done,
-                trials_total: total,
-            });
+            cb(
+                Progress {
+                    trials_done: done,
+                    trials_total: total,
+                },
+                &outputs,
+            );
         }
+        // Start small so live charts update early; results do not depend on round layout.
+        round_blocks = (round_blocks * 2).min(ROUND_BLOCKS);
     }
 
     let mut warnings = Vec::new();

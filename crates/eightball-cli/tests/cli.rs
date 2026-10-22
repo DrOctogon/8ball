@@ -199,3 +199,23 @@ fn fit_ranks_and_emits_model_syntax() {
         .unwrap();
     assert_eq!(bad.status.code(), Some(2));
 }
+
+#[test]
+fn validate_reports_formula_errors_with_schema_errors() {
+    let p = tmp(
+        "both.8ball.yaml",
+        "schema: 8ball/v0\nname: x\nassumptions:\n  a: { dist: { type: normal, mean: 1, sd: -2 } }\nformulas:\n  b: a + ghost\noutputs: { b: {} }\n",
+    );
+    let out = bin().args(["--json", "validate"]).arg(&p).output().unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let codes: Vec<&str> = v[0]["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["code"].as_str().unwrap())
+        .collect();
+    assert!(
+        codes.contains(&"E005") && codes.contains(&"E021"),
+        "{codes:?}"
+    );
+}

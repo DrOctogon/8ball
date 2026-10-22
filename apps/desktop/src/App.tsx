@@ -1,31 +1,36 @@
-import { useEffect, useMemo, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import futura from "../../../templates/futura-apartments.8ball.yaml?raw";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import {
+  api,
+  errorText,
+  hasEngine,
+  isTauri,
+  type Histogram,
+  type Model,
+  type Sampling,
+  type SimResult,
+  type Template,
+  type Validation,
+} from "./api";
+import { CodeEditor } from "./components/CodeEditor";
+import { DistEditor } from "./components/DistEditor";
+import { ModelSheet } from "./components/ModelSheet";
+import { Results } from "./components/Results";
+import { CommandPalette, type Command } from "./components/CommandPalette";
 import "./App.css";
 
-type Diagnostic = {
-  severity: "error" | "warning";
-  code: string;
-  path: string;
-  message: string;
-};
-
-type ValidationResult = {
-  ok: boolean;
-  content_hash: string | null;
-  parse_error: { message: string; line: number | null; column: number | null } | null;
-  diagnostics: Diagnostic[];
-  model: {
-    name: string;
-    inputs?: Record<string, unknown>;
-    assumptions?: Record<string, { dist?: { type: string }; from_forecast?: unknown }>;
-    formulas?: Record<string, string>;
-    outputs?: Record<string, { label?: string }>;
-    decisions?: Record<string, { type: string }>;
-  } | null;
-};
-
-const isTauri = "__TAURI_INTERNALS__" in window;
+const BLANK = `schema: 8ball/v0
+name: Untitled model
+inputs:
+  price: 10
+assumptions:
+  units:
+    dist: { type: triangular, min: 800, mode: 1000, max: 1500 }
+formulas:
+  revenue: price * units
+outputs:
+  revenue: {}
+`;
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
@@ -37,90 +42,304 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 export default function App() {
-  const [text, setText] = useState<string>(futura);
+  const [templates, setTemplates] = useState<Template[]>([]);
+  // Empty until the first template loads, so the UI never flashes a different model.
+  const [text, setText] = useState("");
+  const [path, setPath] = useState<string | null>(null);
+  const [savedText, setSavedText] = useState("");
+  const [view, setView] = useState<"sheet" | "code">("sheet");
+  const [validation, setValidation] = useState<Validation | null>(null);
+  const [lastGoodModel, setLastGoodModel] = useState<Model | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+
+  const [trials, setTrials] = useState("");
+  const [sampling, setSampling] = useState<Sampling | "">("");
+  const [seed, setSeed] = useState("");
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [result, setResult] = useState<SimResult | null>(null);
+  const [histograms, setHistograms] = useState<Record<string, Histogram>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [palette, setPalette] = useState(false);
+  const [ready, setReady] = useState(false);
+
   const debounced = useDebounced(text, 150);
-  const [result, setResult] = useState<ValidationResult | null>(null);
+  const model = validation?.model ?? lastGoodModel;
+  const dirty = text !== savedText;
 
   useEffect(() => {
-    if (!isTauri) return;
-    invoke<ValidationResult>("validate_model", { text: debounced, format: "yaml" })
-      .then(setResult)
-      .catch((e) => console.error(e));
+    if (!hasEngine) return;
+    api.templates().then(
+      (t) => {
+        setTemplates(t);
+        const start = t[0]?.text ?? BLANK;
+        setText(start);
+        setSavedText(start);
+        setReady(true);
+      },
+      () => {
+        setText(BLANK);
+        setSavedText(BLANK);
+        setReady(true);
+      },
+    );
+  }, []);
+
+  useEffect(() => {
+    if (!hasEngine || debounced === "") return;
+    api.validate(debounced).then((v) => {
+      setValidation(v);
+      if (v.model) setLastGoodModel(v.model);
+    });
   }, [debounced]);
 
-  const counts = useMemo(() => {
-    const m = result?.model;
-    return [
-      ["Inputs", Object.keys(m?.inputs ?? {}).length],
-      ["Assumptions", Object.keys(m?.assumptions ?? {}).length],
-      ["Formulas", Object.keys(m?.formulas ?? {}).length],
-      ["Outputs", Object.keys(m?.outputs ?? {}).length],
-      ["Decisions", Object.keys(m?.decisions ?? {}).length],
-    ] as const;
+  // Live histograms while a run streams.
+  useEffect(() => {
+    if (!isTauri) return;
+    const un = api.onProgress((p) => {
+      setProgress({ done: p.trials_done, total: p.trials_total });
+      setHistograms(Object.fromEntries(p.histograms.map((h) => [h.output, h.histogram])));
+    });
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
+
+  const loadText = (t: string, p: string | null) => {
+    setText(t);
+    setSavedText(t);
+    setPath(p);
+    setResult(null);
+    setHistograms({});
+    setSelected(null);
+    setError(null);
+  };
+
+  const run = useCallback(async () => {
+    if (running) return;
+    setRunning(true);
+    setError(null);
+    setResult(null);
+    setHistograms({});
+    setProgress(null);
+    try {
+      const r = await api.run(
+        text,
+        trials ? Number(trials) : undefined,
+        seed ? Number(seed) : undefined,
+        sampling || undefined,
+      );
+      setResult(r.result);
+      setHistograms(Object.fromEntries(r.histograms.map((h) => [h.output, h.histogram])));
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setRunning(false);
+    }
+  }, [running, text, trials, seed, sampling]);
+
+  const stop = () => api.cancel();
+
+  const openFile = async () => {
+    if (!isTauri) return;
+    const p = await open({ filters: [{ name: "8ball model", extensions: ["yaml", "yml", "json"] }] });
+    if (typeof p === "string") loadText(await api.readText(p), p);
+  };
+
+  const saveFile = async (as = false) => {
+    if (!isTauri) return;
+    let p = path;
+    if (!p || as) {
+      const chosen = await save({ defaultPath: `${(model?.name ?? "model").replace(/[^\w-]+/g, "-").toLowerCase()}.8ball.yaml`, filters: [{ name: "8ball model", extensions: ["yaml"] }] });
+      if (!chosen) return;
+      p = chosen;
+    }
+    await api.writeText(p, text);
+    setPath(p);
+    setSavedText(text);
+  };
+
+  const editModel = async (m: Model) => {
+    try {
+      setText(await api.toYaml(m));
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = (e: KeyboardEvent) => {
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key === "Enter") {
+      e.preventDefault();
+      run();
+    } else if (mod && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      saveFile(e.shiftKey);
+    } else if (mod && e.key.toLowerCase() === "o") {
+      e.preventDefault();
+      openFile();
+    } else if (mod && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      setPalette((v) => !v);
+    } else if (e.key === "Escape" && running) {
+      stop();
+    }
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
+
+  const means = useMemo(() => {
+    const m: Record<string, number> = {};
+    result?.outputs.forEach((o) => o.summary && (m[o.name] = o.summary.mean));
+    return m;
   }, [result]);
+
+  const problems = [
+    ...(validation?.parse_error ? [{ severity: "error", code: "YAML", path: `line ${validation.parse_error.line ?? "?"}`, message: validation.parse_error.message.split("\n")[0] }] : []),
+    ...(validation?.diagnostics ?? []),
+  ];
+  const errors = problems.filter((p) => p.severity === "error").length;
+
+  const commands: Command[] = [
+    { id: "run", label: "Run simulation", hint: "⌘↵", action: run },
+    { id: "stop", label: "Stop simulation", hint: "Esc", action: stop },
+    { id: "open", label: "Open model…", hint: "⌘O", action: openFile },
+    { id: "save", label: "Save", hint: "⌘S", action: () => saveFile() },
+    { id: "saveas", label: "Save as…", hint: "⇧⌘S", action: () => saveFile(true) },
+    { id: "new", label: "New model", action: () => loadText(BLANK, null) },
+    { id: "sheet", label: "Show sheet", action: () => setView("sheet") },
+    { id: "code", label: "Show YAML", action: () => setView("code") },
+    ...templates.map((t) => ({ id: `tpl-${t.id}`, label: `Open template: ${t.name}`, action: () => loadText(t.text, null) })),
+  ];
+
+  if (!hasEngine) {
+    return <div className="empty full">The 8ball engine runs inside the desktop app. Start it with <code>npm run tauri dev</code>.</div>;
+  }
+
+  if (!ready || !validation) {
+    return <div className="empty full muted">Loading…</div>;
+  }
 
   return (
     <div className="shell">
       <header className="bar">
-        <span className="brand">8ball</span>
-        <span className="model-name">{result?.model?.name ?? "Untitled model"}</span>
-        <span className={`status ${result?.ok ? "ok" : "bad"}`}>
-          {!isTauri ? "engine offline" : result == null ? "…" : result.ok ? "valid" : "has errors"}
-        </span>
-      </header>
-      <main className="split">
-        <section className="pane editor-pane">
-          <div className="pane-title">Model · .8ball.yaml</div>
-          <textarea
-            className="editor"
-            spellCheck={false}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            aria-label="Model source"
-          />
-        </section>
-        <aside className="pane side">
-          <div className="pane-title">Structure</div>
-          <dl className="counts">
-            {counts.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-          {result?.model?.assumptions && (
-            <ul className="nodes">
-              {Object.entries(result.model.assumptions).map(([name, a]) => (
-                <li key={name}>
-                  <code>{name}</code>
-                  <span className="tag">{a.dist?.type ?? "forecast"}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="pane-title">Problems</div>
-          {result?.parse_error && (
-            <p className="diag error">
-              {result.parse_error.line != null && <b>line {result.parse_error.line}: </b>}
-              <span className="pre">{result.parse_error.message}</span>
-            </p>
-          )}
-          {result?.diagnostics.map((d, i) => (
-            <p key={i} className={`diag ${d.severity}`}>
-              <b>{d.code}</b> <code>{d.path}</code> — {d.message}
-            </p>
+        <span className="brand" aria-label="8ball">8ball</span>
+        <div className="title">
+          <span className="model-name">{model?.name ?? "Untitled model"}</span>
+          <span className="file muted">{path ? path.split("/").pop() : "unsaved"}{dirty ? " •" : ""}</span>
+        </div>
+        <select
+          className="template-select"
+          value=""
+          onChange={(e) => {
+            const t = templates.find((x) => x.id === e.target.value);
+            if (t) loadText(t.text, null);
+          }}
+          aria-label="Open template"
+        >
+          <option value="">Templates…</option>
+          {templates.map((t) => (
+            <option key={t.id} value={t.id}>{t.name}</option>
           ))}
-          {result && !result.parse_error && result.diagnostics.length === 0 && (
-            <p className="muted">No problems.</p>
-          )}
-          {result?.content_hash && (
-            <p className="hash" title="SHA-256 of canonical model JSON">
-              {result.content_hash.slice(0, 16)}
-            </p>
-          )}
-        </aside>
+        </select>
+        <button className="ghost" onClick={openFile} title="Open (⌘O)">Open</button>
+        <button className="ghost" onClick={() => saveFile()} title="Save (⌘S)">Save</button>
+        <div className="spacer" />
+        <label className="field inline compact">
+          <span>Trials</span>
+          <input value={trials} onChange={(e) => setTrials(e.target.value.replace(/[^\d]/g, ""))} placeholder={String(model?.settings?.trials ?? 1000)} inputMode="numeric" />
+        </label>
+        <label className="field inline compact">
+          <span>Sampling</span>
+          <select value={sampling} onChange={(e) => setSampling(e.target.value as Sampling | "")}>
+            <option value="">{model?.settings?.sampling?.replace("_", " ") ?? "monte carlo"}</option>
+            <option value="monte_carlo">Monte Carlo</option>
+            <option value="latin_hypercube">Latin hypercube</option>
+            <option value="sobol">Sobol</option>
+          </select>
+        </label>
+        <label className="field inline compact">
+          <span>Seed</span>
+          <input value={seed} onChange={(e) => setSeed(e.target.value.replace(/[^\d]/g, ""))} placeholder={model?.settings?.seed?.toString() ?? "random"} inputMode="numeric" />
+        </label>
+        {running ? (
+          <button className="danger" onClick={stop} title="Stop (Esc)">■ Stop</button>
+        ) : (
+          <button className="primary" onClick={run} disabled={errors > 0} title="Run (⌘↵)">▶ Run</button>
+        )}
+      </header>
+      <div className="progress" aria-hidden={!running}>
+        <div style={{ width: running && progress ? `${(100 * progress.done) / progress.total}%` : running ? "8%" : "0%" }} />
+      </div>
+
+      <main className="split">
+        <section className="pane left">
+          <nav className="tabs" role="tablist">
+            <button role="tab" aria-selected={view === "sheet"} className={view === "sheet" ? "active" : ""} onClick={() => setView("sheet")}>Sheet</button>
+            <button role="tab" aria-selected={view === "code"} className={view === "code" ? "active" : ""} onClick={() => setView("code")}>YAML</button>
+            <div className="spacer" />
+            <button className="ghost small" onClick={() => setPalette(true)} title="Command palette (⌘K)">⌘K</button>
+          </nav>
+          <div className="pane-body">
+            {view === "code" ? (
+              <CodeEditor value={text} onChange={setText} parseError={validation?.parse_error ?? null} diagnostics={validation?.diagnostics ?? []} />
+            ) : model ? (
+              <>
+                {!validation?.model && <div className="banner warn">The YAML has a syntax error; showing the last valid model. Fix it in the YAML tab.</div>}
+                <ModelSheet
+                  model={model}
+                  means={means}
+                  onChange={editModel}
+                  onEditAssumption={setEditing}
+                  selectedOutput={selected}
+                  onSelectOutput={setSelected}
+                />
+              </>
+            ) : (
+              <div className="empty">Fix the YAML to use the sheet.</div>
+            )}
+          </div>
+          <footer className={`problems ${errors ? "has-errors" : ""}`}>
+            {problems.length === 0 ? (
+              <span className="ok">✓ Model is valid</span>
+            ) : (
+              <ul>
+                {problems.slice(0, 6).map((p, i) => (
+                  <li key={i} className={p.severity}>
+                    <b>{p.code}</b> <code>{p.path}</code> {p.message}
+                  </li>
+                ))}
+                {problems.length > 6 && <li className="muted">… {problems.length - 6} more</li>}
+              </ul>
+            )}
+          </footer>
+        </section>
+
+        <section className="pane right">
+          {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+          <Results model={model} result={result} histograms={histograms} running={running} selected={selected} onSelect={setSelected} text={text} />
+        </section>
       </main>
+
+      {editing && model?.assumptions?.[editing] && (
+        <DistEditor
+          name={editing}
+          assumption={model.assumptions[editing]}
+          onClose={() => setEditing(null)}
+          onApply={(a) => {
+            const m: Model = JSON.parse(JSON.stringify(model));
+            m.assumptions![editing] = a;
+            editModel(m);
+            setEditing(null);
+          }}
+        />
+      )}
+      {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
     </div>
   );
 }

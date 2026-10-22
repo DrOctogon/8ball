@@ -1,5 +1,5 @@
 project: 8ball
-phase: M1 complete except Packaging Pump template (blocked on workbook values) → next M2 (desktop UI)
+phase: M2 in progress (core desktop UI done; history, report export, tornado/overlay charts remaining)
 updated: 2026-10-22
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
@@ -74,8 +74,22 @@ known_issues:
   - "Disk on dev machine near full; profile.dev now strips dependency debug info; build with CARGO_INCREMENTAL=0"
 m1_remaining:
   - "Packaging Pump (Tutorial 4) template: flow formula, nominal values, tolerances and cost coefficients are only in the workbook figures (Packaging Pump.xls); needs those values to reconstruct honestly. Also the M4 optimization parity test."
+m2_done:
+  - "Desktop UI (Tauri + React): Sheet view (inputs/assumptions/formulas/decisions, inline edits, add/delete, ◆ forecast toggle) and YAML view (CodeMirror, inline diagnostics), both editing the same model text"
+  - "Distribution gallery drawer: 21 types grouped Basic/Continuous/Discrete, live density preview + mean/sd/P5/P50/P95, truncation, per_period; switching type seeds params from the current distribution"
+  - "Results: streaming forecast histogram (live updates via progress events), certainty range by typing or brushing (exact over all trials), stats grid, capability, sensitivity bars, per-period fan chart, on-demand Sobol panel, run receipt footer"
+  - "Toolbar: templates, open/save (native dialogs), trials/sampling/seed overrides, Run/Stop; ⌘↵ run, Esc stop, ⌘O, ⌘S, ⌘K command palette"
+  - "Validation reports schema and formula errors together (desktop + CLI)"
+  - "Dev HTTP bridge (feature dev-bridge, 127.0.0.1:1430) for browser UI checks; see apps/desktop/e2e/README.md"
+m2_remaining:
+  - Version history with branches and result diffs
+  - HTML report export
+  - Tornado / spider (one-at-a-time sweep), overlay and trend charts, scatter
+  - Linter v1 beyond validation (unused assumptions, implausible tails, missing correlations)
+  - Dark-theme visual check (only light theme screenshotted so far); native-window check of live streaming and file dialogs
+  - Automated UI tests (Playwright against the dev bridge) in CI
 open_questions:
   - "timeline: axis (SPIKE-periods-axis) — implement in M1 second half"
   - uv cannot reach PyPI on this machine (IPv6 route); oracles regenerated with pyenv python3.12 + scipy 1.17.1
-next_step: "M2 — desktop UI: grid ↔ code split view, distribution gallery, streaming run with forecast/sensitivity/fan charts, history"
+next_step: "M2 remaining: version history + result diffs, HTML report, tornado/overlay charts, linter v1"
 

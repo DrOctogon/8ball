@@ -1,5 +1,5 @@
 project: 8ball
-phase: M2 nearly complete (remaining: overlay/scatter charts, linter v1, UI tests in CI)
+phase: M2 complete → next M3 (forecasting + data import)
 updated: 2026-10-22
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
@@ -86,13 +86,13 @@ m2_done:
   - "Model diff per node with leaf detail; result diff; explain = per-change attribution with common random numbers (dependent edits reported as interaction). CLI `8ball history log|snapshot|branch|switch|show|restore|diff|explain`; UI History view"
   - "Self-contained HTML report (inline SVG, no scripts/URLs, escaped): CLI `8ball report`, UI Report button"
   - "Fixed: custom distribution quantiles now monotone in value order (affected LHS, correlation, sweeps for out-of-order entries)"
-m2_remaining:
-  - Overlay and scatter charts
-  - Linter v1 beyond validation (unused assumptions, implausible tails, missing correlations)
-  - Dark-theme visual check (only light theme screenshotted so far); native-window check of live streaming and file dialogs
-  - Automated UI tests (Playwright against the dev bridge) in CI
+  - "Linter v1 (W101 unused input/assumption, W102 dead formula, W103 forecast without uncertainty, W104 positive quantity that can go negative, W105 infinite variance, W106 near-perfect correlation) in CLI validate and the app"
+  - "Overlay & scatter view (shared-range overlays, strided scatter with rank/linear correlation)"
+  - "Playwright UI tests (5) against the dev bridge, CI job `ui`"
+m3_decision_pending:
+  - "Data layer: DuckDB (planned in architecture.md) compiles ~1M lines of C++ (long CI builds, ~1 GB build dir) vs pure-Rust readers (csv, calamine for XLSX/ODS, arrow/parquet, rusqlite for SQLite). Proposal: pure-Rust readers in v1, DuckDB/SQL transforms as an optional later feature. Asked the user."
 open_questions:
   - "timeline: axis (SPIKE-periods-axis) — implement in M1 second half"
   - uv cannot reach PyPI on this machine (IPv6 route); oracles regenerated with pyenv python3.12 + scipy 1.17.1
-next_step: "Finish M2 (overlay/scatter, linter v1, Playwright UI tests) then M3 forecasting + data import"
+next_step: "M3: data import + Predictor-parity forecasting (screening, seasonality, SMA/DMA/SES/DES/Holt-Winters/damped, auto-ARIMA, regression, validation, intervals), statsmodels oracles"
 

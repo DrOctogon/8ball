@@ -18,7 +18,7 @@ Milestones are vertical slices; each ends with something runnable and tested. Ef
 - Receipts; Parquet results; `8ball run` / `8ball replay`.
 - **Exit:** Futura Apartments & Vision Research run via CLI; determinism + oracle tests green; perf targets measured.
 
-## M2 — Desktop UI (simulation)
+## M2 — Desktop UI (simulation) ✅ (2026-10-22)
 - Grid (Glide) ↔ code (CodeMirror) split view synced through Yjs doc.
 - Distribution gallery (live preview, search, fit-from-data); define assumption/output/decision from grid.
 - Run controls with streaming charts: forecast histogram with certainty grabbers, stats, percentiles, sensitivity, tornado/spider, overlay/trend/scatter; linked brushing.

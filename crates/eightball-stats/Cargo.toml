@@ -1,0 +1,21 @@
+[package]
+name = "eightball-stats"
+description = "8ball statistics core: counter-based RNG, MC/LHS/Sobol sampling, distributions, summaries"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+eightball-model.workspace = true
+statrs = "0.19"
+sobol_burley = "0.5"
+thiserror.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

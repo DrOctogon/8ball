@@ -1,0 +1,14 @@
+//! # eightball-stats
+//!
+//! Counter-based RNG (Philox4x32-10), uniform sampling (MC / LHS / scrambled Sobol),
+//! the distribution gallery behind a single inverse-CDF interface, and descriptive statistics.
+
+pub mod dist;
+pub mod metalog;
+pub mod rng;
+pub mod sampling;
+pub mod summary;
+
+pub use dist::{Dist, DistError};
+pub use sampling::UniformSource;
+pub use summary::{Summary, certainty, percentile, sort_finite};

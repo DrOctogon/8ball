@@ -1,0 +1,18 @@
+[package]
+name = "eightball-data"
+description = "8ball data import: CSV/TSV, Excel/ODS, JSON → typed tables and time series"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+csv = "1"
+calamine = "0.37"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

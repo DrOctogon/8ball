@@ -1,0 +1,19 @@
+[package]
+name = "eightball-forecast"
+description = "8ball time-series forecasting (Crystal Ball Predictor parity): screening, seasonality, smoothing methods, validation, simulated intervals"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+eightball-stats = { path = "../eightball-stats" }
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

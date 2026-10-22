@@ -1,0 +1,461 @@
+//! # eightball-data
+//!
+//! Import tabular data (CSV/TSV, Excel/ODS, JSON records) into a simple column table, and
+//! extract time series with inferred frequency. See ADR-0009.
+
+use std::path::Path;
+
+use calamine::{Data, Reader, open_workbook_auto};
+use serde::Serialize;
+
+#[derive(Debug, thiserror::Error)]
+pub enum DataError {
+    #[error("cannot read {path}: {message}")]
+    Read { path: String, message: String },
+    #[error("unsupported file type '{0}' (supported: csv, tsv, txt, xlsx, xls, xlsm, ods, json)")]
+    Unsupported(String),
+    #[error("no sheet named '{0}'")]
+    NoSheet(String),
+    #[error("no column named '{name}' (have: {have})")]
+    NoColumn { name: String, have: String },
+    #[error("{0}")]
+    Invalid(String),
+}
+
+/// One cell. Dates from spreadsheets become ISO `YYYY-MM-DD` text.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum Cell {
+    Number(f64),
+    Text(String),
+    Empty,
+}
+
+impl Cell {
+    /// Numeric value, parsing text like `1,234.5`, `$12`, `45%` and `(3)` (accounting negative).
+    pub fn number(&self) -> Option<f64> {
+        match self {
+            Cell::Number(v) => Some(*v),
+            Cell::Text(t) => parse_number(t),
+            Cell::Empty => None,
+        }
+    }
+
+    pub fn text(&self) -> String {
+        match self {
+            Cell::Number(v) => {
+                if v.fract() == 0.0 && v.abs() < 1e15 {
+                    format!("{}", *v as i64)
+                } else {
+                    v.to_string()
+                }
+            }
+            Cell::Text(t) => t.clone(),
+            Cell::Empty => String::new(),
+        }
+    }
+}
+
+pub fn parse_number(s: &str) -> Option<f64> {
+    let t = s.trim();
+    if t.is_empty() {
+        return None;
+    }
+    let (neg, t) = match t.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
+        Some(inner) => (true, inner),
+        None => (false, t),
+    };
+    let pct = t.ends_with('%');
+    let cleaned: String = t
+        .chars()
+        .filter(|c| !matches!(c, ',' | '$' | '€' | '£' | '%' | ' ' | '_'))
+        .collect();
+    let v: f64 = cleaned.parse().ok()?;
+    let v = if pct { v / 100.0 } else { v };
+    Some(if neg { -v } else { v })
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Column {
+    pub name: String,
+    pub cells: Vec<Cell>,
+}
+
+impl Column {
+    pub fn numbers(&self) -> Vec<Option<f64>> {
+        self.cells.iter().map(Cell::number).collect()
+    }
+
+    /// Share of non-empty cells that are numeric.
+    pub fn numeric_share(&self) -> f64 {
+        let filled: Vec<&Cell> = self.cells.iter().filter(|c| **c != Cell::Empty).collect();
+        if filled.is_empty() {
+            return 0.0;
+        }
+        filled.iter().filter(|c| c.number().is_some()).count() as f64 / filled.len() as f64
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Table {
+    pub columns: Vec<Column>,
+}
+
+impl Table {
+    pub fn rows(&self) -> usize {
+        self.columns.first().map_or(0, |c| c.cells.len())
+    }
+
+    pub fn column(&self, name: &str) -> Result<&Column, DataError> {
+        self.columns
+            .iter()
+            .find(|c| c.name == name)
+            .ok_or_else(|| DataError::NoColumn {
+                name: name.into(),
+                have: self
+                    .columns
+                    .iter()
+                    .map(|c| c.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            })
+    }
+
+    fn from_rows(header: Vec<String>, rows: Vec<Vec<Cell>>) -> Table {
+        let width = header
+            .len()
+            .max(rows.iter().map(Vec::len).max().unwrap_or(0));
+        let mut columns: Vec<Column> = (0..width)
+            .map(|i| Column {
+                name: header
+                    .get(i)
+                    .filter(|h| !h.trim().is_empty())
+                    .cloned()
+                    .unwrap_or_else(|| format!("column_{}", i + 1)),
+                cells: Vec::with_capacity(rows.len()),
+            })
+            .collect();
+        for r in rows {
+            if r.iter().all(|c| *c == Cell::Empty) {
+                continue;
+            }
+            for (i, col) in columns.iter_mut().enumerate() {
+                col.cells.push(r.get(i).cloned().unwrap_or(Cell::Empty));
+            }
+        }
+        Table { columns }
+    }
+}
+
+fn read_err(path: &Path, e: impl std::fmt::Display) -> DataError {
+    DataError::Read {
+        path: path.display().to_string(),
+        message: e.to_string(),
+    }
+}
+
+fn text_cell(s: &str) -> Cell {
+    let t = s.trim();
+    if t.is_empty() {
+        Cell::Empty
+    } else {
+        Cell::Text(t.to_string())
+    }
+}
+
+/// Load a table. `sheet` selects a worksheet (default: the first).
+pub fn load(path: &Path, sheet: Option<&str>) -> Result<Table, DataError> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    match ext.as_str() {
+        "csv" | "tsv" | "txt" => {
+            load_delimited(path, if ext == "csv" { None } else { Some(b'\t') })
+        }
+        "xlsx" | "xlsm" | "xls" | "xlsb" | "ods" => load_workbook(path, sheet),
+        "json" => load_json(path),
+        other => Err(DataError::Unsupported(other.to_string())),
+    }
+}
+
+fn load_delimited(path: &Path, delimiter: Option<u8>) -> Result<Table, DataError> {
+    let bytes = std::fs::read(path).map_err(|e| read_err(path, e))?;
+    let text = String::from_utf8_lossy(&bytes);
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+    // Sniff the delimiter from the first line when not given: , ; or tab.
+    let delim = delimiter.unwrap_or_else(|| {
+        let first = text.lines().next().unwrap_or_default();
+        [b',', b';', b'\t']
+            .into_iter()
+            .max_by_key(|d| first.matches(*d as char).count())
+            .unwrap_or(b',')
+    });
+    let mut rdr = csv::ReaderBuilder::new()
+        .delimiter(delim)
+        .flexible(true)
+        .has_headers(true)
+        .from_reader(text.as_bytes());
+    let header: Vec<String> = rdr
+        .headers()
+        .map_err(|e| read_err(path, e))?
+        .iter()
+        .map(|h| h.trim().to_string())
+        .collect();
+    let mut rows = Vec::new();
+    for rec in rdr.records() {
+        let rec = rec.map_err(|e| read_err(path, e))?;
+        rows.push(rec.iter().map(text_cell).collect());
+    }
+    Ok(Table::from_rows(header, rows))
+}
+
+/// Excel serial day → ISO date (1900 date system; serial 25569 = 1970-01-01).
+pub fn excel_serial_to_iso(serial: f64) -> String {
+    let days = serial.floor() as i64 - 25_569;
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn load_workbook(path: &Path, sheet: Option<&str>) -> Result<Table, DataError> {
+    let mut wb = open_workbook_auto(path).map_err(|e| read_err(path, e))?;
+    let names = wb.sheet_names();
+    let name = match sheet {
+        Some(s) => names
+            .iter()
+            .find(|n| n.as_str() == s)
+            .cloned()
+            .ok_or_else(|| DataError::NoSheet(s.into()))?,
+        None => names
+            .first()
+            .cloned()
+            .ok_or_else(|| DataError::Invalid("workbook has no sheets".into()))?,
+    };
+    let range = wb.worksheet_range(&name).map_err(|e| read_err(path, e))?;
+    let mut rows = range.rows().map(|r| {
+        r.iter()
+            .map(|c| match c {
+                Data::Int(i) => Cell::Number(*i as f64),
+                Data::Float(f) => Cell::Number(*f),
+                Data::Bool(b) => Cell::Number(f64::from(u8::from(*b))),
+                Data::String(s) => text_cell(s),
+                Data::DateTime(dt) => Cell::Text(excel_serial_to_iso(dt.as_f64())),
+                Data::DateTimeIso(s) | Data::DurationIso(s) => {
+                    Cell::Text(s.chars().take(10).collect())
+                }
+                Data::Error(_) | Data::Empty => Cell::Empty,
+            })
+            .collect::<Vec<Cell>>()
+    });
+    let header = rows
+        .next()
+        .unwrap_or_default()
+        .iter()
+        .map(Cell::text)
+        .collect();
+    Ok(Table::from_rows(header, rows.collect()))
+}
+
+fn load_json(path: &Path) -> Result<Table, DataError> {
+    let text = std::fs::read_to_string(path).map_err(|e| read_err(path, e))?;
+    let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| read_err(path, e))?;
+    // Accept [ {..}, {..} ] or { "data": [ ... ] }.
+    let records = v
+        .as_array()
+        .or_else(|| v.get("data").and_then(|d| d.as_array()))
+        .ok_or_else(|| {
+            DataError::Invalid("JSON must be an array of records (or {\"data\": [...]})".into())
+        })?;
+    let mut header: Vec<String> = Vec::new();
+    for r in records {
+        if let Some(o) = r.as_object() {
+            for k in o.keys() {
+                if !header.contains(k) {
+                    header.push(k.clone());
+                }
+            }
+        }
+    }
+    let rows = records
+        .iter()
+        .map(|r| {
+            header
+                .iter()
+                .map(|k| match r.get(k) {
+                    Some(serde_json::Value::Number(n)) => {
+                        n.as_f64().map_or(Cell::Empty, Cell::Number)
+                    }
+                    Some(serde_json::Value::String(s)) => text_cell(s),
+                    Some(serde_json::Value::Bool(b)) => Cell::Number(f64::from(u8::from(*b))),
+                    _ => Cell::Empty,
+                })
+                .collect()
+        })
+        .collect();
+    Ok(Table::from_rows(header, rows))
+}
+
+/// Time unit of a series, inferred from its labels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Frequency {
+    Daily,
+    Weekly,
+    Monthly,
+    Quarterly,
+    Yearly,
+    Periods,
+}
+
+impl Frequency {
+    /// Natural seasonal cycle length.
+    pub fn season(self) -> Option<usize> {
+        match self {
+            Frequency::Daily => Some(7),
+            Frequency::Weekly => Some(52),
+            Frequency::Monthly => Some(12),
+            Frequency::Quarterly => Some(4),
+            Frequency::Yearly | Frequency::Periods => None,
+        }
+    }
+}
+
+/// Days since 1970-01-01 for an ISO-like date `YYYY-MM-DD` (also `YYYY/MM/DD`, `YYYY-MM`).
+pub fn parse_date(s: &str) -> Option<i64> {
+    let parts: Vec<&str> = s
+        .trim()
+        .get(..10.min(s.trim().len()))?
+        .split(['-', '/'])
+        .collect();
+    let y: i64 = parts.first()?.parse().ok()?;
+    let m: i64 = parts.get(1)?.parse().ok()?;
+    let d: i64 = parts.get(2).map_or(Some(1), |d| d.parse().ok())?;
+    if !(1000..=9999).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
+    let (y2, m2) = if m <= 2 { (y - 1, m + 9) } else { (y, m - 3) };
+    let era = y2.div_euclid(400);
+    let yoe = y2 - era * 400;
+    let doy = (153 * m2 + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(era * 146_097 + doe - 719_468)
+}
+
+pub fn infer_frequency(labels: &[String]) -> Frequency {
+    let days: Vec<i64> = labels.iter().filter_map(|l| parse_date(l)).collect();
+    if days.len() < 3 || days.len() != labels.len() {
+        return Frequency::Periods;
+    }
+    let mut gaps: Vec<i64> = days.windows(2).map(|w| w[1] - w[0]).collect();
+    gaps.sort_unstable();
+    match gaps[gaps.len() / 2] {
+        1 => Frequency::Daily,
+        7 => Frequency::Weekly,
+        28..=31 => Frequency::Monthly,
+        89..=92 => Frequency::Quarterly,
+        365 | 366 => Frequency::Yearly,
+        _ => Frequency::Periods,
+    }
+}
+
+/// Labels for `h` periods after the last label.
+pub fn future_labels(labels: &[String], freq: Frequency, h: usize) -> Vec<String> {
+    let last = labels.last().and_then(|l| parse_date(l));
+    let iso = |days: i64| excel_serial_to_iso((days + 25_569) as f64);
+    let add_months = |days: i64, k: i64| {
+        let s = iso(days);
+        let (y, m): (i64, i64) = (s[..4].parse().unwrap_or(1970), s[5..7].parse().unwrap_or(1));
+        let total = y * 12 + (m - 1) + k;
+        let day: i64 = s[8..10].parse().unwrap_or(1);
+        let (ny, nm) = (total.div_euclid(12), total.rem_euclid(12) + 1);
+        let max_day = [
+            31,
+            if ny % 4 == 0 && (ny % 100 != 0 || ny % 400 == 0) {
+                29
+            } else {
+                28
+            },
+            31,
+            30,
+            31,
+            30,
+            31,
+            31,
+            30,
+            31,
+            30,
+            31,
+        ][(nm - 1) as usize];
+        format!("{ny:04}-{nm:02}-{:02}", day.min(max_day))
+    };
+    (1..=h as i64)
+        .map(|k| match (last, freq) {
+            (Some(d), Frequency::Daily) => iso(d + k),
+            (Some(d), Frequency::Weekly) => iso(d + 7 * k),
+            (Some(d), Frequency::Monthly) => add_months(d, k),
+            (Some(d), Frequency::Quarterly) => add_months(d, 3 * k),
+            (Some(d), Frequency::Yearly) => add_months(d, 12 * k),
+            _ => {
+                // Numeric labels count up; otherwise "+k".
+                match labels.last().and_then(|l| l.parse::<f64>().ok()) {
+                    Some(v) if v.fract() == 0.0 => format!("{}", v as i64 + k),
+                    _ => format!("+{k}"),
+                }
+            }
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Series {
+    pub name: String,
+    pub labels: Vec<String>,
+    /// `None` for missing values.
+    pub values: Vec<Option<f64>>,
+    pub frequency: Frequency,
+}
+
+/// Extract a series. `value` defaults to the first mostly-numeric column that is not the time
+/// column; `time` defaults to the first column whose values look like dates.
+pub fn series(table: &Table, time: Option<&str>, value: Option<&str>) -> Result<Series, DataError> {
+    let time_col = match time {
+        Some(t) => Some(table.column(t)?),
+        None => table.columns.iter().find(|c| {
+            c.cells
+                .iter()
+                .filter(|x| **x != Cell::Empty)
+                .all(|x| parse_date(&x.text()).is_some())
+        }),
+    };
+    let value_col = match value {
+        Some(v) => table.column(v)?,
+        None => table
+            .columns
+            .iter()
+            .find(|c| {
+                Some(c.name.as_str()) != time_col.map(|t| t.name.as_str())
+                    && c.numeric_share() > 0.9
+            })
+            .ok_or_else(|| DataError::Invalid("no numeric column found".into()))?,
+    };
+    let labels: Vec<String> = match time_col {
+        Some(t) => t.cells.iter().map(Cell::text).collect(),
+        None => (1..=table.rows()).map(|i| i.to_string()).collect(),
+    };
+    let frequency = infer_frequency(&labels);
+    Ok(Series {
+        name: value_col.name.clone(),
+        labels,
+        values: value_col.numbers(),
+        frequency,
+    })
+}

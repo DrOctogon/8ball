@@ -1,0 +1,534 @@
+//! The simulation runner.
+//!
+//! Trials are processed in blocks evaluated in parallel. Every random draw is a pure function of
+//! (seed, assumption, trial index), so results are identical for any thread count, and the
+//! block layout only decides where precision control may stop (recorded in the receipt).
+
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+use eightball_formula::{Def, Program, Val};
+use eightball_model::{Decision, Diagnostic, Model, Sampling, Severity, content_hash, validate};
+use eightball_stats::{
+    Dist, Summary, UniformSource, certainty, percentile, rng::stream_id, sampling::LHS_BLOCK,
+    sort_finite,
+};
+use rayon::prelude::*;
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+
+use crate::analysis::{self, Capability, Sensitivity};
+use crate::correlate::Correlator;
+
+pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
+const BLOCK: usize = 4096;
+/// With precision control, check stopping rules every this many trials (Crystal Ball: 500).
+const PRECISION_BLOCK: usize = 1000;
+/// Blocks evaluated in parallel per round.
+const ROUND_BLOCKS: usize = 32;
+
+/// Percentiles reported for every output.
+pub const PERCENTILES: [f64; 17] = [
+    0.0, 0.01, 0.05, 0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 0.95, 0.99, 1.0,
+];
+
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct Progress {
+    pub trials_done: u64,
+    pub trials_total: u64,
+}
+
+#[derive(Default)]
+pub struct RunOptions<'a> {
+    pub trials: Option<u64>,
+    pub seed: Option<u64>,
+    pub sampling: Option<Sampling>,
+    /// Decision variable values (default: `initial`, else midpoint / first value).
+    pub decisions: BTreeMap<String, f64>,
+    /// Set to stop the run early (UI "Stop").
+    pub cancel: Option<&'a AtomicBool>,
+    pub progress: Option<&'a (dyn Fn(Progress) + Sync)>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SimError {
+    #[error("model has errors")]
+    Invalid(Vec<Diagnostic>),
+    #[error("{0}")]
+    Unsupported(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StopReason {
+    TrialsReached,
+    PrecisionReached,
+    Cancelled,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Receipt {
+    pub run_id: String,
+    pub model_sha256: String,
+    pub engine: &'static str,
+    pub engine_version: &'static str,
+    pub platform: String,
+    pub rng: &'static str,
+    pub seed: u64,
+    pub sampling: Sampling,
+    pub lhs_block: u64,
+    pub block_size: usize,
+    pub trials_requested: u64,
+    pub trials_run: u64,
+    pub stop_reason: StopReason,
+    pub decisions: BTreeMap<String, f64>,
+    pub started_at_unix_ms: u128,
+    pub duration_ms: u128,
+    /// SHA-256 of each output's values (f64 little-endian, trial order).
+    pub outputs_sha256: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CertaintyRange {
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    pub certainty: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct OutputResult {
+    pub name: String,
+    pub label: Option<String>,
+    pub summary: Option<Summary>,
+    /// `[p, value]` pairs.
+    pub percentiles: Vec<(f64, f64)>,
+    pub certainty: Option<CertaintyRange>,
+    pub capability: Option<Capability>,
+    pub sensitivity: Vec<Sensitivity>,
+    /// Trials whose value was NaN (e.g. 0/0, invalid parameters); excluded from statistics.
+    pub invalid_trials: usize,
+    #[serde(skip)]
+    pub values: Vec<f64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AssumptionResult {
+    pub name: String,
+    pub summary: Option<Summary>,
+    #[serde(skip)]
+    pub values: Vec<f64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SimResult {
+    pub receipt: Receipt,
+    pub outputs: Vec<OutputResult>,
+    pub assumptions: Vec<AssumptionResult>,
+    pub warnings: Vec<String>,
+}
+
+impl SimResult {
+    pub fn output(&self, name: &str) -> Option<&OutputResult> {
+        self.outputs.iter().find(|o| o.name == name)
+    }
+}
+
+/// One sampled assumption.
+struct Sampled {
+    name: String,
+    node: usize,
+    source: UniformSource,
+    /// Prebuilt when every parameter is a literal.
+    dist: Option<Dist>,
+    model_dist: eightball_model::Distribution,
+    truncate: Option<eightball_model::Bounds>,
+}
+
+struct Plan<'m> {
+    model: &'m Model,
+    program: Program,
+    sampled: Vec<Sampled>,
+    correlator: Option<Correlator>,
+    decisions: BTreeMap<String, f64>,
+    outputs: Vec<(String, usize)>,
+    seed: u64,
+}
+
+struct BlockOut {
+    outputs: Vec<Vec<f64>>,
+    assumptions: Vec<Vec<f64>>,
+}
+
+pub fn default_decision_value(d: &Decision) -> f64 {
+    match d {
+        Decision::Continuous {
+            min, max, initial, ..
+        } => initial.unwrap_or((min + max) / 2.0),
+        Decision::Integer {
+            min, max, initial, ..
+        } => initial.map_or(((min + max) / 2) as f64, |v| v as f64),
+        Decision::Discrete { values } => values[0],
+        // Categorical decisions are 1-based indexes into `values` in formulas.
+        Decision::Categorical { .. } => 1.0,
+    }
+}
+
+fn now_ms() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis())
+}
+
+impl<'m> Plan<'m> {
+    fn new(model: &'m Model, opts: &RunOptions) -> Result<Plan<'m>, SimError> {
+        let errors: Vec<Diagnostic> = validate(model)
+            .into_iter()
+            .filter(|d| d.severity == Severity::Error)
+            .collect();
+        if !errors.is_empty() {
+            return Err(SimError::Invalid(errors));
+        }
+        let program = Program::compile(model).map_err(SimError::Invalid)?;
+        let seed = opts
+            .seed
+            .or(model.settings.seed)
+            .unwrap_or_else(|| eightball_stats::rng::mix64(now_ms() as u64));
+        let sampling = opts.sampling.unwrap_or(model.settings.sampling);
+        let total = opts.trials.unwrap_or(model.settings.trials);
+
+        let mut sampled = Vec::new();
+        for (dim, (name, a)) in model.assumptions.iter().enumerate() {
+            let node = program.index_of(name).expect("assumption node");
+            let Some(d) = &a.dist else {
+                return Err(SimError::Unsupported(format!(
+                    "assumption '{name}' uses from_forecast, which needs the forecasting engine (milestone M3)"
+                )));
+            };
+            let dist = if d.params().iter().all(|(_, p)| p.as_number().is_some()) {
+                Some(Dist::from_model(d, a.truncate.as_ref()).map_err(|e| {
+                    SimError::Invalid(vec![Diagnostic {
+                        severity: Severity::Error,
+                        code: "E005",
+                        path: format!("assumptions.{name}.dist"),
+                        message: e.to_string(),
+                    }])
+                })?)
+            } else {
+                None
+            };
+            sampled.push(Sampled {
+                name: name.clone(),
+                node,
+                source: UniformSource {
+                    method: sampling,
+                    seed,
+                    stream: stream_id(name),
+                    dimension: dim as u32,
+                    total,
+                },
+                dist,
+                model_dist: d.clone(),
+                truncate: a.truncate.clone(),
+            });
+        }
+        let correlator = match &model.correlations {
+            Some(c) => {
+                let names: Vec<String> = sampled.iter().map(|s| s.name.clone()).collect();
+                Correlator::new(c, &names).map_err(SimError::Unsupported)?
+            }
+            None => None,
+        };
+        let mut decisions = BTreeMap::new();
+        for (name, d) in &model.decisions {
+            let v = opts
+                .decisions
+                .get(name)
+                .copied()
+                .unwrap_or_else(|| default_decision_value(d));
+            decisions.insert(name.clone(), v);
+        }
+        for k in opts.decisions.keys() {
+            if !model.decisions.contains_key(k) {
+                return Err(SimError::Unsupported(format!(
+                    "unknown decision variable '{k}'"
+                )));
+            }
+        }
+        let outputs = model
+            .outputs
+            .keys()
+            .map(|n| (n.clone(), program.index_of(n).expect("output node")))
+            .collect();
+        Ok(Plan {
+            model,
+            program,
+            sampled,
+            correlator,
+            decisions,
+            outputs,
+            seed,
+        })
+    }
+
+    fn run_block(&self, start: u64, len: usize) -> BlockOut {
+        let p = &self.program;
+        let mut u: Vec<Vec<f64>> = self
+            .sampled
+            .iter()
+            .map(|s| {
+                let mut v = vec![0.0; len];
+                s.source.fill(start, &mut v);
+                v
+            })
+            .collect();
+        if let Some(c) = &self.correlator {
+            c.apply(self.seed, start, &mut u);
+        }
+        let mut env: Vec<Val> = vec![Val::Const(f64::NAN); p.nodes.len()];
+        let by_node: BTreeMap<usize, usize> = self
+            .sampled
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (s.node, i))
+            .collect();
+        for &i in &p.order {
+            let node = &p.nodes[i];
+            env[i] = match &node.def {
+                Def::Const(v) => v.clone(),
+                Def::Decision => Val::Const(self.decisions[&node.name]),
+                Def::Formula(e) => p.eval(e, &env, len),
+                Def::ForecastAssumption => Val::Const(f64::NAN),
+                Def::Assumption { params } => {
+                    let k = by_node[&i];
+                    let s = &self.sampled[k];
+                    let uk = &u[k];
+                    match &s.dist {
+                        Some(d) => Val::Trials(uk.iter().map(|&x| d.ppf(x)).collect()),
+                        None => {
+                            // Parameters are expressions: evaluate them, then build per trial.
+                            let lits = s.model_dist.params();
+                            let vals: Vec<Val> = params
+                                .iter()
+                                .zip(&lits)
+                                .map(|(e, (_, lit))| match e {
+                                    Some(e) => p.eval(e, &env, len),
+                                    None => Val::Const(lit.as_number().unwrap_or(f64::NAN)),
+                                })
+                                .collect();
+                            let mut buf = vec![0.0; vals.len()];
+                            Val::Trials(
+                                (0..len)
+                                    .map(|t| {
+                                        for (b, v) in buf.iter_mut().zip(&vals) {
+                                            *b = v.at(t);
+                                        }
+                                        Dist::with_params(&s.model_dist, &buf, s.truncate.as_ref())
+                                            .map_or(f64::NAN, |d| d.ppf(uk[t]))
+                                    })
+                                    .collect(),
+                            )
+                        }
+                    }
+                }
+            };
+        }
+        BlockOut {
+            outputs: self
+                .outputs
+                .iter()
+                .map(|(_, i)| env[*i].to_trials(len))
+                .collect(),
+            assumptions: self
+                .sampled
+                .iter()
+                .map(|s| env[s.node].to_trials(len))
+                .collect(),
+        }
+    }
+}
+
+fn hash_values(v: &[f64]) -> String {
+    let mut h = Sha256::new();
+    for x in v {
+        h.update(x.to_le_bytes());
+    }
+    hex::encode(h.finalize())
+}
+
+/// Run a simulation.
+pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
+    let started = Instant::now();
+    let started_at = now_ms();
+    let plan = Plan::new(model, opts)?;
+    let total = opts.trials.unwrap_or(model.settings.trials);
+    if total == 0 {
+        return Err(SimError::Unsupported("trials must be >= 1".into()));
+    }
+    let precision = model.settings.precision.as_ref();
+    let block = if precision.is_some() {
+        PRECISION_BLOCK
+    } else {
+        BLOCK
+    };
+    let z = precision.map(|p| analysis::z_for(p.confidence));
+
+    let mut outputs: Vec<Vec<f64>> = vec![Vec::new(); plan.outputs.len()];
+    let mut assumptions: Vec<Vec<f64>> = vec![Vec::new(); plan.sampled.len()];
+    let mut done: u64 = 0;
+    let mut stop = StopReason::TrialsReached;
+
+    'outer: while done < total {
+        if opts.cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+            stop = StopReason::Cancelled;
+            break;
+        }
+        let starts: Vec<(u64, usize)> = (0..ROUND_BLOCKS)
+            .map(|b| done + (b * block) as u64)
+            .take_while(|&s| s < total)
+            .map(|s| (s, ((total - s) as usize).min(block)))
+            .collect();
+        let blocks: Vec<BlockOut> = starts
+            .par_iter()
+            .map(|&(s, len)| plan.run_block(s, len))
+            .collect();
+        for (b, (_, len)) in blocks.into_iter().zip(&starts) {
+            for (dst, src) in outputs.iter_mut().zip(b.outputs) {
+                dst.extend(src);
+            }
+            for (dst, src) in assumptions.iter_mut().zip(b.assumptions) {
+                dst.extend(src);
+            }
+            done += *len as u64;
+            if let (Some(p), Some(z)) = (precision, z) {
+                if done < total && precision_reached(&plan, &outputs, p, z) {
+                    stop = StopReason::PrecisionReached;
+                    break 'outer;
+                }
+            }
+        }
+        if let Some(cb) = opts.progress {
+            cb(Progress {
+                trials_done: done,
+                trials_total: total,
+            });
+        }
+    }
+
+    let mut warnings = Vec::new();
+    if let Some(c) = &plan.correlator {
+        if c.repaired {
+            warnings.push("the correlation matrix was not consistent (not positive definite) and was adjusted to the nearest valid matrix".into());
+        }
+    }
+    let assumption_results: Vec<AssumptionResult> = plan
+        .sampled
+        .iter()
+        .zip(assumptions)
+        .map(|(s, values)| {
+            let mut sorted = values.clone();
+            sort_finite(&mut sorted);
+            AssumptionResult {
+                name: s.name.clone(),
+                summary: Summary::from_sorted(&sorted),
+                values,
+            }
+        })
+        .collect();
+    let named: Vec<(String, &[f64])> = assumption_results
+        .iter()
+        .map(|a| (a.name.clone(), a.values.as_slice()))
+        .collect();
+    let output_results: Vec<OutputResult> = plan
+        .outputs
+        .iter()
+        .zip(outputs)
+        .map(|((name, _), values)| {
+            let spec = &model.outputs[name];
+            let mut sorted = values.clone();
+            let invalid = sort_finite(&mut sorted);
+            if invalid > 0 {
+                warnings.push(format!("output '{name}': {invalid} trial(s) produced NaN and were excluded from statistics"));
+            }
+            let summary = Summary::from_sorted(&sorted);
+            let percentiles = if sorted.is_empty() {
+                vec![]
+            } else {
+                PERCENTILES.iter().copied().map(|p| (p, percentile(&sorted, p))).collect()
+            };
+            OutputResult {
+                name: name.clone(),
+                label: spec.label.clone(),
+                certainty: spec.certainty.as_ref().map(|b| CertaintyRange {
+                    min: b.min,
+                    max: b.max,
+                    certainty: certainty(&sorted, b.min, b.max),
+                }),
+                capability: match (&spec.spec, &summary) {
+                    (Some(sp), Some(s)) => Some(analysis::capability(&sorted, s, sp)),
+                    _ => None,
+                },
+                sensitivity: analysis::sensitivity(&values, &named),
+                summary,
+                percentiles,
+                invalid_trials: invalid,
+                values,
+            }
+        })
+        .collect();
+
+    let receipt = Receipt {
+        run_id: {
+            let h = Sha256::digest(format!(
+                "{}:{}:{started_at}",
+                content_hash(plan.model),
+                plan.seed
+            ));
+            hex::encode(&h[..8])
+        },
+        model_sha256: content_hash(plan.model),
+        engine: "8ball",
+        engine_version: ENGINE_VERSION,
+        platform: format!("{}-{}", std::env::consts::ARCH, std::env::consts::OS),
+        rng: "philox4x32-10",
+        seed: plan.seed,
+        sampling: opts.sampling.unwrap_or(model.settings.sampling),
+        lhs_block: LHS_BLOCK,
+        block_size: block,
+        trials_requested: total,
+        trials_run: done,
+        stop_reason: stop,
+        decisions: plan.decisions.clone(),
+        started_at_unix_ms: started_at,
+        duration_ms: started.elapsed().as_millis(),
+        outputs_sha256: output_results
+            .iter()
+            .map(|o| (o.name.clone(), hash_values(&o.values)))
+            .collect(),
+    };
+    Ok(SimResult {
+        receipt,
+        outputs: output_results,
+        assumptions: assumption_results,
+        warnings,
+    })
+}
+
+fn precision_reached(
+    plan: &Plan,
+    outputs: &[Vec<f64>],
+    p: &eightball_model::Precision,
+    z: f64,
+) -> bool {
+    p.targets.iter().all(|t| {
+        let Some(k) = plan.outputs.iter().position(|(n, _)| *n == t.output) else {
+            return true;
+        };
+        let mut sorted = outputs[k].clone();
+        sort_finite(&mut sorted);
+        match Summary::from_sorted(&sorted) {
+            Some(s) if sorted.len() > 1 => analysis::precision_met(&sorted, &s, t, z),
+            _ => false,
+        }
+    })
+}

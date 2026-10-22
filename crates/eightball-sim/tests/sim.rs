@@ -1,0 +1,217 @@
+use std::sync::atomic::AtomicBool;
+
+use eightball_model::{Model, Sampling, io};
+use eightball_sim::{RunOptions, SimError, StopReason, analysis::spearman, run};
+
+fn futura() -> Model {
+    io::load(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../templates/futura-apartments.8ball.yaml"
+    )))
+    .unwrap()
+}
+
+fn model(yaml: &str) -> Model {
+    io::from_yaml_str(yaml).unwrap()
+}
+
+fn opts(trials: u64, seed: u64) -> RunOptions<'static> {
+    RunOptions {
+        trials: Some(trials),
+        seed: Some(seed),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn futura_apartments_matches_the_tutorial() {
+    // Tutorial 1: ~90% chance of profit; most likely $2,000–$4,000; range roughly −$2,000 … +$7,000.
+    let r = run(&futura(), &opts(100_000, 999)).unwrap();
+    let p = r.output("profit").unwrap();
+    let c = p.certainty.as_ref().unwrap().certainty;
+    assert!((c - 0.909).abs() < 0.005, "P(profit >= 0) = {c}");
+    let s = p.summary.as_ref().unwrap();
+    assert!((s.mean - 2500.0).abs() < 25.0, "mean {}", s.mean);
+    assert!((s.std - 1871.0).abs() < 25.0, "std {}", s.std);
+    // Sensitivity: occupancy dominates and is positive; costs are negative.
+    let sens = &p.sensitivity;
+    assert_eq!(sens[0].assumption, "units_rented");
+    assert!(sens[0].contribution_to_variance > 0.6);
+    assert!(sens[1].contribution_to_variance < -0.2);
+    assert_eq!(r.receipt.trials_run, 100_000);
+    assert_eq!(r.receipt.stop_reason, StopReason::TrialsReached);
+}
+
+#[test]
+fn results_are_reproducible_and_independent_of_thread_count() {
+    let m = futura();
+    let a = run(&m, &opts(50_000, 7)).unwrap();
+    let single = rayon::ThreadPoolBuilder::new()
+        .num_threads(1)
+        .build()
+        .unwrap();
+    let b = single.install(|| run(&m, &opts(50_000, 7))).unwrap();
+    assert_eq!(a.receipt.outputs_sha256, b.receipt.outputs_sha256);
+    assert_eq!(a.outputs[0].values, b.outputs[0].values);
+    let c = run(&m, &opts(50_000, 8)).unwrap();
+    assert_ne!(a.receipt.outputs_sha256, c.receipt.outputs_sha256);
+    // A prefix of a longer run equals a shorter run (draws depend only on trial index).
+    let d = run(&m, &opts(10_000, 7)).unwrap();
+    assert_eq!(&a.outputs[0].values[..10_000], &d.outputs[0].values[..]);
+}
+
+#[test]
+fn stratified_sampling_reduces_error() {
+    let m = model(
+        "schema: 8ball/v0\nname: t\nassumptions:\n  x: { dist: { type: lognormal, mean: 10, sd: 4 } }\noutputs: { x: {} }\n",
+    );
+    let err = |s: Sampling| -> f64 {
+        (0..20)
+            .map(|seed| {
+                let o = RunOptions {
+                    trials: Some(2000),
+                    seed: Some(seed),
+                    sampling: Some(s),
+                    ..Default::default()
+                };
+                (run(&m, &o).unwrap().outputs[0]
+                    .summary
+                    .as_ref()
+                    .unwrap()
+                    .mean
+                    - 10.0)
+                    .abs()
+            })
+            .sum::<f64>()
+    };
+    let (mc, lhs, sobol) = (
+        err(Sampling::MonteCarlo),
+        err(Sampling::LatinHypercube),
+        err(Sampling::Sobol),
+    );
+    assert!(
+        lhs < mc / 3.0 && sobol < mc / 3.0,
+        "mc {mc} lhs {lhs} sobol {sobol}"
+    );
+}
+
+#[test]
+fn correlation_methods_hit_the_target_rank_correlation() {
+    for method in ["iman_conover", "gaussian_copula", "t_copula"] {
+        for sampling in ["monte_carlo", "latin_hypercube"] {
+            let m = model(&format!(
+                "schema: 8ball/v0\nname: t\nsettings: {{ sampling: {sampling} }}\nassumptions:\n  a: {{ dist: {{ type: normal, mean: 0, sd: 1 }} }}\n  b: {{ dist: {{ type: gamma, shape: 2, scale: 1 }} }}\n  c: {{ dist: {{ type: uniform, min: 0, max: 1 }} }}\ncorrelations:\n  method: {method}\n  pairs:\n    - [a, b, 0.8]\n    - [a, c, -0.4]\nformulas:\n  s: a + b + c\noutputs: {{ s: {{}} }}\n"
+            ));
+            let r = run(&m, &opts(40_000, 3)).unwrap();
+            let v = |n: &str| {
+                r.assumptions
+                    .iter()
+                    .find(|a| a.name == n)
+                    .unwrap()
+                    .values
+                    .clone()
+            };
+            let (ab, ac, bc) = (
+                spearman(&v("a"), &v("b")),
+                spearman(&v("a"), &v("c")),
+                spearman(&v("b"), &v("c")),
+            );
+            assert!((ab - 0.8).abs() < 0.03, "{method}/{sampling} ab {ab}");
+            assert!((ac + 0.4).abs() < 0.03, "{method}/{sampling} ac {ac}");
+            assert!(bc.abs() < 0.45, "{method}/{sampling} bc {bc}");
+            // Marginals are preserved.
+            let mean_c = v("c").iter().sum::<f64>() / 40_000.0;
+            assert!(
+                (mean_c - 0.5).abs() < 0.01,
+                "{method}/{sampling} mean c {mean_c}"
+            );
+        }
+    }
+}
+
+#[test]
+fn inconsistent_correlations_are_repaired_with_a_warning() {
+    let m = model(
+        "schema: 8ball/v0\nname: t\nassumptions:\n  a: { dist: { type: normal, mean: 0, sd: 1 } }\n  b: { dist: { type: normal, mean: 0, sd: 1 } }\n  c: { dist: { type: normal, mean: 0, sd: 1 } }\ncorrelations:\n  pairs: [[a, b, 0.9], [b, c, 0.9], [a, c, -0.9]]\noutputs: { a: {} }\n",
+    );
+    let r = run(&m, &opts(5000, 1)).unwrap();
+    assert!(r.warnings.iter().any(|w| w.contains("adjusted")));
+}
+
+#[test]
+fn precision_control_stops_early() {
+    let m = model(
+        "schema: 8ball/v0\nname: t\nsettings:\n  trials: 1000000\n  seed: 5\n  precision:\n    targets:\n      - { output: x, stat: mean, relative_half_width: 0.01 }\nassumptions:\n  x: { dist: { type: normal, mean: 100, sd: 20 } }\noutputs: { x: {} }\n",
+    );
+    let r = run(&m, &RunOptions::default()).unwrap();
+    assert_eq!(r.receipt.stop_reason, StopReason::PrecisionReached);
+    // Needs n ≈ (1.96·20 / 1)² ≈ 1537 → stops at the 2,000-trial check.
+    assert_eq!(r.receipt.trials_run, 2000);
+}
+
+#[test]
+fn expression_parameters_vary_per_trial() {
+    let m = model(
+        "schema: 8ball/v0\nname: t\nassumptions:\n  base: { dist: { type: uniform, min: 0, max: 100 } }\n  noisy: { dist: { type: normal, mean: base * 2, sd: 0.001 } }\nformulas:\n  diff: noisy - 2 * base\noutputs: { diff: {} }\n",
+    );
+    let r = run(&m, &opts(5000, 2)).unwrap();
+    let s = r.outputs[0].summary.as_ref().unwrap();
+    assert!(s.mean.abs() < 1e-3 && s.std < 0.002, "{s:?}");
+}
+
+#[test]
+fn process_capability_and_cancellation() {
+    let m = model(
+        "schema: 8ball/v0\nname: t\nassumptions:\n  t: { dist: { type: normal, mean: 90, sd: 3 } }\noutputs:\n  t: { spec: { usl: 96 } }\n",
+    );
+    let r = run(&m, &opts(100_000, 4)).unwrap();
+    let c = r.outputs[0].capability.as_ref().unwrap();
+    assert!((c.cpk.unwrap() - 2.0 / 3.0).abs() < 0.01, "{c:?}");
+    assert!((c.p_above.unwrap() - 0.02275).abs() < 0.002);
+
+    let cancel = AtomicBool::new(true);
+    let o = RunOptions {
+        trials: Some(1_000_000),
+        seed: Some(1),
+        cancel: Some(&cancel),
+        ..Default::default()
+    };
+    let r = run(&m, &o).unwrap();
+    assert_eq!(r.receipt.stop_reason, StopReason::Cancelled);
+    assert!(r.receipt.trials_run < 1_000_000);
+}
+
+#[test]
+fn errors_are_reported() {
+    let bad = model("schema: 8ball/v0\nname: t\nformulas: { a: ghost }\noutputs: { a: {} }\n");
+    assert!(matches!(run(&bad, &opts(10, 1)), Err(SimError::Invalid(d)) if d[0].code == "E021"));
+    let fc = model(
+        "schema: 8ball/v0\nname: t\ndata: { h: { source: x.csv, value: v } }\nforecasts: { f: { series: h, horizon: 3 } }\nassumptions: { a: { from_forecast: { forecast: f } } }\noutputs: { a: {} }\n",
+    );
+    assert!(matches!(run(&fc, &opts(10, 1)), Err(SimError::Unsupported(m)) if m.contains("M3")));
+}
+
+#[test]
+fn decisions_feed_formulas() {
+    let m = model(
+        "schema: 8ball/v0\nname: t\ndecisions:\n  price: { type: continuous, min: 1, max: 9 }\nformulas:\n  rev: price * 10\noutputs: { rev: {} }\n",
+    );
+    assert_eq!(
+        run(&m, &opts(10, 1)).unwrap().outputs[0]
+            .summary
+            .as_ref()
+            .unwrap()
+            .mean,
+        50.0
+    );
+    let mut o = opts(10, 1);
+    o.decisions.insert("price".into(), 2.0);
+    assert_eq!(
+        run(&m, &o).unwrap().outputs[0]
+            .summary
+            .as_ref()
+            .unwrap()
+            .mean,
+        20.0
+    );
+}

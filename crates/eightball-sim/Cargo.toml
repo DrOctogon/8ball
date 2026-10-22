@@ -1,0 +1,25 @@
+[package]
+name = "eightball-sim"
+description = "8ball Monte Carlo simulation runner: sampling, correlation, evaluation, results, receipts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+eightball-model.workspace = true
+eightball-formula = { path = "../eightball-formula" }
+eightball-stats = { path = "../eightball-stats" }
+rayon = "1.12"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+rayon = "1.12"
+
+[lints]
+workspace = true

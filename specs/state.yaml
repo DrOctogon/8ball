@@ -1,5 +1,5 @@
 project: 8ball
-phase: M2 complete → next M3 (forecasting + data import)
+phase: M3 in progress (data import, smoothing methods, forecast-backed assumptions done; ARIMA, regression, events, forecast UI remaining)
 updated: 2026-10-22
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
@@ -89,10 +89,23 @@ m2_done:
   - "Linter v1 (W101 unused input/assumption, W102 dead formula, W103 forecast without uncertainty, W104 positive quantity that can go negative, W105 infinite variance, W106 near-perfect correlation) in CLI validate and the app"
   - "Overlay & scatter view (shared-range overlays, strided scatter with rank/linear correlation)"
   - "Playwright UI tests (5) against the dev bridge, CI job `ui`"
-m3_decision_pending:
-  - "Data layer: DuckDB (planned in architecture.md) compiles ~1M lines of C++ (long CI builds, ~1 GB build dir) vs pure-Rust readers (csv, calamine for XLSX/ODS, arrow/parquet, rusqlite for SQLite). Proposal: pure-Rust readers in v1, DuckDB/SQL transforms as an optional later feature. Asked the user."
+m3_done:
+  - "ADR-0009: pure-Rust data readers (user did not object to the recommended default); eightball-data reads CSV/TSV (delimiter sniffing), XLSX/XLS/ODS (calamine), JSON records; numeric parsing ($, %, (neg), thousands); series extraction with date/frequency inference and future labels"
+  - "eightball-forecast: missing fill, robust outlier screening (Theil–Sen local line + MAD/IQD/SD rules), ACF seasonality detection, Ljung–Box; SMA, DMA, SES, Brown DES, damped trend, seasonal add/mul, Holt-Winters add/mul, damped trend add/mul"
+  - "All 8 exponential-smoothing variants match statsmodels Holt-Winters to 1e-8 (h < m; statsmodels drops the final seasonal update at h ≡ 0 mod m, documented); optimizer SSE ≤ statsmodels; classical-decomposition seasonal init"
+  - "Ranking by RMSE/MAD/MAPE with in-sample, holdout, simple lead, weighted lead, rolling-origin validation; Theil's U, Durbin–Watson; simulated (bootstrap) prediction intervals and paths"
+  - "AirPassengers: picks Holt-Winters multiplicative, holdout MAPE 2.07%"
+  - "from_forecast assumptions: forecast paths (5,000) → empirical distribution per aggregate (sum/mean/last/period), inverse-CDF sampling (LHS/Sobol/correlation compatible); notes in results"
+  - "CLI `8ball forecast` (CSV/XLSX/JSON, validation, measure, screening, CSV out); template airline-capacity with data/airline-passengers.csv"
+m3_remaining:
+  - "ARIMA/SARIMA with automatic order selection (statsmodels oracle)"
+  - "Multiple linear regression (standard + stepwise, lagged regressors) — Toledo Gas-style"
+  - "Events (promotions/holidays) as adjustments"
+  - "Desktop Forecast view (import data, method table, chart with intervals, add as assumption)"
+  - "Parquet and SQLite readers; multi-series batch forecasting"
+  - "Known limitation: European decimal commas parse as thousands separators"
 open_questions:
   - "timeline: axis (SPIKE-periods-axis) — implement in M1 second half"
   - uv cannot reach PyPI on this machine (IPv6 route); oracles regenerated with pyenv python3.12 + scipy 1.17.1
-next_step: "M3: data import + Predictor-parity forecasting (screening, seasonality, SMA/DMA/SES/DES/Holt-Winters/damped, auto-ARIMA, regression, validation, intervals), statsmodels oracles"
+next_step: "M3 remaining: desktop Forecast view, then ARIMA and regression"
 

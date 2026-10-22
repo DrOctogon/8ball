@@ -1,0 +1,1611 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Model",
+  "description": "A complete 8ball model.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "description": "Format identifier. Must be `8ball/v0`.",
+      "type": "string"
+    },
+    "name": {
+      "description": "Human-readable model name.",
+      "type": "string"
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "units": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Units"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "settings": {
+      "$ref": "#/$defs/Settings",
+      "default": {
+        "trials": 1000,
+        "sampling": "monte_carlo"
+      }
+    },
+    "inputs": {
+      "description": "Deterministic constants.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/InputValue"
+      }
+    },
+    "assumptions": {
+      "description": "Uncertain inputs (Crystal Ball \"assumptions\").",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Assumption"
+      }
+    },
+    "correlations": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Correlations"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "formulas": {
+      "description": "Excel-compatible expressions over named nodes.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "outputs": {
+      "description": "Tracked results (Crystal Ball \"forecasts\"). Keys must name an existing node.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Output"
+      }
+    },
+    "decisions": {
+      "description": "Optimization decision variables.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Decision"
+      }
+    },
+    "optimize": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Optimize"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "data": {
+      "description": "Tabular data sources (paths relative to the model file).",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/DataSource"
+      }
+    },
+    "forecasts": {
+      "description": "Time-series forecast definitions (Predictor equivalent).",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/ForecastSpec"
+      }
+    },
+    "grid": {
+      "description": "Optional spreadsheet view mapping.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Grid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Meta"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "name"
+  ],
+  "$defs": {
+    "Units": {
+      "type": "object",
+      "properties": {
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Settings": {
+      "description": "Simulation run settings.",
+      "type": "object",
+      "properties": {
+        "trials": {
+          "description": "Number of trials (Crystal Ball default: 1000).",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 1000
+        },
+        "sampling": {
+          "$ref": "#/$defs/Sampling",
+          "default": "monte_carlo"
+        },
+        "seed": {
+          "description": "Base seed. When absent a seed is drawn and recorded in the run receipt.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "precision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Precision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Sampling": {
+      "type": "string",
+      "enum": [
+        "monte_carlo",
+        "latin_hypercube",
+        "sobol"
+      ]
+    },
+    "Precision": {
+      "description": "Precision control: stop early once confidence intervals are tight enough.",
+      "type": "object",
+      "properties": {
+        "confidence": {
+          "type": "number",
+          "format": "double",
+          "default": 0.95
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PrecisionTarget"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "targets"
+      ]
+    },
+    "PrecisionTarget": {
+      "type": "object",
+      "properties": {
+        "output": {
+          "type": "string"
+        },
+        "stat": {
+          "$ref": "#/$defs/PrecisionStat"
+        },
+        "p": {
+          "description": "Required for `percentile` (0 < p < 1).",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "absolute_half_width": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "relative_half_width": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "output",
+        "stat"
+      ]
+    },
+    "PrecisionStat": {
+      "type": "string",
+      "enum": [
+        "mean",
+        "std",
+        "percentile"
+      ]
+    },
+    "InputValue": {
+      "description": "A deterministic input constant.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number",
+          "format": "double"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "Assumption": {
+      "description": "An uncertain input. Exactly one of `dist` or `from_forecast` must be set.",
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dist": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Distribution"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "truncate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Bounds"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "from_forecast": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FromForecast"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Distribution": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "normal"
+            },
+            "mean": {
+              "$ref": "#/$defs/Param"
+            },
+            "sd": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "mean",
+            "sd"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "triangular"
+            },
+            "min": {
+              "$ref": "#/$defs/Param"
+            },
+            "mode": {
+              "$ref": "#/$defs/Param"
+            },
+            "max": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "min",
+            "mode",
+            "max"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "uniform"
+            },
+            "min": {
+              "$ref": "#/$defs/Param"
+            },
+            "max": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "min",
+            "max"
+          ]
+        },
+        {
+          "description": "Parameterized by the arithmetic mean and standard deviation (Crystal Ball default).",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "lognormal"
+            },
+            "mean": {
+              "$ref": "#/$defs/Param"
+            },
+            "sd": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "mean",
+            "sd"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "beta"
+            },
+            "alpha": {
+              "$ref": "#/$defs/Param"
+            },
+            "beta": {
+              "$ref": "#/$defs/Param"
+            },
+            "min": {
+              "$ref": "#/$defs/Param",
+              "default": 0.0
+            },
+            "max": {
+              "$ref": "#/$defs/Param",
+              "default": 1.0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "alpha",
+            "beta"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "beta_pert"
+            },
+            "min": {
+              "$ref": "#/$defs/Param"
+            },
+            "mode": {
+              "$ref": "#/$defs/Param"
+            },
+            "max": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "min",
+            "mode",
+            "max"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "gamma"
+            },
+            "shape": {
+              "$ref": "#/$defs/Param"
+            },
+            "scale": {
+              "$ref": "#/$defs/Param"
+            },
+            "location": {
+              "$ref": "#/$defs/Param",
+              "default": 0.0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "shape",
+            "scale"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "weibull"
+            },
+            "shape": {
+              "$ref": "#/$defs/Param"
+            },
+            "scale": {
+              "$ref": "#/$defs/Param"
+            },
+            "location": {
+              "$ref": "#/$defs/Param",
+              "default": 0.0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "shape",
+            "scale"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "exponential"
+            },
+            "rate": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "rate"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "logistic"
+            },
+            "mean": {
+              "$ref": "#/$defs/Param"
+            },
+            "scale": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "mean",
+            "scale"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "student_t"
+            },
+            "midpoint": {
+              "$ref": "#/$defs/Param"
+            },
+            "scale": {
+              "$ref": "#/$defs/Param"
+            },
+            "dof": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "midpoint",
+            "scale",
+            "dof"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "pareto"
+            },
+            "location": {
+              "$ref": "#/$defs/Param"
+            },
+            "shape": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "location",
+            "shape"
+          ]
+        },
+        {
+          "description": "Gumbel (largest extreme value).",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "max_extreme"
+            },
+            "mode": {
+              "$ref": "#/$defs/Param"
+            },
+            "scale": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "mode",
+            "scale"
+          ]
+        },
+        {
+          "description": "Gumbel (smallest extreme value).",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "min_extreme"
+            },
+            "mode": {
+              "$ref": "#/$defs/Param"
+            },
+            "scale": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "mode",
+            "scale"
+          ]
+        },
+        {
+          "description": "Metalog fitted through quantile pairs `[p, x]` (used by expert elicitation).",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "metalog"
+            },
+            "quantiles": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  {
+                    "type": "number",
+                    "format": "double"
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "lower": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "upper": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "terms": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint8",
+              "minimum": 0,
+              "maximum": 255
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "quantiles"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "binomial"
+            },
+            "p": {
+              "$ref": "#/$defs/Param"
+            },
+            "trials": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "p",
+            "trials"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "poisson"
+            },
+            "rate": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "rate"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "geometric"
+            },
+            "p": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "p"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "hypergeometric"
+            },
+            "successes": {
+              "$ref": "#/$defs/Param"
+            },
+            "draws": {
+              "$ref": "#/$defs/Param"
+            },
+            "population": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "successes",
+            "draws",
+            "population"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "negative_binomial"
+            },
+            "p": {
+              "$ref": "#/$defs/Param"
+            },
+            "successes": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "p",
+            "successes"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "uniform_discrete"
+            },
+            "min": {
+              "$ref": "#/$defs/Param"
+            },
+            "max": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "min",
+            "max"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "yes_no"
+            },
+            "p": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "p"
+          ]
+        },
+        {
+          "description": "Mixture of weighted discrete values and continuous/discrete ranges.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "custom"
+            },
+            "entries": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/CustomEntry"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "entries"
+          ]
+        }
+      ]
+    },
+    "Param": {
+      "description": "A distribution parameter: a literal number or an expression over other nodes.",
+      "anyOf": [
+        {
+          "type": "number",
+          "format": "double"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "CustomEntry": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number",
+              "format": "double"
+            },
+            "weight": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "required": [
+            "value",
+            "weight"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number",
+              "format": "double"
+            },
+            "max": {
+              "type": "number",
+              "format": "double"
+            },
+            "weight": {
+              "type": "number",
+              "format": "double"
+            },
+            "step": {
+              "description": "When set, the range is discrete with this step.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            }
+          },
+          "required": [
+            "min",
+            "max",
+            "weight"
+          ]
+        }
+      ]
+    },
+    "Bounds": {
+      "type": "object",
+      "properties": {
+        "min": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "max": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      },
+      "additionalProperties": false
+    },
+    "FromForecast": {
+      "type": "object",
+      "properties": {
+        "forecast": {
+          "type": "string"
+        },
+        "aggregate": {
+          "$ref": "#/$defs/ForecastAggregate",
+          "default": "sum"
+        },
+        "period": {
+          "description": "1-based period when `aggregate` is `period`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "forecast"
+      ]
+    },
+    "ForecastAggregate": {
+      "type": "string",
+      "enum": [
+        "sum",
+        "mean",
+        "last",
+        "period"
+      ]
+    },
+    "Correlations": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "$ref": "#/$defs/CorrelationMethod",
+          "default": "iman_conover"
+        },
+        "pairs": {
+          "description": "`[assumption_a, assumption_b, coefficient]` with coefficient in [-1, 1].",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "number",
+                "format": "double"
+              }
+            ],
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "dof": {
+          "description": "Degrees of freedom for `t_copula`.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "pairs"
+      ]
+    },
+    "CorrelationMethod": {
+      "type": "string",
+      "enum": [
+        "iman_conover",
+        "gaussian_copula",
+        "t_copula",
+        "clayton_copula"
+      ]
+    },
+    "Output": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "format": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OutputFormat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "certainty": {
+          "description": "Default certainty range shown in the UI.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Bounds"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spec": {
+          "description": "Process-capability specification limits.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpecLimits"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "OutputFormat": {
+      "type": "string",
+      "enum": [
+        "number",
+        "currency",
+        "percent",
+        "integer"
+      ]
+    },
+    "SpecLimits": {
+      "type": "object",
+      "properties": {
+        "lsl": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "usl": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "target": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Decision": {
+      "description": "Optimization decision variable.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "continuous"
+            },
+            "min": {
+              "type": "number",
+              "format": "double"
+            },
+            "max": {
+              "type": "number",
+              "format": "double"
+            },
+            "step": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "initial": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "min",
+            "max"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "integer"
+            },
+            "min": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "max": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "step": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            },
+            "initial": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "min",
+            "max"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "discrete"
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "values"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "categorical"
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "values"
+          ]
+        }
+      ]
+    },
+    "Optimize": {
+      "type": "object",
+      "properties": {
+        "objectives": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Objective"
+          }
+        },
+        "constraints": {
+          "description": "Expressions over decision variables, e.g. `marketing * 1000 <= 8000`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "requirements": {
+          "description": "Chance constraints on output statistics.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Requirement"
+          }
+        },
+        "algorithm": {
+          "$ref": "#/$defs/Algorithm",
+          "default": "auto"
+        },
+        "trials_per_candidate": {
+          "description": "Trials per candidate; `None` = adaptive.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "max_candidates": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "objectives"
+      ]
+    },
+    "Objective": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "maximize": {
+              "$ref": "#/$defs/StatRef"
+            }
+          },
+          "required": [
+            "maximize"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "minimize": {
+              "$ref": "#/$defs/StatRef"
+            }
+          },
+          "required": [
+            "minimize"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "StatRef": {
+      "description": "A statistic of an output distribution.",
+      "type": "object",
+      "properties": {
+        "output": {
+          "type": "string"
+        },
+        "stat": {
+          "$ref": "#/$defs/StatKind"
+        },
+        "p": {
+          "description": "Probability for `percentile` (0 < p < 1).",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "threshold": {
+          "description": "Threshold for `prob_above` / `prob_below`.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "output",
+        "stat"
+      ]
+    },
+    "StatKind": {
+      "type": "string",
+      "enum": [
+        "mean",
+        "median",
+        "std",
+        "variance",
+        "min",
+        "max",
+        "percentile",
+        "prob_above",
+        "prob_below"
+      ]
+    },
+    "Requirement": {
+      "type": "object",
+      "properties": {
+        "output": {
+          "type": "string"
+        },
+        "stat": {
+          "$ref": "#/$defs/StatKind"
+        },
+        "p": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "threshold": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "op": {
+          "$ref": "#/$defs/CompareOp"
+        },
+        "value": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "output",
+        "stat",
+        "op",
+        "value"
+      ]
+    },
+    "CompareOp": {
+      "type": "string",
+      "enum": [
+        "lt",
+        "le",
+        "gt",
+        "ge"
+      ]
+    },
+    "Algorithm": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "cma_es",
+        "nsga2",
+        "bayes"
+      ]
+    },
+    "DataSource": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "description": "Path relative to the model file (CSV, TSV, XLSX, ODS, JSON, Parquet, Arrow, SQLite, DuckDB).",
+          "type": "string"
+        },
+        "table": {
+          "description": "Optional table/sheet name for multi-table sources.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "time": {
+          "description": "Time column for time series.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "description": "Value column for time series.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "source"
+      ]
+    },
+    "ForecastSpec": {
+      "type": "object",
+      "properties": {
+        "series": {
+          "description": "Name of a `data` entry.",
+          "type": "string"
+        },
+        "horizon": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "methods": {
+          "$ref": "#/$defs/MethodSelection",
+          "default": "auto"
+        },
+        "validation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Validation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "metric": {
+          "$ref": "#/$defs/ErrorMetric",
+          "default": "rmse"
+        },
+        "interval": {
+          "description": "Prediction interval coverage, e.g. 0.9.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "series",
+        "horizon"
+      ]
+    },
+    "MethodSelection": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AutoKeyword"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ForecastMethod"
+          }
+        }
+      ]
+    },
+    "AutoKeyword": {
+      "type": "string",
+      "enum": [
+        "auto"
+      ]
+    },
+    "ForecastMethod": {
+      "type": "string",
+      "enum": [
+        "single_moving_average",
+        "double_moving_average",
+        "single_exponential_smoothing",
+        "double_exponential_smoothing",
+        "seasonal_additive",
+        "seasonal_multiplicative",
+        "holt_winters_additive",
+        "holt_winters_multiplicative",
+        "damped_trend_additive",
+        "damped_trend_multiplicative",
+        "arima",
+        "sarima",
+        "multiple_linear_regression",
+        "chronos_bolt",
+        "timesfm",
+        "granite_ttm"
+      ]
+    },
+    "Validation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ValidationKind"
+        },
+        "size": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "size"
+      ]
+    },
+    "ValidationKind": {
+      "type": "string",
+      "enum": [
+        "holdout",
+        "simple_lead",
+        "weighted_lead",
+        "rolling_origin"
+      ]
+    },
+    "ErrorMetric": {
+      "type": "string",
+      "enum": [
+        "rmse",
+        "mad",
+        "mape",
+        "mase",
+        "crps"
+      ]
+    },
+    "Grid": {
+      "type": "object",
+      "properties": {
+        "sheet": {
+          "type": "string"
+        },
+        "cells": {
+          "description": "A1 cell reference → node name.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "sheet"
+      ]
+    },
+    "Meta": {
+      "type": "object",
+      "properties": {
+        "created_by": {
+          "description": "`human` or `agent:<name>`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

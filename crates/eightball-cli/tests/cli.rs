@@ -1,0 +1,108 @@
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn bin() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_8ball"))
+}
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn tmp(name: &str, body: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("8ball-cli-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join(name);
+    std::fs::write(&p, body).unwrap();
+    p
+}
+
+#[test]
+fn validate_templates_succeeds() {
+    let out = bin()
+        .arg("validate")
+        .arg(root().join("templates/futura-apartments.8ball.yaml"))
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn validate_json_reports_diagnostics_and_exit_1() {
+    let p = tmp(
+        "bad.8ball.yaml",
+        "schema: 8ball/v0\nname: x\nassumptions:\n  a: { dist: { type: normal, mean: 1, sd: -2 } }\noutputs: { a: {} }\n",
+    );
+    let out = bin().args(["--json", "validate"]).arg(&p).output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v[0]["ok"], false);
+    assert_eq!(v[0]["diagnostics"][0]["code"], "E005");
+    assert_eq!(v[0]["diagnostics"][0]["path"], "assumptions.a.dist.sd");
+}
+
+#[test]
+fn parse_errors_exit_2_with_location() {
+    let p = tmp(
+        "typo.8ball.yaml",
+        "schema: 8ball/v0\nname: x\nsetings: {}\n",
+    );
+    let out = bin().args(["--json", "validate"]).arg(&p).output().unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v[0]["parse_error"]["line"], 3);
+}
+
+#[test]
+fn committed_schema_matches_generated() {
+    let out = bin().arg("schema").output().unwrap();
+    let generated: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let committed: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("schema/8ball-v0.schema.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        generated, committed,
+        "schema/8ball-v0.schema.json is stale: run `cargo run -p eightball-cli -- schema > schema/8ball-v0.schema.json`"
+    );
+}
+
+#[test]
+fn fmt_check_then_write_is_idempotent() {
+    let p = tmp(
+        "fmt.8ball.yaml",
+        "name: x\nschema: 8ball/v0\ninputs: { a: 500.0 }\n",
+    );
+    let check = bin().args(["fmt", "--check"]).arg(&p).output().unwrap();
+    assert_eq!(check.status.code(), Some(1));
+    assert!(bin().arg("fmt").arg(&p).status().unwrap().success());
+    let text = std::fs::read_to_string(&p).unwrap();
+    assert!(text.starts_with("schema: 8ball/v0\nname: x\n"), "{text}");
+    assert!(text.contains("a: 500\n"), "{text}");
+    let again = bin().args(["fmt", "--check"]).arg(&p).output().unwrap();
+    assert!(again.status.success());
+}
+
+#[test]
+fn hash_is_stable_across_formatting() {
+    let a = tmp(
+        "h1.8ball.yaml",
+        "schema: 8ball/v0\nname: x\ninputs: { a: 1 }\n",
+    );
+    let b = tmp(
+        "h2.8ball.json",
+        r#"{"name":"x","inputs":{"a":1.0},"schema":"8ball/v0"}"#,
+    );
+    let out = bin()
+        .args(["--json", "hash"])
+        .arg(&a)
+        .arg(&b)
+        .output()
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v[0]["content_hash"], v[1]["content_hash"]);
+}

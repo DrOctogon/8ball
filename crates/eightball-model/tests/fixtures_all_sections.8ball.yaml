@@ -1,0 +1,88 @@
+schema: 8ball/v0
+name: Kitchen sink
+description: Exercises every section of the format.
+units: { currency: USD }
+settings:
+  trials: 50000
+  sampling: latin_hypercube
+  seed: 999
+  precision:
+    confidence: 0.95
+    targets:
+      - { output: npv, stat: mean, relative_half_width: 0.01 }
+      - { output: npv, stat: percentile, p: 0.05, absolute_half_width: 1000 }
+inputs:
+  discount_rate: 0.08
+  launch: true
+  base_prices: [10, 12, 14]
+  region: EMEA
+assumptions:
+  units:
+    dist: { type: triangular, min: 1000, mode: 1500, max: 2500 }
+  unit_cost:
+    dist: { type: lognormal, mean: 4.5, sd: 0.6 }
+    truncate: { min: 3 }
+  price:
+    dist: { type: normal, mean: "base_prices[1]", sd: 1.5 }
+  share:
+    dist: { type: beta_pert, min: 0.05, mode: 0.1, max: 0.2 }
+  churn:
+    dist: { type: metalog, quantiles: [[0.1, 0.02], [0.5, 0.05], [0.9, 0.12]], lower: 0 }
+  defects:
+    dist: { type: poisson, rate: 3 }
+  approval:
+    dist: { type: yes_no, p: 0.7 }
+  mix:
+    dist:
+      type: custom
+      entries:
+        - { value: 1, weight: 0.5 }
+        - { min: 2, max: 4, weight: 0.5 }
+  next_year_sales:
+    from_forecast: { forecast: sales_fc, aggregate: sum }
+correlations:
+  method: gaussian_copula
+  pairs:
+    - [units, price, -0.6]
+    - [unit_cost, share, 0.2]
+formulas:
+  revenue: units * price * approval
+  cost: units * unit_cost
+  npv: (revenue - cost) / (1 + discount_rate) - investment * 1000
+outputs:
+  npv:
+    label: Net present value
+    format: currency
+    certainty: { min: 0 }
+    spec: { lsl: 0, target: 5000 }
+  revenue: {}
+decisions:
+  investment: { type: integer, min: 0, max: 10, initial: 2 }
+  channel: { type: categorical, values: [direct, partner] }
+optimize:
+  objectives:
+    - maximize: { output: npv, stat: mean }
+    - minimize: { output: npv, stat: std }
+  constraints: ["investment <= 8"]
+  requirements:
+    - { output: npv, stat: prob_below, threshold: 0, op: le, value: 0.05 }
+  algorithm: nsga2
+data:
+  sales_history: { source: data/sales.csv, time: month, value: units }
+forecasts:
+  sales_fc:
+    series: sales_history
+    horizon: 12
+    methods: [holt_winters_multiplicative, sarima, chronos_bolt]
+    validation: { kind: holdout, size: 12 }
+    metric: rmse
+    interval: 0.9
+grid:
+  sheet: Model
+  cells:
+    B2: units
+    B3: price
+    B10: npv
+meta:
+  created_by: "agent:assistant"
+  tags: [fixture]

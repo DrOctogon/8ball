@@ -1,0 +1,20 @@
+[package]
+name = "eightball-cli"
+description = "8ball command-line interface"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "8ball"
+path = "src/main.rs"
+
+[dependencies]
+eightball-model.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+
+[lints]
+workspace = true

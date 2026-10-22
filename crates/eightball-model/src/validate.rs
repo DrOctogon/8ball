@@ -1,0 +1,655 @@
+//! Semantic validation beyond what the JSON Schema can express.
+//!
+//! Validation collects *all* problems rather than stopping at the first, so agents
+//! and the UI linter can report everything in one pass.
+//! Formula reference checking (unknown names, cycles) lives in `eightball-formula`.
+
+use std::collections::{HashMap, HashSet};
+
+use serde::Serialize;
+
+use crate::dist::Distribution;
+use crate::types::*;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Severity {
+    Error,
+    Warning,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Diagnostic {
+    pub severity: Severity,
+    /// Stable machine-readable code, e.g. `E005`.
+    pub code: &'static str,
+    /// Dotted path into the model, e.g. `assumptions.cost.dist.sd`.
+    pub path: String,
+    pub message: String,
+}
+
+impl std::fmt::Display for Diagnostic {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let sev = match self.severity {
+            Severity::Error => "error",
+            Severity::Warning => "warning",
+        };
+        write!(f, "{sev}[{}] {}: {}", self.code, self.path, self.message)
+    }
+}
+
+/// Kind of named node in the computation graph.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NodeKind {
+    Input,
+    Assumption,
+    Formula,
+    Decision,
+}
+
+/// All named computation nodes in declaration order.
+pub fn nodes(model: &Model) -> Vec<(&str, NodeKind)> {
+    let mut v = Vec::new();
+    v.extend(model.inputs.keys().map(|k| (k.as_str(), NodeKind::Input)));
+    v.extend(
+        model
+            .assumptions
+            .keys()
+            .map(|k| (k.as_str(), NodeKind::Assumption)),
+    );
+    v.extend(
+        model
+            .formulas
+            .keys()
+            .map(|k| (k.as_str(), NodeKind::Formula)),
+    );
+    v.extend(
+        model
+            .decisions
+            .keys()
+            .map(|k| (k.as_str(), NodeKind::Decision)),
+    );
+    v
+}
+
+/// Returns true if `name` is a valid node identifier.
+///
+/// Identifiers are `[A-Za-z_][A-Za-z0-9_]*`, must not look like an A1 cell
+/// reference (e.g. `AB12`), and must not be `TRUE`/`FALSE`.
+pub fn is_valid_identifier(name: &str) -> bool {
+    let mut chars = name.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    if !(first.is_ascii_alphabetic() || first == '_') {
+        return false;
+    }
+    if !chars.all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return false;
+    }
+    if name.eq_ignore_ascii_case("true") || name.eq_ignore_ascii_case("false") {
+        return false;
+    }
+    !looks_like_cell_ref(name)
+}
+
+fn looks_like_cell_ref(s: &str) -> bool {
+    let letters = s.chars().take_while(|c| c.is_ascii_alphabetic()).count();
+    let rest = &s[letters..];
+    (1..=3).contains(&letters) && !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit())
+}
+
+/// Returns true for an A1-style reference such as `B4` or `AA10`.
+pub fn is_valid_cell_ref(s: &str) -> bool {
+    let letters = s.chars().take_while(|c| c.is_ascii_uppercase()).count();
+    let rest = &s[letters..];
+    (1..=3).contains(&letters)
+        && !rest.is_empty()
+        && !rest.starts_with('0')
+        && rest.chars().all(|c| c.is_ascii_digit())
+}
+
+struct Ctx {
+    out: Vec<Diagnostic>,
+}
+
+impl Ctx {
+    fn err(&mut self, code: &'static str, path: impl Into<String>, msg: impl Into<String>) {
+        self.out.push(Diagnostic {
+            severity: Severity::Error,
+            code,
+            path: path.into(),
+            message: msg.into(),
+        });
+    }
+    fn warn(&mut self, code: &'static str, path: impl Into<String>, msg: impl Into<String>) {
+        self.out.push(Diagnostic {
+            severity: Severity::Warning,
+            code,
+            path: path.into(),
+            message: msg.into(),
+        });
+    }
+}
+
+/// Validate a model; returns all diagnostics (empty = valid).
+pub fn validate(model: &Model) -> Vec<Diagnostic> {
+    let mut c = Ctx { out: Vec::new() };
+
+    if model.schema != SCHEMA_V0 {
+        c.err(
+            "E001",
+            "schema",
+            format!(
+                "unsupported schema '{}' (expected '{SCHEMA_V0}')",
+                model.schema
+            ),
+        );
+    }
+    if model.name.trim().is_empty() {
+        c.err("E001", "name", "name must not be empty");
+    }
+
+    check_identifiers(model, &mut c);
+    check_settings(model, &mut c);
+    check_assumptions(model, &mut c);
+    check_correlations(model, &mut c);
+    check_outputs(model, &mut c);
+    check_decisions(model, &mut c);
+    check_optimize(model, &mut c);
+    check_data_and_forecasts(model, &mut c);
+    check_grid(model, &mut c);
+
+    if model.outputs.is_empty() {
+        c.warn(
+            "W001",
+            "outputs",
+            "model defines no outputs; simulations will produce no results",
+        );
+    }
+
+    c.out.sort_by_key(|d| d.severity);
+    c.out
+}
+
+fn check_identifiers(model: &Model, c: &mut Ctx) {
+    let sections: [(&str, Vec<&String>); 6] = [
+        ("inputs", model.inputs.keys().collect()),
+        ("assumptions", model.assumptions.keys().collect()),
+        ("formulas", model.formulas.keys().collect()),
+        ("decisions", model.decisions.keys().collect()),
+        ("data", model.data.keys().collect()),
+        ("forecasts", model.forecasts.keys().collect()),
+    ];
+    let mut seen: HashMap<String, &str> = HashMap::new();
+    for (section, keys) in &sections {
+        for k in keys {
+            let path = format!("{section}.{k}");
+            if !is_valid_identifier(k) {
+                c.err(
+                    "E002",
+                    &path,
+                    format!(
+                        "invalid identifier '{k}': use letters, digits and '_', start with a letter or '_', and avoid cell-reference shapes like 'AB12'"
+                    ),
+                );
+            }
+            // Names are case-insensitive, like spreadsheet names.
+            let key = k.to_ascii_lowercase();
+            if let Some(prev) = seen.get(&key) {
+                c.err(
+                    "E003",
+                    &path,
+                    format!(
+                        "name '{k}' is already defined in '{prev}' (names are case-insensitive)"
+                    ),
+                );
+            } else {
+                seen.insert(key, section);
+            }
+        }
+    }
+}
+
+fn check_settings(model: &Model, c: &mut Ctx) {
+    let s = &model.settings;
+    if s.trials == 0 {
+        c.err("E009", "settings.trials", "trials must be >= 1");
+    }
+    if let Some(p) = &s.precision {
+        if !(p.confidence > 0.0 && p.confidence < 1.0) {
+            c.err(
+                "E009",
+                "settings.precision.confidence",
+                "confidence must be in (0, 1)",
+            );
+        }
+        for (i, t) in p.targets.iter().enumerate() {
+            let path = format!("settings.precision.targets.{i}");
+            if !model.outputs.contains_key(&t.output) {
+                c.err(
+                    "E009",
+                    format!("{path}.output"),
+                    format!("unknown output '{}'", t.output),
+                );
+            }
+            match (t.absolute_half_width, t.relative_half_width) {
+                (None, None) => c.err(
+                    "E009",
+                    &path,
+                    "set absolute_half_width or relative_half_width",
+                ),
+                (a, r) => {
+                    if a.is_some_and(|v| !(v > 0.0)) || r.is_some_and(|v| !(v > 0.0)) {
+                        c.err("E009", &path, "half widths must be > 0");
+                    }
+                }
+            }
+            if t.stat == PrecisionStat::Percentile && !t.p.is_some_and(|p| p > 0.0 && p < 1.0) {
+                c.err(
+                    "E009",
+                    format!("{path}.p"),
+                    "percentile targets need p in (0, 1)",
+                );
+            }
+        }
+    }
+}
+
+fn check_assumptions(model: &Model, c: &mut Ctx) {
+    for (name, a) in &model.assumptions {
+        let path = format!("assumptions.{name}");
+        match (&a.dist, &a.from_forecast) {
+            (None, None) => c.err(
+                "E006",
+                &path,
+                "set exactly one of 'dist' or 'from_forecast'",
+            ),
+            (Some(_), Some(_)) => c.err(
+                "E006",
+                &path,
+                "set exactly one of 'dist' or 'from_forecast', not both",
+            ),
+            (Some(d), None) => check_dist(d, &format!("{path}.dist"), c),
+            (None, Some(ff)) => {
+                if !model.forecasts.contains_key(&ff.forecast) {
+                    c.err(
+                        "E012",
+                        format!("{path}.from_forecast.forecast"),
+                        format!("unknown forecast '{}'", ff.forecast),
+                    );
+                }
+                if ff.aggregate == ForecastAggregate::Period {
+                    match (ff.period, model.forecasts.get(&ff.forecast)) {
+                        (None, _) => c.err(
+                            "E012",
+                            format!("{path}.from_forecast.period"),
+                            "aggregate 'period' requires 'period'",
+                        ),
+                        (Some(p), Some(f)) if p == 0 || p > f.horizon => c.err(
+                            "E012",
+                            format!("{path}.from_forecast.period"),
+                            format!("period must be in 1..={}", f.horizon),
+                        ),
+                        _ => {}
+                    }
+                }
+            }
+        }
+        if let Some(t) = &a.truncate {
+            if let (Some(lo), Some(hi)) = (t.min, t.max) {
+                if lo >= hi {
+                    c.err(
+                        "E007",
+                        format!("{path}.truncate"),
+                        format!("min must be < max (got {lo} and {hi})"),
+                    );
+                }
+            }
+            if t.min.is_none() && t.max.is_none() {
+                c.warn(
+                    "W002",
+                    format!("{path}.truncate"),
+                    "truncate has neither min nor max",
+                );
+            }
+        }
+    }
+}
+
+fn check_dist(d: &Distribution, path: &str, c: &mut Ctx) {
+    for (field, msg) in d.param_issues() {
+        c.err(
+            "E005",
+            format!("{path}.{field}"),
+            format!("{}: {msg}", d.kind()),
+        );
+    }
+    for (field, p) in d.params() {
+        if let Param::Expr(e) = p {
+            if e.trim().is_empty() {
+                c.err(
+                    "E005",
+                    format!("{path}.{field}"),
+                    "expression must not be empty",
+                );
+            }
+        }
+        if let Param::Number(v) = p {
+            if !v.is_finite() {
+                c.err("E005", format!("{path}.{field}"), "must be finite");
+            }
+        }
+    }
+}
+
+fn check_correlations(model: &Model, c: &mut Ctx) {
+    let Some(corr) = &model.correlations else {
+        return;
+    };
+    let mut seen: HashSet<(String, String)> = HashSet::new();
+    for (i, (a, b, r)) in corr.pairs.iter().enumerate() {
+        let path = format!("correlations.pairs.{i}");
+        for n in [a, b] {
+            if !model.assumptions.contains_key(n) {
+                c.err("E008", &path, format!("unknown assumption '{n}'"));
+            }
+        }
+        if a == b {
+            c.err(
+                "E008",
+                &path,
+                "an assumption cannot be correlated with itself",
+            );
+        }
+        if !(-1.0..=1.0).contains(r) {
+            c.err(
+                "E008",
+                &path,
+                format!("coefficient must be in [-1, 1] (got {r})"),
+            );
+        }
+        let key = if a <= b {
+            (a.clone(), b.clone())
+        } else {
+            (b.clone(), a.clone())
+        };
+        if !seen.insert(key) {
+            c.err("E008", &path, format!("duplicate pair ({a}, {b})"));
+        }
+    }
+    match (corr.method, corr.dof) {
+        (CorrelationMethod::TCopula, Some(d)) if !(d > 0.0) => {
+            c.err("E008", "correlations.dof", "dof must be > 0")
+        }
+        (m, Some(_)) if m != CorrelationMethod::TCopula => {
+            c.warn("W003", "correlations.dof", "dof is only used by t_copula")
+        }
+        _ => {}
+    }
+}
+
+fn check_outputs(model: &Model, c: &mut Ctx) {
+    let names: HashSet<&str> = nodes(model).into_iter().map(|(n, _)| n).collect();
+    for (name, o) in &model.outputs {
+        let path = format!("outputs.{name}");
+        if !names.contains(name.as_str()) {
+            c.err(
+                "E004",
+                &path,
+                format!("output '{name}' does not name an input, assumption, formula or decision"),
+            );
+        }
+        if let Some(b) = &o.certainty {
+            if let (Some(lo), Some(hi)) = (b.min, b.max) {
+                if lo > hi {
+                    c.err("E004", format!("{path}.certainty"), "min must be <= max");
+                }
+            }
+        }
+        if let Some(s) = &o.spec {
+            if let (Some(l), Some(u)) = (s.lsl, s.usl) {
+                if l >= u {
+                    c.err("E004", format!("{path}.spec"), "lsl must be < usl");
+                }
+            }
+            if let Some(t) = s.target {
+                if s.lsl.is_some_and(|l| t < l) || s.usl.is_some_and(|u| t > u) {
+                    c.warn(
+                        "W004",
+                        format!("{path}.spec.target"),
+                        "target lies outside [lsl, usl]",
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn check_decisions(model: &Model, c: &mut Ctx) {
+    for (name, d) in &model.decisions {
+        let path = format!("decisions.{name}");
+        match d {
+            Decision::Continuous {
+                min,
+                max,
+                step,
+                initial,
+            } => {
+                if min >= max {
+                    c.err(
+                        "E010",
+                        &path,
+                        format!("min must be < max (got {min} and {max})"),
+                    );
+                }
+                if step.is_some_and(|s| !(s > 0.0)) {
+                    c.err("E010", format!("{path}.step"), "step must be > 0");
+                }
+                if initial.is_some_and(|v| v < *min || v > *max) {
+                    c.err(
+                        "E010",
+                        format!("{path}.initial"),
+                        "initial must lie in [min, max]",
+                    );
+                }
+            }
+            Decision::Integer {
+                min,
+                max,
+                step,
+                initial,
+            } => {
+                if min >= max {
+                    c.err(
+                        "E010",
+                        &path,
+                        format!("min must be < max (got {min} and {max})"),
+                    );
+                }
+                if step.is_some_and(|s| s <= 0) {
+                    c.err("E010", format!("{path}.step"), "step must be > 0");
+                }
+                if initial.is_some_and(|v| v < *min || v > *max) {
+                    c.err(
+                        "E010",
+                        format!("{path}.initial"),
+                        "initial must lie in [min, max]",
+                    );
+                }
+            }
+            Decision::Discrete { values } => {
+                if values.len() < 2 {
+                    c.err("E010", format!("{path}.values"), "needs at least 2 values");
+                }
+            }
+            Decision::Categorical { values } => {
+                if values.len() < 2 {
+                    c.err("E010", format!("{path}.values"), "needs at least 2 values");
+                }
+                let uniq: HashSet<&String> = values.iter().collect();
+                if uniq.len() != values.len() {
+                    c.err("E010", format!("{path}.values"), "values must be unique");
+                }
+            }
+        }
+    }
+}
+
+fn check_stat(model: &Model, s: &StatRef, path: &str, c: &mut Ctx) {
+    if !model.outputs.contains_key(&s.output) {
+        c.err(
+            "E011",
+            format!("{path}.output"),
+            format!("unknown output '{}'", s.output),
+        );
+    }
+    match s.stat {
+        StatKind::Percentile if !s.p.is_some_and(|p| p > 0.0 && p < 1.0) => c.err(
+            "E011",
+            format!("{path}.p"),
+            "percentile requires p in (0, 1)",
+        ),
+        StatKind::ProbAbove | StatKind::ProbBelow if s.threshold.is_none() => c.err(
+            "E011",
+            format!("{path}.threshold"),
+            "prob_above/prob_below require threshold",
+        ),
+        _ => {}
+    }
+}
+
+fn check_optimize(model: &Model, c: &mut Ctx) {
+    let Some(opt) = &model.optimize else { return };
+    if model.decisions.is_empty() {
+        c.err(
+            "E011",
+            "optimize",
+            "optimization requires at least one decision variable",
+        );
+    }
+    if opt.objectives.is_empty() {
+        c.err(
+            "E011",
+            "optimize.objectives",
+            "at least one objective is required",
+        );
+    }
+    for (i, o) in opt.objectives.iter().enumerate() {
+        check_stat(model, o.stat(), &format!("optimize.objectives.{i}"), c);
+    }
+    for (i, r) in opt.requirements.iter().enumerate() {
+        check_stat(
+            model,
+            &r.stat_ref(),
+            &format!("optimize.requirements.{i}"),
+            c,
+        );
+    }
+    for (i, k) in opt.constraints.iter().enumerate() {
+        if k.trim().is_empty() {
+            c.err(
+                "E011",
+                format!("optimize.constraints.{i}"),
+                "constraint must not be empty",
+            );
+        }
+    }
+    if opt.trials_per_candidate == Some(0) {
+        c.err("E011", "optimize.trials_per_candidate", "must be >= 1");
+    }
+    if opt.objectives.len() > 1 && opt.algorithm == Algorithm::CmaEs {
+        c.warn(
+            "W005",
+            "optimize.algorithm",
+            "cma_es is single-objective; multiple objectives will be scalarized (use nsga2 or auto for a Pareto front)",
+        );
+    }
+}
+
+fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
+    for (name, d) in &model.data {
+        if d.source.trim().is_empty() {
+            c.err(
+                "E012",
+                format!("data.{name}.source"),
+                "source must not be empty",
+            );
+        }
+    }
+    for (name, f) in &model.forecasts {
+        let path = format!("forecasts.{name}");
+        if !model.data.contains_key(&f.series) {
+            c.err(
+                "E012",
+                format!("{path}.series"),
+                format!("unknown data source '{}'", f.series),
+            );
+        } else if let Some(d) = model.data.get(&f.series) {
+            if d.value.is_none() {
+                c.warn(
+                    "W006",
+                    format!("data.{}.value", f.series),
+                    "time series should name a value column",
+                );
+            }
+        }
+        if f.horizon == 0 {
+            c.err("E012", format!("{path}.horizon"), "horizon must be >= 1");
+        }
+        if let Some(v) = &f.validation {
+            if v.size == 0 {
+                c.err(
+                    "E012",
+                    format!("{path}.validation.size"),
+                    "size must be >= 1",
+                );
+            }
+        }
+        if let Some(i) = f.interval {
+            if !(i > 0.0 && i < 1.0) {
+                c.err(
+                    "E012",
+                    format!("{path}.interval"),
+                    "interval must be in (0, 1)",
+                );
+            }
+        }
+        if let MethodSelection::List(l) = &f.methods {
+            if l.is_empty() {
+                c.err(
+                    "E012",
+                    format!("{path}.methods"),
+                    "method list must not be empty (use 'auto')",
+                );
+            }
+        }
+    }
+}
+
+fn check_grid(model: &Model, c: &mut Ctx) {
+    let Some(g) = &model.grid else { return };
+    let names: HashSet<&str> = nodes(model).into_iter().map(|(n, _)| n).collect();
+    let mut mapped: HashMap<&str, &str> = HashMap::new();
+    for (cell, node) in &g.cells {
+        let path = format!("grid.cells.{cell}");
+        if !is_valid_cell_ref(cell) {
+            c.err(
+                "E013",
+                &path,
+                format!("invalid cell reference '{cell}' (expected A1 style, e.g. B4)"),
+            );
+        }
+        if !names.contains(node.as_str()) {
+            c.err("E013", &path, format!("unknown node '{node}'"));
+        }
+        if let Some(prev) = mapped.insert(node.as_str(), cell.as_str()) {
+            c.warn(
+                "W007",
+                &path,
+                format!("node '{node}' is also mapped to {prev}"),
+            );
+        }
+    }
+}

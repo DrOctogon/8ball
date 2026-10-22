@@ -1,0 +1,528 @@
+//! Model types. These are the canonical definition of the `.8ball.yaml` format;
+//! the JSON Schema is generated from them (see [`crate::json_schema`]).
+
+use indexmap::IndexMap;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::dist::Distribution;
+
+/// Current model schema identifier.
+pub const SCHEMA_V0: &str = "8ball/v0";
+
+/// Ordered map used for every named collection so YAML round-trips preserve author order.
+pub type NamedMap<T> = IndexMap<String, T>;
+
+/// A complete 8ball model.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Model {
+    /// Format identifier. Must be `8ball/v0`.
+    pub schema: String,
+    /// Human-readable model name.
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub units: Option<Units>,
+    #[serde(default)]
+    pub settings: Settings,
+    /// Deterministic constants.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub inputs: NamedMap<InputValue>,
+    /// Uncertain inputs (Crystal Ball "assumptions").
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub assumptions: NamedMap<Assumption>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub correlations: Option<Correlations>,
+    /// Excel-compatible expressions over named nodes.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub formulas: NamedMap<String>,
+    /// Tracked results (Crystal Ball "forecasts"). Keys must name an existing node.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub outputs: NamedMap<Output>,
+    /// Optimization decision variables.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub decisions: NamedMap<Decision>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub optimize: Option<Optimize>,
+    /// Tabular data sources (paths relative to the model file).
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub data: NamedMap<DataSource>,
+    /// Time-series forecast definitions (Predictor equivalent).
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub forecasts: NamedMap<ForecastSpec>,
+    /// Optional spreadsheet view mapping.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid: Option<Grid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<Meta>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Units {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub currency: Option<String>,
+}
+
+/// Simulation run settings.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Settings {
+    /// Number of trials (Crystal Ball default: 1000).
+    #[serde(default = "default_trials")]
+    pub trials: u64,
+    #[serde(default)]
+    pub sampling: Sampling,
+    /// Base seed. When absent a seed is drawn and recorded in the run receipt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seed: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub precision: Option<Precision>,
+}
+
+fn default_trials() -> u64 {
+    1000
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            trials: default_trials(),
+            sampling: Sampling::default(),
+            seed: None,
+            precision: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Sampling {
+    #[default]
+    MonteCarlo,
+    LatinHypercube,
+    Sobol,
+}
+
+/// Precision control: stop early once confidence intervals are tight enough.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Precision {
+    #[serde(default = "default_confidence")]
+    pub confidence: f64,
+    pub targets: Vec<PrecisionTarget>,
+}
+
+fn default_confidence() -> f64 {
+    0.95
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PrecisionTarget {
+    pub output: String,
+    pub stat: PrecisionStat,
+    /// Required for `percentile` (0 < p < 1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub absolute_half_width: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relative_half_width: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PrecisionStat {
+    Mean,
+    Std,
+    Percentile,
+}
+
+/// A deterministic input constant.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum InputValue {
+    Bool(bool),
+    Number(f64),
+    Vector(Vec<f64>),
+    Text(String),
+}
+
+/// A distribution parameter: a literal number or an expression over other nodes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum Param {
+    Number(f64),
+    Expr(String),
+}
+
+impl Param {
+    pub fn as_number(&self) -> Option<f64> {
+        match self {
+            Param::Number(v) => Some(*v),
+            Param::Expr(_) => None,
+        }
+    }
+}
+
+impl From<f64> for Param {
+    fn from(v: f64) -> Self {
+        Param::Number(v)
+    }
+}
+
+/// An uncertain input. Exactly one of `dist` or `from_forecast` must be set.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Assumption {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dist: Option<Distribution>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub truncate: Option<Bounds>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_forecast: Option<FromForecast>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Bounds {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FromForecast {
+    pub forecast: String,
+    #[serde(default)]
+    pub aggregate: ForecastAggregate,
+    /// 1-based period when `aggregate` is `period`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub period: Option<u32>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ForecastAggregate {
+    #[default]
+    Sum,
+    Mean,
+    Last,
+    Period,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Correlations {
+    #[serde(default)]
+    pub method: CorrelationMethod,
+    /// `[assumption_a, assumption_b, coefficient]` with coefficient in [-1, 1].
+    pub pairs: Vec<(String, String, f64)>,
+    /// Degrees of freedom for `t_copula`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dof: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CorrelationMethod {
+    #[default]
+    ImanConover,
+    GaussianCopula,
+    TCopula,
+    ClaytonCopula,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Output {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<OutputFormat>,
+    /// Default certainty range shown in the UI.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certainty: Option<Bounds>,
+    /// Process-capability specification limits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spec: Option<SpecLimits>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OutputFormat {
+    Number,
+    Currency,
+    Percent,
+    Integer,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SpecLimits {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lsl: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usl: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<f64>,
+}
+
+/// Optimization decision variable.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Decision {
+    Continuous {
+        min: f64,
+        max: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        step: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        initial: Option<f64>,
+    },
+    Integer {
+        min: i64,
+        max: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        step: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        initial: Option<i64>,
+    },
+    Discrete {
+        values: Vec<f64>,
+    },
+    Categorical {
+        values: Vec<String>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Optimize {
+    pub objectives: Vec<Objective>,
+    /// Expressions over decision variables, e.g. `marketing * 1000 <= 8000`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub constraints: Vec<String>,
+    /// Chance constraints on output statistics.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub requirements: Vec<Requirement>,
+    #[serde(default)]
+    pub algorithm: Algorithm,
+    /// Trials per candidate; `None` = adaptive.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trials_per_candidate: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_candidates: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Objective {
+    Maximize(StatRef),
+    Minimize(StatRef),
+}
+
+impl Objective {
+    pub fn stat(&self) -> &StatRef {
+        match self {
+            Objective::Maximize(s) | Objective::Minimize(s) => s,
+        }
+    }
+}
+
+/// A statistic of an output distribution.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StatRef {
+    pub output: String,
+    pub stat: StatKind,
+    /// Probability for `percentile` (0 < p < 1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p: Option<f64>,
+    /// Threshold for `prob_above` / `prob_below`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub threshold: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StatKind {
+    Mean,
+    Median,
+    Std,
+    Variance,
+    Min,
+    Max,
+    Percentile,
+    ProbAbove,
+    ProbBelow,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Requirement {
+    pub output: String,
+    pub stat: StatKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub threshold: Option<f64>,
+    pub op: CompareOp,
+    pub value: f64,
+}
+
+impl Requirement {
+    pub fn stat_ref(&self) -> StatRef {
+        StatRef {
+            output: self.output.clone(),
+            stat: self.stat,
+            p: self.p,
+            threshold: self.threshold,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CompareOp {
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Algorithm {
+    #[default]
+    Auto,
+    CmaEs,
+    Nsga2,
+    Bayes,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DataSource {
+    /// Path relative to the model file (CSV, TSV, XLSX, ODS, JSON, Parquet, Arrow, SQLite, DuckDB).
+    pub source: String,
+    /// Optional table/sheet name for multi-table sources.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table: Option<String>,
+    /// Time column for time series.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time: Option<String>,
+    /// Value column for time series.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ForecastSpec {
+    /// Name of a `data` entry.
+    pub series: String,
+    pub horizon: u32,
+    #[serde(default)]
+    pub methods: MethodSelection,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub validation: Option<Validation>,
+    #[serde(default)]
+    pub metric: ErrorMetric,
+    /// Prediction interval coverage, e.g. 0.9.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interval: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum MethodSelection {
+    Auto(AutoKeyword),
+    List(Vec<ForecastMethod>),
+}
+
+impl Default for MethodSelection {
+    fn default() -> Self {
+        MethodSelection::Auto(AutoKeyword::Auto)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AutoKeyword {
+    Auto,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ForecastMethod {
+    SingleMovingAverage,
+    DoubleMovingAverage,
+    SingleExponentialSmoothing,
+    DoubleExponentialSmoothing,
+    SeasonalAdditive,
+    SeasonalMultiplicative,
+    HoltWintersAdditive,
+    HoltWintersMultiplicative,
+    DampedTrendAdditive,
+    DampedTrendMultiplicative,
+    Arima,
+    Sarima,
+    MultipleLinearRegression,
+    ChronosBolt,
+    Timesfm,
+    GraniteTtm,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Validation {
+    pub kind: ValidationKind,
+    pub size: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ValidationKind {
+    Holdout,
+    SimpleLead,
+    WeightedLead,
+    RollingOrigin,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ErrorMetric {
+    #[default]
+    Rmse,
+    Mad,
+    Mape,
+    Mase,
+    Crps,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Grid {
+    pub sheet: String,
+    /// A1 cell reference → node name.
+    #[serde(default)]
+    pub cells: NamedMap<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Meta {
+    /// `human` or `agent:<name>`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
+}

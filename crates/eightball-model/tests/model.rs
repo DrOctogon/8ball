@@ -1,0 +1,354 @@
+use std::path::{Path, PathBuf};
+
+use eightball_model::{
+    Distribution, Model, Param, Sampling, Severity, content_hash,
+    io::{self, Format},
+    json_schema, validate,
+    validate::{is_valid_cell_ref, is_valid_identifier},
+};
+
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn fixture() -> String {
+    std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures_all_sections.8ball.yaml"),
+    )
+    .unwrap()
+}
+
+fn model_files() -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = std::fs::read_dir(repo_root().join("templates"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.to_string_lossy().ends_with(".8ball.yaml"))
+        .collect();
+    files
+        .push(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures_all_sections.8ball.yaml"));
+    assert!(files.len() >= 2, "expected templates and fixture");
+    files
+}
+
+fn errors(m: &Model) -> Vec<String> {
+    validate(m)
+        .into_iter()
+        .filter(|d| d.severity == Severity::Error)
+        .map(|d| d.to_string())
+        .collect()
+}
+
+/// Apply a YAML edit to the fixture and return validation codes.
+fn codes_after(edit: impl Fn(&mut Model)) -> Vec<&'static str> {
+    let mut m = io::from_yaml_str(&fixture()).unwrap();
+    edit(&mut m);
+    validate(&m).into_iter().map(|d| d.code).collect()
+}
+
+#[test]
+fn templates_and_fixture_parse_and_validate_cleanly() {
+    for f in model_files() {
+        let m = io::load(&f).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(errors(&m), Vec::<String>::new(), "{}", f.display());
+    }
+}
+
+#[test]
+fn fixture_parses_every_section() {
+    let m = io::from_yaml_str(&fixture()).unwrap();
+    assert_eq!(m.settings.sampling, Sampling::LatinHypercube);
+    assert_eq!(m.settings.seed, Some(999));
+    assert_eq!(m.assumptions.len(), 9);
+    assert!(matches!(
+        m.assumptions["price"].dist,
+        Some(Distribution::Normal {
+            mean: Param::Expr(_),
+            sd: Param::Number(_)
+        })
+    ));
+    assert!(m.assumptions["next_year_sales"].from_forecast.is_some());
+    assert_eq!(m.correlations.as_ref().unwrap().pairs.len(), 2);
+    assert_eq!(m.optimize.as_ref().unwrap().objectives.len(), 2);
+    // Author order is preserved.
+    let keys: Vec<&String> = m.formulas.keys().collect();
+    assert_eq!(keys, ["revenue", "cost", "npv"]);
+}
+
+#[test]
+fn defaults_follow_crystal_ball() {
+    let m = io::from_yaml_str("schema: 8ball/v0\nname: x\n").unwrap();
+    assert_eq!(m.settings.trials, 1000);
+    assert_eq!(m.settings.sampling, Sampling::MonteCarlo);
+    assert_eq!(m.settings.seed, None);
+}
+
+#[test]
+fn yaml_and_json_round_trip() {
+    for f in model_files() {
+        let m = io::load(&f).unwrap();
+        let yaml = io::to_yaml_string(&m);
+        assert_eq!(
+            io::from_yaml_str(&yaml).unwrap(),
+            m,
+            "yaml round trip {}",
+            f.display()
+        );
+        let json = io::to_json_string(&m);
+        assert_eq!(
+            io::from_json_str(&json).unwrap(),
+            m,
+            "json round trip {}",
+            f.display()
+        );
+    }
+}
+
+#[test]
+fn hash_ignores_format_and_key_order_but_not_values() {
+    let m = io::from_yaml_str(&fixture()).unwrap();
+    let h = content_hash(&m);
+    assert_eq!(h.len(), 64);
+    let via_json = io::from_json_str(&io::to_json_string(&m)).unwrap();
+    assert_eq!(content_hash(&via_json), h);
+
+    let reordered = "name: x\nschema: 8ball/v0\nsettings: { seed: 1, trials: 5 }\n";
+    let ordered = "schema: 8ball/v0\nname: x\nsettings: { trials: 5, seed: 1 }\n";
+    assert_eq!(
+        content_hash(&io::from_yaml_str(reordered).unwrap()),
+        content_hash(&io::from_yaml_str(ordered).unwrap())
+    );
+
+    let mut changed = m.clone();
+    changed.settings.trials += 1;
+    assert_ne!(content_hash(&changed), h);
+}
+
+#[test]
+fn unknown_fields_are_rejected_with_location() {
+    let err = io::from_yaml_str("schema: 8ball/v0\nname: x\nsetings: {}\n").unwrap_err();
+    assert!(err.message.contains("setings"), "{}", err.message);
+    assert_eq!(err.line, Some(3));
+
+    let err = io::from_yaml_str(
+        "schema: 8ball/v0\nname: x\nassumptions:\n  a:\n    dist: { type: normal, mean: 1, sdev: 2 }\n",
+    )
+    .unwrap_err();
+    assert!(
+        err.message.contains("sdev") || err.message.contains("sd"),
+        "{}",
+        err.message
+    );
+}
+
+#[test]
+fn unknown_distribution_type_is_rejected() {
+    let err = io::from_yaml_str(
+        "schema: 8ball/v0\nname: x\nassumptions:\n  a:\n    dist: { type: gaussian, mean: 1, sd: 2 }\n",
+    )
+    .unwrap_err();
+    assert!(err.message.contains("gaussian"), "{}", err.message);
+}
+
+#[test]
+fn generated_schema_accepts_models_and_rejects_typos() {
+    let schema = json_schema();
+    let validator = jsonschema::validator_for(&schema).expect("schema compiles");
+    for f in model_files() {
+        let m = io::load(&f).unwrap();
+        let v = serde_json::to_value(&m).unwrap();
+        let errs: Vec<String> = validator.iter_errors(&v).map(|e| e.to_string()).collect();
+        assert!(errs.is_empty(), "{}: {errs:?}", f.display());
+    }
+    let bad = serde_json::json!({"schema": "8ball/v0", "name": "x", "setings": {}});
+    assert!(!validator.is_valid(&bad));
+    let bad_dist = serde_json::json!({
+        "schema": "8ball/v0", "name": "x",
+        "assumptions": {"a": {"dist": {"type": "normal", "mean": 1}}}
+    });
+    assert!(!validator.is_valid(&bad_dist));
+}
+
+#[test]
+fn validation_catches_semantic_errors() {
+    use eightball_model::*;
+    let cases: Vec<(&str, Box<dyn Fn(&mut Model)>)> = vec![
+        ("E001", Box::new(|m| m.schema = "8ball/v9".into())),
+        (
+            "E002",
+            Box::new(|m| {
+                m.inputs.insert("AB12".into(), InputValue::Number(1.0));
+            }),
+        ),
+        (
+            "E002",
+            Box::new(|m| {
+                m.inputs.insert("1bad".into(), InputValue::Number(1.0));
+            }),
+        ),
+        (
+            "E003",
+            Box::new(|m| {
+                m.formulas.insert("UNITS".into(), "1".into());
+            }),
+        ),
+        (
+            "E004",
+            Box::new(|m| {
+                m.outputs.insert("nope".into(), Output::default());
+            }),
+        ),
+        (
+            "E005",
+            Box::new(|m| {
+                m.assumptions["units"].dist = Some(Distribution::Triangular {
+                    min: 3.0.into(),
+                    mode: 1.0.into(),
+                    max: 2.0.into(),
+                });
+            }),
+        ),
+        (
+            "E005",
+            Box::new(|m| {
+                m.assumptions["defects"].dist = Some(Distribution::Binomial {
+                    p: 1.5.into(),
+                    trials: 2.5.into(),
+                });
+            }),
+        ),
+        ("E006", Box::new(|m| m.assumptions["units"].dist = None)),
+        (
+            "E007",
+            Box::new(|m| {
+                m.assumptions["unit_cost"].truncate = Some(Bounds {
+                    min: Some(5.0),
+                    max: Some(1.0),
+                });
+            }),
+        ),
+        (
+            "E008",
+            Box::new(|m| {
+                m.correlations
+                    .as_mut()
+                    .unwrap()
+                    .pairs
+                    .push(("units".into(), "units".into(), 0.5));
+            }),
+        ),
+        (
+            "E008",
+            Box::new(|m| {
+                m.correlations
+                    .as_mut()
+                    .unwrap()
+                    .pairs
+                    .push(("price".into(), "units".into(), 0.1));
+            }),
+        ),
+        (
+            "E008",
+            Box::new(|m| {
+                m.correlations
+                    .as_mut()
+                    .unwrap()
+                    .pairs
+                    .push(("units".into(), "ghost".into(), 1.5));
+            }),
+        ),
+        ("E009", Box::new(|m| m.settings.trials = 0)),
+        (
+            "E010",
+            Box::new(|m| {
+                m.decisions.insert(
+                    "bad".into(),
+                    Decision::Continuous {
+                        min: 2.0,
+                        max: 1.0,
+                        step: None,
+                        initial: None,
+                    },
+                );
+            }),
+        ),
+        (
+            "E011",
+            Box::new(|m| {
+                m.optimize
+                    .as_mut()
+                    .unwrap()
+                    .objectives
+                    .push(Objective::Maximize(StatRef {
+                        output: "npv".into(),
+                        stat: StatKind::Percentile,
+                        p: None,
+                        threshold: None,
+                    }));
+            }),
+        ),
+        ("E011", Box::new(|m| m.decisions.clear())),
+        (
+            "E012",
+            Box::new(|m| m.forecasts["sales_fc"].series = "missing".into()),
+        ),
+        ("E012", Box::new(|m| m.forecasts["sales_fc"].horizon = 0)),
+        (
+            "E013",
+            Box::new(|m| {
+                m.grid
+                    .as_mut()
+                    .unwrap()
+                    .cells
+                    .insert("b4".into(), "units".into());
+            }),
+        ),
+        (
+            "E013",
+            Box::new(|m| {
+                m.grid
+                    .as_mut()
+                    .unwrap()
+                    .cells
+                    .insert("C1".into(), "ghost".into());
+            }),
+        ),
+    ];
+    for (code, edit) in cases {
+        let codes = codes_after(edit);
+        assert!(codes.contains(&code), "expected {code}, got {codes:?}");
+    }
+}
+
+#[test]
+fn validation_reports_all_problems_at_once() {
+    let codes = codes_after(|m| {
+        m.schema = "bad".into();
+        m.settings.trials = 0;
+        m.forecasts["sales_fc"].horizon = 0;
+    });
+    for c in ["E001", "E009", "E012"] {
+        assert!(codes.contains(&c), "{codes:?}");
+    }
+}
+
+#[test]
+fn identifier_and_cell_rules() {
+    for ok in ["units", "_x", "rent_per_unit", "Q1_sales", "ABCD1", "x1y"] {
+        assert!(is_valid_identifier(ok), "{ok}");
+    }
+    for bad in ["", "1x", "a-b", "AB12", "c9", "TRUE", "false", "a b"] {
+        assert!(!is_valid_identifier(bad), "{bad}");
+    }
+    for ok in ["A1", "C9", "AA10", "XFD1048576"] {
+        assert!(is_valid_cell_ref(ok), "{ok}");
+    }
+    for bad in ["a1", "A0", "A", "1A", "ABCD1", "A01"] {
+        assert!(!is_valid_cell_ref(bad), "{bad}");
+    }
+}
+
+#[test]
+fn format_from_path() {
+    assert_eq!(Format::from_path(Path::new("m.8ball.json")), Format::Json);
+    assert_eq!(Format::from_path(Path::new("m.8ball.yaml")), Format::Yaml);
+}

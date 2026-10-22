@@ -1,0 +1,47 @@
+# Crystal Ball Tutorial 1 — Futura Apartments (reconstructed).
+# Source: docs/reference/crystal_ball_tutorials.pdf, Tutorial 1.
+# Guide facts: rent $500/month; 30–40 units rented; operating costs average
+# ~$15,000/month and "might vary slightly"; ~90% chance of profit; 1,000 trials.
+# The operating-cost spread (sd 1,000) is inferred from the reported ~90% certainty.
+schema: 8ball/v0
+name: Futura Apartments
+description: Should you buy the Futura Apartments complex? Monthly profit under uncertain occupancy and costs.
+units:
+  currency: USD
+
+settings:
+  trials: 1000
+  sampling: monte_carlo
+
+inputs:
+  rent_per_unit: 500
+
+assumptions:
+  units_rented:
+    label: Units rented per month
+    dist: { type: uniform_discrete, min: 30, max: 40 }
+  operating_costs:
+    label: Operating costs per month
+    dist: { type: normal, mean: 15000, sd: 1000 }
+
+formulas:
+  revenue: units_rented * rent_per_unit
+  profit: revenue - operating_costs
+
+outputs:
+  profit:
+    label: Profit or loss per month
+    format: currency
+    certainty: { min: 0 }
+
+grid:
+  sheet: Model
+  cells:
+    C4: rent_per_unit
+    C5: units_rented
+    C7: operating_costs
+    C9: profit
+
+meta:
+  created_by: human
+  tags: [template, crystal-ball-tutorial, real-estate]

@@ -1,0 +1,83 @@
+# Crystal Ball Tutorial 2 — Vision Research (ClearView), reconstructed.
+# Source: docs/reference/crystal_ball_tutorials.pdf, Tutorial 2. Units: millions of USD.
+# Guide facts: development to date $10M; testing U(3, 5); marketing Tri(12, 16, 18);
+# patients cured Binomial(0.25, 100), FDA approves if >= 20 cured; 40M nearsighted people,
+# growth custom {U(0%, 5%) w.75, U(-15%, -5%) w.25}; penetration N(8%, 2%) truncated >= 5%;
+# gross profit = persons × penetration × profit per customer; net = IF(approved, gross − costs, −dev − testing).
+# Published results: P(net > 0) ≈ 79%, P(net > 2) ≈ 72%, P(net > 4) ≈ 66%.
+# Profit per customer ($12) is not stated in the guide text; it is inferred from those results.
+schema: 8ball/v0
+name: Vision Research — ClearView
+description: Should Vision Research develop and market ClearView? Net profit under FDA-approval, cost and market uncertainty.
+units:
+  currency: USD millions
+
+settings:
+  trials: 1000
+  sampling: monte_carlo
+
+inputs:
+  development_costs: 10
+  patients_tested: 100
+  cure_threshold: 20
+  nearsighted_now: 40
+  profit_per_customer: 12
+
+assumptions:
+  testing_costs:
+    label: Testing costs
+    dist: { type: uniform, min: 3, max: 5 }
+  marketing_costs:
+    label: Marketing costs
+    dist: { type: triangular, min: 12, mode: 16, max: 18 }
+  patients_cured:
+    label: Patients cured
+    dist: { type: binomial, p: 0.25, trials: 100 }
+  growth_rate:
+    label: Growth rate of nearsightedness
+    dist:
+      type: custom
+      entries:
+        - { min: 0.0, max: 0.05, weight: 0.75 }
+        - { min: -0.15, max: -0.05, weight: 0.25 }
+  market_penetration:
+    label: Market penetration
+    dist: { type: normal, mean: 0.08, sd: 0.02 }
+    truncate: { min: 0.05 }
+
+formulas:
+  total_costs: development_costs + testing_costs + marketing_costs
+  fda_approved: patients_cured >= cure_threshold
+  nearsighted_after_one_year: nearsighted_now * (1 + growth_rate)
+  gross_profit: nearsighted_after_one_year * market_penetration * profit_per_customer
+  net_profit: IF(fda_approved, gross_profit - total_costs, -development_costs - testing_costs)
+
+outputs:
+  gross_profit:
+    label: Gross profit if approved
+    format: currency
+  net_profit:
+    label: Net profit
+    format: currency
+    certainty: { min: 0 }
+
+grid:
+  sheet: Model
+  cells:
+    C4: development_costs
+    C5: testing_costs
+    C6: marketing_costs
+    C7: total_costs
+    C9: patients_tested
+    C10: patients_cured
+    C11: fda_approved
+    C15: growth_rate
+    C16: nearsighted_after_one_year
+    C19: market_penetration
+    C20: profit_per_customer
+    C21: gross_profit
+    C23: net_profit
+
+meta:
+  created_by: human
+  tags: [template, crystal-ball-tutorial, pharma]

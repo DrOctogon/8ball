@@ -1,0 +1,50 @@
+# Crystal Ball Tutorial 3 — Improving Process Quality (bank loan processing), reconstructed.
+# Source: docs/reference/crystal_ball_tutorials.pdf, Tutorial 3. Units: working hours (1 day = 8 h).
+# Steps: 1 inquiry lognormal(mean 1, sd 0.25); 2 application 1–5 days, usually 3 → Tri(8, 24, 40);
+# 3 verification 80% U(16, 32) / 20% U(32, 48); 4 underwriting 1–8 h, all equally likely → U(1, 8);
+# 5 closing fitted Normal(16, 4); 6 disbursement 16 h, two-thirds within 12–20 → Normal(16, 4).
+# Target = USL = 96 hours, no LSL. Published: certainty below USL 72.31%, p(N/C)-above ≈ .28, Cpk ≈ 0.21.
+schema: 8ball/v0
+name: Loan Processing — Six Sigma
+description: Total loan cycle time against a 96-hour target/USL; find which step drives defects.
+settings:
+  trials: 1000
+  sampling: monte_carlo
+  seed: 999
+
+assumptions:
+  step1_inquiry:
+    label: "Step 1: Customer inquiry"
+    dist: { type: lognormal, mean: 1, sd: 0.25 }
+  step2_application:
+    label: "Step 2: Loan application"
+    dist: { type: triangular, min: 8, mode: 24, max: 40 }
+  step3_verification:
+    label: "Step 3: Document verification"
+    dist:
+      type: custom
+      entries:
+        - { min: 16, max: 32, weight: 0.8 }
+        - { min: 32, max: 48, weight: 0.2 }
+  step4_underwriting:
+    label: "Step 4: Underwriting"
+    dist: { type: uniform, min: 1, max: 8 }
+  step5_closing:
+    label: "Step 5: Loan closing"
+    dist: { type: normal, mean: 16, sd: 4 }
+  step6_disbursement:
+    label: "Step 6: Loan disbursement"
+    dist: { type: normal, mean: 16, sd: 4 }
+
+formulas:
+  cycle_time: SUM(step1_inquiry, step2_application, step3_verification, step4_underwriting, step5_closing, step6_disbursement)
+
+outputs:
+  cycle_time:
+    label: Total cycle time (hours)
+    certainty: { max: 96 }
+    spec: { usl: 96, target: 96 }
+
+meta:
+  created_by: human
+  tags: [template, crystal-ball-tutorial, six-sigma, process]

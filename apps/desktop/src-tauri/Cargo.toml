@@ -1,0 +1,25 @@
+[package]
+name = "eightball-desktop"
+description = "8ball desktop app (Tauri 2)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+# `_lib` suffix avoids a bin/lib name clash on Windows (cargo#8519).
+name = "eightball_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+eightball-model.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -171,7 +171,8 @@ fn generated_schema_accepts_models_and_rejects_typos() {
 #[test]
 fn validation_catches_semantic_errors() {
     use eightball_model::*;
-    let cases: Vec<(&str, Box<dyn Fn(&mut Model)>)> = vec![
+    type Edit = Box<dyn Fn(&mut Model)>;
+    let cases: Vec<(&str, Edit)> = vec![
         ("E001", Box::new(|m| m.schema = "8ball/v9".into())),
         (
             "E002",

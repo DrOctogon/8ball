@@ -88,6 +88,11 @@ pub fn to_json_string(model: &Model) -> String {
 const MAX_SAFE_INT: f64 = 9_007_199_254_740_992.0;
 
 fn presentable(model: &Model) -> serde_json::Value {
+    presentable_value(serde_json::to_value(model).expect("model serializes"))
+}
+
+/// Rewrite integral floats as integers (`500` rather than `500.0`) for display.
+pub fn presentable_value(v: serde_json::Value) -> serde_json::Value {
     fn walk(v: serde_json::Value) -> serde_json::Value {
         use serde_json::Value;
         match v {
@@ -107,7 +112,7 @@ fn presentable(model: &Model) -> serde_json::Value {
             other => other,
         }
     }
-    walk(serde_json::to_value(model).expect("model serializes"))
+    walk(v)
 }
 
 pub fn to_string(model: &Model, format: Format) -> String {

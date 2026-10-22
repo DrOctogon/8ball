@@ -12,3 +12,4 @@ pub mod summary;
 pub use dist::{Dist, DistError};
 pub use sampling::UniformSource;
 pub use summary::{Summary, certainty, percentile, sort_finite};
+pub mod fit;

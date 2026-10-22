@@ -169,3 +169,33 @@ fn run_reports_model_errors_as_json() {
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(v["diagnostics"][0]["code"], "E021");
 }
+
+#[test]
+fn fit_ranks_and_emits_model_syntax() {
+    let mut csv = String::from("id,hours\n");
+    for i in 0..200 {
+        // deterministic, roughly normal data via a sum of uniforms
+        let x: f64 = (0..12)
+            .map(|k| (((i * 7919 + k * 104_729) % 1000) as f64) / 1000.0)
+            .sum::<f64>()
+            - 6.0;
+        csv.push_str(&format!("{i},{}\n", 16.0 + 4.0 * x));
+    }
+    let p = tmp("fit.csv", &csv);
+    let out = bin().args(["--json", "fit"]).arg(&p).output().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["column"], "hours");
+    assert_eq!(v["n"], 200);
+    assert!(v["fits"][0]["dist"]["type"].is_string());
+    let bad = bin()
+        .args(["fit", "--column", "nope"])
+        .arg(&p)
+        .output()
+        .unwrap();
+    assert_eq!(bad.status.code(), Some(2));
+}

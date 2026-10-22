@@ -14,6 +14,7 @@ use eightball_model::{
 };
 use serde_json::json;
 
+mod fitcmd;
 mod run;
 
 /// Diagnostics printed in human-readable mode before truncating.
@@ -32,6 +33,26 @@ impl From<SamplingArg> for eightball_model::Sampling {
             SamplingArg::MonteCarlo => eightball_model::Sampling::MonteCarlo,
             SamplingArg::Lhs => eightball_model::Sampling::LatinHypercube,
             SamplingArg::Sobol => eightball_model::Sampling::Sobol,
+        }
+    }
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum RankArg {
+    AndersonDarling,
+    Ks,
+    Aic,
+    Bic,
+}
+
+impl From<RankArg> for eightball_stats::fit::RankBy {
+    fn from(r: RankArg) -> Self {
+        use eightball_stats::fit::RankBy;
+        match r {
+            RankArg::AndersonDarling => RankBy::AndersonDarling,
+            RankArg::Ks => RankBy::KolmogorovSmirnov,
+            RankArg::Aic => RankBy::Aic,
+            RankArg::Bic => RankBy::Bic,
         }
     }
 }
@@ -79,6 +100,23 @@ enum Command {
         /// Write receipt.json, results.json and trials.csv into this directory.
         #[arg(long)]
         out: Option<PathBuf>,
+    },
+    /// Fit probability distributions to a column of data and rank them.
+    Fit {
+        /// CSV or TSV file with a header row.
+        file: PathBuf,
+        /// Column to fit (default: the first numeric column).
+        #[arg(long)]
+        column: Option<String>,
+        /// Comma-separated families to try (default: all that suit the data).
+        #[arg(long, value_delimiter = ',')]
+        families: Vec<String>,
+        /// Ranking statistic.
+        #[arg(long, value_enum, default_value = "anderson-darling")]
+        rank: RankArg,
+        /// Show this many results.
+        #[arg(long, default_value_t = 5)]
+        top: usize,
     },
     /// Re-run a simulation from its receipt and verify the results are identical.
     Replay {
@@ -139,6 +177,20 @@ fn main() -> ExitCode {
             sampling.map(Into::into),
             decisions,
             out.as_deref(),
+            cli.json,
+        ),
+        Command::Fit {
+            file,
+            column,
+            families,
+            rank,
+            top,
+        } => fitcmd::cmd_fit(
+            &file,
+            column.as_deref(),
+            &families,
+            rank.into(),
+            top,
             cli.json,
         ),
         Command::Replay { receipt, model } => run::cmd_replay(&receipt, &model, cli.json),

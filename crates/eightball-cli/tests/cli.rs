@@ -106,3 +106,66 @@ fn hash_is_stable_across_formatting() {
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(v[0]["content_hash"], v[1]["content_hash"]);
 }
+
+#[test]
+fn run_json_then_replay_is_identical() {
+    let model = root().join("templates/futura-apartments.8ball.yaml");
+    let dir = std::env::temp_dir().join(format!("8ball-run-test-{}", std::process::id()));
+    let out = bin()
+        .args([
+            "--json",
+            "run",
+            "--trials",
+            "5000",
+            "--seed",
+            "42",
+            "--sampling",
+            "lhs",
+            "--out",
+        ])
+        .arg(&dir)
+        .arg(&model)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["receipt"]["trials_run"], 5000);
+    assert_eq!(v["receipt"]["sampling"], "latin_hypercube");
+    let c = v["outputs"][0]["certainty"]["certainty"].as_f64().unwrap();
+    assert!((c - 0.909).abs() < 0.02, "{c}");
+    assert_eq!(
+        std::fs::read_to_string(dir.join("trials.csv"))
+            .unwrap()
+            .lines()
+            .count(),
+        5001
+    );
+
+    let replay = bin()
+        .args(["--json", "replay"])
+        .arg(dir.join("receipt.json"))
+        .arg("--model")
+        .arg(&model)
+        .output()
+        .unwrap();
+    assert!(replay.status.success());
+    let r: serde_json::Value = serde_json::from_slice(&replay.stdout).unwrap();
+    assert_eq!(r["identical"], true);
+    assert_eq!(r["model_matches"], true);
+}
+
+#[test]
+fn run_reports_model_errors_as_json() {
+    let p = tmp(
+        "runbad.8ball.yaml",
+        "schema: 8ball/v0\nname: x\nformulas: { a: ghost * 2 }\noutputs: { a: {} }\n",
+    );
+    let out = bin().args(["--json", "run"]).arg(&p).output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["diagnostics"][0]["code"], "E021");
+}

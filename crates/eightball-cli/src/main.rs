@@ -14,6 +14,34 @@ use eightball_model::{
 };
 use serde_json::json;
 
+mod run;
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum SamplingArg {
+    MonteCarlo,
+    Lhs,
+    Sobol,
+}
+
+impl From<SamplingArg> for eightball_model::Sampling {
+    fn from(s: SamplingArg) -> Self {
+        match s {
+            SamplingArg::MonteCarlo => eightball_model::Sampling::MonteCarlo,
+            SamplingArg::Lhs => eightball_model::Sampling::LatinHypercube,
+            SamplingArg::Sobol => eightball_model::Sampling::Sobol,
+        }
+    }
+}
+
+fn parse_kv(s: &str) -> Result<(String, f64), String> {
+    let (k, v) = s.split_once('=').ok_or("expected name=value")?;
+    let v: f64 = v
+        .trim()
+        .parse()
+        .map_err(|_| format!("'{v}' is not a number"))?;
+    Ok((k.trim().to_string(), v))
+}
+
 #[derive(Parser)]
 #[command(
     name = "8ball",
@@ -30,6 +58,32 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Run a Monte Carlo simulation.
+    Run {
+        file: PathBuf,
+        /// Override the number of trials.
+        #[arg(long)]
+        trials: Option<u64>,
+        /// Override the seed.
+        #[arg(long)]
+        seed: Option<u64>,
+        /// Override the sampling method.
+        #[arg(long, value_enum)]
+        sampling: Option<SamplingArg>,
+        /// Set a decision variable, e.g. `--decision price=550` (repeatable).
+        #[arg(long = "decision", value_parser = parse_kv)]
+        decisions: Vec<(String, f64)>,
+        /// Write receipt.json, results.json and trials.csv into this directory.
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Re-run a simulation from its receipt and verify the results are identical.
+    Replay {
+        receipt: PathBuf,
+        /// The model file the receipt was produced from.
+        #[arg(long)]
+        model: PathBuf,
+    },
     /// Parse and validate one or more model files.
     Validate {
         #[arg(required = true)]
@@ -68,6 +122,23 @@ fn main() -> ExitCode {
         }
         Command::Hash { files } => cmd_hash(&files, cli.json),
         Command::Fmt { files, check } => cmd_fmt(&files, check, cli.json),
+        Command::Run {
+            file,
+            trials,
+            seed,
+            sampling,
+            decisions,
+            out,
+        } => run::cmd_run(
+            &file,
+            trials,
+            seed,
+            sampling.map(Into::into),
+            decisions,
+            out.as_deref(),
+            cli.json,
+        ),
+        Command::Replay { receipt, model } => run::cmd_replay(&receipt, &model, cli.json),
     }
 }
 

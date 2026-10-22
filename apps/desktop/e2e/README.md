@@ -11,6 +11,8 @@ cd apps/desktop && VITE_BRIDGE=1 npx vite --port 1420
 # open http://localhost:1420
 ```
 
+Automated: `npm run test:e2e` (Playwright; starts the bridge and Vite itself; also runs in CI).
+
 Not covered by the bridge: native file dialogs (Open/Save) and live progress streaming
 (Tauri events). Those must be checked in `npm run tauri dev`.
 

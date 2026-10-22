@@ -102,6 +102,8 @@ export type Explanation = {
   trials: number; seed: number; changes: Change[];
   outputs: { output: string; total: { delta_mean: number | null; delta_p5: number | null; delta_p95: number | null }; contributions: Contribution[]; interaction_mean: number | null }[];
 };
+export type Overlay = { edges: number[]; series: [string, number[]][] };
+export type Scatter = { points: [number, number][]; pearson: number; spearman: number; n: number };
 export type Template = { id: string; name: string; text: string };
 export type UiError = { kind: "invalid"; diagnostics: Diagnostic[] } | { kind: "error"; message: string };
 
@@ -120,6 +122,8 @@ export const api = {
   writeText: (path: string, text: string) => invoke<void>("write_text", { path, text }),
   run: (text: string, trials?: number, seed?: number, sampling?: Sampling, path?: string | null) =>
     invoke<RunResponse>("run_simulation", { text, trials, seed, sampling, path: path ?? undefined }),
+  overlay: (names: string[], bins = 50) => invoke<Overlay>("overlay", { names, bins }),
+  scatter: (x: string, y: string, max = 2000) => invoke<Scatter>("scatter", { x, y, max }),
   tornado: (text: string, percentiles: number[]) => invoke<TornadoResult>("tornado", { text, percentiles }),
   exportReport: (text: string, path: string, trials?: number, seed?: number) =>
     invoke<void>("export_report", { text, path, trials, seed }),

@@ -7,6 +7,7 @@
 pub mod analysis;
 pub mod correlate;
 pub mod linalg;
+pub mod lint;
 pub mod runner;
 pub mod sobol;
 pub mod tornado;

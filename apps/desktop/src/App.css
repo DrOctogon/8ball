@@ -228,3 +228,6 @@ ul.changes li.removed::before { content: "−"; color: var(--bad); }
 ul.changes li.changed::before { content: "~"; color: var(--warn); }
 .lead-line { margin: 8px 0; font-weight: 600; }
 button.primary.small { padding: 2px 10px; }
+.checks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.checks .check { margin: 0 0 6px; }
+.chart-empty.small { height: 120px; }

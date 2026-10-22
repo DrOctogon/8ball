@@ -1,0 +1,91 @@
+import { copyFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, test, type Page } from "@playwright/test";
+
+const templates = fileURLToPath(new URL("../../../templates", import.meta.url));
+
+async function open(page: Page, template?: string) {
+  await page.goto("/");
+  await expect(page.locator(".sheet table")).toBeVisible();
+  if (template) {
+    await page.locator("select.template-select").selectOption(template);
+    await expect(page.locator(".model-name")).not.toHaveText("Futura Apartments");
+  }
+}
+
+async function run(page: Page) {
+  await page.getByRole("button", { name: "▶ Run" }).click();
+  await expect(page.locator(".stats-grid")).toBeVisible({ timeout: 30_000 });
+}
+
+test("runs Futura Apartments and reports the tutorial's ~90% chance of profit", async ({ page }) => {
+  await open(page);
+  await expect(page.locator(".sheet .name", { hasText: "units_rented" })).toBeVisible();
+  await page.locator('input[placeholder="1000"]').fill("20000");
+  await page.locator('input[placeholder="random"]').fill("7");
+  await run(page);
+  const text = await page.locator(".certainty .big").innerText();
+  const value = parseFloat(text);
+  expect(value).toBeGreaterThan(88);
+  expect(value).toBeLessThan(93);
+  // Changing the certainty range recomputes over all trials.
+  await page.getByLabel("Certainty range minimum").fill("4000");
+  await expect(page.locator(".certainty .big")).not.toHaveText(text);
+  await expect(page.locator(".panel h3", { hasText: "Sensitivity" })).toBeVisible();
+});
+
+test("distribution gallery seeds parameters from the current distribution", async ({ page }) => {
+  await open(page);
+  await page.locator(".sheet tr.clickable", { hasText: "units_rented" }).click();
+  await expect(page.locator(".drawer .preview canvas")).toBeVisible();
+  await page.locator(".chip", { hasText: /^Triangular$/ }).click();
+  await expect(page.locator(".param-grid input").nth(0)).toHaveValue("30");
+  await expect(page.locator(".param-grid input").nth(2)).toHaveValue("40");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.locator(".sheet tr.clickable .dist").first()).toHaveText(/Triangular\(30, 35, 40\)/);
+});
+
+test("YAML errors are reported together and block running", async ({ page }) => {
+  await open(page);
+  await page.getByRole("tab", { name: "YAML" }).click();
+  const editor = page.locator(".cm-content");
+  await editor.click();
+  // Replace the whole document with a model that has a schema error and a formula error.
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
+  await page.keyboard.insertText(
+    "schema: 8ball/v0\nname: broken\nassumptions:\n  a:\n    dist: { type: normal, mean: 1, sd: -2 }\nformulas:\n  b: a + ghost\noutputs:\n  b: {}\n",
+  );
+  await expect(page.locator(".problems")).toContainText("E005");
+  await expect(page.locator(".problems")).toContainText("E021");
+  await expect(page.getByRole("button", { name: "▶ Run" })).toBeDisabled();
+});
+
+test("tornado, overlay and scatter views render for Vision Research", async ({ page }) => {
+  await open(page, "vision-research");
+  await run(page);
+  await page.getByRole("tab", { name: "Tornado" }).click();
+  await expect(page.locator("table.sobol tbody tr").first()).toContainText("market_penetration");
+  await page.getByRole("tab", { name: "Overlay & scatter" }).click();
+  await expect(page.locator(".panel h3", { hasText: "Scatter" })).toContainText("rank correlation");
+});
+
+test("history records runs and explains changes", async ({ page }) => {
+  const dir = mkdtempSync(join(tmpdir(), "8ball-e2e-"));
+  const file = join(dir, "futura.8ball.yaml");
+  copyFileSync(join(templates, "futura-apartments.8ball.yaml"), file);
+  await page.goto(`/?path=${encodeURIComponent(file)}`);
+  await expect(page.locator(".sheet table")).toBeVisible();
+  await run(page);
+  // Change rent from 500 to 550 in the sheet.
+  const rent = page.locator(".sheet tr", { hasText: "rent_per_unit" }).locator("input.cell");
+  await rent.fill("550");
+  await rent.press("Enter");
+  await page.getByRole("tab", { name: "History" }).click();
+  await page.locator("ol.history li", { hasText: "run" }).first().click();
+  await expect(page.locator("ul.changes")).toContainText("inputs.rent_per_unit");
+  await page.getByRole("button", { name: "Explain the difference" }).click();
+  // 50 more per unit × ~35 units ≈ +1,750 mean profit.
+  await expect(page.locator(".lead-line")).toContainText("mean +$1,7");
+});

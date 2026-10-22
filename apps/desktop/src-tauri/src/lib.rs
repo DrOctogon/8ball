@@ -83,8 +83,9 @@ pub fn validate_model(text: &str, format: &str) -> ValidationResult {
                 .iter()
                 .all(|d| !matches!(d.code, "E002" | "E003"));
             if names_ok {
-                if let Err(more) = eightball_formula::Program::compile(&model) {
-                    diagnostics.extend(more);
+                match eightball_formula::Program::compile(&model) {
+                    Err(more) => diagnostics.extend(more),
+                    Ok(_) => diagnostics.extend(eightball_sim::lint::lint(&model)),
                 }
             }
             let ok = diagnostics.iter().all(|d| d.severity != Severity::Error);
@@ -376,6 +377,92 @@ pub fn model_schema() -> serde_json::Value {
     eightball_model::json_schema()
 }
 
+/// Per-trial values of an output or assumption from a result.
+fn series<'a>(r: &'a SimResult, name: &str) -> Option<&'a [f64]> {
+    r.output(name).map(|o| o.values.as_slice()).or_else(|| {
+        r.assumptions
+            .iter()
+            .find(|a| a.name == name)
+            .map(|a| a.values.as_slice())
+    })
+}
+
+#[derive(Serialize)]
+pub struct Overlay {
+    edges: Vec<f64>,
+    series: Vec<(String, Vec<f64>)>,
+}
+
+/// Histograms of several series on one shared range (frequencies, each summing to 1).
+pub fn overlay_of(r: &SimResult, names: &[String], bins: usize) -> Result<Overlay, UiError> {
+    let data: Vec<(&String, &[f64])> = names
+        .iter()
+        .map(|n| {
+            series(r, n)
+                .map(|v| (n, v))
+                .ok_or_else(|| err(format!("unknown series '{n}'")))
+        })
+        .collect::<Result<_, _>>()?;
+    let mut all: Vec<f64> = data
+        .iter()
+        .flat_map(|(_, v)| v.iter().copied())
+        .filter(|x| x.is_finite())
+        .collect();
+    eightball_stats::sort_finite(&mut all);
+    if all.is_empty() {
+        return Ok(Overlay {
+            edges: vec![],
+            series: vec![],
+        });
+    }
+    let range = (
+        eightball_stats::percentile(&all, 0.005),
+        eightball_stats::percentile(&all, 0.995),
+    );
+    let mut edges = vec![];
+    let series = data
+        .iter()
+        .map(|(n, v)| {
+            let h = histogram(v, bins, Some(range));
+            edges = h.edges.clone();
+            let total = h.total.max(1) as f64;
+            (
+                (*n).clone(),
+                h.counts.iter().map(|&c| c as f64 / total).collect(),
+            )
+        })
+        .collect();
+    Ok(Overlay { edges, series })
+}
+
+#[derive(Serialize)]
+pub struct Scatter {
+    points: Vec<(f64, f64)>,
+    pearson: f64,
+    spearman: f64,
+    n: usize,
+}
+
+/// Up to `max` (x, y) trial pairs (evenly strided, deterministic) plus correlations over all trials.
+pub fn scatter_of(r: &SimResult, x: &str, y: &str, max: usize) -> Result<Scatter, UiError> {
+    let xs = series(r, x).ok_or_else(|| err(format!("unknown series '{x}'")))?;
+    let ys = series(r, y).ok_or_else(|| err(format!("unknown series '{y}'")))?;
+    let pairs: Vec<(f64, f64)> = xs
+        .iter()
+        .zip(ys)
+        .map(|(&a, &b)| (a, b))
+        .filter(|(a, b)| a.is_finite() && b.is_finite())
+        .collect();
+    let stride = (pairs.len() / max.max(1)).max(1);
+    let (ax, ay): (Vec<f64>, Vec<f64>) = pairs.iter().copied().unzip();
+    Ok(Scatter {
+        points: pairs.iter().step_by(stride).copied().collect(),
+        pearson: eightball_sim::analysis::pearson(&ax, &ay),
+        spearman: eightball_sim::analysis::spearman(&ax, &ay),
+        n: pairs.len(),
+    })
+}
+
 /// One-at-a-time sweep (tornado / spider).
 pub fn tornado_for(
     text: &str,
@@ -527,6 +614,38 @@ mod commands {
         std::fs::write(&path, html).map_err(|e| err(format!("cannot write {path}: {e}")))
     }
     #[tauri::command]
+    pub fn overlay(
+        state: State<'_, AppState>,
+        names: Vec<String>,
+        bins: usize,
+    ) -> Result<Overlay, UiError> {
+        let guard = state.last.lock().expect("lock");
+        super::overlay_of(
+            guard
+                .as_ref()
+                .ok_or_else(|| err("no simulation results yet"))?,
+            &names,
+            bins,
+        )
+    }
+    #[tauri::command]
+    pub fn scatter(
+        state: State<'_, AppState>,
+        x: String,
+        y: String,
+        max: usize,
+    ) -> Result<Scatter, UiError> {
+        let guard = state.last.lock().expect("lock");
+        super::scatter_of(
+            guard
+                .as_ref()
+                .ok_or_else(|| err("no simulation results yet"))?,
+            &x,
+            &y,
+            max,
+        )
+    }
+    #[tauri::command]
     pub fn history_log(path: String) -> Result<HistoryView, UiError> {
         super::history_log(&path)
     }
@@ -595,6 +714,8 @@ pub fn run() {
             commands::model_schema,
             commands::tornado,
             commands::export_report,
+            commands::overlay,
+            commands::scatter,
             commands::history_log,
             commands::history_snapshot,
             commands::history_text,

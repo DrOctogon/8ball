@@ -12,7 +12,7 @@ type RenderApi = {
   value: (i: number) => number;
   coord: (v: [number, number]) => [number, number];
   size: (v: [number, number]) => [number, number];
-  style: () => object;
+  visual: (key: string) => string;
 };
 
 /// Floating horizontal bar from `from` to `to` on category row `row` (works for negative values).
@@ -21,7 +21,7 @@ const floatingBar = (_: unknown, a: RenderApi) => {
   const [x0, y] = a.coord([a.value(1), row]);
   const [x1] = a.coord([a.value(2), row]);
   const h = a.size([0, 1])[1] * 0.55;
-  return { type: "rect", shape: { x: Math.min(x0, x1), y: y - h / 2, width: Math.max(Math.abs(x1 - x0), 1), height: h }, style: a.style() };
+  return { type: "rect", shape: { x: Math.min(x0, x1), y: y - h / 2, width: Math.max(Math.abs(x1 - x0), 1), height: h }, style: { fill: a.visual("color") } };
 };
 
 /// One-at-a-time sensitivity: each assumption swept alone while the others sit at their median.

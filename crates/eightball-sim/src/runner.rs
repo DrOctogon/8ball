@@ -449,6 +449,18 @@ impl<'m> Plan<'m> {
                                 None => Val::Const(lit.as_number().unwrap_or(f64::NAN)),
                             })
                             .collect();
+                        // Expressions that are constant for the block (e.g. another input): build once.
+                        if vals.iter().all(|v| matches!(v, Val::Const(_))) {
+                            let consts: Vec<f64> = vals.iter().map(|v| v.at(0)).collect();
+                            return match Dist::with_params(
+                                &s.model_dist,
+                                &consts,
+                                s.truncate.as_ref(),
+                            ) {
+                                Ok(d) => Val::Trials(uk.iter().map(|&x| d.ppf(x)).collect()),
+                                Err(_) => Val::Trials(vec![f64::NAN; len]),
+                            };
+                        }
                         let mut buf = vec![0.0; vals.len()];
                         Val::Trials(
                             (0..len)

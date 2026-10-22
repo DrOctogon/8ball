@@ -76,6 +76,19 @@ fn main() {
                 .map(|v| json!(v))
                 .map_err(|e| json!(e)),
             "cancel_simulation" => Ok(Value::Null),
+            "overlay" | "scatter" => match last.lock().expect("lock").as_ref() {
+                None => Err(json!({ "kind": "error", "message": "no results" })),
+                Some(r) if cmd == "overlay" => app::overlay_of(
+                    r,
+                    &arg::<Vec<String>>(&args, "names").unwrap_or_default(),
+                    arg(&args, "bins").unwrap_or(50),
+                )
+                .map(|v| json!(v))
+                .map_err(|e| json!(e)),
+                Some(r) => app::scatter_of(r, &s("x"), &s("y"), arg(&args, "max").unwrap_or(2000))
+                    .map(|v| json!(v))
+                    .map_err(|e| json!(e)),
+            },
             "read_text" => std::fs::read_to_string(s("path"))
                 .map(|t| json!(t))
                 .map_err(|e| json!({ "kind": "error", "message": e.to_string() })),

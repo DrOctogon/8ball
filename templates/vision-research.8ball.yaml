@@ -32,7 +32,7 @@ assumptions:
     dist: { type: triangular, min: 12, mode: 16, max: 18 }
   patients_cured:
     label: Patients cured
-    dist: { type: binomial, p: 0.25, trials: 100 }
+    dist: { type: binomial, p: 0.25, trials: patients_tested }
   growth_rate:
     label: Growth rate of nearsightedness
     dist:

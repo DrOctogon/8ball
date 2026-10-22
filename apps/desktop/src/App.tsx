@@ -18,6 +18,7 @@ import { DistEditor } from "./components/DistEditor";
 import { ModelSheet } from "./components/ModelSheet";
 import { Results } from "./components/Results";
 import { CommandPalette, type Command } from "./components/CommandPalette";
+import { ChartsView } from "./components/ChartsView";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { TornadoView } from "./components/TornadoView";
 import "./App.css";
@@ -66,7 +67,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
   const [ready, setReady] = useState(false);
-  const [rightView, setRightView] = useState<"forecast" | "tornado" | "history">("forecast");
+  const [rightView, setRightView] = useState<"forecast" | "charts" | "tornado" | "history">("forecast");
   const [historyVersion, setHistoryVersion] = useState(0);
 
   const debounced = useDebounced(text, 150);
@@ -249,6 +250,7 @@ export default function App() {
     { id: "report", label: "Export HTML report…", action: exportReport },
     { id: "v-forecast", label: "Show forecast", action: () => setRightView("forecast") },
     { id: "v-tornado", label: "Show tornado / spider", action: () => setRightView("tornado") },
+    { id: "v-charts", label: "Show overlay & scatter", action: () => setRightView("charts") },
     { id: "v-history", label: "Show history", action: () => setRightView("history") },
     { id: "sheet", label: "Show sheet", action: () => setView("sheet") },
     { id: "code", label: "Show YAML", action: () => setView("code") },
@@ -361,9 +363,9 @@ export default function App() {
 
         <section className="pane right">
           <nav className="tabs view-tabs" role="tablist" aria-label="Analysis">
-            {(["forecast", "tornado", "history"] as const).map((v) => (
+            {(["forecast", "charts", "tornado", "history"] as const).map((v) => (
               <button key={v} role="tab" aria-selected={rightView === v} className={rightView === v ? "active" : ""} onClick={() => setRightView(v)}>
-                {v === "forecast" ? "Forecast" : v === "tornado" ? "Tornado" : "History"}
+                {{ forecast: "Forecast", charts: "Overlay & scatter", tornado: "Tornado", history: "History" }[v]}
               </button>
             ))}
           </nav>
@@ -371,6 +373,7 @@ export default function App() {
           {rightView === "forecast" && (
             <Results model={model} result={result} histograms={histograms} running={running} selected={selected} onSelect={setSelected} text={text} />
           )}
+          {rightView === "charts" && <ChartsView model={model} result={result} />}
           {rightView === "tornado" && errors === 0 && <TornadoView text={text} model={model} selected={selected} onSelect={setSelected} />}
           {rightView === "tornado" && errors > 0 && <div className="empty muted">Fix the model's errors to compute the tornado.</div>}
           {rightView === "history" && (

@@ -282,8 +282,9 @@ fn cmd_validate(files: &[PathBuf], strict: bool, as_json: bool) -> ExitCode {
                 let mut diags = validate(&model);
                 // Formula checks need well-formed unique names; report them with schema problems.
                 if diags.iter().all(|d| !matches!(d.code, "E002" | "E003")) {
-                    if let Err(more) = eightball_formula::Program::compile(&model) {
-                        diags.extend(more);
+                    match eightball_formula::Program::compile(&model) {
+                        Err(more) => diags.extend(more),
+                        Ok(_) => diags.extend(eightball_sim::lint::lint(&model)),
                     }
                 }
                 let failing = diags.iter().any(|d| {

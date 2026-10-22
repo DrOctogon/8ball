@@ -45,3 +45,31 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check licenses bans sources
+
+  ui:
+    # Frontend end-to-end tests against the dev HTTP bridge (apps/desktop/e2e).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux deps for Tauri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: Swatinem/rust-cache@v2
+      - name: Install frontend and browser
+        working-directory: apps/desktop
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Build the bridge
+        run: cargo build -p eightball-desktop --features dev-bridge --bin dev-bridge
+      - name: UI tests
+        working-directory: apps/desktop
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: apps/desktop/test-results

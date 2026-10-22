@@ -27,6 +27,9 @@ const BLOCK: usize = 4096;
 const PRECISION_BLOCK: usize = 1000;
 /// Blocks evaluated in parallel per round.
 const ROUND_BLOCKS: usize = 32;
+/// Rank-correlation sensitivity uses at most this many leading trials (standard error of a
+/// rank correlation ≈ 1/√n ≈ 0.002), keeping memory bounded for very large runs.
+pub const SENSITIVITY_MAX_TRIALS: usize = 200_000;
 
 /// Percentiles reported for every output.
 pub const PERCENTILES: [f64; 17] = [
@@ -79,6 +82,8 @@ pub struct Receipt {
     pub sampling: Sampling,
     pub lhs_block: u64,
     pub block_size: usize,
+    /// Leading trials used for rank-correlation sensitivity.
+    pub sensitivity_trials: u64,
     pub trials_requested: u64,
     pub trials_run: u64,
     pub stop_reason: StopReason,
@@ -592,7 +597,12 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
         .collect();
     let ranked: Vec<analysis::Ranked> = assumption_results
         .par_iter()
-        .map(|a| analysis::Ranked::new(a.name.clone(), &a.values))
+        .map(|a| {
+            analysis::Ranked::new(
+                a.name.clone(),
+                &a.values[..a.values.len().min(SENSITIVITY_MAX_TRIALS)],
+            )
+        })
         .collect();
     let output_results: Vec<OutputResult> = plan
         .outputs
@@ -624,7 +634,7 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
                     (Some(sp), Some(s)) => Some(analysis::capability(&sorted, s, sp)),
                     _ => None,
                 },
-                sensitivity: analysis::sensitivity(&analysis::Ranked::new(name.clone(), &values), &ranked),
+                sensitivity: analysis::sensitivity(&analysis::Ranked::new(name.clone(), &values[..values.len().min(SENSITIVITY_MAX_TRIALS)]), &ranked),
                 summary,
                 percentiles,
                 invalid_trials: invalid,
@@ -652,6 +662,7 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
         sampling: opts.sampling.unwrap_or(model.settings.sampling),
         lhs_block: LHS_BLOCK,
         block_size: block,
+        sensitivity_trials: done.min(SENSITIVITY_MAX_TRIALS as u64),
         trials_requested: total,
         trials_run: done,
         stop_reason: stop,

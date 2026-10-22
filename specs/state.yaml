@@ -1,5 +1,5 @@
 project: 8ball
-phase: M1 in progress (core engine + CLI done; remaining items listed under m1_remaining)
+phase: M1 complete except Packaging Pump template (blocked on workbook values) → next M2 (desktop UI)
 updated: 2026-10-22
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
@@ -57,23 +57,25 @@ m1_done:
   - "eightball-sim: block-parallel runner, thread-count-independent results, Iman-Conover / Gaussian / t copula with PSD repair, rank-correlation sensitivity + contribution to variance, process capability, precision control, cancel, progress callback, receipts"
   - "CLI: 8ball run (--trials/--seed/--sampling/--decision/--out/--json), 8ball replay (bit-identical check)"
   - "Futura Apartments parity: P(profit) 90.3% @1k trials, 0.909 @100k (tutorial: ~90%)"
+  - "Vision Research parity: 78.5/72.7/66.0% vs guide 79/72/66 (profit per customer $12 inferred from these)"
+  - "Process Quality parity: 73.8% vs 72.31% (guide uses 1k trials, SE 1.4pt), Cpk 0.204 vs ~0.21, improved scenario ~94% vs 93.5%"
+  - "Distribution fitting (MLE/moments; A-D, K-S + p, AIC, BIC) matches SciPy MLE + KS to 1e-4; 8ball fit CLI"
+  - "Sobol indices (Saltelli/Jansen) match Ishigami analytic within 0.02; 8ball sensitivity CLI"
+  - "Timeline: periods, per_period assumptions, PREV/PERIOD, whole-row aggregates, per-period fan stats; SaaS DCF template"
+  - "53 spreadsheet functions (added trig)"
 performance_measured:
   machine: "10-core Apple Silicon (hw.ncpu=10)"
-  bench_100a_500f_100k_lhs: "0.86-1.3 s (target < 2 s) ✅"
-  bench_100a_500f_1M_lhs: "10.2 s (target < 15 s) ✅; peak RSS 2.2 GB ⚠"
+  bench_100a_500f_100k_lhs: "~1 s (target < 2 s) ✅"
+  bench_100a_500f_1M_lhs: "7.2 s (target < 15 s) ✅; peak RSS 1.74 GB (was 2.2 GB) ⚠"
 known_issues:
-  - "Memory at 1M trials: all assumption values + f64 ranks kept for sensitivity (~2.2 GB for 110 series). Fix: f32/u32 ranks, optional sensitivity, streaming accumulators"
+  - "Memory at 1M trials: per-trial assumption values are kept for CSV export (~0.8 GB for 100 assumptions). Options: f32 storage, streaming summaries, opt-in trial export"
   - "clayton_copula not implemented (clear error)"
   - "from_forecast assumptions need M3"
   - "Disk on dev machine near full; profile.dev now strips dependency debug info; build with CARGO_INCREMENTAL=0"
 m1_remaining:
-  - Sobol (variance-based) sensitivity indices (Saltelli)
-  - Distribution fitting (MLE) + goodness of fit (AD, KS, chi-square) + AIC/BIC ranking
-  - "timeline: axis (SPIKE-periods-axis): per-period nodes, PREV, NPV over periods"
-  - "Templates: Vision Research, Process Quality, Packaging Pump (need tutorial parameters from docs/reference/crystal_ball_tutorials.pdf)"
-  - Performance pass on memory
+  - "Packaging Pump (Tutorial 4) template: flow formula, nominal values, tolerances and cost coefficients are only in the workbook figures (Packaging Pump.xls); needs those values to reconstruct honestly. Also the M4 optimization parity test."
 open_questions:
   - "timeline: axis (SPIKE-periods-axis) — implement in M1 second half"
   - uv cannot reach PyPI on this machine (IPv6 route); oracles regenerated with pyenv python3.12 + scipy 1.17.1
-next_step: "M1 remaining: tutorial templates (parity tests) → distribution fitting → Sobol sensitivity → timeline axis"
+next_step: "M2 — desktop UI: grid ↔ code split view, distribution gallery, streaming run with forecast/sensitivity/fan charts, history"
 

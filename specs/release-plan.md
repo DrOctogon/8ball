@@ -9,7 +9,7 @@ Milestones are vertical slices; each ends with something runnable and tested. Ef
 - `oracles/` harness generating SciPy fixtures.
 - **Exit:** `8ball validate model.8ball.yaml` works; schema published.
 
-## M1 — Simulation engine + CLI
+## M1 — Simulation engine + CLI ✅ (2026-10-22; Packaging Pump template pending source values)
 - Formula parser → IR → vectorized evaluator; DAG, cycle detection.
 - Philox RNG; MC/LHS/Sobol; 22 Crystal Ball distributions + truncation + Metalog; fitting (MLE, AD/KS/χ², AIC/BIC).
 - Correlation: Iman-Conover, Gaussian/t/Clayton copulas, PSD repair.

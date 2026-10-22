@@ -74,7 +74,7 @@ export type Receipt = {
   run_id: string; model_sha256: string; engine_version: string; platform: string; seed: number;
   sampling: Sampling; trials_requested: number; trials_run: number; stop_reason: string; duration_ms: number;
 };
-export type SimResult = { receipt: Receipt; outputs: OutputResult[]; warnings: string[] };
+export type SimResult = { receipt: Receipt; outputs: OutputResult[]; warnings: string[]; notes?: string[] };
 export type Histogram = { edges: number[]; counts: number[]; below: number; above: number; total: number };
 export type OutputHistogram = { output: string; histogram: Histogram };
 export type RunResponse = { result: SimResult; histograms: OutputHistogram[] };
@@ -124,9 +124,10 @@ export const api = {
     invoke<RunResponse>("run_simulation", { text, trials, seed, sampling, path: path ?? undefined }),
   overlay: (names: string[], bins = 50) => invoke<Overlay>("overlay", { names, bins }),
   scatter: (x: string, y: string, max = 2000) => invoke<Scatter>("scatter", { x, y, max }),
-  tornado: (text: string, percentiles: number[]) => invoke<TornadoResult>("tornado", { text, percentiles }),
-  exportReport: (text: string, path: string, trials?: number, seed?: number) =>
-    invoke<void>("export_report", { text, path, trials, seed }),
+  tornado: (text: string, percentiles: number[], path?: string | null) =>
+    invoke<TornadoResult>("tornado", { text, percentiles, path: path ?? undefined }),
+  exportReport: (text: string, path: string, trials?: number, seed?: number, modelPath?: string | null) =>
+    invoke<void>("export_report", { text, path, trials, seed, modelPath: modelPath ?? undefined }),
   historyLog: (path: string) => invoke<HistoryView>("history_log", { path }),
   historySnapshot: (path: string, text: string, message: string) => invoke<HistoryEntry>("history_snapshot", { path, text, message }),
   historyText: (path: string, id: string) => invoke<string>("history_text", { path, id }),
@@ -139,7 +140,8 @@ export const api = {
   certainty: (output: string, min: number | null, max: number | null) =>
     invoke<number>("certainty", { output, min, max }),
   preview: (dist: Dist, truncate?: Bounds) => invoke<DistPreview>("dist_preview", { dist, truncate }),
-  sensitivity: (text: string, samples: number) => invoke<SobolResult>("sensitivity", { text, samples }),
+  sensitivity: (text: string, samples: number, path?: string | null) =>
+    invoke<SobolResult>("sensitivity", { text, samples, path: path ?? undefined }),
   onProgress: (cb: (p: Progress) => void): Promise<UnlistenFn> =>
     isTauri ? listen<Progress>("sim-progress", (e) => cb(e.payload)) : Promise.resolve(() => {}),
 };

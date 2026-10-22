@@ -44,6 +44,7 @@ fn main() {
                 .map_err(|e| json!(e)),
             "run_simulation" => app::run_model(
                 &s("text"),
+                arg::<String>(&args, "path").as_deref(),
                 arg(&args, "trials"),
                 arg(&args, "seed"),
                 arg(&args, "sampling"),
@@ -72,9 +73,13 @@ fn main() {
                 ))),
                 None => Err(json!({ "kind": "error", "message": "no results" })),
             },
-            "sensitivity" => app::sobol_for(&s("text"), arg(&args, "samples").unwrap_or(4096))
-                .map(|v| json!(v))
-                .map_err(|e| json!(e)),
+            "sensitivity" => app::sobol_for(
+                &s("text"),
+                arg(&args, "samples").unwrap_or(4096),
+                arg::<String>(&args, "path").as_deref(),
+            )
+            .map(|v| json!(v))
+            .map_err(|e| json!(e)),
             "cancel_simulation" => Ok(Value::Null),
             "overlay" | "scatter" => match last.lock().expect("lock").as_ref() {
                 None => Err(json!({ "kind": "error", "message": "no results" })),
@@ -98,6 +103,7 @@ fn main() {
             "tornado" => app::tornado_for(
                 &s("text"),
                 &arg::<Vec<f64>>(&args, "percentiles").unwrap_or_default(),
+                arg::<String>(&args, "path").as_deref(),
             )
             .map(|v| json!(v))
             .map_err(|e| json!(e)),

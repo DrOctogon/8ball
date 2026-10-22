@@ -11,11 +11,12 @@ type Props = {
   selected: string | null;
   onSelect: (name: string) => void;
   text: string;
+  path: string | null;
 };
 
 const num = (s: string): number | null => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Number(s));
 
-export function Results({ model, result, histograms, running, selected, onSelect, text }: Props) {
+export function Results({ model, result, histograms, running, selected, onSelect, text, path }: Props) {
   const outputs = Object.keys(model?.outputs ?? {});
   const name = selected && outputs.includes(selected) ? selected : outputs[0] ?? null;
   const out = result?.outputs.find((o) => o.name === name) ?? null;
@@ -49,11 +50,14 @@ export function Results({ model, result, histograms, running, selected, onSelect
           running={running}
         />
       )}
-      {result && !running && <SobolPanel text={text} />}
+      {result && !running && <SobolPanel text={text} path={path} />}
       {result && (
         <footer className="receipt" title={`run ${result.receipt.run_id} · model ${result.receipt.model_sha256.slice(0, 12)}`}>
           {result.receipt.trials_run.toLocaleString()} trials · {result.receipt.sampling.replace("_", " ")} · seed {result.receipt.seed} ·{" "}
           {result.receipt.duration_ms} ms · {result.receipt.stop_reason.replace("_", " ")}
+          {result.notes?.map((n) => (
+            <div key={n}>ℹ {n}</div>
+          ))}
           {result.warnings.map((w) => (
             <div key={w} className="warn">⚠ {w}</div>
           ))}
@@ -280,14 +284,14 @@ function FanChart({ periods, format }: { periods: NonNullable<OutputResult["peri
   );
 }
 
-function SobolPanel({ text }: { text: string }) {
+function SobolPanel({ text, path }: { text: string; path: string | null }) {
   const [res, setRes] = useState<SobolResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = () => {
     setBusy(true);
     setError(null);
-    api.sensitivity(text, 8192).then(
+    api.sensitivity(text, 8192, path).then(
       (r) => {
         setRes(r);
         setBusy(false);

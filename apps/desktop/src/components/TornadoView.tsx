@@ -25,7 +25,7 @@ const floatingBar = (_: unknown, a: RenderApi) => {
 };
 
 /// One-at-a-time sensitivity: each assumption swept alone while the others sit at their median.
-export function TornadoView({ text, model, selected, onSelect }: { text: string; model: Model | null; selected: string | null; onSelect: (o: string) => void }) {
+export function TornadoView({ text, path, model, selected, onSelect }: { text: string; path: string | null; model: Model | null; selected: string | null; onSelect: (o: string) => void }) {
   const [mode, setMode] = useState<keyof typeof PRESETS>("tornado");
   const [res, setRes] = useState<TornadoResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +35,7 @@ export function TornadoView({ text, model, selected, onSelect }: { text: string;
     let live = true;
     setBusy(true);
     const t = setTimeout(() => {
-      api.tornado(text, [...PRESETS[mode]]).then(
+      api.tornado(text, [...PRESETS[mode]], path).then(
         (r) => {
           if (!live) return;
           setRes(r);
@@ -53,7 +53,7 @@ export function TornadoView({ text, model, selected, onSelect }: { text: string;
       live = false;
       clearTimeout(t);
     };
-  }, [text, mode]);
+  }, [text, mode, path]);
 
   const outputs = Object.keys(model?.outputs ?? {});
   const name = selected && outputs.includes(selected) ? selected : outputs[0];

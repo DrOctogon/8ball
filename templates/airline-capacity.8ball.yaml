@@ -1,0 +1,55 @@
+# Airline capacity planning: forecast next year's passengers (thousands) from 12 years of
+# monthly history (Box & Jenkins airline data, 1949–1960) and simulate revenue and load factor.
+schema: 8ball/v0
+name: Airline capacity 1961
+description: Will 1961 seat capacity be enough, and what revenue should we expect? Demand comes from a forecast of the monthly passenger history.
+units:
+  currency: USD thousands
+
+settings:
+  trials: 10000
+  sampling: latin_hypercube
+
+data:
+  passengers:
+    source: data/airline-passengers.csv
+    time: month
+    value: passengers
+
+forecasts:
+  demand:
+    series: passengers
+    horizon: 12
+    validation: { kind: holdout, size: 12 }
+
+inputs:
+  seats_planned: 6600
+  cost_per_seat: 70
+
+assumptions:
+  passengers_1961:
+    label: Passengers in 1961 (thousands)
+    from_forecast: { forecast: demand, aggregate: sum }
+  average_fare:
+    label: Average fare
+    dist: { type: triangular, min: 85, mode: 100, max: 125 }
+
+formulas:
+  carried: MIN(passengers_1961, seats_planned)
+  load_factor: carried / seats_planned
+  revenue: carried * average_fare
+  profit: revenue - seats_planned * cost_per_seat
+
+outputs:
+  profit:
+    label: Profit (USD thousands)
+    format: currency
+    certainty: { min: 0 }
+  load_factor:
+    label: Load factor
+    format: percent
+    certainty: { min: 0.85 }
+
+meta:
+  created_by: human
+  tags: [template, forecasting, airline]

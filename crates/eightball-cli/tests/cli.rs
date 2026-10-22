@@ -219,3 +219,55 @@ fn validate_reports_formula_errors_with_schema_errors() {
         "{codes:?}"
     );
 }
+
+#[test]
+fn forecast_command_and_data_backed_model() {
+    let data = root().join("templates/data/airline-passengers.csv");
+    let out = bin()
+        .args([
+            "--json",
+            "forecast",
+            "--horizon",
+            "6",
+            "--validation",
+            "holdout:12",
+        ])
+        .arg(&data)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["frequency"], "monthly");
+    assert_eq!(v["forecast"]["period"], 12);
+    assert_eq!(
+        v["forecast"]["best"]["method"],
+        "holt_winters_multiplicative"
+    );
+    assert_eq!(v["labels"][0], "1961-01-01");
+
+    let model = root().join("templates/airline-capacity.8ball.yaml");
+    let out = bin()
+        .args(["--json", "run", "--trials", "2000", "--seed", "1"])
+        .arg(&model)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(
+        v["notes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w.as_str().unwrap().contains("Holt-Winters"))
+    );
+    let lf = v["outputs"][1]["summary"]["mean"].as_f64().unwrap();
+    assert!(lf > 0.8 && lf <= 1.0, "load factor {lf}");
+}

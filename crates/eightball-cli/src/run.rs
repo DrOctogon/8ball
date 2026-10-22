@@ -7,6 +7,17 @@ use std::process::ExitCode;
 
 use eightball_model::{Sampling, content_hash, io};
 use eightball_sim::{RunOptions, SimError, SimResult, run};
+
+/// Folder that relative data paths in a model are resolved against.
+fn base_dir(file: &Path) -> Option<std::path::PathBuf> {
+    file.parent().map(|p| {
+        if p.as_os_str().is_empty() {
+            Path::new(".").to_path_buf()
+        } else {
+            p.to_path_buf()
+        }
+    })
+}
 use serde_json::json;
 
 fn fmt_num(v: f64) -> String {
@@ -135,6 +146,9 @@ fn report(r: &SimResult) -> String {
             let _ = writeln!(o, "  {} invalid (NaN) trials excluded", out.invalid_trials);
         }
     }
+    for n in &r.notes {
+        let _ = writeln!(o, "\nnote: {n}");
+    }
     for w in &r.warnings {
         let _ = writeln!(o, "\nwarning: {w}");
     }
@@ -236,6 +250,7 @@ pub fn cmd_run(file: &Path, args: RunArgs, as_json: bool) -> ExitCode {
         }
     };
     let opts = RunOptions {
+        base_dir: base_dir(file),
         trials,
         seed,
         sampling,
@@ -296,6 +311,7 @@ pub fn cmd_replay(receipt_path: &Path, model_path: &Path, as_json: bool) -> Exit
     let decisions: BTreeMap<String, f64> =
         serde_json::from_value(receipt["decisions"].clone()).unwrap_or_default();
     let opts = RunOptions {
+        base_dir: base_dir(model_path),
         trials: receipt["trials_run"].as_u64(),
         seed: receipt["seed"].as_u64(),
         sampling,
@@ -352,6 +368,7 @@ pub fn cmd_sensitivity(file: &Path, samples: u64, seed: Option<u64>, as_json: bo
     let r = match eightball_sim::sobol::sobol(
         &model,
         &RunOptions {
+            base_dir: base_dir(file),
             seed,
             ..Default::default()
         },
@@ -403,7 +420,14 @@ pub fn cmd_tornado(file: &Path, percentiles: &[f64], as_json: bool) -> ExitCode 
         Ok(m) => m,
         Err(c) => return c,
     };
-    let r = match eightball_sim::tornado::tornado(&model, &RunOptions::default(), percentiles) {
+    let r = match eightball_sim::tornado::tornado(
+        &model,
+        &RunOptions {
+            base_dir: base_dir(file),
+            ..Default::default()
+        },
+        percentiles,
+    ) {
         Ok(r) => r,
         Err(e) => return print_sim_error(&e, as_json),
     };
@@ -449,6 +473,7 @@ pub fn cmd_report(file: &Path, output: &Path, trials: Option<u64>, seed: Option<
     let result = match run(
         &model,
         &RunOptions {
+            base_dir: base_dir(file),
             trials,
             seed,
             ..Default::default()

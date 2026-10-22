@@ -1195,6 +1195,8 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "eightball-data",
+ "eightball-forecast",
  "eightball-formula",
  "eightball-model",
  "eightball-report",
@@ -1280,6 +1282,8 @@ dependencies = [
 name = "eightball-sim"
 version = "0.1.0"
 dependencies = [
+ "eightball-data",
+ "eightball-forecast",
  "eightball-formula",
  "eightball-model",
  "eightball-stats",

@@ -57,6 +57,8 @@ pub struct RunOptions<'a> {
     /// Called after each round with progress and the output values collected so far
     /// (in output order), for live charts.
     pub progress: Option<&'a ProgressFn<'a>>,
+    /// Directory that relative data paths in the model are resolved against (the model's folder).
+    pub base_dir: Option<std::path::PathBuf>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -151,6 +153,9 @@ pub struct SimResult {
     pub outputs: Vec<OutputResult>,
     pub assumptions: Vec<AssumptionResult>,
     pub warnings: Vec<String>,
+    /// Informational messages (e.g. which forecasting method was chosen).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
 }
 
 impl SimResult {
@@ -166,9 +171,11 @@ pub(crate) struct Sampled {
     pub(crate) source: UniformSource,
     /// Prebuilt when every parameter is a literal.
     dist: Option<Dist>,
-    model_dist: eightball_model::Distribution,
+    model_dist: Option<eightball_model::Distribution>,
     truncate: Option<eightball_model::Bounds>,
     per_period: bool,
+    /// Sorted empirical sample (forecast-backed assumptions).
+    empirical: Option<Vec<f64>>,
 }
 
 pub(crate) struct Plan<'m> {
@@ -180,6 +187,7 @@ pub(crate) struct Plan<'m> {
     pub(crate) outputs: Vec<(String, usize)>,
     pub(crate) seed: u64,
     by_node: BTreeMap<usize, usize>,
+    notes: Vec<String>,
 }
 
 pub(crate) struct BlockOut {
@@ -226,13 +234,35 @@ impl<'m> Plan<'m> {
         let sampling = opts.sampling.unwrap_or(model.settings.sampling);
         let total = opts.trials.unwrap_or(model.settings.trials);
 
+        let forecasts = crate::forecasting::run_forecasts(model, opts.base_dir.as_deref(), seed)
+            .map_err(SimError::Unsupported)?;
+        let notes: Vec<String> = forecasts.values().map(|f| f.note.clone()).collect();
         let mut sampled = Vec::new();
         for (dim, (name, a)) in model.assumptions.iter().enumerate() {
             let node = program.index_of(name).expect("assumption node");
+            let source = UniformSource {
+                method: sampling,
+                seed,
+                stream: stream_id(name),
+                dimension: dim as u32,
+                total,
+            };
+            if let Some(ff) = &a.from_forecast {
+                let run = &forecasts[&ff.forecast];
+                sampled.push(Sampled {
+                    name: name.clone(),
+                    node,
+                    source,
+                    dist: None,
+                    model_dist: None,
+                    truncate: None,
+                    per_period: false,
+                    empirical: Some(crate::forecasting::aggregate(run, ff)),
+                });
+                continue;
+            }
             let Some(d) = &a.dist else {
-                return Err(SimError::Unsupported(format!(
-                    "assumption '{name}' uses from_forecast, which needs the forecasting engine (milestone M3)"
-                )));
+                unreachable!("validated: dist or from_forecast")
             };
             let dist = if d.params().iter().all(|(_, p)| p.as_number().is_some()) {
                 Some(Dist::from_model(d, a.truncate.as_ref()).map_err(|e| {
@@ -257,9 +287,10 @@ impl<'m> Plan<'m> {
                     total,
                 },
                 dist,
-                model_dist: d.clone(),
+                model_dist: Some(d.clone()),
                 truncate: a.truncate.clone(),
                 per_period: a.per_period && model.timeline.is_some(),
+                empirical: None,
             });
         }
         let correlator = match &model.correlations {
@@ -312,6 +343,7 @@ impl<'m> Plan<'m> {
             outputs,
             seed,
             by_node,
+            notes,
         })
     }
 
@@ -417,7 +449,15 @@ impl<'m> Plan<'m> {
             Def::Const(v) => v.clone(),
             Def::Decision => Val::Const(self.decisions[&node.name]),
             Def::Formula(e) => p.eval_at(e, env, len, ctx),
-            Def::ForecastAssumption => Val::Const(f64::NAN),
+            Def::ForecastAssumption => {
+                let k = self.by_node[&i];
+                let sample = self.sampled[k].empirical.as_ref().expect("forecast sample");
+                Val::Trials(
+                    u[k].iter()
+                        .map(|&x| crate::forecasting::quantile(sample, x))
+                        .collect(),
+                )
+            }
             Def::Assumption { params } => {
                 let k = self.by_node[&i];
                 let s = &self.sampled[k];
@@ -440,7 +480,8 @@ impl<'m> Plan<'m> {
                     Some(d) => Val::Trials(uk.iter().map(|&x| d.ppf(x)).collect()),
                     None => {
                         // Parameters are expressions: evaluate them, then build per trial.
-                        let lits = s.model_dist.params();
+                        let model_dist = s.model_dist.as_ref().expect("distribution");
+                        let lits = model_dist.params();
                         let vals: Vec<Val> = params
                             .iter()
                             .zip(&lits)
@@ -452,11 +493,8 @@ impl<'m> Plan<'m> {
                         // Expressions that are constant for the block (e.g. another input): build once.
                         if vals.iter().all(|v| matches!(v, Val::Const(_))) {
                             let consts: Vec<f64> = vals.iter().map(|v| v.at(0)).collect();
-                            return match Dist::with_params(
-                                &s.model_dist,
-                                &consts,
-                                s.truncate.as_ref(),
-                            ) {
+                            return match Dist::with_params(model_dist, &consts, s.truncate.as_ref())
+                            {
                                 Ok(d) => Val::Trials(uk.iter().map(|&x| d.ppf(x)).collect()),
                                 Err(_) => Val::Trials(vec![f64::NAN; len]),
                             };
@@ -468,7 +506,7 @@ impl<'m> Plan<'m> {
                                     for (b, v) in buf.iter_mut().zip(&vals) {
                                         *b = v.at(t);
                                     }
-                                    Dist::with_params(&s.model_dist, &buf, s.truncate.as_ref())
+                                    Dist::with_params(model_dist, &buf, s.truncate.as_ref())
                                         .map_or(f64::NAN, |d| d.ppf(uk[t]))
                                 })
                                 .collect(),
@@ -766,6 +804,7 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
         outputs: output_results,
         assumptions: assumption_results,
         warnings,
+        notes: plan.notes.clone(),
     })
 }
 

@@ -174,9 +174,19 @@ pub fn histograms(names: &[String], values: &[Vec<f64>]) -> Vec<OutputHistogram>
         .collect()
 }
 
+/// Folder that relative data paths resolve against: the saved model's directory.
+fn base_of(path: Option<&str>) -> Option<std::path::PathBuf> {
+    path.and_then(|p| {
+        std::path::Path::new(p)
+            .parent()
+            .map(std::path::Path::to_path_buf)
+    })
+}
+
 /// Run a simulation from model text: the body of `run_simulation`, shared with the dev bridge.
 pub fn run_model(
     text: &str,
+    path: Option<&str>,
     trials: Option<u64>,
     seed: Option<u64>,
     sampling: Option<Sampling>,
@@ -200,6 +210,7 @@ pub fn run_model(
         }
     };
     let opts = RunOptions {
+        base_dir: base_of(path),
         trials,
         seed,
         sampling,
@@ -227,9 +238,17 @@ pub fn certainty_of(values: &[f64], min: Option<f64>, max: Option<f64>) -> f64 {
 }
 
 /// Sobol indices from model text.
-pub fn sobol_for(text: &str, samples: u64) -> Result<SobolResult, UiError> {
+pub fn sobol_for(text: &str, samples: u64, path: Option<&str>) -> Result<SobolResult, UiError> {
     let model = parse(text)?;
-    eightball_sim::sobol::sobol(&model, &RunOptions::default(), samples).map_err(Into::into)
+    eightball_sim::sobol::sobol(
+        &model,
+        &RunOptions {
+            base_dir: base_of(path),
+            ..Default::default()
+        },
+        samples,
+    )
+    .map_err(Into::into)
 }
 
 #[tauri::command]
@@ -244,12 +263,21 @@ async fn run_simulation(
 ) -> Result<RunResponse, UiError> {
     let cancel = state.cancel.clone();
     let record_text = text.clone();
+    let path_for_run = path.clone();
     cancel.store(false, Ordering::Relaxed);
     let response = tauri::async_runtime::spawn_blocking(move || {
         let emit = |e: ProgressEvent| {
             let _ = app.emit("sim-progress", e);
         };
-        run_model(&text, trials, seed, sampling, &cancel, Some(&emit))
+        run_model(
+            &text,
+            path_for_run.as_deref(),
+            trials,
+            seed,
+            sampling,
+            &cancel,
+            Some(&emit),
+        )
     })
     .await
     .map_err(err)??;
@@ -360,8 +388,12 @@ pub fn dist_preview(
 }
 
 #[tauri::command]
-async fn sensitivity(text: String, samples: u64) -> Result<SobolResult, UiError> {
-    tauri::async_runtime::spawn_blocking(move || sobol_for(&text, samples))
+async fn sensitivity(
+    text: String,
+    samples: u64,
+    path: Option<String>,
+) -> Result<SobolResult, UiError> {
+    tauri::async_runtime::spawn_blocking(move || sobol_for(&text, samples, path.as_deref()))
         .await
         .map_err(err)?
 }
@@ -467,17 +499,28 @@ pub fn scatter_of(r: &SimResult, x: &str, y: &str, max: usize) -> Result<Scatter
 pub fn tornado_for(
     text: &str,
     percentiles: &[f64],
+    path: Option<&str>,
 ) -> Result<eightball_sim::tornado::TornadoResult, UiError> {
     let model = parse(text)?;
-    eightball_sim::tornado::tornado(&model, &RunOptions::default(), percentiles).map_err(Into::into)
+    let opts = RunOptions {
+        base_dir: base_of(path),
+        ..Default::default()
+    };
+    eightball_sim::tornado::tornado(&model, &opts, percentiles).map_err(Into::into)
 }
 
 /// Run the model and render the self-contained HTML report.
-pub fn report_for(text: &str, trials: Option<u64>, seed: Option<u64>) -> Result<String, UiError> {
+pub fn report_for(
+    text: &str,
+    trials: Option<u64>,
+    seed: Option<u64>,
+    path: Option<&str>,
+) -> Result<String, UiError> {
     let model = parse(text)?;
     let result = eightball_sim::run(
         &model,
         &RunOptions {
+            base_dir: base_of(path),
             trials,
             seed,
             ..Default::default()
@@ -546,7 +589,8 @@ pub fn history_explain(
 ) -> Result<eightball_store::Explanation, UiError> {
     let old_text = history_text(path, from)?;
     let (old, new) = (parse(&old_text)?, parse(text)?);
-    eightball_store::explain(&old, &new, trials, 1).map_err(Into::into)
+    eightball_store::explain(&old, &new, trials, 1, std::path::Path::new(path).parent())
+        .map_err(Into::into)
 }
 
 /// Model changes between a history entry and the current text.
@@ -595,10 +639,13 @@ mod commands {
     pub async fn tornado(
         text: String,
         percentiles: Vec<f64>,
+        path: Option<String>,
     ) -> Result<eightball_sim::tornado::TornadoResult, UiError> {
-        tauri::async_runtime::spawn_blocking(move || super::tornado_for(&text, &percentiles))
-            .await
-            .map_err(err)?
+        tauri::async_runtime::spawn_blocking(move || {
+            super::tornado_for(&text, &percentiles, path.as_deref())
+        })
+        .await
+        .map_err(err)?
     }
     #[tauri::command]
     pub async fn export_report(
@@ -606,11 +653,13 @@ mod commands {
         path: String,
         trials: Option<u64>,
         seed: Option<u64>,
+        model_path: Option<String>,
     ) -> Result<(), UiError> {
-        let html =
-            tauri::async_runtime::spawn_blocking(move || super::report_for(&text, trials, seed))
-                .await
-                .map_err(err)??;
+        let html = tauri::async_runtime::spawn_blocking(move || {
+            super::report_for(&text, trials, seed, model_path.as_deref())
+        })
+        .await
+        .map_err(err)??;
         std::fs::write(&path, html).map_err(|e| err(format!("cannot write {path}: {e}")))
     }
     #[tauri::command]

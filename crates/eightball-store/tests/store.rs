@@ -82,7 +82,7 @@ fn explain_attributes_the_mean_shift_to_each_change() {
         io::from_yaml_str(V1).unwrap(),
         io::from_yaml_str(V2).unwrap(),
     );
-    let e = explain(&a, &b, 20_000, 7).unwrap();
+    let e = explain(&a, &b, 20_000, 7, None).unwrap();
     let o = &e.outputs[0];
     // Mean profit: 10·1000 − 6000 = 4000 → 12·1000 − 6000 − 500 = 5500.
     assert!(

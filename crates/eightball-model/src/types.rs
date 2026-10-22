@@ -510,6 +510,7 @@ pub enum ForecastMethod {
     DoubleMovingAverage,
     SingleExponentialSmoothing,
     DoubleExponentialSmoothing,
+    DampedTrend,
     SeasonalAdditive,
     SeasonalMultiplicative,
     HoltWintersAdditive,

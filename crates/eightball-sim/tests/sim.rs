@@ -188,7 +188,9 @@ fn errors_are_reported() {
     let fc = model(
         "schema: 8ball/v0\nname: t\ndata: { h: { source: x.csv, value: v } }\nforecasts: { f: { series: h, horizon: 3 } }\nassumptions: { a: { from_forecast: { forecast: f } } }\noutputs: { a: {} }\n",
     );
-    assert!(matches!(run(&fc, &opts(10, 1)), Err(SimError::Unsupported(m)) if m.contains("M3")));
+    assert!(
+        matches!(run(&fc, &opts(10, 1)), Err(SimError::Unsupported(m)) if m.contains("cannot read"))
+    );
 }
 
 #[test]

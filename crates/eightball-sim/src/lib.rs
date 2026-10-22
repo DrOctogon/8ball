@@ -6,6 +6,7 @@
 
 pub mod analysis;
 pub mod correlate;
+pub mod forecasting;
 pub mod linalg;
 pub mod lint;
 pub mod runner;

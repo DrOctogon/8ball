@@ -189,7 +189,7 @@ export default function App() {
     const p = await save({ defaultPath: `${base}-report.html`, filters: [{ name: "HTML report", extensions: ["html"] }] });
     if (!p) return;
     try {
-      await api.exportReport(text, p, trials ? Number(trials) : undefined, seed ? Number(seed) : undefined);
+      await api.exportReport(text, p, trials ? Number(trials) : undefined, seed ? Number(seed) : undefined, path);
     } catch (e) {
       setError(errorText(e));
     }
@@ -371,10 +371,10 @@ export default function App() {
           </nav>
           {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
           {rightView === "forecast" && (
-            <Results model={model} result={result} histograms={histograms} running={running} selected={selected} onSelect={setSelected} text={text} />
+            <Results model={model} result={result} histograms={histograms} running={running} selected={selected} onSelect={setSelected} text={text} path={path} />
           )}
           {rightView === "charts" && <ChartsView model={model} result={result} />}
-          {rightView === "tornado" && errors === 0 && <TornadoView text={text} model={model} selected={selected} onSelect={setSelected} />}
+          {rightView === "tornado" && errors === 0 && <TornadoView text={text} path={path} model={model} selected={selected} onSelect={setSelected} />}
           {rightView === "tornado" && errors > 0 && <div className="empty muted">Fix the model's errors to compute the tornado.</div>}
           {rightView === "history" && (
             <HistoryPanel path={path} text={text} model={model} selected={selected} version={historyVersion} onLoadText={(t) => setText(t)} />

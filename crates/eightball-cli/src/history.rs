@@ -283,7 +283,7 @@ pub fn cmd(action: Action, as_json: bool) -> ExitCode {
                 (Ok(x), Ok(y)) => (x, y),
                 _ => return fail("both versions must parse as models"),
             };
-            let e = match explain(&ma, &mb, trials, seed) {
+            let e = match explain(&ma, &mb, trials, seed, file.parent()) {
                 Ok(e) => e,
                 Err(e) => return fail(format!("{e:?}")),
             };

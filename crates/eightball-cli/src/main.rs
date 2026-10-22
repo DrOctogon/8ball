@@ -15,6 +15,7 @@ use eightball_model::{
 use serde_json::json;
 
 mod fitcmd;
+mod forecastcmd;
 mod history;
 mod run;
 
@@ -125,6 +126,8 @@ enum Command {
         #[arg(long)]
         seed: Option<u64>,
     },
+    /// Forecast a time series from a data file (Predictor): ranks methods, prints the forecast.
+    Forecast(forecastcmd::Args),
     /// Model history: snapshots, branches, diffs and change attribution.
     History {
         #[command(subcommand)]
@@ -230,6 +233,7 @@ fn main() -> ExitCode {
             seed,
         } => run::cmd_report(&file, &output, trials, seed),
         Command::History { action } => history::cmd(action, cli.json),
+        Command::Forecast(args) => forecastcmd::cmd(args, cli.json),
         Command::Sensitivity {
             file,
             samples,

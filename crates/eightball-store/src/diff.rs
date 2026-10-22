@@ -237,10 +237,17 @@ fn summarize(m: &Model, opts: &RunOptions) -> Result<RunRecord, SimError> {
 
 /// Attribute the change in results between `old` and `new` to each model change, using the same
 /// seed and trial count for every run (common random numbers keep the comparison sharp).
-pub fn explain(old: &Model, new: &Model, trials: u64, seed: u64) -> Result<Explanation, SimError> {
+pub fn explain(
+    old: &Model,
+    new: &Model,
+    trials: u64,
+    seed: u64,
+    base_dir: Option<&std::path::Path>,
+) -> Result<Explanation, SimError> {
     let opts = RunOptions {
         trials: Some(trials),
         seed: Some(seed),
+        base_dir: base_dir.map(Into::into),
         ..Default::default()
     };
     let changes = model_diff(old, new);

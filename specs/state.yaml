@@ -1,0 +1,43 @@
+project: 8ball
+phase: discover/elaborate → ready for M0
+updated: 2025-10-22
+reference_docs:
+  - docs/reference/crystal_ball_tutorials.pdf
+  - docs/reference/MonteCarloSimulationinCrystal_Ball_7.3_UK.pdf
+  - docs/reference/CBPUG.pdf
+  - docs/reference/cb_predictor_user.pdf
+  - docs/reference/IBM_SPSS_Statistics_Brief_Guide.pdf
+  - docs/reference/IBM_SPSS_Statistics_Core_System_User_Guide.pdf
+decisions:
+  - id: D1
+    what: One unified tool (Crystal Ball simulation + Predictor + OptQuest-style optimization; SPSS-inspired data handling)
+  - id: D2
+    what: Users = financial analysts, data scientists, AI agents
+  - id: D3
+    what: v1 capability scope = Monte Carlo, forecasting, optimization (user picked a,b,c)
+  - id: D4
+    what: Improvements = AI assist, modern UI + interactive charts, versioned/reproducible, common open file imports; realtime collab deferred to v2
+  - id: D5
+    what: No SPSS/.sav or Crystal Ball workbook compatibility; CSV + common open formats only
+  - id: D6
+    what: License MIT
+  - id: D7
+    what: Authoring = both grid and model-as-code
+  - id: D8
+    what: Local only → Tauri desktop app (ADR-0001)
+  - id: D9
+    what: Rust core (ADR-0002)
+  - id: D10
+    what: Collaboration option (a) in v1, (b) LAN P2P in v2
+  - id: D11
+    what: Data connectors in v1 (FRED, World Bank, SEC EDGAR, market APIs BYO key)
+  - id: D12
+    what: v1 interfaces = desktop app, CLI, MCP server, Python package; R and Excel later
+assumptions_to_confirm:
+  - "Q2 answer 'a' interpreted as: Ollama/local LLM default with cloud BYO-key opt-in, AND time-series foundation models in v1 (M5)"
+  - Performance targets in SCOPE_v1.md (user said 'use your best judgement')
+  - Working name '8ball' (Rust crates use 'eightball-*')
+open_questions:
+  - Time-indexed (multi-period) models as first-class axis — design in M0 spike
+  - IronCalc reuse vs own formula parser — M0 spike
+next_step: M0 — scaffold Cargo workspace + Tauri shell + eightball-model

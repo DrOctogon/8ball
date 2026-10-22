@@ -1,0 +1,130 @@
+# Model Format (`.8ball.yaml`) — Draft v0
+
+Source of truth for every model. Human-readable, git-diffable, agent-writable, validated by a JSON Schema generated from Rust types (`eightball-model`, via `schemars`).
+
+## Example (Futura Apartments-style)
+
+```yaml
+schema: 8ball/v0
+name: Futura Apartments
+description: Purchase decision for a 30-unit apartment complex.
+units: { currency: USD }
+
+settings:
+  trials: 10000
+  sampling: latin_hypercube   # monte_carlo | latin_hypercube | sobol
+  seed: 999
+  precision:                  # optional precision control
+    confidence: 0.95
+    targets:
+      - { output: profit, stat: mean, relative_half_width: 0.01 }
+
+inputs:                       # deterministic constants
+  rent_per_unit: 500
+  units: 30
+  operating_cost: 15000
+
+assumptions:                  # uncertain inputs
+  units_rented:
+    dist: { type: uniform_discrete, min: 20, max: 30 }
+  rent_per_unit_actual:
+    dist: { type: triangular, min: 450, mode: 500, max: 550 }
+  operating_cost_actual:
+    dist: { type: normal, mean: 15000, sd: 1500 }
+    truncate: { min: 0 }
+
+correlations:
+  method: iman_conover        # iman_conover | gaussian_copula | t_copula | clayton_copula
+  pairs:
+    - [units_rented, rent_per_unit_actual, -0.6]
+
+formulas:                     # Excel-compatible expressions over named nodes
+  revenue: units_rented * rent_per_unit_actual
+  profit: revenue - operating_cost_actual
+
+outputs:
+  profit:
+    label: Net Profit
+    format: currency
+    certainty: { min: 0 }     # default certainty range shown in UI
+    spec: { lsl: null, usl: null, target: null }   # process capability (optional)
+
+decisions: {}                 # optimization decision variables (see below)
+optimize: null
+
+grid:                         # optional spreadsheet view mapping
+  sheet: Model
+  cells:
+    B4: rent_per_unit
+    B5: units_rented
+    B8: profit
+
+meta:
+  created_by: human           # human | agent:<name>
+  tags: [real-estate, template]
+```
+
+## Optimization block
+
+```yaml
+decisions:
+  price:      { type: continuous, min: 400, max: 700, step: 5 }
+  marketing:  { type: integer, min: 0, max: 10 }
+optimize:
+  objectives:
+    - { maximize: { output: profit, stat: mean } }
+    - { minimize: { output: profit, stat: std } }      # >1 objective → Pareto (NSGA-II)
+  constraints:
+    - "marketing * 1000 <= 8000"
+  requirements:                                         # chance constraints on outputs
+    - { output: profit, stat: percentile, p: 0.05, ">=": 0 }
+  algorithm: auto            # auto | cma_es | nsga2 | bayes
+  trials_per_candidate: auto
+```
+
+## Forecast-backed assumption
+
+```yaml
+data:
+  sales_history: { source: data/sales.parquet, time: month, value: units }
+forecasts:
+  sales_fc:
+    series: sales_history
+    horizon: 12
+    methods: auto            # or explicit list: [holt_winters_mult, sarima, chronos_bolt]
+    validation: { kind: holdout, size: 12 }
+    metric: rmse
+assumptions:
+  next_year_sales:
+    from_forecast: { forecast: sales_fc, aggregate: sum }   # stochastic paths → MC samples
+```
+
+## Formula language
+
+- Excel-compatible syntax and function names (SUM, IF, MAX, MIN, NPV, IRR, PMT, ROUND, LN, EXP, ABS, AND/OR, INDEX/lookup subset, etc.), plus vectors for time-indexed rows (`cashflow[t]`).
+- Names, not cell addresses, are canonical; the grid maps cells ↔ names.
+- Statically typed (number, bool, text, vector); errors surfaced by the linter.
+
+## Run receipt (`runs/<run-id>/receipt.json`)
+
+```json
+{
+  "run_id": "01J…",
+  "model_sha256": "…",
+  "engine_version": "0.1.0",
+  "platform": "aarch64-apple-darwin",
+  "rng": "philox4x32-10",
+  "seed": 999,
+  "trials": 10000,
+  "sampling": "latin_hypercube",
+  "block_size": 4096,
+  "started_at": "…",
+  "duration_ms": 412,
+  "outputs_sha256": { "profit": "…" }
+}
+```
+
+## Open questions
+
+- Multi-file models (shared libraries of assumptions)? Proposed: `imports:` later.
+- Time-indexed models (multi-period DCF) as first-class `periods:` axis — likely needed for analysts; design in M0.

@@ -1,0 +1,25 @@
+# Oracles
+
+Reference values from established libraries. Rust tests compare against the committed
+JSON in `fixtures/`; Python is only needed to regenerate them.
+
+| Script | Library | Fixture | Used by |
+|---|---|---|---|
+| `gen_distributions.py` | SciPy | `fixtures/distributions.json` | `eightball-model` (syntax/coverage), `eightball-stats` (M1: pdf/cdf/ppf/moments) |
+
+Regenerate:
+
+```bash
+uv run oracles/gen_distributions.py          # or any Python with scipy>=1.15
+```
+
+## Parameter conventions pinned by the fixtures
+
+- `lognormal {mean, sd}`: arithmetic mean and standard deviation (Crystal Ball default), not log-space μ/σ.
+- `beta_pert`: α = 1 + 4(mode−min)/(max−min), β = 1 + 4(max−mode)/(max−min).
+- `geometric`: trials until the first success (support 1, 2, …).
+- `negative_binomial`: trials until the r-th success (support r, r+1, …).
+- `max_extreme` / `min_extreme`: Gumbel right / left.
+
+The geometric and negative-binomial support conventions still need checking against the
+full Crystal Ball reference, which isn't in `docs/reference/`.

@@ -353,3 +353,55 @@ fn format_from_path() {
     assert_eq!(Format::from_path(Path::new("m.8ball.json")), Format::Json);
     assert_eq!(Format::from_path(Path::new("m.8ball.yaml")), Format::Yaml);
 }
+
+#[test]
+fn oracle_fixtures_use_model_syntax_and_cover_every_parametric_distribution() {
+    let text =
+        std::fs::read_to_string(repo_root().join("oracles/fixtures/distributions.json")).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let mut kinds = std::collections::BTreeSet::new();
+    for c in v["cases"].as_array().unwrap() {
+        let d: Distribution = serde_json::from_value(c["dist"].clone())
+            .unwrap_or_else(|e| panic!("fixture dist {} does not parse: {e}", c["dist"]));
+        assert!(
+            d.param_issues().is_empty(),
+            "{}: {:?}",
+            d.kind(),
+            d.param_issues()
+        );
+        assert_eq!(
+            c["discrete"].as_bool().unwrap(),
+            d.is_discrete(),
+            "{}",
+            d.kind()
+        );
+        kinds.insert(d.kind());
+    }
+    // Every gallery distribution except the non-parametric ones (metalog, custom).
+    let expected = [
+        "normal",
+        "triangular",
+        "uniform",
+        "lognormal",
+        "beta",
+        "beta_pert",
+        "gamma",
+        "weibull",
+        "exponential",
+        "logistic",
+        "student_t",
+        "pareto",
+        "max_extreme",
+        "min_extreme",
+        "binomial",
+        "poisson",
+        "geometric",
+        "hypergeometric",
+        "negative_binomial",
+        "uniform_discrete",
+        "yes_no",
+    ];
+    for k in expected {
+        assert!(kinds.contains(k), "no oracle fixture for {k}");
+    }
+}

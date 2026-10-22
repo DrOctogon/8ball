@@ -1,5 +1,5 @@
 project: 8ball
-phase: discover/elaborate → ready for M0
+phase: M0 complete → next M1 (simulation engine + CLI)
 updated: 2026-10-22
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
@@ -37,7 +37,22 @@ assumptions_to_confirm:
   - "Q2 answer 'a' interpreted as: Ollama/local LLM default with cloud BYO-key opt-in, AND time-series foundation models in v1 (M5)"
   - Performance targets in SCOPE_v1.md (user said 'use your best judgement')
   - Working name '8ball' (Rust crates use 'eightball-*')
+  - id: D13
+    what: YAML via serde-saphyr (SPIKE-yaml-crate)
+  - id: D14
+    what: ironcalc_base parser front end + own columnar evaluator (ADR-0004 accepted, SPIKE-ironcalc)
+  - id: D15
+    what: "Distribution conventions pinned by oracles: lognormal by arithmetic mean/sd; geometric = trials to 1st success; negative_binomial = trials to r-th success (verify vs CB reference)"
+m0_done:
+  - Cargo workspace (crates/*, apps/desktop/src-tauri), lints, release profile
+  - eightball-model (types, YAML/JSON io, JSON Schema, validation E001-E013/W001-W007, content hash)
+  - 8ball CLI (validate/schema/hash/fmt, --json, exit codes 0/1/2); schema/8ball-v0.schema.json
+  - Tauri 2 desktop shell with live validation
+  - CI (fmt, clippy -D warnings, tests on 3 OSes, template validation, cargo-deny)
+  - oracles/ SciPy distribution fixtures (21 cases)
+  - templates/futura-apartments.8ball.yaml
 open_questions:
-  - Time-indexed (multi-period) models as first-class axis — design in M0 spike
-  - IronCalc reuse vs own formula parser — M0 spike
-next_step: M0 — scaffold Cargo workspace + Tauri shell + eightball-model
+  - "timeline: axis (SPIKE-periods-axis) — implement in M1 second half"
+  - uv cannot reach PyPI on this machine (IPv6 route); oracles regenerated with pyenv python3.12 + scipy 1.17.1
+next_step: "M1 — eightball-stats (Philox RNG, MC/LHS/Sobol, 21 distributions vs oracle fixtures), then eightball-formula (IronCalc parse → IR → vectorized eval), then eightball-sim + `8ball run`"
+

@@ -77,7 +77,7 @@ optimize:
   constraints:
     - "marketing * 1000 <= 8000"
   requirements:                                         # chance constraints on outputs
-    - { output: profit, stat: percentile, p: 0.05, ">=": 0 }
+    - { output: profit, stat: percentile, p: 0.05, op: ge, value: 0 }
   algorithm: auto            # auto | cma_es | nsga2 | bayes
   trials_per_candidate: auto
 ```
@@ -127,4 +127,4 @@ assumptions:
 ## Open questions
 
 - Multi-file models (shared libraries of assumptions)? Proposed: `imports:` later.
-- Time-indexed models (multi-period DCF) as first-class `periods:` axis — likely needed for analysts; design in M0.
+- Time-indexed models: see `specs/archive/spikes/SPIKE-periods-axis.md` (`timeline:` proposal).

@@ -19,7 +19,11 @@ struct ValidationResult {
 /// Parse and validate model text (`format`: "yaml" | "json").
 #[tauri::command]
 fn validate_model(text: &str, format: &str) -> ValidationResult {
-    let fmt = if format.eq_ignore_ascii_case("json") { Format::Json } else { Format::Yaml };
+    let fmt = if format.eq_ignore_ascii_case("json") {
+        Format::Json
+    } else {
+        Format::Yaml
+    };
     match io::from_str(text, fmt) {
         Err(e) => ValidationResult {
             ok: false,

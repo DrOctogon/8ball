@@ -2,7 +2,7 @@
 
 Milestones are vertical slices; each ends with something runnable and tested. Effort is relative.
 
-## M0 — Foundations
+## M0 — Foundations ✅ (2026-10-22)
 - Cargo workspace + `apps/desktop` Tauri 2 shell; CI (fmt, clippy, test, cargo-deny, JS lint) on macOS/Windows/Linux.
 - `eightball-model`: types, YAML round-trip, JSON Schema export, validation, hashing.
 - Spikes (time-boxed, output = notes in `specs/archive/spikes/`): IronCalc vs own parser (ADR-0004); time-indexed `periods:` axis design; YAML crate choice.

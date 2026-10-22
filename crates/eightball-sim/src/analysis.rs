@@ -65,18 +65,41 @@ pub struct Sensitivity {
     pub contribution_to_variance: f64,
 }
 
+/// Precomputed ranks for sensitivity analysis. Series containing NaN are ranked lazily
+/// per pair (NaN pairs dropped); clean series are ranked once.
+pub struct Ranked<'a> {
+    pub name: String,
+    values: &'a [f64],
+    ranks: Option<Vec<f64>>,
+}
+
+impl<'a> Ranked<'a> {
+    pub fn new(name: String, values: &'a [f64]) -> Self {
+        let ranks = values.iter().all(|v| !v.is_nan()).then(|| ranks(values));
+        Ranked {
+            name,
+            values,
+            ranks,
+        }
+    }
+
+    fn rho(&self, other: &Ranked) -> f64 {
+        match (&self.ranks, &other.ranks) {
+            (Some(a), Some(b)) if a.len() >= 3 => pearson(a, b),
+            _ => spearman(self.values, other.values),
+        }
+    }
+}
+
 /// Sensitivity of `output` to each assumption, sorted by absolute contribution.
-pub fn sensitivity(output: &[f64], assumptions: &[(String, &[f64])]) -> Vec<Sensitivity> {
-    let rhos: Vec<f64> = assumptions
-        .iter()
-        .map(|(_, v)| spearman(v, output))
-        .collect();
+pub fn sensitivity(output: &Ranked, assumptions: &[Ranked]) -> Vec<Sensitivity> {
+    let rhos: Vec<f64> = assumptions.iter().map(|a| a.rho(output)).collect();
     let total: f64 = rhos.iter().map(|r| r * r).sum();
     let mut out: Vec<Sensitivity> = assumptions
         .iter()
         .zip(&rhos)
-        .map(|((name, _), &r)| Sensitivity {
-            assumption: name.clone(),
+        .map(|(a, &r)| Sensitivity {
+            assumption: a.name.clone(),
             rank_correlation: r,
             contribution_to_variance: if total > 0.0 {
                 r.signum() * r * r / total

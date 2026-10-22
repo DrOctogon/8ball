@@ -16,6 +16,9 @@ use serde_json::json;
 
 mod run;
 
+/// Diagnostics printed in human-readable mode before truncating.
+pub(crate) const MAX_SHOWN: usize = 25;
+
 #[derive(Clone, Copy, clap::ValueEnum)]
 enum SamplingArg {
     MonteCarlo,
@@ -182,8 +185,15 @@ fn cmd_validate(files: &[PathBuf], strict: bool, as_json: bool) -> ExitCode {
                         "diagnostics": diags,
                     }));
                 } else {
-                    for d in &diags {
+                    for d in diags.iter().take(MAX_SHOWN) {
                         eprintln!("{}: {d}", f.display());
+                    }
+                    if diags.len() > MAX_SHOWN {
+                        eprintln!(
+                            "{}: … and {} more (use --json for the full list)",
+                            f.display(),
+                            diags.len() - MAX_SHOWN
+                        );
                     }
                     if !failing {
                         println!("{}: ok", f.display());

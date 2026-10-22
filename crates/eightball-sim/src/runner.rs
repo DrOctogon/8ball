@@ -435,9 +435,9 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
             }
         })
         .collect();
-    let named: Vec<(String, &[f64])> = assumption_results
-        .iter()
-        .map(|a| (a.name.clone(), a.values.as_slice()))
+    let ranked: Vec<analysis::Ranked> = assumption_results
+        .par_iter()
+        .map(|a| analysis::Ranked::new(a.name.clone(), &a.values))
         .collect();
     let output_results: Vec<OutputResult> = plan
         .outputs
@@ -468,7 +468,7 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
                     (Some(sp), Some(s)) => Some(analysis::capability(&sorted, s, sp)),
                     _ => None,
                 },
-                sensitivity: analysis::sensitivity(&values, &named),
+                sensitivity: analysis::sensitivity(&analysis::Ranked::new(name.clone(), &values), &ranked),
                 summary,
                 percentiles,
                 invalid_trials: invalid,

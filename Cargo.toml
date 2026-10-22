@@ -34,3 +34,10 @@ neg_cmp_op_on_partial_ord = "allow"
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+# Keep dev builds small: full debug info only for our own crates.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

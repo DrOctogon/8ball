@@ -123,8 +123,14 @@ fn print_sim_error(e: &SimError, as_json: bool) -> ExitCode {
             if as_json {
                 println!("{}", json!({ "ok": false, "diagnostics": diags }));
             } else {
-                for d in diags {
+                for d in diags.iter().take(crate::MAX_SHOWN) {
                     eprintln!("{d}");
+                }
+                if diags.len() > crate::MAX_SHOWN {
+                    eprintln!(
+                        "… and {} more (use --json for the full list)",
+                        diags.len() - crate::MAX_SHOWN
+                    );
                 }
             }
             ExitCode::from(1)

@@ -197,3 +197,60 @@ fn invalid_params_are_errors_not_panics() {
         assert!(Dist::from_model(&d, None).is_err(), "{}", d.kind());
     }
 }
+
+#[test]
+fn custom_quantiles_are_monotone_in_value_order() {
+    // Declared out of order, as in the Vision Research growth-rate assumption.
+    let d = Distribution::Custom {
+        entries: vec![
+            CustomEntry::Range {
+                min: 0.0,
+                max: 0.05,
+                weight: 0.75,
+                step: None,
+            },
+            CustomEntry::Range {
+                min: -0.15,
+                max: -0.05,
+                weight: 0.25,
+                step: None,
+            },
+            CustomEntry::Value {
+                value: 0.2,
+                weight: 0.1,
+            },
+        ],
+    };
+    let c = Dist::from_model(&d, None).unwrap();
+    let xs: Vec<f64> = (1..1000).map(|i| c.ppf(f64::from(i) / 1000.0)).collect();
+    assert!(
+        xs.windows(2).all(|w| w[1] >= w[0]),
+        "ppf must be non-decreasing"
+    );
+    assert!(xs[0] < -0.05 && *xs.last().unwrap() == 0.2);
+    // Overlapping ranges use numeric inversion and stay monotone and consistent with the CDF.
+    let o = Dist::from_model(
+        &Distribution::Custom {
+            entries: vec![
+                CustomEntry::Range {
+                    min: 0.0,
+                    max: 10.0,
+                    weight: 1.0,
+                    step: None,
+                },
+                CustomEntry::Range {
+                    min: 5.0,
+                    max: 15.0,
+                    weight: 1.0,
+                    step: None,
+                },
+            ],
+        },
+        None,
+    )
+    .unwrap();
+    let ys: Vec<f64> = (1..100).map(|i| o.ppf(f64::from(i) / 100.0)).collect();
+    assert!(ys.windows(2).all(|w| w[1] >= w[0]));
+    assert!((o.cdf(o.ppf(0.37)) - 0.37).abs() < 1e-9);
+    assert!((o.ppf(0.5) - 7.5).abs() < 1e-9);
+}

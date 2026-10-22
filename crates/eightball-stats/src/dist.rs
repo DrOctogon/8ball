@@ -181,11 +181,23 @@ impl DiscreteTable {
 }
 
 /// Crystal Ball "custom" distribution: weighted values and ranges.
+///
+/// Entries are kept in value order so the quantile function is monotone (required by Latin
+/// hypercube stratification, rank correlation and percentile sweeps). Overlapping ranges fall
+/// back to numeric inversion of the mixture CDF.
 #[derive(Debug, Clone)]
 struct Custom {
     entries: Vec<CustomEntry>,
-    /// Cumulative normalized weights.
+    /// Cumulative normalized weights (in value order).
     cum: Vec<f64>,
+    overlapping: bool,
+}
+
+fn entry_bounds(e: &CustomEntry) -> (f64, f64) {
+    match e {
+        CustomEntry::Value { value, .. } => (*value, *value),
+        CustomEntry::Range { min, max, .. } => (*min, *max),
+    }
 }
 
 impl Custom {
@@ -197,8 +209,19 @@ impl Custom {
                 message: "total weight must be > 0".into(),
             });
         }
+        let mut sorted = entries.to_vec();
+        sorted.sort_by(|a, b| {
+            entry_bounds(a)
+                .0
+                .total_cmp(&entry_bounds(b).0)
+                .then(entry_bounds(a).1.total_cmp(&entry_bounds(b).1))
+        });
+        // Overlap: an entry starts before the previous one ends (touching endpoints are fine).
+        let overlapping = sorted
+            .windows(2)
+            .any(|w| entry_bounds(&w[1]).0 < entry_bounds(&w[0]).1);
         let mut acc = 0.0;
-        let cum = entries
+        let cum = sorted
             .iter()
             .map(|e| {
                 acc += entry_weight(e) / total;
@@ -206,12 +229,16 @@ impl Custom {
             })
             .collect();
         Ok(Custom {
-            entries: entries.to_vec(),
+            entries: sorted,
             cum,
+            overlapping,
         })
     }
 
     fn ppf(&self, u: f64) -> f64 {
+        if self.overlapping {
+            return self.ppf_numeric(u);
+        }
         let i = self.cum.partition_point(|&c| c < u).min(self.cum.len() - 1);
         let lo = if i == 0 { 0.0 } else { self.cum[i - 1] };
         let v = ((u - lo) / (self.cum[i] - lo)).clamp(0.0, 1.0);
@@ -233,6 +260,37 @@ impl Custom {
                 min + (v * n).floor().min(n - 1.0) * s
             }
         }
+    }
+
+    /// Smallest x with F(x) ≥ u, by bisection on the (monotone) mixture CDF.
+    fn ppf_numeric(&self, u: f64) -> f64 {
+        let (mut lo, mut hi) =
+            self.entries
+                .iter()
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), e| {
+                    let (a, b) = entry_bounds(e);
+                    (lo.min(a), hi.max(b))
+                });
+        if self.cdf(lo) >= u {
+            return lo;
+        }
+        for _ in 0..200 {
+            let mid = 0.5 * (lo + hi);
+            if self.cdf(mid) >= u {
+                hi = mid
+            } else {
+                lo = mid
+            }
+        }
+        // Snap to an exact point value or step when the answer sits on one.
+        for e in &self.entries {
+            if let CustomEntry::Value { value, .. } = e {
+                if (value - hi).abs() <= 1e-9 * value.abs().max(1.0) {
+                    return *value;
+                }
+            }
+        }
+        hi
     }
 
     fn cdf(&self, x: f64) -> f64 {

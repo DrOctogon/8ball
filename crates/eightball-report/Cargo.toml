@@ -1,0 +1,16 @@
+[package]
+name = "eightball-report"
+description = "8ball self-contained HTML reports (inline SVG, no external assets)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+eightball-model.workspace = true
+eightball-sim = { path = "../eightball-sim" }
+serde_json.workspace = true
+
+[lints]
+workspace = true

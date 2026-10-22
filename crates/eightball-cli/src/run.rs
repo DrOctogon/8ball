@@ -207,15 +207,27 @@ fn write_outputs(dir: &Path, r: &SimResult) -> std::io::Result<()> {
     std::fs::write(dir.join("trials.csv"), csv)
 }
 
-pub fn cmd_run(
-    file: &Path,
-    trials: Option<u64>,
-    seed: Option<u64>,
-    sampling: Option<Sampling>,
-    decisions: Vec<(String, f64)>,
-    out: Option<&Path>,
-    as_json: bool,
-) -> ExitCode {
+/// Options for `8ball run`.
+pub struct RunArgs {
+    pub trials: Option<u64>,
+    pub seed: Option<u64>,
+    pub sampling: Option<Sampling>,
+    pub decisions: Vec<(String, f64)>,
+    pub out: Option<std::path::PathBuf>,
+    /// History message when the run should be recorded.
+    pub record: Option<String>,
+}
+
+pub fn cmd_run(file: &Path, args: RunArgs, as_json: bool) -> ExitCode {
+    let RunArgs {
+        trials,
+        seed,
+        sampling,
+        decisions,
+        out,
+        record,
+    } = args;
+    let out = out.as_deref();
     let model = match io::load(file) {
         Ok(m) => m,
         Err(e) => {
@@ -238,6 +250,13 @@ pub fn cmd_run(
         if let Err(e) = write_outputs(dir, &result) {
             eprintln!("cannot write {}: {e}", dir.display());
             return ExitCode::from(2);
+        }
+    }
+    if let Some(message) = record {
+        let text = std::fs::read_to_string(file).unwrap_or_default();
+        match eightball_store::History::for_model(file).record_run(&text, &result, &message) {
+            Ok(e) => eprintln!("recorded run as history entry {}", e.id),
+            Err(e) => eprintln!("warning: could not record history: {e}"),
         }
     }
     if as_json {
@@ -369,5 +388,97 @@ pub fn cmd_sensitivity(file: &Path, samples: u64, seed: Option<u64>, as_json: bo
     for w in &r.warnings {
         println!("\nwarning: {w}");
     }
+    ExitCode::SUCCESS
+}
+
+fn load_or_exit(file: &Path) -> Result<eightball_model::Model, ExitCode> {
+    io::load(file).map_err(|e| {
+        eprintln!("{e}");
+        ExitCode::from(2)
+    })
+}
+
+pub fn cmd_tornado(file: &Path, percentiles: &[f64], as_json: bool) -> ExitCode {
+    let model = match load_or_exit(file) {
+        Ok(m) => m,
+        Err(c) => return c,
+    };
+    let r = match eightball_sim::tornado::tornado(&model, &RunOptions::default(), percentiles) {
+        Ok(r) => r,
+        Err(e) => return print_sim_error(&e, as_json),
+    };
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(&r).expect("json"));
+        return ExitCode::SUCCESS;
+    }
+    let pcts: Vec<String> = r
+        .percentiles
+        .iter()
+        .map(|p| format!("P{}", (p * 100.0).round()))
+        .collect();
+    for o in &r.outputs {
+        println!(
+            "\n{}  (base case, all assumptions at median: {})",
+            o.output,
+            fmt_num(o.base)
+        );
+        print!("  {:<22}", "assumption");
+        for p in &pcts {
+            print!("{p:>14}");
+        }
+        println!("{:>14}", "swing");
+        for b in &o.bars {
+            print!("  {:<22}", b.assumption);
+            for p in &b.points {
+                print!("{:>14}", fmt_num(p.output));
+            }
+            println!("{:>14}", fmt_num(b.swing));
+        }
+    }
+    for w in &r.warnings {
+        println!("\nwarning: {w}");
+    }
+    ExitCode::SUCCESS
+}
+
+/// Today's UTC date as YYYY-MM-DD (civil-from-days, no time-zone database needed).
+pub fn today_utc() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs()) as i64;
+    let z = secs.div_euclid(86_400) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+pub fn cmd_report(file: &Path, output: &Path, trials: Option<u64>, seed: Option<u64>) -> ExitCode {
+    let model = match load_or_exit(file) {
+        Ok(m) => m,
+        Err(c) => return c,
+    };
+    let result = match run(
+        &model,
+        &RunOptions {
+            trials,
+            seed,
+            ..Default::default()
+        },
+    ) {
+        Ok(r) => r,
+        Err(e) => return print_sim_error(&e, false),
+    };
+    let html = eightball_report::render(&model, &result, &today_utc());
+    if let Err(e) = std::fs::write(output, html) {
+        eprintln!("cannot write {}: {e}", output.display());
+        return ExitCode::from(2);
+    }
+    println!("wrote {}", output.display());
     ExitCode::SUCCESS
 }

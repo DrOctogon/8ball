@@ -9,6 +9,7 @@ pub mod correlate;
 pub mod linalg;
 pub mod runner;
 pub mod sobol;
+pub mod tornado;
 
 pub use runner::{
     AssumptionResult, Histogram, OutputResult, PERCENTILES, PeriodStats, Progress, Receipt,

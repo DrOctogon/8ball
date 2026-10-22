@@ -1149,8 +1149,10 @@ dependencies = [
  "clap",
  "eightball-formula",
  "eightball-model",
+ "eightball-report",
  "eightball-sim",
  "eightball-stats",
+ "eightball-store",
  "serde_json",
 ]
 
@@ -1195,6 +1197,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "eightball-report"
+version = "0.1.0"
+dependencies = [
+ "eightball-model",
+ "eightball-sim",
+ "serde_json",
+]
+
+[[package]]
 name = "eightball-sim"
 version = "0.1.0"
 dependencies = [
@@ -1218,6 +1229,19 @@ dependencies = [
  "serde_json",
  "sobol_burley",
  "statrs",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "eightball-store"
+version = "0.1.0"
+dependencies = [
+ "eightball-model",
+ "eightball-sim",
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2",
  "thiserror 2.0.21",
 ]
 

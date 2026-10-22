@@ -15,6 +15,7 @@ use eightball_model::{
 use serde_json::json;
 
 mod fitcmd;
+mod history;
 mod run;
 
 /// Diagnostics printed in human-readable mode before truncating.
@@ -100,6 +101,34 @@ enum Command {
         /// Write receipt.json, results.json and trials.csv into this directory.
         #[arg(long)]
         out: Option<PathBuf>,
+        /// Record the run (and a snapshot of the model) in the model's history.
+        #[arg(long)]
+        record: bool,
+        /// Message for the history entry (with --record).
+        #[arg(long, short)]
+        message: Option<String>,
+    },
+    /// One-at-a-time sensitivity: tornado (two percentiles) or spider (several).
+    Tornado {
+        file: PathBuf,
+        /// Percentiles to sweep each assumption through (0–1).
+        #[arg(long, value_delimiter = ',', default_value = "0.1,0.9")]
+        percentiles: Vec<f64>,
+    },
+    /// Run the model and write a self-contained HTML report.
+    Report {
+        file: PathBuf,
+        #[arg(long, short)]
+        output: PathBuf,
+        #[arg(long)]
+        trials: Option<u64>,
+        #[arg(long)]
+        seed: Option<u64>,
+    },
+    /// Model history: snapshots, branches, diffs and change attribution.
+    History {
+        #[command(subcommand)]
+        action: history::Action,
     },
     /// Variance-based (Sobol) sensitivity indices: first-order and total effects.
     Sensitivity {
@@ -179,15 +208,28 @@ fn main() -> ExitCode {
             sampling,
             decisions,
             out,
+            record,
+            message,
         } => run::cmd_run(
             &file,
-            trials,
-            seed,
-            sampling.map(Into::into),
-            decisions,
-            out.as_deref(),
+            run::RunArgs {
+                trials,
+                seed,
+                sampling: sampling.map(Into::into),
+                decisions,
+                out,
+                record: record.then(|| message.unwrap_or_else(|| "run".into())),
+            },
             cli.json,
         ),
+        Command::Tornado { file, percentiles } => run::cmd_tornado(&file, &percentiles, cli.json),
+        Command::Report {
+            file,
+            output,
+            trials,
+            seed,
+        } => run::cmd_report(&file, &output, trials, seed),
+        Command::History { action } => history::cmd(action, cli.json),
         Command::Sensitivity {
             file,
             samples,

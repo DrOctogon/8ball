@@ -1,0 +1,358 @@
+//! # eightball-report
+//!
+//! Renders a simulation result as one self-contained HTML file: inline CSS and SVG, no
+//! scripts, no external requests. Safe to email or archive alongside the model and receipt.
+
+use std::fmt::Write as _;
+
+use eightball_model::{Distribution, Model, OutputFormat};
+use eightball_sim::{OutputResult, SimResult, histogram};
+
+fn esc(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// Format a number for display, honoring the output's format.
+pub fn num(v: f64, format: Option<OutputFormat>) -> String {
+    if !v.is_finite() {
+        return if v.is_nan() {
+            "—".into()
+        } else if v > 0.0 {
+            "∞".into()
+        } else {
+            "−∞".into()
+        };
+    }
+    if format == Some(OutputFormat::Percent) {
+        return format!("{:.1}%", v * 100.0);
+    }
+    let a = v.abs();
+    let body = if a != 0.0 && !(1e-3..1e9).contains(&a) {
+        format!("{a:.3e}")
+    } else {
+        let digits = if a >= 1000.0 {
+            0
+        } else if a >= 100.0 {
+            1
+        } else if a >= 1.0 {
+            2
+        } else {
+            4
+        };
+        let s = format!("{a:.digits$}");
+        let (int, frac) = s
+            .split_once('.')
+            .map_or((s.as_str(), None), |(i, f)| (i, Some(f)));
+        let mut g = String::new();
+        for (i, ch) in int.chars().enumerate() {
+            if i > 0 && (int.len() - i) % 3 == 0 {
+                g.push(',');
+            }
+            g.push(ch);
+        }
+        frac.map_or(g.clone(), |f| format!("{g}.{f}"))
+    };
+    let sign = if v < 0.0 { "−" } else { "" };
+    if format == Some(OutputFormat::Currency) {
+        format!("{sign}${body}")
+    } else {
+        format!("{sign}{body}")
+    }
+}
+
+/// Short description of a distribution, e.g. `normal(mean 15000, sd 1000)`.
+pub fn describe(d: &Distribution) -> String {
+    let v =
+        eightball_model::io::presentable_value(serde_json::to_value(d).expect("dist serializes"));
+    let params: Vec<String> = v
+        .as_object()
+        .map(|o| {
+            o.iter()
+                .filter(|(k, _)| *k != "type")
+                .map(|(k, v)| {
+                    format!(
+                        "{k} {}",
+                        v.as_str().map_or_else(|| v.to_string(), String::from)
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    format!("{}({})", d.kind().replace('_', " "), params.join(", "))
+}
+
+fn histogram_svg(
+    o: &OutputResult,
+    lo: Option<f64>,
+    hi: Option<f64>,
+    format: Option<OutputFormat>,
+) -> String {
+    let h = histogram(&o.values, 50, None);
+    if h.counts.is_empty() {
+        return String::new();
+    }
+    let (w, ht, pad) = (640.0, 200.0, 24.0);
+    let max = *h.counts.iter().max().unwrap_or(&1) as f64;
+    let (x0, x1) = (h.edges[0], h.edges[h.edges.len() - 1]);
+    let sx = |x: f64| pad + (x - x0) / (x1 - x0) * (w - 2.0 * pad);
+    let mut s = format!(
+        r#"<svg viewBox="0 0 {w} {}" role="img" aria-label="Forecast distribution of {}">"#,
+        ht + 24.0,
+        esc(&o.name)
+    );
+    for (i, &c) in h.counts.iter().enumerate() {
+        let (a, b) = (h.edges[i], h.edges[i + 1]);
+        let mid = (a + b) / 2.0;
+        let inside = lo.is_none_or(|l| mid >= l) && hi.is_none_or(|u| mid <= u);
+        let bh = c as f64 / max * (ht - 10.0);
+        let _ = write!(
+            s,
+            r#"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" class="{}"/>"#,
+            sx(a) + 0.5,
+            ht - bh,
+            (sx(b) - sx(a) - 1.0).max(0.5),
+            bh,
+            if inside { "in" } else { "out" }
+        );
+    }
+    let _ = write!(
+        s,
+        r#"<line x1="{pad}" x2="{}" y1="{ht}" y2="{ht}" class="axis"/>"#,
+        w - pad
+    );
+    for k in 0..=4 {
+        let x = x0 + (x1 - x0) * f64::from(k) / 4.0;
+        let anchor = match k {
+            0 => "start",
+            4 => "end",
+            _ => "middle",
+        };
+        let _ = write!(
+            s,
+            r#"<text x="{:.1}" y="{}" text-anchor="{anchor}">{}</text>"#,
+            sx(x),
+            ht + 16.0,
+            esc(&num(x, format))
+        );
+    }
+    s.push_str("</svg>");
+    s
+}
+
+fn certainty_sentence(
+    o: &OutputResult,
+    label: &str,
+    format: Option<OutputFormat>,
+) -> Option<String> {
+    let c = o.certainty.as_ref()?;
+    let range = match (c.min, c.max) {
+        (Some(a), Some(b)) => format!("between {} and {}", num(a, format), num(b, format)),
+        (Some(a), None) => format!("at least {}", num(a, format)),
+        (None, Some(b)) => format!("at most {}", num(b, format)),
+        (None, None) => return None,
+    };
+    Some(format!(
+        "There is a <strong>{:.1}%</strong> chance that {} is {}.",
+        c.certainty * 100.0,
+        esc(label),
+        range
+    ))
+}
+
+const CSS: &str = r#"
+:root { --text:#1b2130; --muted:#667085; --line:#e2e5ea; --forecast:#2f6fe4; --assumption:#12a86b; --bad:#d92d50; }
+body { font: 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); max-width: 860px; margin: 40px auto; padding: 0 24px; font-feature-settings: "tnum" 1; }
+h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.02em; }
+h2 { font-size: 18px; margin: 36px 0 8px; border-top: 1px solid var(--line); padding-top: 20px; }
+h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 18px 0 6px; }
+.muted { color: var(--muted); }
+.lead { font-size: 16px; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+code { font: 12px ui-monospace, Menlo, monospace; }
+svg { width: 100%; height: auto; }
+svg rect.in { fill: var(--forecast); } svg rect.out { fill: #d5d9e0; }
+svg .axis { stroke: #c8cdd5; } svg text { font: 11px system-ui, sans-serif; fill: var(--muted); }
+.bar { display: inline-block; height: 8px; border-radius: 4px; vertical-align: middle; }
+.pos { background: var(--assumption); } .neg { background: var(--bad); }
+.receipt { font-size: 12px; color: var(--muted); }
+.warn { color: #a15c00; }
+"#;
+
+/// Render a full report.
+pub fn render(model: &Model, result: &SimResult, generated_at: &str) -> String {
+    let mut h = String::new();
+    let _ = write!(
+        h,
+        r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{} — 8ball report</title><style>{CSS}</style></head><body>"#,
+        esc(&model.name)
+    );
+    let _ = write!(h, "<h1>{}</h1>", esc(&model.name));
+    if let Some(d) = &model.description {
+        let _ = write!(h, r#"<p class="lead">{}</p>"#, esc(d));
+    }
+    let rc = &result.receipt;
+    let _ = write!(
+        h,
+        r#"<p class="muted">{} trials · {:?} sampling · generated {}</p>"#,
+        rc.trials_run,
+        rc.sampling,
+        esc(generated_at)
+    );
+
+    for o in &result.outputs {
+        let spec = model.outputs.get(&o.name);
+        let format = spec.and_then(|s| s.format);
+        let label = o.label.clone().unwrap_or_else(|| o.name.clone());
+        let _ = write!(h, "<h2>{}</h2>", esc(&label));
+        if let Some(p) = &o.periods {
+            let _ = write!(
+                h,
+                r#"<p class="muted">Statistics describe the final period ({}).</p>"#,
+                esc(&p.last().map(|x| x.label.clone()).unwrap_or_default())
+            );
+        }
+        if let Some(sent) = certainty_sentence(o, &label, format) {
+            let _ = write!(h, r#"<p class="lead">{sent}</p>"#);
+        }
+        let (lo, hi) = o
+            .certainty
+            .as_ref()
+            .map_or((None, None), |c| (c.min, c.max));
+        h.push_str(&histogram_svg(o, lo, hi, format));
+        if let Some(s) = &o.summary {
+            let pct = |p: f64| {
+                o.percentiles
+                    .iter()
+                    .find(|(q, _)| (q - p).abs() < 1e-9)
+                    .map_or(f64::NAN, |x| x.1)
+            };
+            h.push_str("<h3>Statistics</h3><table><tbody>");
+            for (k, v) in [
+                ("Mean", s.mean),
+                ("Median", s.median),
+                ("Standard deviation", s.std),
+                ("5th percentile", pct(0.05)),
+                ("95th percentile", pct(0.95)),
+                ("Minimum", s.min),
+                ("Maximum", s.max),
+            ] {
+                let _ = write!(
+                    h,
+                    r#"<tr><td>{k}</td><td class="n">{}</td></tr>"#,
+                    num(v, format)
+                );
+            }
+            let _ = write!(
+                h,
+                r#"<tr><td>Skewness</td><td class="n">{:.3}</td></tr></tbody></table>"#,
+                s.skewness
+            );
+        }
+        if let Some(c) = &o.capability {
+            let f = |v: Option<f64>| v.map_or("—".into(), |x| format!("{x:.3}"));
+            let _ = write!(
+                h,
+                r#"<h3>Process capability</h3><table><tbody><tr><td>Cp</td><td class="n">{}</td></tr><tr><td>Cpk</td><td class="n">{}</td></tr><tr><td>Defects per million</td><td class="n">{:.0}</td></tr></tbody></table>"#,
+                f(c.cp),
+                f(c.cpk),
+                c.ppm_total
+            );
+        }
+        if let Some(periods) = &o.periods {
+            h.push_str(r#"<h3>By period</h3><table><thead><tr><th>Period</th><th class="n">P5</th><th class="n">Mean</th><th class="n">P95</th></tr></thead><tbody>"#);
+            for p in periods {
+                let _ = write!(
+                    h,
+                    r#"<tr><td>{}</td><td class="n">{}</td><td class="n">{}</td><td class="n">{}</td></tr>"#,
+                    esc(&p.label),
+                    num(p.p5, format),
+                    num(p.mean, format),
+                    num(p.p95, format)
+                );
+            }
+            h.push_str("</tbody></table>");
+        }
+        if !o.sensitivity.is_empty() {
+            h.push_str(r#"<h3>What drives it</h3><table><thead><tr><th>Assumption</th><th class="n">Contribution to variance</th><th></th></tr></thead><tbody>"#);
+            for s in o.sensitivity.iter().take(8) {
+                let w = (s.contribution_to_variance.abs() * 200.0).round();
+                let cls = if s.contribution_to_variance >= 0.0 {
+                    "pos"
+                } else {
+                    "neg"
+                };
+                let _ = write!(
+                    h,
+                    r#"<tr><td><code>{}</code></td><td class="n">{:.1}%</td><td><span class="bar {cls}" style="width:{w}px"></span></td></tr>"#,
+                    esc(&s.assumption),
+                    s.contribution_to_variance * 100.0
+                );
+            }
+            h.push_str("</tbody></table>");
+        }
+    }
+
+    h.push_str(r#"<h2>Assumptions</h2><table><thead><tr><th>Name</th><th>Description</th><th>Distribution</th></tr></thead><tbody>"#);
+    for (name, a) in &model.assumptions {
+        let dist = a
+            .dist
+            .as_ref()
+            .map_or_else(|| "from forecast".into(), describe);
+        let trunc = a.truncate.as_ref().map(|t| {
+            format!(
+                ", truncated to [{}, {}]",
+                t.min.map_or("−∞".into(), |v| num(v, None)),
+                t.max.map_or("∞".into(), |v| num(v, None))
+            )
+        });
+        let _ = write!(
+            h,
+            "<tr><td><code>{}</code></td><td>{}</td><td>{}{}{}</td></tr>",
+            esc(name),
+            esc(a.label.as_deref().unwrap_or("")),
+            esc(&dist),
+            esc(&trunc.unwrap_or_default()),
+            if a.per_period { " (each period)" } else { "" }
+        );
+    }
+    h.push_str("</tbody></table>");
+
+    if !result.warnings.is_empty() {
+        h.push_str("<h2>Warnings</h2><ul>");
+        for w in &result.warnings {
+            let _ = write!(h, r#"<li class="warn">{}</li>"#, esc(w));
+        }
+        h.push_str("</ul>");
+    }
+    let _ = write!(
+        h,
+        r#"<h2>Reproducibility</h2><p class="receipt">Run <code>{}</code> · model <code>{}</code> · seed {} · {} trials · {:?} · 8ball {} on {} · {} ms.<br>Replay with <code>8ball replay receipt.json --model &lt;model file&gt;</code>.</p></body></html>"#,
+        esc(&rc.run_id),
+        esc(&rc.model_sha256[..12.min(rc.model_sha256.len())]),
+        rc.seed,
+        rc.trials_run,
+        rc.sampling,
+        rc.engine_version,
+        esc(&rc.platform),
+        rc.duration_ms
+    );
+    h
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_and_escaping() {
+        assert_eq!(num(1234567.0, Some(OutputFormat::Currency)), "$1,234,567");
+        assert_eq!(num(-2.5, None), "−2.50");
+        assert_eq!(num(0.123, Some(OutputFormat::Percent)), "12.3%");
+        assert_eq!(esc("<a & \"b\">"), "&lt;a &amp; &quot;b&quot;&gt;");
+    }
+}

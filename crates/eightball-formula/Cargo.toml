@@ -1,0 +1,15 @@
+[package]
+name = "eightball-formula"
+description = "8ball formula engine: Excel-compatible parsing (IronCalc), dependency graph, vectorized evaluation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+eightball-model.workspace = true
+ironcalc_base = "=0.9.1"
+
+[lints]
+workspace = true

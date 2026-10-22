@@ -102,6 +102,7 @@ assumptions:
 ## Formula language
 
 - Excel-compatible syntax and function names (SUM, IF, MAX, MIN, NPV, IRR, PMT, ROUND, LN, EXP, ABS, AND/OR, INDEX/lookup subset, etc.), plus vectors for time-indexed rows (`cashflow[t]`).
+- Write formulas in YAML block style (`name: expr` on its own line). Inside a flow mapping `{ a: IF(x, 1, 0) }` the commas split the value, so quote it: `{ a: "IF(x, 1, 0)" }`.
 - Names, not cell addresses, are canonical; the grid maps cells ↔ names.
 - Statically typed (number, bool, text, vector); errors surfaced by the linter.
 

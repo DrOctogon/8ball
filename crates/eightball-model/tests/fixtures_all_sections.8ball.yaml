@@ -23,7 +23,7 @@ assumptions:
     dist: { type: lognormal, mean: 4.5, sd: 0.6 }
     truncate: { min: 3 }
   price:
-    dist: { type: normal, mean: "base_prices[1]", sd: 1.5 }
+    dist: { type: normal, mean: "INDEX(base_prices, 2)", sd: 1.5 }
   share:
     dist: { type: beta_pert, min: 0.05, mode: 0.1, max: 0.2 }
   churn:

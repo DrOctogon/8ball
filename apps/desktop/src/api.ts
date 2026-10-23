@@ -135,7 +135,12 @@ export type FcMethodResult = {
 };
 export type SeriesAnalysis = {
   file: string;
-  columns: { name: string; numeric: boolean; dates: boolean }[];
+  rows: number;
+  preview: string[][];
+  columns: {
+    name: string; numeric: boolean; dates: boolean; missing: number; distinct: number;
+    stats?: [number, number, number, number]; range?: [string, string];
+  }[];
   value: string; time: string | null; frequency: string; labels: string[]; raw: (number | null)[]; future: string[];
   forecast: {
     seasonality: { period: number | null; strength: number; top_lags: [number, number][] };

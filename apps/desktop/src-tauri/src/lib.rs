@@ -594,12 +594,23 @@ pub struct ColumnInfo {
     pub name: String,
     pub numeric: bool,
     pub dates: bool,
+    /// Empty cells.
+    pub missing: usize,
+    pub distinct: usize,
+    /// Numeric columns: min / mean / max / standard deviation; date columns: first / last label.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stats: Option<[f64; 4]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub range: Option<[String; 2]>,
 }
 
 #[derive(Debug, Serialize)]
 pub struct SeriesAnalysis {
     /// Absolute path that was read.
     pub file: String,
+    pub rows: usize,
+    /// First rows of the table (as text), for the data preview.
+    pub preview: Vec<Vec<String>>,
     pub columns: Vec<ColumnInfo>,
     pub value: String,
     pub time: Option<String>,
@@ -631,13 +642,46 @@ pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
                 .iter()
                 .filter(|x| **x != eightball_data::Cell::Empty)
                 .collect();
+            let numeric = c.numeric_share() > 0.9;
+            let dates = !filled.is_empty()
+                && filled
+                    .iter()
+                    .all(|x| eightball_data::parse_date(&x.text()).is_some());
+            let distinct = filled
+                .iter()
+                .map(|x| x.text())
+                .collect::<std::collections::HashSet<_>>()
+                .len();
+            let nums: Vec<f64> = c.numbers().into_iter().flatten().collect();
+            let stats = (numeric && !dates && !nums.is_empty()).then(|| {
+                let n = nums.len() as f64;
+                let mean = nums.iter().sum::<f64>() / n;
+                let sd = (nums.iter().map(|v| (v - mean).powi(2)).sum::<f64>()
+                    / (n - 1.0).max(1.0))
+                .sqrt();
+                [
+                    nums.iter().copied().fold(f64::INFINITY, f64::min),
+                    mean,
+                    nums.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+                    sd,
+                ]
+            });
+            let range = (dates || !numeric)
+                .then(|| {
+                    filled
+                        .first()
+                        .zip(filled.last())
+                        .map(|(a, b)| [a.text(), b.text()])
+                })
+                .flatten();
             ColumnInfo {
                 name: c.name.clone(),
-                numeric: c.numeric_share() > 0.9,
-                dates: !filled.is_empty()
-                    && filled
-                        .iter()
-                        .all(|x| eightball_data::parse_date(&x.text()).is_some()),
+                numeric,
+                dates,
+                missing: c.cells.len() - filled.len(),
+                distinct,
+                stats,
+                range,
             }
         })
         .collect();
@@ -688,8 +732,24 @@ pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
             }
         }
     }
+    let preview = (0..table.rows().min(8))
+        .map(|r| {
+            table
+                .columns
+                .iter()
+                .map(|c| {
+                    c.cells
+                        .get(r)
+                        .map(eightball_data::Cell::text)
+                        .unwrap_or_default()
+                })
+                .collect()
+        })
+        .collect();
     Ok(SeriesAnalysis {
         file: file.display().to_string(),
+        rows: table.rows(),
+        preview,
         columns,
         value: series.name,
         time: series.time,

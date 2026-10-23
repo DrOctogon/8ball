@@ -33,6 +33,7 @@ Milestones are vertical slices; each ends with something runnable and tested. Ef
 - Validation: holdout, simple/weighted lead, rolling origin; RMSE/MAD/MAPE/Theil's U/DW/CRPS/MASE; prediction intervals.
 - Multi-series batch; forecast → simulation assumption.
 - **Exit:** Predictor guide examples (Toledo Gas, Shampoo Sales) reproduced; statsmodels oracle tests green.
+- **Status (2026-10-23):** done except the tutorial reproduction — the example data exists only as workbook screenshots, so `toledo-gas` and `tropical-shampoo` templates use synthetic stand-ins. statsmodels oracles (Holt-Winters, SARIMAX, OLS) are green. DuckDB/Arrow IPC deferred (ADR-0009).
 
 ## M4 — Optimization
 - Decisions, objectives, constraints, chance constraints; CMA-ES, NSGA-II, Bayesian opt; common random numbers; adaptive trials.

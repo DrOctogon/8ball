@@ -375,6 +375,8 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
         </div>
       )}
 
+      {res && <DataProfile res={res} />}
+
       {res && f && option && (
         <>
           <div className="lead-line">
@@ -485,6 +487,50 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
         </>
       )}
     </div>
+  );
+}
+
+/// Collapsible profile of the source table: column types, missing values, ranges and a preview.
+function DataProfile({ res }: { res: SeriesAnalysis }) {
+  const [openP, setOpenP] = useState(false);
+  const kind = (c: SeriesAnalysis["columns"][number]) => (c.dates ? "date" : c.numeric ? "number" : "text");
+  return (
+    <details className="panel data-profile" open={openP} onToggle={(e) => setOpenP((e.target as HTMLDetailsElement).open)}>
+      <summary>
+        <b>Data</b> <span className="muted">{res.file.split(/[/\\]/).pop()} · {res.rows} rows · {res.columns.length} columns</span>
+      </summary>
+      <table className="sobol">
+        <thead>
+          <tr><th>Column</th><th>Type</th><th className="num">Missing</th><th className="num">Distinct</th><th className="num">Min</th><th className="num">Mean</th><th className="num">Max</th><th className="num">Std dev</th></tr>
+        </thead>
+        <tbody>
+          {res.columns.map((c) => (
+            <tr key={c.name} className={c.name === res.value ? "best" : ""}>
+              <td>{c.name}{c.name === res.value ? " ★" : c.name === res.time ? " ⏱" : ""}</td>
+              <td className="muted">{kind(c)}</td>
+              <td className={`num ${c.missing ? "warn" : ""}`}>{c.missing}</td>
+              <td className="num">{c.distinct}</td>
+              {c.stats ? (
+                c.stats.map((v, i) => <td key={i} className="num">{fmt(v)}</td>)
+              ) : (
+                <td colSpan={4} className="muted">{c.range ? `${c.range[0]} … ${c.range[1]}` : ""}</td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="preview-table">
+        <table className="sobol">
+          <thead><tr>{res.columns.map((c) => <th key={c.name}>{c.name}</th>)}</tr></thead>
+          <tbody>
+            {res.preview.map((r, i) => (
+              <tr key={i}>{r.map((v, j) => <td key={j} className={res.columns[j]?.numeric ? "num" : ""}>{v}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+        {res.rows > res.preview.length && <div className="hint">first {res.preview.length} of {res.rows} rows</div>}
+      </div>
+    </details>
   );
 }
 

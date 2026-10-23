@@ -1,5 +1,5 @@
 project: 8ball
-phase: M3 in progress (data import, smoothing methods, forecast-backed assumptions done; ARIMA, regression, events, forecast UI remaining)
+phase: M3 complete except tutorial-data parity (blocked on Predictor example workbooks) → next M4 (optimization)
 updated: 2026-10-22
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
@@ -103,13 +103,13 @@ m3_done:
   - "Events: baseline-model cleaning, per-period effects re-applied where events recur (dates or period numbers; CLI --event; desktop editor with chart bands); ARIMA optimizer switched to BFGS + NM polish (~10x faster)"
   - "Parquet (record API; snappy/gzip/lz4/zstd) and SQLite (table or read-only SELECT) readers; CLI batch forecasting (--all / --value a,b,c, parallel, wide CSV/JSON)"
   - "MASE and Gaussian CRPS error measures"
+  - "Desktop data profile (column types, missing, distinct, min/mean/max/sd, date range, row preview)"
   - "Templates: toledo-gas (regression) and tropical-shampoo (weekly, events; ARIMA wins as in the guide) — synthetic data"
 m3_remaining:
   - "Exit criterion blocked: the Predictor tutorial data (Toledo Gas, Shampoo Sales) exists only in workbook screenshots; templates use synthetic stand-ins. Need the .xls example files to claim parity."
-  - "Desktop data view / profile panel for imported tables (types, labels, summary)"
   - "Known limitation: European decimal commas parse as thousands separators"
 open_questions:
   - "timeline: axis (SPIKE-periods-axis) — implement in M1 second half"
   - uv cannot reach PyPI on this machine (IPv6 route); oracles regenerated with pyenv python3.12 + scipy 1.17.1
-next_step: "M3: data view/profile panel; then M4 optimization"
+next_step: "M4: decisions/objectives/constraints, CMA-ES, NSGA-II, Bayesian optimization, chance constraints, common random numbers"
 

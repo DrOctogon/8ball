@@ -97,15 +97,15 @@ m3_done:
   - "AirPassengers: picks Holt-Winters multiplicative, holdout MAPE 2.07%"
   - "from_forecast assumptions: forecast paths (5,000) → empirical distribution per aggregate (sum/mean/last/period), inverse-CDF sampling (LHS/Sobol/correlation compatible); notes in results"
   - "CLI `8ball forecast` (CSV/XLSX/JSON, validation, measure, screening, CSV out); template airline-capacity with data/airline-passengers.csv"
+  - "Desktop Time series view: model forecasts or any data file, method ranking (click to pin), fitted/forecast chart with interval band, regressor picker, add to model as assumption"
+  - "Seasonal ARIMA: exact Kalman likelihood (autocovariance-based initial state), matches statsmodels SARIMAX llf/forecasts/se on 7 cases; auto order selection (KPSS ndiffs, seasonal-strength nsdiffs, stepwise AICc on common-conditioning CSS, exact refit of top 3) ~1 s on AirPassengers; fixed orders via forecasts.*.arima / --arima"
+  - "Multiple linear regression: standard/forward/iterative stepwise (R² threshold, partial-F), lags, coefficients/se/t/p/VIF/R²/F/DW match statsmodels OLS; regressors forecast with their own best method; ex-ante holdout; Toledo Gas template (synthetic data — the tutorial workbook is not available)"
 m3_remaining:
-  - "ARIMA/SARIMA with automatic order selection (statsmodels oracle)"
-  - "Multiple linear regression (standard + stepwise, lagged regressors) — Toledo Gas-style"
   - "Events (promotions/holidays) as adjustments"
-  - "Desktop Forecast view (import data, method table, chart with intervals, add as assumption)"
   - "Parquet and SQLite readers; multi-series batch forecasting"
   - "Known limitation: European decimal commas parse as thousands separators"
 open_questions:
   - "timeline: axis (SPIKE-periods-axis) — implement in M1 second half"
   - uv cannot reach PyPI on this machine (IPv6 route); oracles regenerated with pyenv python3.12 + scipy 1.17.1
-next_step: "M3 remaining: desktop Forecast view, then ARIMA and regression"
+next_step: "M3 remaining: events, Parquet/SQLite readers, batch forecasting; then M4 optimization"
 

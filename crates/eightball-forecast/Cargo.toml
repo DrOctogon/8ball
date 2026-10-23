@@ -10,6 +10,7 @@ publish = false
 [dependencies]
 eightball-stats = { path = "../eightball-stats" }
 serde.workspace = true
+statrs = "0.19"
 thiserror.workspace = true
 
 [dev-dependencies]

@@ -25,6 +25,8 @@ pub enum Method {
     DampedTrendMultiplicative,
     /// Seasonal ARIMA (orders chosen automatically unless given).
     Arima,
+    /// Multiple linear regression on other series (needs regressors).
+    Regression,
 }
 
 impl Method {
@@ -72,6 +74,7 @@ impl Method {
             DampedTrendAdditive => "Damped trend additive",
             DampedTrendMultiplicative => "Damped trend multiplicative",
             Arima => "ARIMA",
+            Regression => "Multiple linear regression",
         }
     }
 
@@ -83,7 +86,7 @@ impl Method {
             DoubleMovingAverage => 6,
             DoubleExponentialSmoothing | DampedTrend => 4,
             SeasonalAdditive | SeasonalMultiplicative => m + 2,
-            Arima => 10,
+            Arima | Regression => 10,
             _ => 2 * m + 2,
         }
     }
@@ -410,6 +413,8 @@ pub fn run(spec: &Spec, y: &[f64], h: usize) -> (Vec<f64>, Vec<f64>) {
             let (level, trend) = (2.0 * s1 - s2, a / (1.0 - a) * (s1 - s2));
             (fitted, (1..=h).map(|j| level + trend * j as f64).collect())
         }
+        // Regression needs its regressors; it is evaluated in `crate::forecast`.
+        Regression => (vec![f64::NAN; n], vec![f64::NAN; h]),
         Arima => match &spec.params.arima {
             Some(a) => {
                 let f = crate::arima::forecast(a, y, h);
@@ -530,6 +535,7 @@ pub fn fit_with(
         period,
     };
     match method {
+        Regression => base,
         Arima => {
             let a = match order {
                 Some(o) => crate::arima::fit(o, y),

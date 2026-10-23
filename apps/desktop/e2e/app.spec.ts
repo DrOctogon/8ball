@@ -121,3 +121,15 @@ test("time series view ranks methods, charts the forecast and adds it to the mod
   await expect(page.locator(".cm-content")).toContainText("passengers_total");
   await expect(page.locator(".cm-content")).toContainText("from_forecast");
 });
+
+test("regression forecast for Toledo Gas shows coefficients and responds to regressor choices", async ({ page }) => {
+  await open(page, "toledo-gas");
+  await page.getByRole("tab", { name: "Time series" }).click();
+  await expect(page.locator(".timeseries .lead-line")).toContainText("Standard regression", { timeout: 30_000 });
+  await expect(page.locator(".regression tbody tr")).toHaveCount(4);
+  await expect(page.locator(".regression tbody tr", { hasText: "permits (lag 1)" })).toBeVisible();
+  // Dropping temperature, the main driver, leaves a regression that no longer wins.
+  await page.getByLabel("Regressor avg_temperature_f").uncheck();
+  await expect(page.locator(".regression tbody tr")).toHaveCount(3);
+  await expect(page.locator(".timeseries .lead-line")).not.toContainText("regression");
+});

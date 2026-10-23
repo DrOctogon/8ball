@@ -8,6 +8,7 @@
 pub mod arima;
 pub mod methods;
 pub mod prep;
+pub mod regression;
 
 use serde::Serialize;
 
@@ -57,6 +58,33 @@ pub struct Options {
     pub seed: u64,
     /// Fixed ARIMA orders (default: automatic selection).
     pub arima: Option<arima::Order>,
+    /// Independent series for multiple linear regression (same rows as the dependent series).
+    pub regressors: Vec<RegressorInput>,
+    pub regression: regression::Settings,
+}
+
+/// An independent variable for regression, forecast with its own best method.
+#[derive(Debug, Clone, Serialize)]
+pub struct RegressorInput {
+    pub name: String,
+    pub values: Vec<Option<f64>>,
+    /// Periods by which the regressor leads the dependent series.
+    pub lag: usize,
+}
+
+/// How a regressor was forecast to drive the regression's forecast.
+#[derive(Debug, Clone, Serialize)]
+pub struct InputForecast {
+    pub name: String,
+    pub lag: usize,
+    pub method: String,
+    pub forecast: Vec<f64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct RegressionResult {
+    pub fit: regression::Fit,
+    pub inputs: Vec<InputForecast>,
 }
 
 impl Default for Options {
@@ -73,6 +101,8 @@ impl Default for Options {
             paths: 1000,
             seed: 1,
             arima: None,
+            regressors: vec![],
+            regression: regression::Settings::default(),
         }
     }
 }
@@ -106,6 +136,12 @@ pub struct Forecast {
     pub lower: Vec<f64>,
     pub upper: Vec<f64>,
     pub interval: f64,
+    /// Regression details when regressors were given.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub regression: Option<RegressionResult>,
+    /// Simulated future paths of the best method (`opts.paths` of them).
+    #[serde(skip)]
+    pub paths: Vec<Vec<f64>>,
 }
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
@@ -114,6 +150,8 @@ pub enum ForecastError {
     TooShort(usize),
     #[error("no method can be fitted to this series: {0}")]
     NoMethod(String),
+    #[error("regressor '{0}': {1}")]
+    Regressor(String, String),
 }
 
 fn score(m: &Metrics, measure: ErrorMeasure) -> f64 {
@@ -226,6 +264,7 @@ pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, Fore
         .filter(|meth| y.len() >= meth.min_obs(m) && (!meth.is_seasonal() || period.is_some()))
         .filter(|meth| positive || !meth.is_multiplicative())
         .filter(|meth| *meth != Method::Arima || y.len() >= 10)
+        .filter(|meth| *meth != Method::Regression)
         .map(|meth| {
             let spec = methods::fit_with(meth, &y, m, arima_order);
             let (fit, _) = methods::fit_metrics(&spec, &y);
@@ -240,12 +279,32 @@ pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, Fore
             }
         })
         .collect();
+    // Regression: fit on the regressors, forecast each regressor with its own best method.
+    let mut reg_out: Option<RegOutcome> = None;
+    let want_reg = opts
+        .methods
+        .as_ref()
+        .is_none_or(|l| l.contains(&Method::Regression));
+    if !opts.regressors.is_empty() && want_reg {
+        let r = regression_candidate(&y, m, opts)?;
+        ranking.push(r.result.clone());
+        reg_out = Some(r);
+    }
     ranking.sort_by(|a, b| a.score.total_cmp(&b.score));
     let best = ranking.first().cloned().ok_or_else(|| {
         ForecastError::NoMethod(format!("{} observations, period {:?}", y.len(), period))
     })?;
-    let (fitted, fc) = methods::run(&best.spec, &y, opts.horizon);
-    let sims = methods::paths(&best.spec, &y, opts.horizon, opts.paths.max(10), opts.seed);
+    let n_paths = opts.paths.max(10);
+    let (fitted, fc, sims, regression) = match reg_out {
+        Some(r) if best.method == Method::Regression => {
+            (r.fitted, r.forecast, r.paths, Some(r.detail))
+        }
+        other => {
+            let (fitted, fc) = methods::run(&best.spec, &y, opts.horizon);
+            let sims = methods::paths(&best.spec, &y, opts.horizon, n_paths, opts.seed);
+            (fitted, fc, sims, other.map(|r| r.detail))
+        }
+    };
     let (lo_p, hi_p) = (
         (1.0 - opts.interval) / 2.0,
         1.0 - (1.0 - opts.interval) / 2.0,
@@ -273,5 +332,227 @@ pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, Fore
         lower,
         upper,
         interval: opts.interval,
+        regression,
+        paths: sims,
+    })
+}
+
+struct RegOutcome {
+    result: MethodResult,
+    detail: RegressionResult,
+    fitted: Vec<f64>,
+    forecast: Vec<f64>,
+    paths: Vec<Vec<f64>>,
+}
+
+/// A regressor after cleaning and forecasting with its own best method.
+struct PreparedInput {
+    reg: regression::Regressor,
+    best: Spec,
+    label: String,
+    forecast: Vec<f64>,
+    paths: Vec<Vec<f64>>,
+}
+
+fn prepare_inputs(n: usize, opts: &Options) -> Result<Vec<PreparedInput>, ForecastError> {
+    opts.regressors
+        .iter()
+        .enumerate()
+        .map(|(i, r)| {
+            if r.values.len() != n {
+                return Err(ForecastError::Regressor(
+                    r.name.clone(),
+                    format!(
+                        "has {} values, the dependent series has {n}",
+                        r.values.len()
+                    ),
+                ));
+            }
+            let xo = Options {
+                regressors: vec![],
+                methods: None,
+                arima: None,
+                screen_outliers: None,
+                seed: eightball_stats::rng::mix64(
+                    opts.seed ^ (i as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15),
+                ),
+                ..opts.clone()
+            };
+            let f = forecast(&r.values, &xo)
+                .map_err(|e| ForecastError::Regressor(r.name.clone(), e.to_string()))?;
+            Ok(PreparedInput {
+                reg: regression::Regressor {
+                    name: r.name.clone(),
+                    values: f.history.clone(),
+                    lag: r.lag,
+                },
+                label: f.best.label.clone(),
+                best: f.best.spec.clone(),
+                forecast: f.forecast.clone(),
+                paths: f.paths,
+            })
+        })
+        .collect()
+}
+
+/// Regression predictions for rows `from..to` of y, with regressor values `xs` (index-aligned
+/// with y, extended by forecasts where needed).
+fn reg_predict(
+    fit: &regression::Fit,
+    regs: &[regression::Regressor],
+    xs: &[Vec<f64>],
+    from: usize,
+    to: usize,
+) -> Vec<f64> {
+    let refs: Vec<&[f64]> = xs.iter().map(Vec::as_slice).collect();
+    (from..to)
+        .map(|t| regression::predict_at(fit, regs, &refs, t))
+        .collect()
+}
+
+fn regression_candidate(y: &[f64], m: usize, opts: &Options) -> Result<RegOutcome, ForecastError> {
+    let n = y.len();
+    let inputs = prepare_inputs(n, opts)?;
+    let regs: Vec<regression::Regressor> = inputs.iter().map(|p| p.reg.clone()).collect();
+    let fit = regression::fit(y, &regs, &opts.regression).ok_or_else(|| {
+        ForecastError::Regressor(
+            "regression".into(),
+            "cannot be fitted (too few rows, a constant series, or collinear regressors)".into(),
+        )
+    })?;
+    let hist: Vec<Vec<f64>> = regs.iter().map(|r| r.values.clone()).collect();
+    let fitted = reg_predict(&fit, &regs, &hist, 0, n);
+    let prev: Vec<f64> = (0..n)
+        .map(|t| if t == 0 { f64::NAN } else { y[t - 1] })
+        .collect();
+    let fit_m = methods::metrics(y, &fitted, &prev);
+    // Ex-ante validation: regressors are forecast from the training rows only.
+    let val = match opts.validation {
+        Validation::Holdout(size) | Validation::RollingOrigin(size) if size > 0 && n > size + 8 => {
+            let cut = n - size;
+            let train_regs: Vec<regression::Regressor> = regs
+                .iter()
+                .map(|r| regression::Regressor {
+                    values: r.values[..cut].to_vec(),
+                    ..r.clone()
+                })
+                .collect();
+            match regression::fit(&y[..cut], &train_regs, &opts.regression) {
+                None => Metrics {
+                    rmse: f64::NAN,
+                    ..Metrics::default()
+                },
+                Some(tfit) => {
+                    let pred: Vec<f64> = if matches!(opts.validation, Validation::Holdout(_)) {
+                        let xs: Vec<Vec<f64>> = inputs
+                            .iter()
+                            .map(|p| {
+                                let tspec = methods::fit(p.best.method, &p.reg.values[..cut], m);
+                                let mut v = p.reg.values[..cut].to_vec();
+                                v.extend(methods::run(&tspec, &p.reg.values[..cut], size).1);
+                                v
+                            })
+                            .collect();
+                        reg_predict(&tfit, &train_regs, &xs, cut, n)
+                    } else {
+                        (cut..n)
+                            .map(|t| {
+                                let xs: Vec<Vec<f64>> = inputs
+                                    .iter()
+                                    .map(|p| {
+                                        let mut v = p.reg.values[..t].to_vec();
+                                        v.extend(methods::run(&p.best, &p.reg.values[..t], 1).1);
+                                        v
+                                    })
+                                    .collect();
+                                reg_predict(&tfit, &train_regs, &xs, t, t + 1)[0]
+                            })
+                            .collect()
+                    };
+                    methods::metrics(&y[cut..], &pred, &prev[cut..])
+                }
+            }
+        }
+        // Lead validations use the in-sample (ex-post) fit.
+        _ => fit_m,
+    };
+    let h = opts.horizon;
+    let full: Vec<Vec<f64>> = inputs
+        .iter()
+        .map(|p| {
+            p.reg
+                .values
+                .iter()
+                .copied()
+                .chain(p.forecast.iter().copied())
+                .collect()
+        })
+        .collect();
+    let forecast = reg_predict(&fit, &regs, &full, n, n + h);
+    // Paths: each regressor's simulated path drives the equation; residuals are bootstrapped.
+    let resid: Vec<f64> = y
+        .iter()
+        .zip(&fitted)
+        .filter(|(_, f)| f.is_finite())
+        .map(|(a, f)| a - f)
+        .collect();
+    let stream = eightball_stats::rng::Stream::new(
+        opts.seed,
+        eightball_stats::rng::stream_id("forecast/regression"),
+    );
+    let n_paths = opts.paths.max(10);
+    let paths = (0..n_paths)
+        .map(|p| {
+            let xs: Vec<Vec<f64>> = inputs
+                .iter()
+                .map(|inp| {
+                    let path = &inp.paths[p % inp.paths.len().max(1)];
+                    inp.reg
+                        .values
+                        .iter()
+                        .copied()
+                        .chain(path.iter().copied())
+                        .collect()
+                })
+                .collect();
+            reg_predict(&fit, &regs, &xs, n, n + h)
+                .into_iter()
+                .enumerate()
+                .map(|(k, v)| {
+                    let u = stream.uniform((p * h + k) as u64, 0);
+                    v + resid[((u * resid.len() as f64) as usize).min(resid.len() - 1)]
+                })
+                .collect()
+        })
+        .collect();
+    let label = opts.regression.selection.label().to_string();
+    Ok(RegOutcome {
+        result: MethodResult {
+            method: Method::Regression,
+            label,
+            spec: Spec {
+                method: Method::Regression,
+                params: methods::Params::default(),
+                period: m,
+            },
+            fit: fit_m,
+            validation: val,
+            score: score(&val, opts.measure),
+        },
+        detail: RegressionResult {
+            inputs: inputs
+                .iter()
+                .map(|p| InputForecast {
+                    name: p.reg.name.clone(),
+                    lag: p.reg.lag,
+                    method: p.label.clone(),
+                    forecast: p.forecast.clone(),
+                })
+                .collect(),
+            fit,
+        },
+        fitted,
+        forecast,
+        paths,
     })
 }

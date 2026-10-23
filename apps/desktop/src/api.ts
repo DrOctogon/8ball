@@ -108,7 +108,12 @@ export type Template = { id: string; name: string; text: string };
 export type FcMethod =
   | "single_moving_average" | "double_moving_average" | "single_exponential_smoothing" | "double_exponential_smoothing"
   | "damped_trend" | "seasonal_additive" | "seasonal_multiplicative" | "holt_winters_additive"
-  | "holt_winters_multiplicative" | "damped_trend_additive" | "damped_trend_multiplicative" | "arima";
+  | "holt_winters_multiplicative" | "damped_trend_additive" | "damped_trend_multiplicative" | "arima" | "regression";
+export type RegSelection = "standard" | "forward" | "iterative";
+export type RegressionFit = {
+  coefficients: { term: string; value: number; std_error: number; t: number; p: number; vif?: number }[];
+  r2: number; adj_r2: number; sigma: number; f: number; f_p: number; durbin_watson: number; n: number; excluded: string[];
+};
 export type ArimaFit = {
   order: { p: number; d: number; q: number; sp: number; sd: number; sq: number; m: number; constant: boolean };
   ar: number[]; ma: number[]; sar: number[]; sma: number[]; mean: number; sigma2: number; loglik: number; aicc: number;
@@ -118,6 +123,8 @@ export type SeriesRequest = {
   file: string; model_path?: string; sheet?: string; time?: string; value?: string; horizon?: number;
   methods?: FcMethod[]; measure?: "rmse" | "mad" | "mape"; validation?: FcValidation; period?: number;
   screen?: number; interval?: number;
+  regressors?: { column: string; lag: number }[];
+  regression?: { selection: RegSelection; constant: boolean };
 };
 export type FcMetrics = { rmse: number; mad: number; mape: number; theils_u: number; durbin_watson: number; n: number };
 export type FcMethodResult = {
@@ -133,6 +140,7 @@ export type SeriesAnalysis = {
     period: number | null; filled: number[]; adjusted: number[]; history: number[];
     ranking: FcMethodResult[]; best: FcMethodResult; fitted: number[];
     forecast: number[]; lower: number[]; upper: number[]; interval: number;
+    regression?: { fit: RegressionFit; inputs: { name: string; lag: number; method: string; forecast: number[] }[] };
   };
 };
 export type UiError = { kind: "invalid"; diagnostics: Diagnostic[] } | { kind: "error"; message: string };

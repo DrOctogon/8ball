@@ -485,6 +485,49 @@ pub struct ForecastSpec {
     /// Fixed ARIMA orders (default: chosen automatically).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arima: Option<ArimaOrder>,
+    /// Independent variables for multiple linear regression (Predictor's X's). Each is
+    /// forecast with its own best method; the regression competes with the other methods.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub regressors: Vec<RegressorSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regression: Option<RegressionSettings>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RegressorSpec {
+    /// Name of a `data` entry (same rows as the dependent series).
+    pub series: String,
+    /// Periods by which this variable leads the dependent one.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub lag: u32,
+}
+
+fn is_zero(v: &u32) -> bool {
+    *v == 0
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum RegressionSelection {
+    #[default]
+    Standard,
+    Forward,
+    Iterative,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RegressionSettings {
+    #[serde(default)]
+    pub selection: RegressionSelection,
+    /// Include an intercept (default true).
+    #[serde(default = "yes")]
+    pub constant: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// ARIMA(p,d,q)(P,D,Q) orders; the seasonal period comes from the data.

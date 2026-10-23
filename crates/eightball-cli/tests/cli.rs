@@ -271,3 +271,26 @@ fn forecast_command_and_data_backed_model() {
     let lf = v["outputs"][1]["summary"]["mean"].as_f64().unwrap();
     assert!(lf > 0.8 && lf <= 1.0, "load factor {lf}");
 }
+
+#[test]
+fn regression_backed_template_runs() {
+    let model = root().join("templates/toledo-gas.8ball.yaml");
+    let out = bin()
+        .args(["--json", "run", "--trials", "2000", "--seed", "1"])
+        .arg(&model)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let notes = v["notes"].as_array().unwrap();
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.as_str().unwrap().contains("regression")),
+        "{notes:?}"
+    );
+}

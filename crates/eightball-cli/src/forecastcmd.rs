@@ -44,12 +44,29 @@ pub struct Args {
     /// Include a mean/drift term in the fixed ARIMA model.
     #[arg(long)]
     arima_constant: bool,
+    /// Regressor column for multiple linear regression, optionally lagged: NAME or NAME:LAG
+    /// (repeatable).
+    #[arg(long = "regressor", value_name = "NAME[:LAG]")]
+    regressors: Vec<String>,
+    /// Regression variable selection.
+    #[arg(long, value_enum, default_value = "standard")]
+    regression: SelectionArg,
+    /// Fit the regression through the origin.
+    #[arg(long)]
+    no_constant: bool,
     /// Prediction interval coverage.
     #[arg(long, default_value_t = 0.95)]
     interval: f64,
     /// Write the forecast table (label, forecast, lower, upper) to this CSV file.
     #[arg(long)]
     out: Option<PathBuf>,
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum SelectionArg {
+    Standard,
+    Forward,
+    Iterative,
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -123,6 +140,30 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
     } else {
         methods
     };
+    let mut regressors = Vec::new();
+    for spec in &a.regressors {
+        let (name, lag) = match spec.rsplit_once(':') {
+            Some((n, l)) if l.parse::<usize>().is_ok() => (n, l.parse().unwrap_or(0)),
+            _ => (spec.as_str(), 0),
+        };
+        match table.column(name) {
+            Ok(c) => regressors.push(eightball_forecast::RegressorInput {
+                name: name.to_string(),
+                values: c.numbers(),
+                lag,
+            }),
+            Err(e) => return fail(e.to_string()),
+        }
+    }
+    let regression = eightball_forecast::regression::Settings {
+        selection: match a.regression {
+            SelectionArg::Standard => eightball_forecast::regression::Selection::Standard,
+            SelectionArg::Forward => eightball_forecast::regression::Selection::Forward,
+            SelectionArg::Iterative => eightball_forecast::regression::Selection::Iterative,
+        },
+        constant: !a.no_constant,
+        ..Default::default()
+    };
     let validation = match a.validation.as_deref().map(parse_validation).transpose() {
         Ok(v) => v.unwrap_or_default(),
         Err(e) => return fail(e),
@@ -141,6 +182,8 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         screen_outliers: a.screen.map(|k| (OutlierRule::MedianMad, k)),
         interval: a.interval,
         arima,
+        regressors,
+        regression,
         ..Options::default()
     };
     let f = match forecast(&series.values, &opts) {
@@ -199,9 +242,41 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
             "ar {:?} ma {:?} sar {:?} sma {:?} mean {:.4} sigma2 {:.4} AICc {:.2}",
             m.ar, m.ma, m.sar, m.sma, m.mean, m.sigma2, m.aicc
         ),
+        None if f.best.method == Method::Regression => String::new(),
         None => serde_json::to_string(&f.best.spec.params).unwrap_or_default(),
     };
     println!("\nbest: {} {params}", f.best.label);
+    if let Some(r) = &f.regression {
+        let fit = &r.fit;
+        println!(
+            "\n  regression: R² {:.4} · adjusted {:.4} · F {:.2} (p {:.3e}) · σ {:.4} · DW {:.3} · n {}",
+            fit.r2, fit.adj_r2, fit.f, fit.f_p, fit.sigma, fit.durbin_watson, fit.n
+        );
+        println!(
+            "  {:<24}{:>14}{:>12}{:>9}{:>11}{:>8}",
+            "term", "coefficient", "std err", "t", "p", "VIF"
+        );
+        for c in &fit.coefficients {
+            println!(
+                "  {:<24}{:>14.4}{:>12.4}{:>9.2}{:>11.3e}{:>8}",
+                c.term,
+                c.value,
+                c.std_error,
+                c.t,
+                c.p,
+                c.vif.map(|v| format!("{v:.2}")).unwrap_or_default()
+            );
+        }
+        if !fit.excluded.is_empty() {
+            println!(
+                "  left out by stepwise selection: {}",
+                fit.excluded.join(", ")
+            );
+        }
+        for i in &r.inputs {
+            println!("  {} forecast with {}", i.name, i.method);
+        }
+    }
     println!(
         "\n  {:<12}{:>14}{:>14}{:>14}",
         "period",

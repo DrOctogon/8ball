@@ -600,6 +600,25 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
                 );
             }
         }
+        for (i, r) in f.regressors.iter().enumerate() {
+            if !model.data.contains_key(&r.series) {
+                c.err(
+                    "E012",
+                    format!("{path}.regressors[{i}].series"),
+                    format!("unknown data source '{}'", r.series),
+                );
+            }
+        }
+        if let MethodSelection::List(l) = &f.methods
+            && l.contains(&crate::ForecastMethod::MultipleLinearRegression)
+            && f.regressors.is_empty()
+        {
+            c.err(
+                "E012",
+                format!("{path}.methods"),
+                "multiple_linear_regression needs 'regressors'",
+            );
+        }
         if f.horizon == 0 {
             c.err("E012", format!("{path}.horizon"), "horizon must be >= 1");
         }

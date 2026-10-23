@@ -1,13 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, isTauri, type FcMethod, type FcMethodResult, type FcValidation, type Model, type SeriesAnalysis, type SeriesRequest } from "../api";
+import { api, errorText, isTauri, type FcMethod, type FcMethodResult, type FcValidation, type Model, type RegSelection, type SeriesAnalysis, type SeriesRequest } from "../api";
 import { Chart, themeColors } from "./Chart";
 import { fmt } from "../format";
 
 type Props = { model: Model | null; path: string | null; onChange: (m: Model) => void };
 
 type DataSource = { source: string; table?: string | null; time?: string | null; value?: string | null };
-type ForecastSpec = { series: string; horizon: number; methods?: "auto" | FcMethod[]; validation?: FcValidation | null; metric?: string };
+type ForecastSpec = {
+  series: string; horizon: number; methods?: "auto" | FcMethod[]; validation?: FcValidation | null; metric?: string;
+  regressors?: { series: string; lag?: number }[];
+  regression?: { selection?: RegSelection; constant?: boolean };
+};
+type Reg = { column: string; lag: number };
+// Model method names differ from the engine's for regression.
+const toModelMethod = (m: FcMethod) => (m === "regression" ? "multiple_linear_regression" : m);
+const fromModelMethod = (m: string) => (m === "multiple_linear_regression" ? "regression" : m) as FcMethod;
 
 type ValKind = FcValidation["kind"];
 const VALIDATIONS: [ValKind, string][] = [
@@ -55,6 +63,9 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
   const [measure, setMeasure] = useState<"rmse" | "mad" | "mape">("rmse");
   const [screen, setScreen] = useState(false);
   const [only, setOnly] = useState<FcMethod | null>(null);
+  const [regs, setRegs] = useState<Reg[]>([]);
+  const [selection, setSelection] = useState<RegSelection>("standard");
+  const [constant, setConstant] = useState(true);
   const [res, setRes] = useState<SeriesAnalysis | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -72,7 +83,16 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
     setValKind(spec.validation?.kind ?? "in_sample");
     if (spec.validation && "size" in spec.validation) setValSize(spec.validation.size);
     if (spec.metric === "mad" || spec.metric === "mape" || spec.metric === "rmse") setMeasure(spec.metric);
-    setOnly(Array.isArray(spec.methods) && spec.methods.length === 1 ? spec.methods[0] : null);
+    setOnly(Array.isArray(spec.methods) && spec.methods.length === 1 ? fromModelMethod(spec.methods[0]) : null);
+    // Regressors map to columns when they come from the same file as the series.
+    setRegs(
+      (spec.regressors ?? []).flatMap((r) => {
+        const d = data[r.series];
+        return d && d.source === src.source && d.value ? [{ column: d.value, lag: r.lag ?? 0 }] : [];
+      }),
+    );
+    setSelection(spec.regression?.selection ?? "standard");
+    setConstant(spec.regression?.constant ?? true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pick, model]);
 
@@ -89,6 +109,8 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
         validation: valKind === "in_sample" ? { kind: "in_sample" } : { kind: valKind, size: valSize },
         methods: only ? [only] : undefined,
         screen: screen ? 3 : undefined,
+        regressors: regs.length ? regs : undefined,
+        regression: regs.length ? { selection, constant } : undefined,
       }
     : null;
   const key = JSON.stringify(req);
@@ -132,6 +154,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
       setTime("");
       setValue("");
       setOnly(null);
+      setRegs([]);
     }
   };
 
@@ -145,11 +168,18 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
     const base = ident(res.value);
     const ds = unique(base, dataSec);
     dataSec[ds] = { source: relativeTo(res.file, path), ...(res.time ? { time: res.time } : {}), value: res.value, ...(sheet ? { table: sheet } : {}) };
+    const regEntries = regs.map((r) => {
+      const name = unique(ident(r.column), dataSec);
+      dataSec[name] = { source: relativeTo(res.file, path), ...(res.time ? { time: res.time } : {}), value: r.column, ...(sheet ? { table: sheet } : {}) };
+      return { series: name, ...(r.lag ? { lag: r.lag } : {}) };
+    });
     const fc = unique(`${base}_forecast`, fcSec);
     fcSec[fc] = {
       series: ds,
       horizon,
-      ...(only ? { methods: [only] } : {}),
+      ...(only ? { methods: [toModelMethod(only) as FcMethod] } : {}),
+      ...(regEntries.length ? { regressors: regEntries } : {}),
+      ...(regEntries.length && (selection !== "standard" || !constant) ? { regression: { selection, constant } } : {}),
       ...(valKind === "in_sample" ? {} : { validation: { kind: valKind, size: valSize } as FcValidation }),
       ...(measure === "rmse" ? {} : { metric: measure }),
     };
@@ -191,6 +221,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
                 setTime("");
                 setValue("");
                 setOnly(null);
+                setRegs([]);
               }
             }}
           />
@@ -237,6 +268,54 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
           <label className="check" style={{ margin: 0 }}>
             <input type="checkbox" checked={screen} onChange={(e) => setScreen(e.target.checked)} /> Clip outliers
           </label>
+        </div>
+      )}
+
+      {res && res.columns.filter((c) => c.numeric && c.name !== res.value).length > 0 && (
+        <div className="certainty-bar regressors">
+          <span className="muted">Regressors</span>
+          {res.columns
+            .filter((c) => c.numeric && c.name !== res.value)
+            .map((c) => {
+              const r = regs.find((x) => x.column === c.name);
+              return (
+                <span key={c.name} className="reg-chip">
+                  <label className="check" style={{ margin: 0 }}>
+                    <input
+                      type="checkbox"
+                      checked={!!r}
+                      aria-label={`Regressor ${c.name}`}
+                      onChange={(e) => setRegs(e.target.checked ? [...regs, { column: c.name, lag: 0 }] : regs.filter((x) => x.column !== c.name))}
+                    />{" "}
+                    {c.name}
+                  </label>
+                  {r && (
+                    <input
+                      type="number"
+                      min={0}
+                      max={24}
+                      value={r.lag}
+                      title="Lag (periods)"
+                      aria-label={`Lag ${c.name}`}
+                      style={{ width: 44 }}
+                      onChange={(e) => setRegs(regs.map((x) => (x.column === c.name ? { ...x, lag: Math.max(0, Number(e.target.value) || 0) } : x)))}
+                    />
+                  )}
+                </span>
+              );
+            })}
+          {regs.length > 0 && (
+            <>
+              <select value={selection} onChange={(e) => setSelection(e.target.value as RegSelection)} aria-label="Regression method">
+                <option value="standard">Standard</option>
+                <option value="forward">Forward stepwise</option>
+                <option value="iterative">Iterative stepwise</option>
+              </select>
+              <label className="check" style={{ margin: 0 }}>
+                <input type="checkbox" checked={constant} onChange={(e) => setConstant(e.target.checked)} /> Constant
+              </label>
+            </>
+          )}
         </div>
       )}
 
@@ -294,6 +373,39 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
               </tbody>
             </table>
           </div>
+
+          {f.regression && (
+            <div className="panel regression">
+              <div className="certainty-bar" style={{ marginBottom: 6 }}>
+                <b>Regression</b>
+                <span className="muted">
+                  R² {f.regression.fit.r2.toFixed(4)} · adjusted {f.regression.fit.adj_r2.toFixed(4)} · F {fmt(f.regression.fit.f)} · DW{" "}
+                  {f.regression.fit.durbin_watson.toFixed(2)} · n {f.regression.fit.n}
+                </span>
+              </div>
+              <table className="sobol">
+                <thead>
+                  <tr><th>Term</th><th className="num">Coefficient</th><th className="num">Std error</th><th className="num">t</th><th className="num">p</th><th className="num">VIF</th></tr>
+                </thead>
+                <tbody>
+                  {f.regression.fit.coefficients.map((c) => (
+                    <tr key={c.term}>
+                      <td>{c.term}</td>
+                      <td className="num">{fmt(c.value)}</td>
+                      <td className="num">{fmt(c.std_error)}</td>
+                      <td className="num">{c.t.toFixed(2)}</td>
+                      <td className={`num ${c.p > 0.05 ? "warn" : ""}`}>{c.p < 1e-4 ? c.p.toExponential(1) : c.p.toFixed(4)}</td>
+                      <td className="num">{c.vif != null ? c.vif.toFixed(2) : ""}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="hint">
+                {f.regression.inputs.map((i) => `${i.name} forecast with ${i.method}`).join(" · ")}
+                {f.regression.fit.excluded.length ? ` · left out: ${f.regression.fit.excluded.join(", ")}` : ""}
+              </div>
+            </div>
+          )}
 
           <div className="panel">
             <div className="certainty-bar" style={{ marginBottom: 6 }}>

@@ -9,7 +9,7 @@ use std::path::Path;
 use eightball_forecast::{ErrorMeasure, Method, Options, Validation};
 use eightball_model::{
     ErrorMetric, ForecastAggregate, ForecastMethod, FromForecast, MethodSelection, Model,
-    ValidationKind,
+    RegressionSelection, ValidationKind,
 };
 use eightball_stats::rng::{mix64, stream_id};
 
@@ -37,8 +37,28 @@ fn method(m: ForecastMethod) -> Result<Method, String> {
         F::DampedTrendAdditive => Method::DampedTrendAdditive,
         F::DampedTrendMultiplicative => Method::DampedTrendMultiplicative,
         F::Arima | F::Sarima => Method::Arima,
+        F::MultipleLinearRegression => Method::Regression,
         other => return Err(format!("forecast method {other:?} is not available yet")),
     })
+}
+
+fn load_series(
+    model: &Model,
+    base_dir: Option<&Path>,
+    name: &str,
+) -> Result<eightball_data::Series, String> {
+    let src = model
+        .data
+        .get(name)
+        .ok_or_else(|| format!("unknown data source '{name}'"))?;
+    let path = match base_dir {
+        Some(d) => d.join(&src.source),
+        None => Path::new(&src.source).to_path_buf(),
+    };
+    let table = eightball_data::load(&path, src.table.as_deref())
+        .map_err(|e| format!("data '{name}': {e}"))?;
+    eightball_data::series(&table, src.time.as_deref(), src.value.as_deref())
+        .map_err(|e| format!("data '{name}': {e}"))
 }
 
 /// Run every forecast the model's assumptions use.
@@ -58,18 +78,37 @@ pub fn run_forecasts(
             .forecasts
             .get(name)
             .ok_or_else(|| format!("unknown forecast '{name}'"))?;
-        let src = model
-            .data
-            .get(&spec.series)
-            .ok_or_else(|| format!("unknown data source '{}'", spec.series))?;
-        let path = match base_dir {
-            Some(d) => d.join(&src.source),
-            None => Path::new(&src.source).to_path_buf(),
-        };
-        let table = eightball_data::load(&path, src.table.as_deref())
-            .map_err(|e| format!("data '{}': {e}", spec.series))?;
-        let series = eightball_data::series(&table, src.time.as_deref(), src.value.as_deref())
-            .map_err(|e| format!("data '{}': {e}", spec.series))?;
+        let series = load_series(model, base_dir, &spec.series)?;
+        let regressors = spec
+            .regressors
+            .iter()
+            .map(|r| {
+                load_series(model, base_dir, &r.series).map(|s| {
+                    eightball_forecast::RegressorInput {
+                        name: r.series.clone(),
+                        values: s.values,
+                        lag: r.lag as usize,
+                    }
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let regression = spec.regression.as_ref().map_or_else(Default::default, |r| {
+            eightball_forecast::regression::Settings {
+                selection: match r.selection {
+                    RegressionSelection::Standard => {
+                        eightball_forecast::regression::Selection::Standard
+                    }
+                    RegressionSelection::Forward => {
+                        eightball_forecast::regression::Selection::Forward
+                    }
+                    RegressionSelection::Iterative => {
+                        eightball_forecast::regression::Selection::Iterative
+                    }
+                },
+                constant: r.constant,
+                ..Default::default()
+            }
+        });
         let methods = match &spec.methods {
             // Fixed ARIMA orders imply the ARIMA method.
             MethodSelection::Auto(_) if spec.arima.is_some() => Some(vec![Method::Arima]),
@@ -110,8 +149,10 @@ pub fn run_forecasts(
             validation,
             period_hint: series.frequency.season(),
             interval: spec.interval.unwrap_or(0.95),
-            paths: 10,
+            paths: PATHS,
             seed: fseed,
+            regressors,
+            regression,
             arima: spec
                 .arima
                 .as_ref()
@@ -129,13 +170,7 @@ pub fn run_forecasts(
         };
         let f = eightball_forecast::forecast(&series.values, &opts)
             .map_err(|e| format!("forecast '{name}': {e}"))?;
-        let paths = eightball_forecast::methods::paths(
-            &f.best.spec,
-            &f.history,
-            spec.horizon as usize,
-            PATHS,
-            fseed,
-        );
+        let paths = f.paths.clone();
         let note = format!(
             "forecast '{name}': {} on {} observations (RMSE {:.4}{})",
             f.best.label,

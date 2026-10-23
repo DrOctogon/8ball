@@ -132,6 +132,7 @@ pub fn templates() -> Vec<Template> {
         ),
         t!("saas-dcf", "SaaS DCF (multi-period)"),
         t!("airline-capacity", "Airline capacity (forecast-backed)"),
+        t!("toledo-gas", "Toledo Gas (regression forecast)"),
     ]
 }
 
@@ -177,10 +178,16 @@ pub fn histograms(names: &[String], values: &[Vec<f64>]) -> Vec<OutputHistogram>
 
 /// Data files the bundled templates reference, materialized once into a temp folder so an
 /// unsaved template can still read `data/…` relative to "its" directory.
-const TEMPLATE_DATA: &[(&str, &str)] = &[(
-    "data/airline-passengers.csv",
-    include_str!("../../../../templates/data/airline-passengers.csv"),
-)];
+const TEMPLATE_DATA: &[(&str, &str)] = &[
+    (
+        "data/airline-passengers.csv",
+        include_str!("../../../../templates/data/airline-passengers.csv"),
+    ),
+    (
+        "data/toledo-gas.csv",
+        include_str!("../../../../templates/data/toledo-gas.csv"),
+    ),
+];
 
 fn template_dir() -> Option<std::path::PathBuf> {
     static DIR: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
@@ -554,6 +561,18 @@ pub struct SeriesRequest {
     /// Clip outliers beyond this many robust standard deviations.
     pub screen: Option<f64>,
     pub interval: Option<f64>,
+    /// Regressor columns (same file) for multiple linear regression.
+    #[serde(default)]
+    pub regressors: Vec<RegressorRequest>,
+    #[serde(default)]
+    pub regression: eightball_forecast::regression::Settings,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RegressorRequest {
+    pub column: String,
+    #[serde(default)]
+    pub lag: usize,
 }
 
 fn default_horizon() -> usize {
@@ -623,6 +642,21 @@ pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
             .screen
             .map(|k| (eightball_forecast::OutlierRule::MedianMad, k)),
         interval: req.interval.unwrap_or(0.95),
+        regressors: req
+            .regressors
+            .iter()
+            .map(|r| {
+                table
+                    .column(&r.column)
+                    .map(|c| eightball_forecast::RegressorInput {
+                        name: r.column.clone(),
+                        values: c.numbers(),
+                        lag: r.lag,
+                    })
+            })
+            .collect::<Result<_, _>>()
+            .map_err(err)?,
+        regression: req.regression,
         ..Default::default()
     };
     let forecast = eightball_forecast::forecast(&series.values, &opts).map_err(err)?;

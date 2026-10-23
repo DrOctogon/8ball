@@ -1546,6 +1546,23 @@
               "type": "null"
             }
           ]
+        },
+        "regressors": {
+          "description": "Independent variables for multiple linear regression (Predictor's X's). Each is\nforecast with its own best method; the regression competes with the other methods.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RegressorSpec"
+          }
+        },
+        "regression": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RegressionSettings"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -1672,6 +1689,48 @@
       "additionalProperties": false,
       "required": [
         "order"
+      ]
+    },
+    "RegressorSpec": {
+      "type": "object",
+      "properties": {
+        "series": {
+          "description": "Name of a `data` entry (same rows as the dependent series).",
+          "type": "string"
+        },
+        "lag": {
+          "description": "Periods by which this variable leads the dependent one.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "series"
+      ]
+    },
+    "RegressionSettings": {
+      "type": "object",
+      "properties": {
+        "selection": {
+          "$ref": "#/$defs/RegressionSelection",
+          "default": "standard"
+        },
+        "constant": {
+          "description": "Include an intercept (default true).",
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "RegressionSelection": {
+      "type": "string",
+      "enum": [
+        "standard",
+        "forward",
+        "iterative"
       ]
     },
     "Grid": {

@@ -13,7 +13,7 @@ use eightball_model::{
 };
 use eightball_sim::{Histogram, RunOptions, SimError, SimResult, histogram, sobol::SobolResult};
 use eightball_stats::{Dist, Summary};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 
 const BINS: usize = 50;
@@ -131,6 +131,7 @@ pub fn templates() -> Vec<Template> {
             "Loan Process Quality (CB tutorial 3)"
         ),
         t!("saas-dcf", "SaaS DCF (multi-period)"),
+        t!("airline-capacity", "Airline capacity (forecast-backed)"),
     ]
 }
 
@@ -174,13 +175,37 @@ pub fn histograms(names: &[String], values: &[Vec<f64>]) -> Vec<OutputHistogram>
         .collect()
 }
 
-/// Folder that relative data paths resolve against: the saved model's directory.
-fn base_of(path: Option<&str>) -> Option<std::path::PathBuf> {
-    path.and_then(|p| {
-        std::path::Path::new(p)
-            .parent()
-            .map(std::path::Path::to_path_buf)
+/// Data files the bundled templates reference, materialized once into a temp folder so an
+/// unsaved template can still read `data/…` relative to "its" directory.
+const TEMPLATE_DATA: &[(&str, &str)] = &[(
+    "data/airline-passengers.csv",
+    include_str!("../../../../templates/data/airline-passengers.csv"),
+)];
+
+fn template_dir() -> Option<std::path::PathBuf> {
+    static DIR: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        let dir =
+            std::env::temp_dir().join(format!("8ball-templates-{}", env!("CARGO_PKG_VERSION")));
+        for (rel, body) in TEMPLATE_DATA {
+            let p = dir.join(rel);
+            std::fs::create_dir_all(p.parent()?).ok()?;
+            std::fs::write(&p, body).ok()?;
+        }
+        Some(dir)
     })
+    .clone()
+}
+
+/// Folder that relative data paths resolve against: the saved model's directory, or the
+/// bundled template data for an unsaved model.
+fn base_of(path: Option<&str>) -> Option<std::path::PathBuf> {
+    match path {
+        Some(p) => std::path::Path::new(p)
+            .parent()
+            .map(std::path::Path::to_path_buf),
+        None => template_dir(),
+    }
 }
 
 /// Run a simulation from model text: the body of `run_simulation`, shared with the dev bridge.
@@ -509,6 +534,112 @@ pub fn tornado_for(
     eightball_sim::tornado::tornado(&model, &opts, percentiles).map_err(Into::into)
 }
 
+/// A time-series analysis request from the desktop's Time series view.
+#[derive(Debug, Deserialize)]
+pub struct SeriesRequest {
+    /// Data file; relative paths resolve against the model's folder.
+    pub file: String,
+    pub model_path: Option<String>,
+    pub sheet: Option<String>,
+    pub time: Option<String>,
+    pub value: Option<String>,
+    #[serde(default = "default_horizon")]
+    pub horizon: usize,
+    pub methods: Option<Vec<eightball_forecast::Method>>,
+    #[serde(default)]
+    pub measure: eightball_forecast::ErrorMeasure,
+    #[serde(default)]
+    pub validation: eightball_forecast::Validation,
+    pub period: Option<usize>,
+    /// Clip outliers beyond this many robust standard deviations.
+    pub screen: Option<f64>,
+    pub interval: Option<f64>,
+}
+
+fn default_horizon() -> usize {
+    12
+}
+
+#[derive(Debug, Serialize)]
+pub struct ColumnInfo {
+    pub name: String,
+    pub numeric: bool,
+    pub dates: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SeriesAnalysis {
+    /// Absolute path that was read.
+    pub file: String,
+    pub columns: Vec<ColumnInfo>,
+    pub value: String,
+    pub time: Option<String>,
+    pub frequency: eightball_data::Frequency,
+    pub labels: Vec<String>,
+    /// Raw values (`null` = missing) before cleaning.
+    pub raw: Vec<Option<f64>>,
+    pub future: Vec<String>,
+    pub forecast: eightball_forecast::Forecast,
+}
+
+/// Load a series from a data file and run Predictor-style forecasting on it.
+pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
+    let mut file = std::path::PathBuf::from(&req.file);
+    if file.is_relative()
+        && let Some(base) = base_of(req.model_path.as_deref())
+    {
+        file = base.join(file);
+    }
+    let table = eightball_data::load(&file, req.sheet.as_deref()).map_err(err)?;
+    let columns = table
+        .columns
+        .iter()
+        .map(|c| {
+            let filled: Vec<_> = c
+                .cells
+                .iter()
+                .filter(|x| **x != eightball_data::Cell::Empty)
+                .collect();
+            ColumnInfo {
+                name: c.name.clone(),
+                numeric: c.numeric_share() > 0.9,
+                dates: !filled.is_empty()
+                    && filled
+                        .iter()
+                        .all(|x| eightball_data::parse_date(&x.text()).is_some()),
+            }
+        })
+        .collect();
+    let series =
+        eightball_data::series(&table, req.time.as_deref(), req.value.as_deref()).map_err(err)?;
+    let opts = eightball_forecast::Options {
+        horizon: req.horizon.clamp(1, 1000),
+        methods: req.methods.clone(),
+        measure: req.measure,
+        validation: req.validation,
+        period: req.period,
+        period_hint: series.frequency.season(),
+        screen_outliers: req
+            .screen
+            .map(|k| (eightball_forecast::OutlierRule::MedianMad, k)),
+        interval: req.interval.unwrap_or(0.95),
+        ..Default::default()
+    };
+    let forecast = eightball_forecast::forecast(&series.values, &opts).map_err(err)?;
+    let future = eightball_data::future_labels(&series.labels, series.frequency, opts.horizon);
+    Ok(SeriesAnalysis {
+        file: file.display().to_string(),
+        columns,
+        value: series.name,
+        time: series.time,
+        frequency: series.frequency,
+        labels: series.labels,
+        raw: series.values,
+        future,
+        forecast,
+    })
+}
+
 /// Run the model and render the self-contained HTML report.
 pub fn report_for(
     text: &str,
@@ -630,6 +761,14 @@ mod commands {
     #[tauri::command]
     pub fn summarize(values: Vec<f64>) -> Option<Summary> {
         super::summarize(values)
+    }
+    #[tauri::command]
+    pub async fn analyze_series(
+        req: super::SeriesRequest,
+    ) -> Result<super::SeriesAnalysis, UiError> {
+        tauri::async_runtime::spawn_blocking(move || super::analyze_series(&req))
+            .await
+            .map_err(err)?
     }
     #[tauri::command]
     pub fn model_schema() -> serde_json::Value {
@@ -761,6 +900,7 @@ pub fn run() {
             sensitivity,
             commands::summarize,
             commands::model_schema,
+            commands::analyze_series,
             commands::tornado,
             commands::export_report,
             commands::overlay,

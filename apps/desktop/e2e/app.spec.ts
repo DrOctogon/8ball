@@ -89,3 +89,35 @@ test("history records runs and explains changes", async ({ page }) => {
   // 50 more per unit × ~35 units ≈ +1,750 mean profit.
   await expect(page.locator(".lead-line")).toContainText("mean +$1,7");
 });
+
+test("time series view ranks methods, charts the forecast and adds it to the model", async ({ page }) => {
+  await open(page, "airline-capacity");
+  await page.getByRole("tab", { name: "Time series" }).click();
+  await expect(page.locator(".timeseries .lead-line")).toContainText("Holt-Winters multiplicative", { timeout: 30_000 });
+  await expect(page.locator(".timeseries .lead-line")).toContainText("season 12");
+  await expect(page.locator("table.methods tbody tr")).toHaveCount(11);
+  // The model's forecast is used by an assumption, so it is not offered again.
+  await expect(page.getByRole("button", { name: "Add to model as assumption" })).toHaveCount(0);
+  // Pinning a method re-fits with only that method.
+  await page.locator("table.methods tbody tr", { hasText: "Single moving average" }).click();
+  await expect(page.locator(".timeseries .lead-line")).toContainText("Single moving average");
+  await expect(page.locator("table.methods tbody tr")).toHaveCount(1);
+  await page.getByRole("button", { name: "Compare all methods" }).click();
+  await expect(page.locator("table.methods tbody tr")).toHaveCount(11);
+  // A simulation run uses the forecast-backed assumption.
+  await page.getByRole("tab", { name: "Forecast", exact: true }).click();
+  await run(page);
+  await expect(page.getByText("forecast 'demand': Holt-Winters multiplicative")).toBeVisible();
+
+  // An ad-hoc data file can be analyzed and added as a new assumption.
+  await open(page);
+  await page.getByRole("tab", { name: "Time series" }).click();
+  const input = page.getByLabel("Data file path");
+  await input.fill(join(templates, "data/airline-passengers.csv"));
+  await input.press("Enter");
+  await expect(page.locator(".timeseries .lead-line")).toContainText("Holt-Winters", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Add to model as assumption" }).click();
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await expect(page.locator(".cm-content")).toContainText("passengers_total");
+  await expect(page.locator(".cm-content")).toContainText("from_forecast");
+});

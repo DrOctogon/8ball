@@ -1221,6 +1221,8 @@ dependencies = [
 name = "eightball-desktop"
 version = "0.1.0"
 dependencies = [
+ "eightball-data",
+ "eightball-forecast",
  "eightball-formula",
  "eightball-model",
  "eightball-report",

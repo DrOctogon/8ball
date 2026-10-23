@@ -231,3 +231,10 @@ button.primary.small { padding: 2px 10px; }
 .checks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .checks .check { margin: 0 0 6px; }
 .chart-empty.small { height: 120px; }
+
+/* Time series view */
+.timeseries table.methods tbody tr { cursor: pointer; }
+.timeseries table.methods tbody tr:hover td { background: var(--bg); }
+.timeseries table.methods tr.best td { font-weight: 600; }
+.timeseries td.params { font-size: 11px; white-space: nowrap; }
+.path-input { min-width: 260px; }

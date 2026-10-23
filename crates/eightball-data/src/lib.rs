@@ -418,6 +418,8 @@ pub fn future_labels(labels: &[String], freq: Frequency, h: usize) -> Vec<String
 #[derive(Debug, Clone, Serialize)]
 pub struct Series {
     pub name: String,
+    /// Time column used for the labels (`None` = row numbers).
+    pub time: Option<String>,
     pub labels: Vec<String>,
     /// `None` for missing values.
     pub values: Vec<Option<f64>>,
@@ -454,6 +456,7 @@ pub fn series(table: &Table, time: Option<&str>, value: Option<&str>) -> Result<
     let frequency = infer_frequency(&labels);
     Ok(Series {
         name: value_col.name.clone(),
+        time: time_col.map(|t| t.name.clone()),
         labels,
         values: value_col.numbers(),
         frequency,

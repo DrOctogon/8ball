@@ -39,6 +39,13 @@ fn main() {
                 .map(|v| json!(v))
                 .map_err(|e| json!(e)),
             "templates" => Ok(json!(app::templates())),
+            "analyze_series" => serde_json::from_value::<app::SeriesRequest>(args["req"].clone())
+                .map_err(|e| json!({ "kind": "error", "message": e.to_string() }))
+                .and_then(|r| {
+                    app::analyze_series(&r)
+                        .map(|v| json!(v))
+                        .map_err(|e| json!(e))
+                }),
             "dist_preview" => app::dist_preview(args["dist"].clone(), arg(&args, "truncate"))
                 .map(|v| json!(v))
                 .map_err(|e| json!(e)),

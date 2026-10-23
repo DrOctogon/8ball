@@ -31,6 +31,8 @@ eightball-sim = { path = "../../../crates/eightball-sim" }
 eightball-stats = { path = "../../../crates/eightball-stats" }
 eightball-store = { path = "../../../crates/eightball-store" }
 eightball-report = { path = "../../../crates/eightball-report" }
+eightball-data = { path = "../../../crates/eightball-data" }
+eightball-forecast = { path = "../../../crates/eightball-forecast" }
 tauri-plugin-dialog = "2"
 tiny_http = { version = "0.12", optional = true }
 tauri = { version = "2", features = [] }

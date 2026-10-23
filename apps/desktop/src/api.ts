@@ -105,6 +105,32 @@ export type Explanation = {
 export type Overlay = { edges: number[]; series: [string, number[]][] };
 export type Scatter = { points: [number, number][]; pearson: number; spearman: number; n: number };
 export type Template = { id: string; name: string; text: string };
+export type FcMethod =
+  | "single_moving_average" | "double_moving_average" | "single_exponential_smoothing" | "double_exponential_smoothing"
+  | "damped_trend" | "seasonal_additive" | "seasonal_multiplicative" | "holt_winters_additive"
+  | "holt_winters_multiplicative" | "damped_trend_additive" | "damped_trend_multiplicative";
+export type FcValidation = { kind: "in_sample" } | { kind: "holdout" | "simple_lead" | "weighted_lead" | "rolling_origin"; size: number };
+export type SeriesRequest = {
+  file: string; model_path?: string; sheet?: string; time?: string; value?: string; horizon?: number;
+  methods?: FcMethod[]; measure?: "rmse" | "mad" | "mape"; validation?: FcValidation; period?: number;
+  screen?: number; interval?: number;
+};
+export type FcMetrics = { rmse: number; mad: number; mape: number; theils_u: number; durbin_watson: number; n: number };
+export type FcMethodResult = {
+  method: FcMethod; label: string; fit: FcMetrics; validation: FcMetrics; score: number;
+  spec: { method: FcMethod; params: Record<string, number>; period: number | null };
+};
+export type SeriesAnalysis = {
+  file: string;
+  columns: { name: string; numeric: boolean; dates: boolean }[];
+  value: string; time: string | null; frequency: string; labels: string[]; raw: (number | null)[]; future: string[];
+  forecast: {
+    seasonality: { period: number | null; strength: number; top_lags: [number, number][] };
+    period: number | null; filled: number[]; adjusted: number[]; history: number[];
+    ranking: FcMethodResult[]; best: FcMethodResult; fitted: number[];
+    forecast: number[]; lower: number[]; upper: number[]; interval: number;
+  };
+};
 export type UiError = { kind: "invalid"; diagnostics: Diagnostic[] } | { kind: "error"; message: string };
 
 export function errorText(e: unknown): string {
@@ -142,6 +168,7 @@ export const api = {
   preview: (dist: Dist, truncate?: Bounds) => invoke<DistPreview>("dist_preview", { dist, truncate }),
   sensitivity: (text: string, samples: number, path?: string | null) =>
     invoke<SobolResult>("sensitivity", { text, samples, path: path ?? undefined }),
+  analyzeSeries: (req: SeriesRequest) => invoke<SeriesAnalysis>("analyze_series", { req }),
   onProgress: (cb: (p: Progress) => void): Promise<UnlistenFn> =>
     isTauri ? listen<Progress>("sim-progress", (e) => cb(e.payload)) : Promise.resolve(() => {}),
 };

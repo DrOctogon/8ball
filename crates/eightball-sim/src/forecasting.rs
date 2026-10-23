@@ -36,6 +36,7 @@ fn method(m: ForecastMethod) -> Result<Method, String> {
         F::HoltWintersMultiplicative => Method::HoltWintersMultiplicative,
         F::DampedTrendAdditive => Method::DampedTrendAdditive,
         F::DampedTrendMultiplicative => Method::DampedTrendMultiplicative,
+        F::Arima | F::Sarima => Method::Arima,
         other => return Err(format!("forecast method {other:?} is not available yet")),
     })
 }
@@ -70,6 +71,8 @@ pub fn run_forecasts(
         let series = eightball_data::series(&table, src.time.as_deref(), src.value.as_deref())
             .map_err(|e| format!("data '{}': {e}", spec.series))?;
         let methods = match &spec.methods {
+            // Fixed ARIMA orders imply the ARIMA method.
+            MethodSelection::Auto(_) if spec.arima.is_some() => Some(vec![Method::Arima]),
             MethodSelection::Auto(_) => None,
             MethodSelection::List(l) => Some(
                 l.iter()
@@ -109,6 +112,19 @@ pub fn run_forecasts(
             interval: spec.interval.unwrap_or(0.95),
             paths: 10,
             seed: fseed,
+            arima: spec
+                .arima
+                .as_ref()
+                .map(|a| eightball_forecast::arima::Order {
+                    p: a.order[0] as usize,
+                    d: a.order[1] as usize,
+                    q: a.order[2] as usize,
+                    sp: a.seasonal[0] as usize,
+                    sd: a.seasonal[1] as usize,
+                    sq: a.seasonal[2] as usize,
+                    m: series.frequency.season().unwrap_or(0),
+                    constant: a.constant,
+                }),
             ..Options::default()
         };
         let f = eightball_forecast::forecast(&series.values, &opts)

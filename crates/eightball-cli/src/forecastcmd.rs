@@ -38,6 +38,12 @@ pub struct Args {
     /// Clip outliers beyond this many robust standard deviations (e.g. 3).
     #[arg(long)]
     screen: Option<f64>,
+    /// Fixed ARIMA orders "p,d,q" or "p,d,q,P,D,Q" (implies --methods arima).
+    #[arg(long)]
+    arima: Option<String>,
+    /// Include a mean/drift term in the fixed ARIMA model.
+    #[arg(long)]
+    arima_constant: bool,
     /// Prediction interval coverage.
     #[arg(long, default_value_t = 0.95)]
     interval: f64,
@@ -92,6 +98,31 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
             Err(_) => return fail(format!("unknown method in {:?}", a.methods)),
         }
     };
+    let arima = match a.arima.as_deref().map(|s| {
+        let v: Result<Vec<usize>, _> = s.split(',').map(|x| x.trim().parse::<usize>()).collect();
+        match v {
+            Ok(v) if v.len() == 3 || v.len() == 6 => Ok(eightball_forecast::arima::Order {
+                p: v[0],
+                d: v[1],
+                q: v[2],
+                sp: *v.get(3).unwrap_or(&0),
+                sd: *v.get(4).unwrap_or(&0),
+                sq: *v.get(5).unwrap_or(&0),
+                m: 0,
+                constant: a.arima_constant,
+            }),
+            _ => Err(format!("--arima expects p,d,q or p,d,q,P,D,Q (got '{s}')")),
+        }
+    }) {
+        Some(Ok(o)) => Some(o),
+        Some(Err(e)) => return fail(e),
+        None => None,
+    };
+    let methods = if arima.is_some() && methods.is_none() {
+        Some(vec![Method::Arima])
+    } else {
+        methods
+    };
     let validation = match a.validation.as_deref().map(parse_validation).transpose() {
         Ok(v) => v.unwrap_or_default(),
         Err(e) => return fail(e),
@@ -109,6 +140,7 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         period_hint: series.frequency.season(),
         screen_outliers: a.screen.map(|k| (OutlierRule::MedianMad, k)),
         interval: a.interval,
+        arima,
         ..Options::default()
     };
     let f = match forecast(&series.values, &opts) {
@@ -162,11 +194,14 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
             r.label, v.rmse, v.mad, v.mape, v.theils_u
         );
     }
-    println!(
-        "\nbest: {} {}",
-        f.best.label,
-        serde_json::to_string(&f.best.spec.params).unwrap_or_default()
-    );
+    let params = match &f.best.spec.params.arima {
+        Some(m) => format!(
+            "ar {:?} ma {:?} sar {:?} sma {:?} mean {:.4} sigma2 {:.4} AICc {:.2}",
+            m.ar, m.ma, m.sar, m.sma, m.mean, m.sigma2, m.aicc
+        ),
+        None => serde_json::to_string(&f.best.spec.params).unwrap_or_default(),
+    };
+    println!("\nbest: {} {params}", f.best.label);
     println!(
         "\n  {:<12}{:>14}{:>14}{:>14}",
         "period",

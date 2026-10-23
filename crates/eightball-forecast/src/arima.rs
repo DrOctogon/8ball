@@ -1,0 +1,1079 @@
+//! Seasonal ARIMA: exact Gaussian likelihood by Kalman filter, automatic order selection
+//! (stepwise search in the style of Hyndman & Khandakar's auto.arima), forecasts with exact
+//! forecast-error variances, and simulated paths.
+//!
+//! Model: `φ(B) Φ(Bᵐ) (wₜ − μ) = θ(B) Θ(Bᵐ) εₜ` with `wₜ = (1−B)ᵈ (1−Bᵐ)ᴰ yₜ`, `εₜ ~ N(0, σ²)`.
+//! The ARMA part is estimated on the differenced series with a stationary initial state,
+//! the same likelihood as statsmodels' SARIMAX with `simple_differencing=True`.
+
+// Index loops mirror the matrix algebra in the comments.
+#![allow(clippy::needless_range_loop)]
+
+use serde::{Deserialize, Serialize};
+
+/// ARIMA(p,d,q)(P,D,Q)m orders. `m <= 1` (or P = D = Q = 0) means non-seasonal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+pub struct Order {
+    pub p: usize,
+    pub d: usize,
+    pub q: usize,
+    #[serde(default)]
+    pub sp: usize,
+    #[serde(default)]
+    pub sd: usize,
+    #[serde(default)]
+    pub sq: usize,
+    #[serde(default)]
+    pub m: usize,
+    /// Include a mean (d + D = 0) or drift (d + D = 1) term.
+    #[serde(default)]
+    pub constant: bool,
+}
+
+impl Order {
+    fn seasonal(&self) -> bool {
+        self.m > 1 && (self.sp + self.sd + self.sq) > 0
+    }
+
+    /// Estimated coefficients (excluding σ²).
+    pub fn n_coef(&self) -> usize {
+        self.p + self.q + self.sp + self.sq + usize::from(self.constant)
+    }
+
+    pub fn label(&self) -> String {
+        let mut s = format!("ARIMA({},{},{})", self.p, self.d, self.q);
+        if self.seasonal() {
+            s += &format!("({},{},{}){}", self.sp, self.sd, self.sq, self.m);
+        }
+        if self.constant {
+            s += if self.d + self.sd == 0 {
+                " with mean"
+            } else {
+                " with drift"
+            };
+        }
+        s
+    }
+}
+
+/// A fitted ARIMA model.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Arima {
+    pub order: Order,
+    pub ar: Vec<f64>,
+    pub ma: Vec<f64>,
+    pub sar: Vec<f64>,
+    pub sma: Vec<f64>,
+    /// Mean of the differenced series (0 without a constant).
+    pub mean: f64,
+    pub sigma2: f64,
+    pub loglik: f64,
+    pub aicc: f64,
+}
+
+// ---------------------------------------------------------------------------------------------
+// Polynomials
+
+/// Product of two polynomials given by their coefficient vectors (index = power of B).
+fn poly_mul(a: &[f64], b: &[f64]) -> Vec<f64> {
+    let mut out = vec![0.0; a.len() + b.len() - 1];
+    for (i, x) in a.iter().enumerate() {
+        for (j, y) in b.iter().enumerate() {
+            out[i + j] += x * y;
+        }
+    }
+    out
+}
+
+/// Polynomial `1 + sign·Σ cᵢ B^(i·step)`.
+fn lag_poly(c: &[f64], step: usize, sign: f64) -> Vec<f64> {
+    let mut p = vec![0.0; c.len() * step + 1];
+    p[0] = 1.0;
+    for (i, v) in c.iter().enumerate() {
+        p[(i + 1) * step] = sign * v;
+    }
+    p
+}
+
+/// Full AR coefficients φ* with `1 − Σ φ*ⱼ Bʲ = φ(B) Φ(Bᵐ)`.
+fn full_ar(ar: &[f64], sar: &[f64], m: usize) -> Vec<f64> {
+    let p = poly_mul(&lag_poly(ar, 1, -1.0), &lag_poly(sar, m.max(1), -1.0));
+    p[1..].iter().map(|v| -v).collect()
+}
+
+/// Full MA coefficients θ* with `1 + Σ θ*ⱼ Bʲ = θ(B) Θ(Bᵐ)`.
+fn full_ma(ma: &[f64], sma: &[f64], m: usize) -> Vec<f64> {
+    poly_mul(&lag_poly(ma, 1, 1.0), &lag_poly(sma, m.max(1), 1.0))[1..].to_vec()
+}
+
+/// Differencing polynomial δ(B) = (1−B)ᵈ (1−Bᵐ)ᴰ, δ₀ = 1.
+pub fn diff_poly(d: usize, sd: usize, m: usize) -> Vec<f64> {
+    let mut p = vec![1.0];
+    for _ in 0..d {
+        p = poly_mul(&p, &[1.0, -1.0]);
+    }
+    for _ in 0..sd {
+        p = poly_mul(&p, &lag_poly(&[1.0], m.max(1), -1.0));
+    }
+    p
+}
+
+/// Apply δ(B) to y (the result is shorter by deg δ).
+pub fn difference(y: &[f64], delta: &[f64]) -> Vec<f64> {
+    let k = delta.len() - 1;
+    (k..y.len())
+        .map(|t| delta.iter().enumerate().map(|(j, c)| c * y[t - j]).sum())
+        .collect()
+}
+
+// ---------------------------------------------------------------------------------------------
+// State space and Kalman filter (Harvey representation)
+
+struct Ssm {
+    r: usize,
+    /// First column of T (AR coefficients padded to r).
+    phi: Vec<f64>,
+    /// R = [1, θ*₁, …, θ*_{r−1}].
+    rv: Vec<f64>,
+}
+
+impl Ssm {
+    fn new(ar: &[f64], ma: &[f64]) -> Ssm {
+        let r = ar.len().max(ma.len() + 1);
+        let mut phi = ar.to_vec();
+        phi.resize(r, 0.0);
+        let mut rv = vec![1.0];
+        rv.extend_from_slice(ma);
+        rv.resize(r, 0.0);
+        Ssm { r, phi, rv }
+    }
+
+    /// T·x for a state vector.
+    fn tx(&self, x: &[f64]) -> Vec<f64> {
+        (0..self.r)
+            .map(|i| self.phi[i] * x[0] + if i + 1 < self.r { x[i + 1] } else { 0.0 })
+            .collect()
+    }
+
+    /// T P Tᵀ + R Rᵀ (P symmetric, row-major r×r).
+    fn predict_cov(&self, p: &[f64]) -> Vec<f64> {
+        let r = self.r;
+        // M = T P: row i = φᵢ P[0,:] + P[i+1,:]
+        let mut mm = vec![0.0; r * r];
+        for i in 0..r {
+            for j in 0..r {
+                mm[i * r + j] =
+                    self.phi[i] * p[j] + if i + 1 < r { p[(i + 1) * r + j] } else { 0.0 };
+            }
+        }
+        // N = M Tᵀ: column j = φⱼ M[:,0] + M[:,j+1]
+        let mut out = vec![0.0; r * r];
+        for i in 0..r {
+            for j in 0..r {
+                out[i * r + j] = self.phi[j] * mm[i * r]
+                    + if j + 1 < r { mm[i * r + j + 1] } else { 0.0 }
+                    + self.rv[i] * self.rv[j];
+            }
+        }
+        out
+    }
+
+    /// Stationary state covariance (unit σ²), P = T P Tᵀ + R Rᵀ, built from the ARMA
+    /// autocovariances (Brockwell & Davis §3.3) instead of iterating the Lyapunov equation.
+    fn initial_cov(&self) -> Vec<f64> {
+        let r = self.r;
+        let phi = &self.phi; // φ₁..φ_r (index 0 ↔ lag 1)
+        let th = &self.rv; // θ₀ = 1, θ₁..θ_{r−1}
+        let pp = phi.iter().rposition(|&v| v != 0.0).map_or(0, |i| i + 1);
+        // ψ weights up to lag r.
+        let mut psi = vec![0.0; r + 1];
+        for j in 0..=r {
+            let mut v = if j < r { th[j] } else { 0.0 };
+            for k in 1..=j.min(pp) {
+                v += phi[k - 1] * psi[j - k];
+            }
+            psi[j] = v;
+        }
+        // γ(k) for k = 0..r: solve the first pp+1 equations, recurse for the rest.
+        let rhs = |k: usize| -> f64 { (k..r).map(|j| th[j] * psi[j - k]).sum() };
+        let mut gamma = vec![0.0; r + 1];
+        if pp == 0 {
+            for (k, g) in gamma.iter_mut().enumerate() {
+                *g = rhs(k);
+            }
+        } else {
+            let nn = pp + 1;
+            let mut a = vec![0.0; nn * nn];
+            let mut bvec: Vec<f64> = (0..nn).map(rhs).collect();
+            for k in 0..nn {
+                a[k * nn + k] += 1.0;
+                for i in 1..=pp {
+                    let lag = (k as i64 - i as i64).unsigned_abs() as usize;
+                    a[k * nn + lag] -= phi[i - 1];
+                }
+            }
+            if !solve(&mut a, &mut bvec, nn) {
+                return vec![f64::NAN; r * r];
+            }
+            gamma[..nn].copy_from_slice(&bvec);
+            for k in nn..=r {
+                gamma[k] = rhs(k) + (1..=pp).map(|i| phi[i - 1] * gamma[k - i]).sum::<f64>();
+            }
+        }
+        // α_{t,i} = Σ_{j=0}^{r−i} φ_{i+j} w_{t−1−j} + θ_{i+j−1} ε_{t−j}   (i = 1..r), so with
+        // aᵢ[j] = φ_{i+j}, bᵢ[j] = θ_{i+j−1}, Γ[j][k] = γ(j−k), W[j][k] = E[w_{t−1−j} ε_{t−k}] = ψ_{k−1−j}:
+        // P_il = aᵢᵀ Γ a_l + aᵢᵀ W b_l + bᵢᵀ Wᵀ a_l + bᵢᵀ b_l.
+        let av: Vec<Vec<f64>> = (1..=r)
+            .map(|i| (0..=r - i).map(|j| phi[i + j - 1]).collect())
+            .collect();
+        let bv: Vec<Vec<f64>> = (1..=r)
+            .map(|i| {
+                (0..=r - i)
+                    .map(|j| if i + j - 1 < r { th[i + j - 1] } else { 0.0 })
+                    .collect()
+            })
+            .collect();
+        let w = |j: usize, k: usize| if k > j { psi[k - 1 - j] } else { 0.0 };
+        // Γ a_l, W b_l, Wᵀ a_l for every l (each a vector over j = 0..r−1).
+        let mut ga = vec![vec![0.0; r]; r];
+        let mut wb = vec![vec![0.0; r]; r];
+        let mut wta = vec![vec![0.0; r]; r];
+        for l in 0..r {
+            for (k, (&al, &bl)) in av[l].iter().zip(&bv[l]).enumerate() {
+                if al != 0.0 {
+                    for j in 0..r {
+                        ga[l][j] += gamma[(j as i64 - k as i64).unsigned_abs() as usize] * al;
+                        wta[l][j] += w(k, j) * al;
+                    }
+                }
+                if bl != 0.0 {
+                    for j in 0..r {
+                        wb[l][j] += w(j, k) * bl;
+                    }
+                }
+            }
+        }
+        let mut p = vec![0.0; r * r];
+        for i in 0..r {
+            for l in i..r {
+                let mut v = 0.0;
+                for (j, (&ai, &bi)) in av[i].iter().zip(&bv[i]).enumerate() {
+                    v += ai * (ga[l][j] + wb[l][j]) + bi * wta[l][j];
+                    if j < bv[l].len() {
+                        v += bi * bv[l][j];
+                    }
+                }
+                p[i * r + l] = v;
+                p[l * r + i] = v;
+            }
+        }
+        p
+    }
+}
+
+/// Solve A x = b in place (Gaussian elimination with partial pivoting); false if singular.
+fn solve(a: &mut [f64], b: &mut [f64], n: usize) -> bool {
+    for c in 0..n {
+        let piv = (c..n)
+            .max_by(|&i, &j| a[i * n + c].abs().total_cmp(&a[j * n + c].abs()))
+            .unwrap_or(c);
+        if !(a[piv * n + c].abs() > 1e-300) {
+            return false;
+        }
+        if piv != c {
+            for j in 0..n {
+                a.swap(c * n + j, piv * n + j);
+            }
+            b.swap(c, piv);
+        }
+        for i in c + 1..n {
+            let f = a[i * n + c] / a[c * n + c];
+            if f != 0.0 {
+                for j in c..n {
+                    a[i * n + j] -= f * a[c * n + j];
+                }
+                b[i] -= f * b[c];
+            }
+        }
+    }
+    for c in (0..n).rev() {
+        let mut v = b[c];
+        for j in c + 1..n {
+            v -= a[c * n + j] * b[j];
+        }
+        b[c] = v / a[c * n + c];
+    }
+    b.iter().all(|v| v.is_finite())
+}
+
+struct Filtered {
+    /// Innovations vₜ and their (unit-σ²) variances Fₜ.
+    v: Vec<f64>,
+    f: Vec<f64>,
+    /// One-step predictions of w (including the mean).
+    pred: Vec<f64>,
+    /// Predicted state and covariance for t = n + 1.
+    a: Vec<f64>,
+    p: Vec<f64>,
+}
+
+fn filter(ssm: &Ssm, w: &[f64], mean: f64) -> Filtered {
+    let r = ssm.r;
+    let mut a = vec![0.0; r];
+    let mut p = ssm.initial_cov();
+    let (mut vs, mut fs, mut pred) = (
+        Vec::with_capacity(w.len()),
+        Vec::with_capacity(w.len()),
+        Vec::with_capacity(w.len()),
+    );
+    let mut steady = false;
+    for &x in w {
+        let f = p[0];
+        let v = x - mean - a[0];
+        vs.push(v);
+        fs.push(f);
+        pred.push(mean + a[0]);
+        // Update: a += P[:,0] v / F; P -= P[:,0] P[0,:] / F.
+        let col: Vec<f64> = (0..r).map(|i| p[i * r]).collect();
+        for i in 0..r {
+            a[i] += col[i] * v / f;
+        }
+        a = ssm.tx(&a);
+        if !steady {
+            let mut pu = p.clone();
+            for i in 0..r {
+                for j in 0..r {
+                    pu[i * r + j] -= col[i] * col[j] / f;
+                }
+            }
+            let next = ssm.predict_cov(&pu);
+            steady = (next[0] - p[0]).abs() < 1e-13 * p[0].abs().max(1.0)
+                && next
+                    .iter()
+                    .zip(&p)
+                    .all(|(x, y)| (x - y).abs() < 1e-11 * (1.0 + y.abs()));
+            p = next;
+        }
+    }
+    Filtered {
+        v: vs,
+        f: fs,
+        pred,
+        a,
+        p,
+    }
+}
+
+/// Concentrated exact log-likelihood (σ² profiled out) and the implied σ².
+fn concentrated(fl: &Filtered) -> (f64, f64) {
+    let n = fl.v.len() as f64;
+    if fl.f.iter().any(|&f| !(f > 0.0)) {
+        return (f64::NEG_INFINITY, f64::NAN);
+    }
+    let ss: f64 = fl.v.iter().zip(&fl.f).map(|(v, f)| v * v / f).sum();
+    let logf: f64 = fl.f.iter().map(|f| f.ln()).sum();
+    let s2 = ss / n;
+    (
+        -0.5 * n * ((2.0 * std::f64::consts::PI).ln() + 1.0 + s2.ln()) - 0.5 * logf,
+        s2,
+    )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Parameter transforms
+
+/// Map unconstrained reals to the coefficients of a stationary AR polynomial `1 − Σ φⱼ Bʲ`
+/// via partial autocorrelations (Barndorff-Nielsen & Schou; Monahan 1984).
+fn to_stationary(u: &[f64]) -> Vec<f64> {
+    let mut phi: Vec<f64> = Vec::with_capacity(u.len());
+    for &x in u {
+        let r = x.tanh();
+        let prev = phi.clone();
+        let k = prev.len();
+        for j in 0..k {
+            phi[j] = prev[j] - r * prev[k - 1 - j];
+        }
+        phi.push(r);
+    }
+    phi
+}
+
+struct Layout {
+    order: Order,
+    /// Location and scale for the mean parameter.
+    mu0: f64,
+    mus: f64,
+}
+
+impl Layout {
+    fn dim(&self) -> usize {
+        self.order.n_coef()
+    }
+
+    /// (ar, ma, sar, sma, mean) from unconstrained coordinates.
+    fn unpack(&self, x: &[f64]) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>, f64) {
+        let o = &self.order;
+        let mut i = 0;
+        let mut take = |k: usize| {
+            let s = &x[i..i + k];
+            i += k;
+            s.to_vec()
+        };
+        let ar = to_stationary(&take(o.p));
+        let ma: Vec<f64> = to_stationary(&take(o.q)).iter().map(|v| -v).collect();
+        let sar = to_stationary(&take(o.sp));
+        let sma: Vec<f64> = to_stationary(&take(o.sq)).iter().map(|v| -v).collect();
+        let mean = if o.constant {
+            self.mu0 + self.mus * take(1)[0]
+        } else {
+            0.0
+        };
+        (ar, ma, sar, sma, mean)
+    }
+}
+
+fn nelder_mead(
+    f: impl Fn(&[f64]) -> f64,
+    x0: &[f64],
+    step: f64,
+    max_iter: usize,
+) -> (Vec<f64>, f64) {
+    let d = x0.len();
+    if d == 0 {
+        return (vec![], f(&[]));
+    }
+    let mut s: Vec<(Vec<f64>, f64)> = (0..=d)
+        .map(|i| {
+            let mut x = x0.to_vec();
+            if i > 0 {
+                x[i - 1] += step;
+            }
+            let v = f(&x);
+            (x, v)
+        })
+        .collect();
+    for _ in 0..max_iter {
+        s.sort_by(|a, b| a.1.total_cmp(&b.1));
+        if (s[d].1 - s[0].1).abs() <= 1e-10 * (1.0 + s[0].1.abs()) {
+            break;
+        }
+        let c: Vec<f64> = (0..d)
+            .map(|j| s[..d].iter().map(|p| p.0[j]).sum::<f64>() / d as f64)
+            .collect();
+        let at = |t: f64, w: &[f64]| {
+            c.iter()
+                .zip(w)
+                .map(|(ci, wi)| ci + t * (wi - ci))
+                .collect::<Vec<f64>>()
+        };
+        let r = at(-1.0, &s[d].0);
+        let fr = f(&r);
+        if fr < s[0].1 {
+            let e = at(-2.0, &s[d].0);
+            let fe = f(&e);
+            s[d] = if fe < fr { (e, fe) } else { (r, fr) };
+        } else if fr < s[d - 1].1 {
+            s[d] = (r, fr);
+        } else {
+            let k = at(0.5, &s[d].0);
+            let fk = f(&k);
+            if fk < s[d].1 {
+                s[d] = (k, fk);
+            } else {
+                let b0 = s[0].0.clone();
+                for p in s.iter_mut().skip(1) {
+                    p.0 =
+                        p.0.iter()
+                            .zip(&b0)
+                            .map(|(x, b)| b + 0.5 * (x - b))
+                            .collect();
+                    p.1 = f(&p.0);
+                }
+            }
+        }
+    }
+    s.sort_by(|a, b| a.1.total_cmp(&b.1));
+    s.swap_remove(0)
+}
+
+/// Minimize with restarts until the objective stops improving.
+fn minimize(f: impl Fn(&[f64]) -> f64, x0: &[f64]) -> (Vec<f64>, f64) {
+    let d = x0.len();
+    let (mut x, mut v) = nelder_mead(&f, x0, 0.5, 300 * d.max(1));
+    for step in [0.2, 0.05] {
+        let (x2, v2) = nelder_mead(&f, &x, step, 300 * d.max(1));
+        let better = v2 < v - 1e-9 * (1.0 + v.abs());
+        if v2 < v {
+            (x, v) = (x2, v2);
+        }
+        if !better {
+            break;
+        }
+    }
+    (x, v)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Estimation
+
+fn aicc(loglik: f64, k: usize, n: usize) -> f64 {
+    let k = (k + 1) as f64; // + σ²
+    let n = n as f64;
+    if n - k - 1.0 <= 0.0 {
+        return f64::INFINITY;
+    }
+    -2.0 * loglik + 2.0 * k + 2.0 * k * (k + 1.0) / (n - k - 1.0)
+}
+
+/// Conditional sum of squares of the ARMA residuals, summed from `start` (at least the AR
+/// order; a common `start` makes models with different orders comparable).
+fn css(w: &[f64], ar: &[f64], ma: &[f64], mean: f64, start: usize) -> (f64, usize) {
+    let p = ar.len();
+    let q = ma.len();
+    let mut e = vec![0.0; w.len()];
+    let mut ss = 0.0;
+    for t in p..w.len() {
+        let mut v = w[t] - mean;
+        for (j, c) in ar.iter().enumerate() {
+            v -= c * (w[t - j - 1] - mean);
+        }
+        for j in 0..q.min(t) {
+            v -= ma[j] * e[t - j - 1];
+        }
+        e[t] = v;
+        if t >= start {
+            ss += v * v;
+        }
+    }
+    (ss, w.len().saturating_sub(start.max(p)))
+}
+
+/// Log-likelihood of given coefficients on y (exact, σ² concentrated out).
+pub fn loglik(model: &Arima, y: &[f64]) -> f64 {
+    let o = &model.order;
+    let w = difference(y, &diff_poly(o.d, o.sd, o.m));
+    let ssm = Ssm::new(
+        &full_ar(&model.ar, &model.sar, o.m),
+        &full_ma(&model.ma, &model.sma, o.m),
+    );
+    concentrated(&filter(&ssm, &w, model.mean)).0
+}
+
+fn layout_for(order: Order, w: &[f64]) -> Layout {
+    let n = w.len().max(1) as f64;
+    let mu0 = w.iter().sum::<f64>() / n;
+    let sd = (w.iter().map(|v| (v - mu0).powi(2)).sum::<f64>() / n).sqrt();
+    Layout {
+        order,
+        mu0,
+        mus: if sd > 0.0 { sd } else { 1.0 },
+    }
+}
+
+/// Fit by conditional sum of squares (fast; used for the order search and as starting values).
+fn fit_css(order: Order, w: &[f64], start: usize) -> Option<(Vec<f64>, f64)> {
+    let lay = layout_for(order, w);
+    let m = order.m;
+    let obj = |x: &[f64]| {
+        let (ar, ma, sar, sma, mean) = lay.unpack(x);
+        let (ss, n) = css(
+            w,
+            &full_ar(&ar, &sar, m),
+            &full_ma(&ma, &sma, m),
+            mean,
+            start,
+        );
+        if n == 0 || !ss.is_finite() {
+            f64::INFINITY
+        } else {
+            0.5 * n as f64 * (ss / n as f64).ln()
+        }
+    };
+    let x0 = vec![0.0; lay.dim()];
+    let (x, v) = minimize(obj, &x0);
+    v.is_finite().then_some((x, v))
+}
+
+/// Fit an ARIMA of the given order by exact maximum likelihood.
+pub fn fit(order: Order, y: &[f64]) -> Option<Arima> {
+    let mut order = order;
+    if order.m <= 1 {
+        order.sp = 0;
+        order.sd = 0;
+        order.sq = 0;
+        order.m = 0;
+    }
+    let delta = diff_poly(order.d, order.sd, order.m);
+    if y.len() <= delta.len() + order.n_coef() + 2 {
+        return None;
+    }
+    let w = difference(y, &delta);
+    let lay = layout_for(order, &w);
+    let m = order.m;
+    let negll = |x: &[f64]| {
+        let (ar, ma, sar, sma, mean) = lay.unpack(x);
+        let ssm = Ssm::new(&full_ar(&ar, &sar, m), &full_ma(&ma, &sma, m));
+        let ll = concentrated(&filter(&ssm, &w, mean)).0;
+        if ll.is_finite() { -ll } else { f64::INFINITY }
+    };
+    let mut starts = vec![vec![0.0; lay.dim()]];
+    if let Some((x, _)) = fit_css(order, &w, 0) {
+        starts.insert(0, x);
+    }
+    let (x, v) = starts
+        .iter()
+        .map(|s| minimize(negll, s))
+        .min_by(|a, b| a.1.total_cmp(&b.1))?;
+    if !v.is_finite() {
+        return None;
+    }
+    let (ar, ma, sar, sma, mean) = lay.unpack(&x);
+    let ssm = Ssm::new(&full_ar(&ar, &sar, m), &full_ma(&ma, &sma, m));
+    let (ll, s2) = concentrated(&filter(&ssm, &w, mean));
+    Some(Arima {
+        order,
+        ar,
+        ma,
+        sar,
+        sma,
+        mean,
+        sigma2: s2,
+        loglik: ll,
+        aicc: aicc(ll, order.n_coef(), w.len()),
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Order selection
+
+/// KPSS level-stationarity statistic (short lag truncation, as urca/forecast).
+pub fn kpss(y: &[f64]) -> f64 {
+    let n = y.len();
+    if n < 3 {
+        return 0.0;
+    }
+    let mean = y.iter().sum::<f64>() / n as f64;
+    let e: Vec<f64> = y.iter().map(|v| v - mean).collect();
+    let mut s = 0.0;
+    let mut eta = 0.0;
+    for v in &e {
+        s += v;
+        eta += s * s;
+    }
+    let l = (4.0 * (n as f64 / 100.0).powf(0.25)).trunc() as usize;
+    let mut s2 = e.iter().map(|v| v * v).sum::<f64>() / n as f64;
+    for k in 1..=l.min(n - 1) {
+        let g: f64 = (k..n).map(|t| e[t] * e[t - k]).sum::<f64>() / n as f64;
+        s2 += 2.0 * (1.0 - k as f64 / (l as f64 + 1.0)) * g;
+    }
+    if s2 <= 0.0 {
+        return 0.0;
+    }
+    eta / (n as f64 * n as f64 * s2)
+}
+
+/// Number of first differences (0–2) by repeated KPSS tests at the 5% level.
+pub fn ndiffs(y: &[f64]) -> usize {
+    let mut x = y.to_vec();
+    for d in 0..2 {
+        let var = {
+            let m = x.iter().sum::<f64>() / x.len().max(1) as f64;
+            x.iter().map(|v| (v - m).powi(2)).sum::<f64>()
+        };
+        if x.len() < 8 || var <= 1e-12 || kpss(&x) < 0.463 {
+            return d;
+        }
+        x = difference(&x, &[1.0, -1.0]);
+    }
+    2
+}
+
+/// Seasonal differencing (0 or 1) by seasonal strength of a classical decomposition (> 0.64,
+/// Wang, Smith & Hyndman 2006 — the forecast package's default `seas` test).
+pub fn nsdiffs(y: &[f64], m: usize) -> usize {
+    let n = y.len();
+    if m < 2 || n < 2 * m + 2 {
+        return 0;
+    }
+    // Centered 2×m moving average trend.
+    let half = m / 2;
+    let trend: Vec<f64> = (0..n)
+        .map(|t| {
+            if t < half || t + half >= n {
+                return f64::NAN;
+            }
+            if m % 2 == 0 {
+                let s: f64 = y[t - half + 1..t + half].iter().sum();
+                (s + 0.5 * (y[t - half] + y[t + half])) / m as f64
+            } else {
+                y[t - half..=t + half].iter().sum::<f64>() / m as f64
+            }
+        })
+        .collect();
+    let detr: Vec<f64> = y.iter().zip(&trend).map(|(a, b)| a - b).collect();
+    let mut season = vec![0.0; m];
+    for (j, s) in season.iter_mut().enumerate() {
+        let v: Vec<f64> = detr
+            .iter()
+            .skip(j)
+            .step_by(m)
+            .copied()
+            .filter(|x| x.is_finite())
+            .collect();
+        *s = v.iter().sum::<f64>() / v.len().max(1) as f64;
+    }
+    let sm = season.iter().sum::<f64>() / m as f64;
+    let (mut sr, mut r): (Vec<f64>, Vec<f64>) = (vec![], vec![]);
+    for (t, d) in detr.iter().enumerate() {
+        if d.is_finite() {
+            let s = season[t % m] - sm;
+            r.push(d - s);
+            sr.push(*d);
+        }
+    }
+    let var = |v: &[f64]| {
+        let m = v.iter().sum::<f64>() / v.len() as f64;
+        v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len() as f64
+    };
+    let strength = if var(&sr) > 0.0 {
+        (1.0 - var(&r) / var(&sr)).max(0.0)
+    } else {
+        0.0
+    };
+    usize::from(strength > 0.64)
+}
+
+/// Automatic order selection: differencing by unit-root / seasonal-strength tests, then a
+/// stepwise search over (p, q, P, Q, constant) by AICc on conditional-sum-of-squares fits, with
+/// the chosen model refitted by exact maximum likelihood.
+pub fn auto(y: &[f64], m: usize) -> Option<Arima> {
+    let m = if m >= 2 && y.len() >= 2 * m + 4 { m } else { 0 };
+    let sd = if m > 0 { nsdiffs(y, m) } else { 0 };
+    let ys = if sd > 0 {
+        difference(y, &diff_poly(0, sd, m))
+    } else {
+        y.to_vec()
+    };
+    let d = ndiffs(&ys);
+    let w = difference(y, &diff_poly(d, sd, m));
+    let n = w.len();
+    let (max_p, max_q, max_sp, max_sq) = (
+        5usize,
+        5usize,
+        if m > 0 { 2 } else { 0 },
+        if m > 0 { 2 } else { 0 },
+    );
+    let allow_const = d + sd <= 1;
+    // Condition every candidate on the same leading points so their CSS likelihoods compare.
+    let cond = (max_p + max_sp * m.max(1)).min(n / 4);
+    let mut seen = std::collections::HashMap::<Order, f64>::new();
+    let score = |o: Order, seen: &mut std::collections::HashMap<Order, f64>| -> f64 {
+        if let Some(v) = seen.get(&o) {
+            return *v;
+        }
+        let v = if n <= cond + o.n_coef() + 3 {
+            f64::INFINITY
+        } else {
+            match fit_css(o, &w, cond) {
+                Some((_, half_n_log_s2)) => {
+                    let neff = n - cond;
+                    // ll = −n/2 (log 2π + 1) − n/2 log σ²
+                    let ll = -0.5 * neff as f64 * ((2.0 * std::f64::consts::PI).ln() + 1.0)
+                        - half_n_log_s2;
+                    aicc(ll, o.n_coef(), neff)
+                }
+                None => f64::INFINITY,
+            }
+        };
+        seen.insert(o, v);
+        v
+    };
+    let mk = |p, q, sp, sq, c| Order {
+        p,
+        d,
+        q,
+        sp,
+        sd,
+        sq,
+        m,
+        constant: c && allow_const,
+    };
+    let seasonal = m > 0;
+    let mut best = mk(2, 2, usize::from(seasonal), usize::from(seasonal), true);
+    let mut best_v = score(best, &mut seen);
+    for o in [
+        mk(0, 0, 0, 0, true),
+        mk(1, 0, usize::from(seasonal), 0, true),
+        mk(0, 1, 0, usize::from(seasonal), true),
+        mk(0, 0, 0, 0, false),
+    ] {
+        let v = score(o, &mut seen);
+        if v < best_v {
+            (best, best_v) = (o, v);
+        }
+    }
+    for _ in 0..40 {
+        let b = best;
+        let mut moves: Vec<Order> = Vec::new();
+        let add = |v: usize, delta: i64, max: usize| -> Option<usize> {
+            let n = v as i64 + delta;
+            (n >= 0 && n as usize <= max).then_some(n as usize)
+        };
+        for (dp, dq) in [
+            (1, 0),
+            (-1, 0),
+            (0, 1),
+            (0, -1),
+            (1, 1),
+            (-1, -1),
+            (1, -1),
+            (-1, 1),
+        ] {
+            if let (Some(p), Some(q)) = (add(b.p, dp, max_p), add(b.q, dq, max_q)) {
+                moves.push(Order { p, q, ..b });
+            }
+        }
+        if seasonal {
+            for (dp, dq) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1)] {
+                if let (Some(sp), Some(sq)) = (add(b.sp, dp, max_sp), add(b.sq, dq, max_sq)) {
+                    moves.push(Order { sp, sq, ..b });
+                }
+            }
+        }
+        if allow_const {
+            moves.push(Order {
+                constant: !b.constant,
+                ..b
+            });
+        }
+        let mut improved = false;
+        for o in moves {
+            let v = score(o, &mut seen);
+            if v < best_v - 1e-9 {
+                (best, best_v) = (o, v);
+                improved = true;
+            }
+        }
+        if !improved {
+            break;
+        }
+    }
+    // Refit the few best candidates exactly and keep the lowest AICc.
+    let mut cands: Vec<(Order, f64)> = seen.into_iter().filter(|(_, v)| v.is_finite()).collect();
+    cands.sort_by(|a, b| a.1.total_cmp(&b.1));
+    cands
+        .into_iter()
+        .take(3)
+        .filter_map(|(o, _)| fit(o, y))
+        .min_by(|a, b| a.aicc.total_cmp(&b.aicc))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Forecasting
+
+/// `1/δ(B)` expansion coefficients c₀..c_{h−1}.
+fn inverse_diff(delta: &[f64], h: usize) -> Vec<f64> {
+    let mut c = vec![0.0; h];
+    for j in 0..h {
+        c[j] = if j == 0 { 1.0 } else { 0.0 };
+        for k in 1..delta.len().min(j + 1) {
+            c[j] -= delta[k] * c[j - k];
+        }
+    }
+    c
+}
+
+pub struct ArimaForecast {
+    /// One-step in-sample predictions of y (NaN for the first deg δ points).
+    pub fitted: Vec<f64>,
+    pub forecast: Vec<f64>,
+    /// Forecast standard errors.
+    pub se: Vec<f64>,
+    /// Standardized innovations scaled by σ (for bootstrapping).
+    pub residuals: Vec<f64>,
+}
+
+/// Filter y with the model's coefficients and forecast `h` steps.
+pub fn forecast(model: &Arima, y: &[f64], h: usize) -> ArimaForecast {
+    let o = &model.order;
+    let delta = diff_poly(o.d, o.sd, o.m);
+    let k = delta.len() - 1;
+    let n = y.len();
+    if n <= k {
+        let last = y.last().copied().unwrap_or(f64::NAN);
+        return ArimaForecast {
+            fitted: vec![f64::NAN; n],
+            forecast: vec![last; h],
+            se: vec![f64::NAN; h],
+            residuals: vec![],
+        };
+    }
+    let w = difference(y, &delta);
+    let ssm = Ssm::new(
+        &full_ar(&model.ar, &model.sar, o.m),
+        &full_ma(&model.ma, &model.sma, o.m),
+    );
+    let fl = filter(&ssm, &w, model.mean);
+    let mut fitted = vec![f64::NAN; k];
+    for (i, pw) in fl.pred.iter().enumerate() {
+        let t = i + k;
+        fitted.push(pw - (1..=k).map(|j| delta[j] * y[t - j]).sum::<f64>());
+    }
+    // Point forecasts of w, then integrate.
+    let mut a = fl.a.clone();
+    let mut hist = y.to_vec();
+    let mut fc = Vec::with_capacity(h);
+    for i in 0..h {
+        if i > 0 {
+            a = ssm.tx(&a);
+        }
+        let wf = model.mean + a[0];
+        let v = wf
+            - (1..=k)
+                .map(|j| delta[j] * hist[hist.len() - j])
+                .sum::<f64>();
+        hist.push(v);
+        fc.push(v);
+    }
+    // Exact error variances: e_y(h) = g_hᵀ e₁ + Σ_{j=2..h} b_{hj} ε_{n+j}.
+    let r = ssm.r;
+    let c = inverse_diff(&delta, h);
+    let mut zt: Vec<Vec<f64>> = Vec::with_capacity(h); // rows Z Tʲ
+    let mut row = vec![0.0; r];
+    row[0] = 1.0;
+    for _ in 0..h {
+        zt.push(row.clone());
+        // (Z Tʲ) T: new[0] = Σ rowᵢ φᵢ, new[j] = row[j−1]
+        let first: f64 = row.iter().zip(&ssm.phi).map(|(a, b)| a * b).sum();
+        row = (0..r)
+            .map(|j| if j == 0 { first } else { row[j - 1] })
+            .collect();
+    }
+    let zr: Vec<f64> = zt
+        .iter()
+        .map(|z| z.iter().zip(&ssm.rv).map(|(a, b)| a * b).sum())
+        .collect();
+    let se = (1..=h)
+        .map(|hh| {
+            let mut g = vec![0.0; r];
+            for i in 1..=hh {
+                for (gj, zj) in g.iter_mut().zip(&zt[i - 1]) {
+                    *gj += c[hh - i] * zj;
+                }
+            }
+            let mut var = 0.0;
+            for i in 0..r {
+                for j in 0..r {
+                    var += g[i] * fl.p[i * r + j] * g[j];
+                }
+            }
+            for jj in 2..=hh {
+                let b: f64 = (jj..=hh).map(|i| c[hh - i] * zr[i - jj]).sum();
+                var += b * b;
+            }
+            (model.sigma2 * var.max(0.0)).sqrt()
+        })
+        .collect();
+    let residuals = fl.v.iter().zip(&fl.f).map(|(v, f)| v / f.sqrt()).collect();
+    ArimaForecast {
+        fitted,
+        forecast: fc,
+        se,
+        residuals,
+    }
+}
+
+/// Simulated future paths: the uncertain final state is drawn from its Gaussian filtering
+/// distribution and future shocks are bootstrapped from the standardized innovations.
+pub fn paths(model: &Arima, y: &[f64], h: usize, n_paths: usize, seed: u64) -> Vec<Vec<f64>> {
+    let o = &model.order;
+    let delta = diff_poly(o.d, o.sd, o.m);
+    let k = delta.len() - 1;
+    if y.len() <= k + 1 {
+        return vec![vec![y.last().copied().unwrap_or(f64::NAN); h]; n_paths];
+    }
+    let w = difference(y, &delta);
+    let ssm = Ssm::new(
+        &full_ar(&model.ar, &model.sar, o.m),
+        &full_ma(&model.ma, &model.sma, o.m),
+    );
+    let fl = filter(&ssm, &w, model.mean);
+    let r = ssm.r;
+    let sigma = model.sigma2.max(0.0).sqrt();
+    let resid: Vec<f64> =
+        fl.v.iter()
+            .zip(&fl.f)
+            .map(|(v, f)| v / f.sqrt())
+            .skip(k.min(fl.v.len() / 4))
+            .collect();
+    // State uncertainty beyond the next shock: P₁ − R Rᵀ (≥ 0), Cholesky with clamped pivots.
+    let mut s: Vec<f64> = (0..r * r)
+        .map(|i| fl.p[i] - ssm.rv[i / r] * ssm.rv[i % r])
+        .collect();
+    let mut l = vec![0.0; r * r];
+    for j in 0..r {
+        let mut dj = s[j * r + j];
+        for kk in 0..j {
+            dj -= l[j * r + kk] * l[j * r + kk];
+        }
+        let dj = if dj > 1e-12 { dj.sqrt() } else { 0.0 };
+        l[j * r + j] = dj;
+        for i in j + 1..r {
+            let mut v = s[i * r + j];
+            for kk in 0..j {
+                v -= l[i * r + kk] * l[j * r + kk];
+            }
+            l[i * r + j] = if dj > 0.0 { v / dj } else { 0.0 };
+        }
+    }
+    s.clear();
+    let stream = eightball_stats::rng::Stream::new(
+        seed,
+        eightball_stats::rng::stream_id("forecast/arima-paths"),
+    );
+    // Box–Muller standard normal from the (index, sub-stream) pair.
+    let normal = |idx: u64, sub: u32| {
+        let u1 = stream.uniform(idx, sub).max(1e-300);
+        let u2 = stream.uniform(idx, sub + 1);
+        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+    };
+    let shock = |p: usize, i: usize| {
+        let idx = (p * (h + r) + i) as u64;
+        if resid.is_empty() {
+            normal(idx, 1) * sigma
+        } else {
+            let u = stream.uniform(idx, 0);
+            // Standardized innovations already have standard deviation σ.
+            resid[((u * resid.len() as f64) as usize).min(resid.len() - 1)]
+        }
+    };
+    let mut out = Vec::with_capacity(n_paths);
+    for p in 0..n_paths {
+        let z: Vec<f64> = (0..r)
+            .map(|i| normal((p * (h + r) + h + i) as u64, 3) * sigma)
+            .collect();
+        let mut a: Vec<f64> = (0..r)
+            .map(|i| fl.a[i] + (0..=i).map(|j| l[i * r + j] * z[j]).sum::<f64>())
+            .collect();
+        let mut hist: Vec<f64> = y[y.len() - k..].to_vec();
+        let mut path = Vec::with_capacity(h);
+        for i in 0..h {
+            if i > 0 {
+                a = ssm.tx(&a);
+            }
+            let e = shock(p, i);
+            for (aj, rj) in a.iter_mut().zip(&ssm.rv) {
+                *aj += rj * e;
+            }
+            let wv = model.mean + a[0];
+            let v = wv
+                - (1..=k)
+                    .map(|j| delta[j] * hist[hist.len() - j])
+                    .sum::<f64>();
+            hist.push(v);
+            path.push(v);
+        }
+        out.push(path);
+    }
+    out
+}

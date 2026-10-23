@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, isTauri, type FcMethod, type FcValidation, type Model, type SeriesAnalysis, type SeriesRequest } from "../api";
+import { api, errorText, isTauri, type FcMethod, type FcMethodResult, type FcValidation, type Model, type SeriesAnalysis, type SeriesRequest } from "../api";
 import { Chart, themeColors } from "./Chart";
 import { fmt } from "../format";
 
@@ -288,9 +288,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
                     <td className="num">{fmt(r.validation.mad)}</td>
                     <td className="num">{fmt(r.validation.mape, { digits: 2 })}%</td>
                     <td className="num">{fmt(r.validation.theils_u, { digits: 3 })}</td>
-                    <td className="muted params">
-                      {Object.entries(r.spec.params).map(([k, v]) => `${k} ${k === "window" ? v : Number(v).toFixed(3)}`).join(", ")}
-                    </td>
+                    <td className="muted params">{paramText(r.spec.params)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -325,6 +323,24 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
       )}
     </div>
   );
+}
+
+function paramText(p: FcMethodResult["spec"]["params"]): string {
+  const a = p.arima;
+  if (a) {
+    const terms: string[] = [];
+    const add = (name: string, v: number[]) => v.forEach((x, i) => terms.push(`${name}${i + 1} ${x.toFixed(3)}`));
+    add("ar", a.ar);
+    add("ma", a.ma);
+    add("sar", a.sar);
+    add("sma", a.sma);
+    if (a.order.constant) terms.push(`${a.order.d + a.order.sd ? "drift" : "mean"} ${fmt(a.mean)}`);
+    terms.push(`AICc ${a.aicc.toFixed(1)}`);
+    return terms.join(", ");
+  }
+  return Object.entries(p)
+    .map(([k, v]) => `${k} ${k === "window" ? v : Number(v).toFixed(3)}`)
+    .join(", ");
 }
 
 function chartOption(r: SeriesAnalysis) {

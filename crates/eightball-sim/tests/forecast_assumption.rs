@@ -60,7 +60,9 @@ fn forecast_backed_assumptions_flow_into_the_simulation() {
     assert!(
         r.notes
             .iter()
-            .any(|w| w.contains("forecast 'traffic'") && w.contains("Holt-Winters")),
+            // In-sample RMSE puts the auto-selected seasonal ARIMA and Holt-Winters within 1%.
+            .any(|w| w.contains("forecast 'traffic'")
+                && (w.contains("Holt-Winters") || w.contains("ARIMA("))),
         "{:?}",
         r.notes
     );
@@ -97,4 +99,29 @@ fn missing_data_is_a_clear_error() {
             || matches!(&e, eightball_sim::SimError::Unsupported(m) if m.contains("cannot read")),
         "{e:?}"
     );
+}
+
+#[test]
+fn arima_backed_assumptions_with_fixed_orders() {
+    let dir = setup();
+    let text = MODEL.replace(
+        "traffic: { series: air, horizon: 12 }",
+        "traffic: { series: air, horizon: 12, arima: { order: [0, 1, 1], seasonal: [0, 1, 1] } }",
+    );
+    let m = io::from_yaml_str(&text).unwrap();
+    let o = RunOptions {
+        trials: Some(5_000),
+        seed: Some(3),
+        base_dir: Some(dir),
+        ..Default::default()
+    };
+    let r = run(&m, &o).unwrap();
+    assert!(
+        r.notes.iter().any(|n| n.contains("ARIMA(0,1,1)(0,1,1)12")),
+        "{:?}",
+        r.notes
+    );
+    let jan = r.output("january").unwrap().summary.clone().unwrap();
+    // statsmodels' airline-model forecast for January 1961 is 447.05 (oracles/fixtures/arima.json).
+    assert!((jan.mean - 447.05).abs() < 3.0, "january mean {}", jan.mean);
 }

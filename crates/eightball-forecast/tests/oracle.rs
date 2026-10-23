@@ -39,6 +39,7 @@ fn recursions_match_statsmodels_exactly() {
                 gamma: g("gamma"),
                 phi: g("phi"),
                 window: None,
+                arima: None,
             },
             period: c["period"].as_u64().unwrap() as usize,
         };

@@ -482,6 +482,23 @@ pub struct ForecastSpec {
     /// Prediction interval coverage, e.g. 0.9.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interval: Option<f64>,
+    /// Fixed ARIMA orders (default: chosen automatically).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arima: Option<ArimaOrder>,
+}
+
+/// ARIMA(p,d,q)(P,D,Q) orders; the seasonal period comes from the data.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ArimaOrder {
+    /// `[p, d, q]`.
+    pub order: [u32; 3],
+    /// `[P, D, Q]` (default none).
+    #[serde(default)]
+    pub seasonal: [u32; 3],
+    /// Mean (no differencing) or drift (one difference) term.
+    #[serde(default)]
+    pub constant: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

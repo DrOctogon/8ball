@@ -1535,6 +1535,17 @@
             "null"
           ],
           "format": "double"
+        },
+        "arima": {
+          "description": "Fixed ARIMA orders (default: chosen automatically).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArimaOrder"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -1619,6 +1630,48 @@
         "mape",
         "mase",
         "crps"
+      ]
+    },
+    "ArimaOrder": {
+      "description": "ARIMA(p,d,q)(P,D,Q) orders; the seasonal period comes from the data.",
+      "type": "object",
+      "properties": {
+        "order": {
+          "description": "`[p, d, q]`.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "seasonal": {
+          "description": "`[P, D, Q]` (default none).",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "default": [
+            0,
+            0,
+            0
+          ]
+        },
+        "constant": {
+          "description": "Mean (no differencing) or drift (one difference) term.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "order"
       ]
     },
     "Grid": {

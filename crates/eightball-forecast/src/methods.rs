@@ -23,6 +23,8 @@ pub enum Method {
     HoltWintersMultiplicative,
     DampedTrendAdditive,
     DampedTrendMultiplicative,
+    /// Seasonal ARIMA (orders chosen automatically unless given).
+    Arima,
 }
 
 impl Method {
@@ -69,6 +71,7 @@ impl Method {
             HoltWintersMultiplicative => "Holt-Winters multiplicative",
             DampedTrendAdditive => "Damped trend additive",
             DampedTrendMultiplicative => "Damped trend multiplicative",
+            Arima => "ARIMA",
         }
     }
 
@@ -80,12 +83,13 @@ impl Method {
             DoubleMovingAverage => 6,
             DoubleExponentialSmoothing | DampedTrend => 4,
             SeasonalAdditive | SeasonalMultiplicative => m + 2,
+            Arima => 10,
             _ => 2 * m + 2,
         }
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Default)]
+#[derive(Debug, Clone, PartialEq, Serialize, Default)]
 pub struct Params {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub alpha: Option<f64>,
@@ -98,15 +102,28 @@ pub struct Params {
     /// Moving-average window.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub window: Option<usize>,
+    /// Fitted ARIMA coefficients and orders.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub arima: Option<Box<crate::arima::Arima>>,
 }
 
 /// A method with concrete parameters and seasonal period.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Spec {
     pub method: Method,
     pub params: Params,
     /// Seasonal period (ignored by non-seasonal methods).
     pub period: usize,
+}
+
+impl Spec {
+    /// Display name, e.g. "Holt-Winters additive" or "ARIMA(0,1,1)(0,1,1)12".
+    pub fn label(&self) -> String {
+        match &self.params.arima {
+            Some(a) => a.order.label(),
+            None => self.method.label().to_string(),
+        }
+    }
 }
 
 /// Explicit initial states (for comparison with other implementations).
@@ -269,7 +286,7 @@ pub fn heuristic_init(method: Method, y: &[f64], m: usize) -> Init {
 /// where ⊕/⊖ are +/− (additive) or ×/÷ (multiplicative). Returns (fitted, forecast[h]).
 pub fn ets(spec: &Spec, y: &[f64], h: usize, init: &Init) -> (Vec<f64>, Vec<f64>) {
     let (trend, season) = ets_shape(spec.method);
-    let p = spec.params;
+    let p = &spec.params;
     let a = p.alpha.unwrap_or(0.5);
     let b_ = p.beta.unwrap_or(0.0);
     let g = p.gamma.unwrap_or(0.0);
@@ -393,6 +410,16 @@ pub fn run(spec: &Spec, y: &[f64], h: usize) -> (Vec<f64>, Vec<f64>) {
             let (level, trend) = (2.0 * s1 - s2, a / (1.0 - a) * (s1 - s2));
             (fitted, (1..=h).map(|j| level + trend * j as f64).collect())
         }
+        Arima => match &spec.params.arima {
+            Some(a) => {
+                let f = crate::arima::forecast(a, y, h);
+                (f.fitted, f.forecast)
+            }
+            None => (
+                vec![f64::NAN; n],
+                vec![y.last().copied().unwrap_or(f64::NAN); h],
+            ),
+        },
         _ => ets(spec, y, h, &heuristic_init(spec.method, y, spec.period)),
     }
 }
@@ -483,8 +510,19 @@ fn nelder_mead(d: usize, f: impl Fn(&[f64]) -> f64, starts: &[Vec<f64>]) -> Vec<
 /// upper bound of 0.98).
 const PHI: (f64, f64) = (0.8, 0.995);
 
-/// Fit a method's parameters by minimizing in-sample one-step squared error.
+/// Fit a method's parameters by minimizing in-sample one-step squared error (ARIMA: by
+/// maximum likelihood, with automatic order selection).
 pub fn fit(method: Method, y: &[f64], period: usize) -> Spec {
+    fit_with(method, y, period, None)
+}
+
+/// `fit`, with fixed ARIMA orders.
+pub fn fit_with(
+    method: Method,
+    y: &[f64],
+    period: usize,
+    order: Option<crate::arima::Order>,
+) -> Spec {
     use Method::*;
     let base = Spec {
         method,
@@ -492,6 +530,19 @@ pub fn fit(method: Method, y: &[f64], period: usize) -> Spec {
         period,
     };
     match method {
+        Arima => {
+            let a = match order {
+                Some(o) => crate::arima::fit(o, y),
+                None => crate::arima::auto(y, period),
+            };
+            Spec {
+                params: Params {
+                    arima: a.map(Box::new),
+                    ..Params::default()
+                },
+                ..base
+            }
+        }
         SingleMovingAverage | DoubleMovingAverage => {
             let max = if method == SingleMovingAverage {
                 (y.len() / 3).max(1)
@@ -632,6 +683,9 @@ pub fn fit_metrics(spec: &Spec, y: &[f64]) -> (Metrics, Vec<f64>) {
 /// Simulated future paths: each step adds a bootstrapped one-step residual to the method's
 /// forecast and feeds it back as an observation. Deterministic for a given `seed`.
 pub fn paths(spec: &Spec, y: &[f64], h: usize, n_paths: usize, seed: u64) -> Vec<Vec<f64>> {
+    if let Some(a) = &spec.params.arima {
+        return crate::arima::paths(a, y, h, n_paths, seed);
+    }
     let (fitted, _) = run(spec, y, 0);
     let resid: Vec<f64> = y
         .iter()

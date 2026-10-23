@@ -108,7 +108,11 @@ export type Template = { id: string; name: string; text: string };
 export type FcMethod =
   | "single_moving_average" | "double_moving_average" | "single_exponential_smoothing" | "double_exponential_smoothing"
   | "damped_trend" | "seasonal_additive" | "seasonal_multiplicative" | "holt_winters_additive"
-  | "holt_winters_multiplicative" | "damped_trend_additive" | "damped_trend_multiplicative";
+  | "holt_winters_multiplicative" | "damped_trend_additive" | "damped_trend_multiplicative" | "arima";
+export type ArimaFit = {
+  order: { p: number; d: number; q: number; sp: number; sd: number; sq: number; m: number; constant: boolean };
+  ar: number[]; ma: number[]; sar: number[]; sma: number[]; mean: number; sigma2: number; loglik: number; aicc: number;
+};
 export type FcValidation = { kind: "in_sample" } | { kind: "holdout" | "simple_lead" | "weighted_lead" | "rolling_origin"; size: number };
 export type SeriesRequest = {
   file: string; model_path?: string; sheet?: string; time?: string; value?: string; horizon?: number;
@@ -118,7 +122,7 @@ export type SeriesRequest = {
 export type FcMetrics = { rmse: number; mad: number; mape: number; theils_u: number; durbin_watson: number; n: number };
 export type FcMethodResult = {
   method: FcMethod; label: string; fit: FcMetrics; validation: FcMetrics; score: number;
-  spec: { method: FcMethod; params: Record<string, number>; period: number | null };
+  spec: { method: FcMethod; params: { alpha?: number; beta?: number; gamma?: number; phi?: number; window?: number; arima?: ArimaFit }; period: number | null };
 };
 export type SeriesAnalysis = {
   file: string;

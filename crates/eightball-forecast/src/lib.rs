@@ -5,6 +5,7 @@
 //! (in-sample, holdout, simple/weighted lead, rolling origin), and simulation-based
 //! prediction intervals / stochastic paths for use as simulation assumptions.
 
+pub mod arima;
 pub mod methods;
 pub mod prep;
 
@@ -54,6 +55,8 @@ pub struct Options {
     pub interval: f64,
     pub paths: usize,
     pub seed: u64,
+    /// Fixed ARIMA orders (default: automatic selection).
+    pub arima: Option<arima::Order>,
 }
 
 impl Default for Options {
@@ -69,6 +72,7 @@ impl Default for Options {
             interval: 0.95,
             paths: 1000,
             seed: 1,
+            arima: None,
         }
     }
 }
@@ -76,7 +80,7 @@ impl Default for Options {
 #[derive(Debug, Clone, Serialize)]
 pub struct MethodResult {
     pub method: Method,
-    pub label: &'static str,
+    pub label: String,
     pub spec: Spec,
     /// In-sample one-step metrics.
     pub fit: Metrics,
@@ -134,7 +138,14 @@ fn lead_metrics(spec: &Spec, y: &[f64], k: usize) -> Metrics {
     methods::metrics(&act, &pred, &prev)
 }
 
-fn validate(method: Method, spec: &Spec, y: &[f64], m: usize, v: Validation) -> Option<Metrics> {
+fn validate(
+    method: Method,
+    spec: &Spec,
+    y: &[f64],
+    m: usize,
+    v: Validation,
+    order: Option<arima::Order>,
+) -> Option<Metrics> {
     match v {
         Validation::InSample => None,
         Validation::Holdout(size) | Validation::RollingOrigin(size) => {
@@ -146,7 +157,9 @@ fn validate(method: Method, spec: &Spec, y: &[f64], m: usize, v: Validation) -> 
                 });
             }
             let train = &y[..n - size];
-            let tspec = methods::fit(method, train, m);
+            // Refit on the training part; ARIMA keeps the selected orders.
+            let order = order.or_else(|| spec.params.arima.as_ref().map(|a| a.order));
+            let tspec = methods::fit_with(method, train, m, order);
             let (pred, prev): (Vec<f64>, Vec<f64>) = if matches!(v, Validation::Holdout(_)) {
                 let fc = methods::run(&tspec, train, size).1;
                 (fc, (0..size).map(|i| y[n - size + i - 1]).collect())
@@ -189,6 +202,13 @@ pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, Fore
         None => (filled_y.clone(), vec![]),
     };
     let positive = y.iter().all(|&v| v > 0.0);
+    // Fixed seasonal ARIMA orders take the detected (or given) period unless one is set.
+    let arima_order = opts.arima.map(|mut o| {
+        if o.m == 0 {
+            o.m = period.unwrap_or(0);
+        }
+        o
+    });
     let m = period.unwrap_or(1);
     let candidates: Vec<Method> = match &opts.methods {
         Some(list) => list.clone(),
@@ -197,6 +217,7 @@ pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, Fore
             if period.is_some() {
                 c.extend(Method::SEASONAL);
             }
+            c.push(Method::Arima);
             c
         }
     };
@@ -204,13 +225,14 @@ pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, Fore
         .into_iter()
         .filter(|meth| y.len() >= meth.min_obs(m) && (!meth.is_seasonal() || period.is_some()))
         .filter(|meth| positive || !meth.is_multiplicative())
+        .filter(|meth| *meth != Method::Arima || y.len() >= 10)
         .map(|meth| {
-            let spec = methods::fit(meth, &y, m);
+            let spec = methods::fit_with(meth, &y, m, arima_order);
             let (fit, _) = methods::fit_metrics(&spec, &y);
-            let val = validate(meth, &spec, &y, m, opts.validation).unwrap_or(fit);
+            let val = validate(meth, &spec, &y, m, opts.validation, arima_order).unwrap_or(fit);
             MethodResult {
                 method: meth,
-                label: meth.label(),
+                label: spec.label(),
                 spec,
                 fit,
                 validation: val,

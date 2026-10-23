@@ -95,7 +95,7 @@ test("time series view ranks methods, charts the forecast and adds it to the mod
   await page.getByRole("tab", { name: "Time series" }).click();
   await expect(page.locator(".timeseries .lead-line")).toContainText("Holt-Winters multiplicative", { timeout: 30_000 });
   await expect(page.locator(".timeseries .lead-line")).toContainText("season 12");
-  await expect(page.locator("table.methods tbody tr")).toHaveCount(11);
+  await expect(page.locator("table.methods tbody tr")).toHaveCount(12);
   // The model's forecast is used by an assumption, so it is not offered again.
   await expect(page.getByRole("button", { name: "Add to model as assumption" })).toHaveCount(0);
   // Pinning a method re-fits with only that method.
@@ -103,7 +103,7 @@ test("time series view ranks methods, charts the forecast and adds it to the mod
   await expect(page.locator(".timeseries .lead-line")).toContainText("Single moving average");
   await expect(page.locator("table.methods tbody tr")).toHaveCount(1);
   await page.getByRole("button", { name: "Compare all methods" }).click();
-  await expect(page.locator("table.methods tbody tr")).toHaveCount(11);
+  await expect(page.locator("table.methods tbody tr")).toHaveCount(12);
   // A simulation run uses the forecast-backed assumption.
   await page.getByRole("tab", { name: "Forecast", exact: true }).click();
   await run(page);
@@ -115,7 +115,7 @@ test("time series view ranks methods, charts the forecast and adds it to the mod
   const input = page.getByLabel("Data file path");
   await input.fill(join(templates, "data/airline-passengers.csv"));
   await input.press("Enter");
-  await expect(page.locator(".timeseries .lead-line")).toContainText("Holt-Winters", { timeout: 30_000 });
+  await expect(page.locator(".timeseries .lead-line")).toContainText(/Holt-Winters|ARIMA\(/, { timeout: 30_000 });
   await page.getByRole("button", { name: "Add to model as assumption" }).click();
   await page.getByRole("tab", { name: "YAML" }).click();
   await expect(page.locator(".cm-content")).toContainText("passengers_total");

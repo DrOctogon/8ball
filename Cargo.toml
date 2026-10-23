@@ -41,3 +41,7 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+# Numeric kernels are unusably slow unoptimized (ARIMA likelihoods, simulation in tests).
+[profile.dev.package.eightball-forecast]
+opt-level = 3

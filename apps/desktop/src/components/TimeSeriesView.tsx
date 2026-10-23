@@ -159,7 +159,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
 
   const chooseFile = async () => {
     if (!isTauri) return;
-    const p = await open({ multiple: false, filters: [{ name: "Data", extensions: ["csv", "tsv", "txt", "xlsx", "xls", "xlsm", "ods", "json"] }] });
+    const p = await open({ multiple: false, filters: [{ name: "Data", extensions: ["csv", "tsv", "txt", "xlsx", "xls", "xlsm", "ods", "json", "parquet", "sqlite", "sqlite3", "db"] }] });
     if (typeof p === "string") {
       setPick("file");
       setFile(p);
@@ -368,7 +368,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
       {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
       {!file && !error && (
         <div className="chart-empty">
-          {isTauri ? "Open a CSV, Excel, ODS or JSON file with a time series, or add data and forecasts to the model." : "Enter the path of a CSV, Excel, ODS or JSON file and press Enter."}
+          {isTauri ? "Open a CSV, Excel, ODS, JSON, Parquet or SQLite file with a time series, or add data and forecasts to the model." : "Enter the path of a CSV, Excel, ODS, JSON, Parquet or SQLite file and press Enter."}
         </div>
       )}
 

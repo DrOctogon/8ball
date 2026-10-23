@@ -9,7 +9,7 @@ use serde_json::json;
 
 #[derive(clap::Args)]
 pub struct Args {
-    /// CSV, TSV, XLSX, ODS or JSON file.
+    /// CSV, TSV, XLSX, ODS, JSON, Parquet or SQLite file.
     file: PathBuf,
     /// Time/date column (default: the first column that looks like dates).
     #[arg(long)]
@@ -17,7 +17,7 @@ pub struct Args {
     /// Value column (default: the first numeric column).
     #[arg(long)]
     value: Option<String>,
-    /// Worksheet (spreadsheets only).
+    /// Worksheet (spreadsheets), or table / SELECT query (SQLite).
     #[arg(long)]
     sheet: Option<String>,
     /// Periods to forecast.

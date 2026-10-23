@@ -163,7 +163,8 @@ fn text_cell(s: &str) -> Cell {
     }
 }
 
-/// Load a table. `sheet` selects a worksheet (default: the first).
+/// Load a table. `sheet` selects a worksheet (spreadsheets) or a table / `SELECT` query
+/// (SQLite); default: the first.
 pub fn load(path: &Path, sheet: Option<&str>) -> Result<Table, DataError> {
     let ext = path
         .extension()
@@ -176,6 +177,8 @@ pub fn load(path: &Path, sheet: Option<&str>) -> Result<Table, DataError> {
         }
         "xlsx" | "xlsm" | "xls" | "xlsb" | "ods" => load_workbook(path, sheet),
         "json" => load_json(path),
+        "parquet" | "pq" => load_parquet(path),
+        "sqlite" | "sqlite3" | "db" => load_sqlite(path, sheet),
         other => Err(DataError::Unsupported(other.to_string())),
     }
 }
@@ -263,6 +266,120 @@ fn load_workbook(path: &Path, sheet: Option<&str>) -> Result<Table, DataError> {
         .map(Cell::text)
         .collect();
     Ok(Table::from_rows(header, rows.collect()))
+}
+
+/// ISO text for a timestamp in milliseconds since 1970 (date only at midnight).
+fn iso_from_millis(ms: i64) -> String {
+    let days = ms.div_euclid(86_400_000);
+    let rem = ms.rem_euclid(86_400_000) / 1000;
+    let date = excel_serial_to_iso((days + 25_569) as f64);
+    if rem == 0 {
+        date
+    } else {
+        format!(
+            "{date}T{:02}:{:02}:{:02}",
+            rem / 3600,
+            rem / 60 % 60,
+            rem % 60
+        )
+    }
+}
+
+fn load_parquet(path: &Path) -> Result<Table, DataError> {
+    use parquet::file::reader::{FileReader, SerializedFileReader};
+    use parquet::record::Field;
+    let file = std::fs::File::open(path).map_err(|e| read_err(path, e))?;
+    let reader = SerializedFileReader::new(file).map_err(|e| read_err(path, e))?;
+    let header: Vec<String> = reader
+        .metadata()
+        .file_metadata()
+        .schema_descr()
+        .root_schema()
+        .get_fields()
+        .iter()
+        .map(|f| f.name().to_string())
+        .collect();
+    let mut rows = Vec::new();
+    for row in reader.get_row_iter(None).map_err(|e| read_err(path, e))? {
+        let row = row.map_err(|e| read_err(path, e))?;
+        let mut cells = vec![Cell::Empty; header.len()];
+        for (name, field) in row.get_column_iter() {
+            let Some(i) = header.iter().position(|h| h == name) else {
+                continue;
+            };
+            cells[i] = match field {
+                Field::Null => Cell::Empty,
+                Field::Bool(b) => Cell::Number(f64::from(u8::from(*b))),
+                Field::Byte(v) => Cell::Number(f64::from(*v)),
+                Field::Short(v) => Cell::Number(f64::from(*v)),
+                Field::Int(v) => Cell::Number(f64::from(*v)),
+                Field::Long(v) => Cell::Number(*v as f64),
+                Field::UByte(v) => Cell::Number(f64::from(*v)),
+                Field::UShort(v) => Cell::Number(f64::from(*v)),
+                Field::UInt(v) => Cell::Number(f64::from(*v)),
+                Field::ULong(v) => Cell::Number(*v as f64),
+                Field::Float(v) => Cell::Number(f64::from(*v)),
+                Field::Double(v) => Cell::Number(*v),
+                Field::Float16(v) => Cell::Number(f64::from(*v)),
+                Field::Str(t) => text_cell(t),
+                Field::Date(d) => Cell::Text(excel_serial_to_iso(f64::from(*d) + 25_569.0)),
+                Field::TimestampMillis(ms) => Cell::Text(iso_from_millis(*ms)),
+                Field::TimestampMicros(us) => Cell::Text(iso_from_millis(us.div_euclid(1000))),
+                other => text_cell(&other.to_string()),
+            };
+        }
+        rows.push(cells);
+    }
+    Ok(Table::from_rows(header, rows))
+}
+
+fn load_sqlite(path: &Path, table: Option<&str>) -> Result<Table, DataError> {
+    use rusqlite::{Connection, OpenFlags, types::ValueRef};
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|e| read_err(path, e))?;
+    let sql = match table.map(str::trim) {
+        Some(q)
+            if q.len() > 6
+                && (q[..6].eq_ignore_ascii_case("select")
+                    || q[..4].eq_ignore_ascii_case("with")) =>
+        {
+            q.to_string()
+        }
+        Some(t) => format!("SELECT * FROM \"{}\"", t.replace('"', "\"\"")),
+        None => {
+            let first: String = conn
+                .query_row(
+                    "SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY rowid LIMIT 1",
+                    [],
+                    |r| r.get(0),
+                )
+                .map_err(|_| DataError::Invalid(format!("{} has no tables", path.display())))?;
+            format!("SELECT * FROM \"{}\"", first.replace('"', "\"\""))
+        }
+    };
+    let mut stmt = conn.prepare(&sql).map_err(|e| read_err(path, e))?;
+    if !stmt.readonly() {
+        return Err(DataError::Invalid(
+            "only read-only queries are allowed".into(),
+        ));
+    }
+    let header: Vec<String> = stmt.column_names().iter().map(|s| s.to_string()).collect();
+    let n = header.len();
+    let mut rows = Vec::new();
+    let mut q = stmt.query([]).map_err(|e| read_err(path, e))?;
+    while let Some(r) = q.next().map_err(|e| read_err(path, e))? {
+        rows.push(
+            (0..n)
+                .map(|i| match r.get_ref(i) {
+                    Ok(ValueRef::Integer(v)) => Cell::Number(v as f64),
+                    Ok(ValueRef::Real(v)) => Cell::Number(v),
+                    Ok(ValueRef::Text(t)) => text_cell(&String::from_utf8_lossy(t)),
+                    _ => Cell::Empty,
+                })
+                .collect(),
+        );
+    }
+    Ok(Table::from_rows(header, rows))
 }
 
 fn load_json(path: &Path) -> Result<Table, DataError> {

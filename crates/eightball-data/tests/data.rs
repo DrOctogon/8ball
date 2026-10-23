@@ -84,3 +84,63 @@ fn number_and_date_parsing() {
         ["2021", "2022"]
     );
 }
+
+#[test]
+fn reads_parquet_with_dates_nulls_and_timestamps() {
+    for f in ["sales_snappy.parquet", "sales_zstd.parquet"] {
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(f);
+        let t = eightball_data::load(&p, None).unwrap();
+        let names: Vec<&str> = t.columns.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["month", "sales", "units", "region", "stamp"], "{f}");
+        assert_eq!(t.rows(), 6);
+        let s = eightball_data::series(&t, Some("month"), Some("sales")).unwrap();
+        assert_eq!(s.labels[0], "2024-01-01");
+        assert_eq!(s.values[2], None);
+        assert_eq!(s.values[3], Some(130.25));
+        assert_eq!(s.frequency, eightball_data::Frequency::Monthly);
+        let stamp = t.column("stamp").unwrap();
+        assert_eq!(stamp.cells[0].text(), "2024-01-01");
+        assert_eq!(stamp.cells[5].text(), "2024-06-01T12:30:00");
+        assert_eq!(t.column("units").unwrap().numbers()[1], Some(11.0));
+    }
+}
+
+#[test]
+fn reads_sqlite_tables_and_read_only_queries() {
+    let dir = std::env::temp_dir().join(format!("8ball-sqlite-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join("shop.sqlite");
+    let _ = std::fs::remove_file(&p);
+    {
+        let c = rusqlite::Connection::open(&p).unwrap();
+        c.execute_batch(
+            "CREATE TABLE orders (day TEXT, amount REAL, qty INTEGER, note TEXT);
+             INSERT INTO orders VALUES ('2024-01-01', 10.5, 1, 'a'), ('2024-01-02', NULL, 2, NULL), ('2024-01-03', 12.0, 3, 'c');
+             CREATE TABLE other (x INTEGER); INSERT INTO other VALUES (7);",
+        )
+        .unwrap();
+    }
+    let t = eightball_data::load(&p, None).unwrap();
+    assert_eq!(t.columns.len(), 4);
+    let s = eightball_data::series(&t, None, Some("amount")).unwrap();
+    assert_eq!(s.values, [Some(10.5), None, Some(12.0)]);
+    assert_eq!(s.frequency, eightball_data::Frequency::Daily);
+    assert_eq!(
+        eightball_data::load(&p, Some("other"))
+            .unwrap()
+            .column("x")
+            .unwrap()
+            .numbers(),
+        [Some(7.0)]
+    );
+    let q = eightball_data::load(
+        &p,
+        Some("SELECT day, qty * 2 AS twice FROM orders WHERE qty > 1"),
+    )
+    .unwrap();
+    assert_eq!(q.column("twice").unwrap().numbers(), [Some(4.0), Some(6.0)]);
+    assert!(eightball_data::load(&p, Some("WITH x AS (SELECT 1) DELETE FROM orders")).is_err());
+    assert!(eightball_data::load(&p, Some("missing_table")).is_err());
+}

@@ -6,6 +6,7 @@
 //! prediction intervals / stochastic paths for use as simulation assumptions.
 
 pub mod arima;
+pub mod events;
 pub mod methods;
 pub mod prep;
 pub mod regression;
@@ -61,6 +62,8 @@ pub struct Options {
     /// Independent series for multiple linear regression (same rows as the dependent series).
     pub regressors: Vec<RegressorInput>,
     pub regression: regression::Settings,
+    /// Known events; their periods are excluded from fitting and their effects re-applied.
+    pub events: Vec<events::Event>,
 }
 
 /// An independent variable for regression, forecast with its own best method.
@@ -103,6 +106,7 @@ impl Default for Options {
             arima: None,
             regressors: vec![],
             regression: regression::Settings::default(),
+            events: vec![],
         }
     }
 }
@@ -139,6 +143,12 @@ pub struct Forecast {
     /// Regression details when regressors were given.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub regression: Option<RegressionResult>,
+    /// Estimated event effects (when events were given).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub events: Vec<events::EventEffect>,
+    /// Informational messages (e.g. a large share of periods marked as events).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
     /// Simulated future paths of the best method (`opts.paths` of them).
     #[serde(skip)]
     pub paths: Vec<Vec<f64>>,
@@ -150,6 +160,8 @@ pub enum ForecastError {
     TooShort(usize),
     #[error("no method can be fitted to this series: {0}")]
     NoMethod(String),
+    #[error("events: {0}")]
+    Events(String),
     #[error("regressor '{0}': {1}")]
     Regressor(String, String),
 }
@@ -227,8 +239,89 @@ fn validate(
     }
 }
 
-/// Screen, detect seasonality, fit and rank methods, and forecast with the best one.
+/// Screen, detect seasonality, fit and rank methods, and forecast with the best one. Event
+/// periods are replaced by a baseline before fitting, and event effects are added back to the
+/// forecast wherever the events recur.
 pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, ForecastError> {
+    if opts.events.is_empty() {
+        return forecast_core(values, opts);
+    }
+    let n = values.len();
+    let h = opts.horizon;
+    let lay = events::layout(&opts.events, n + h).map_err(ForecastError::Events)?;
+    let (hist, fut) = lay.split_at(n);
+    let n_ev = hist.iter().filter(|s| s.is_some()).count();
+    if n_ev == 0 && fut.iter().all(Option::is_none) {
+        return forecast_core(values, opts);
+    }
+    if n - n_ev < 4 {
+        return Err(ForecastError::Events(
+            "too few periods outside events".into(),
+        ));
+    }
+    let plain = Options {
+        events: vec![],
+        ..opts.clone()
+    };
+    // Pass 1: event periods as missing values, to find a baseline model.
+    let masked: Vec<Option<f64>> = values
+        .iter()
+        .zip(hist)
+        .map(|(v, s)| if s.is_some() { None } else { *v })
+        .collect();
+    let first = forecast_core(&masked, &plain)?;
+    // Baseline at event periods: the baseline model's one-step prediction (or the interpolation).
+    let baseline: Vec<f64> = (0..n)
+        .map(|t| match (hist[t], first.fitted.get(t)) {
+            (Some(_), Some(f)) if f.is_finite() => *f,
+            _ => first.history[t],
+        })
+        .collect();
+    let (actual, _) = prep::fill_missing(values);
+    // Pass 2: fit on the series with event periods replaced by the baseline.
+    let cleaned: Vec<Option<f64>> = (0..n)
+        .map(|t| {
+            if hist[t].is_some() {
+                Some(baseline[t])
+            } else {
+                values[t]
+            }
+        })
+        .collect();
+    let mut f = forecast_core(&cleaned, &plain)?;
+    let eff = events::effects(
+        &opts.events,
+        &hist.to_vec(),
+        &actual,
+        &baseline,
+        &fut.to_vec(),
+    );
+    let delta = |slot: &Option<(usize, usize)>| slot.map_or(0.0, |(e, k)| eff[e].effect[k]);
+    for (k, slot) in fut.iter().enumerate() {
+        let d = delta(slot);
+        if d != 0.0 {
+            f.forecast[k] += d;
+            f.lower[k] += d;
+            f.upper[k] += d;
+            for p in &mut f.paths {
+                p[k] += d;
+            }
+        }
+    }
+    for (t, slot) in hist.iter().enumerate() {
+        f.fitted[t] += delta(slot);
+    }
+    if n_ev * 10 > n {
+        f.notes.push(format!(
+            "{n_ev} of {n} periods are events (more than 10%); forecasts may be less accurate"
+        ));
+    }
+    f.history = actual;
+    f.events = eff;
+    Ok(f)
+}
+
+fn forecast_core(values: &[Option<f64>], opts: &Options) -> Result<Forecast, ForecastError> {
     let (filled_y, filled) = prep::fill_missing(values);
     if filled_y.iter().filter(|v| v.is_finite()).count() < 4 {
         return Err(ForecastError::TooShort(filled_y.len()));
@@ -333,6 +426,8 @@ pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, Fore
         upper,
         interval: opts.interval,
         regression,
+        events: vec![],
+        notes: vec![],
         paths: sims,
     })
 }

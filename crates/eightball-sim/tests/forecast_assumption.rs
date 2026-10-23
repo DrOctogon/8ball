@@ -125,3 +125,39 @@ fn arima_backed_assumptions_with_fixed_orders() {
     // statsmodels' airline-model forecast for January 1961 is 447.05 (oracles/fixtures/arima.json).
     assert!((jan.mean - 447.05).abs() < 3.0, "january mean {}", jan.mean);
 }
+
+#[test]
+fn events_resolve_by_date_and_shift_the_forecast() {
+    let dir = setup();
+    // A recurring December promotion, and a one-off strike: dates map to periods of the data.
+    let text = MODEL.replace(
+        "traffic: { series: air, horizon: 12 }",
+        "traffic:\n    series: air\n    horizon: 12\n    events:\n      - { name: december, start: 1949-12, every: 12 }\n      - { name: strike, start: 1955-03-01, duration: 2 }",
+    );
+    let m = io::from_yaml_str(&text).unwrap();
+    assert!(
+        eightball_model::validate(&m)
+            .iter()
+            .all(|d| d.severity != eightball_model::Severity::Error)
+    );
+    let o = RunOptions {
+        trials: Some(2_000),
+        seed: Some(3),
+        base_dir: Some(dir.clone()),
+        ..Default::default()
+    };
+    assert!(run(&m, &o).is_ok());
+    let bad = io::from_yaml_str(&MODEL.replace(
+        "traffic: { series: air, horizon: 12 }",
+        "traffic: { series: air, horizon: 12, events: [{ name: x, start: 1890-01 }] }",
+    ))
+    .unwrap();
+    let o = RunOptions {
+        trials: Some(10),
+        seed: Some(3),
+        base_dir: Some(dir),
+        ..Default::default()
+    };
+    let e = run(&bad, &o).unwrap_err();
+    assert!(format!("{e:?}").contains("no period matches"), "{e:?}");
+}

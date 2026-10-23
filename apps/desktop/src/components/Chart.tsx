@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import * as echarts from "echarts/core";
 import { BarChart, CustomChart, LineChart, ScatterChart } from "echarts/charts";
-import { BrushComponent, GridComponent, LegendComponent, MarkLineComponent, ToolboxComponent, TooltipComponent } from "echarts/components";
+import { BrushComponent, GridComponent, LegendComponent, MarkAreaComponent, MarkLineComponent, ToolboxComponent, TooltipComponent } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 
-echarts.use([BarChart, LineChart, CustomChart, ScatterChart, LegendComponent, GridComponent, TooltipComponent, BrushComponent, ToolboxComponent, MarkLineComponent, CanvasRenderer]);
+echarts.use([BarChart, LineChart, CustomChart, ScatterChart, LegendComponent, GridComponent, TooltipComponent, BrushComponent, ToolboxComponent, MarkLineComponent, MarkAreaComponent, CanvasRenderer]);
 
 type Props = {
   option: echarts.EChartsCoreOption;

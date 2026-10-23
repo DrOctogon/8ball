@@ -125,7 +125,9 @@ export type SeriesRequest = {
   screen?: number; interval?: number;
   regressors?: { column: string; lag: number }[];
   regression?: { selection: RegSelection; constant: boolean };
+  events?: EventSpec[];
 };
+export type EventSpec = { name: string; start: string | number; duration?: number; every?: number; dates?: (string | number)[] };
 export type FcMetrics = { rmse: number; mad: number; mape: number; theils_u: number; durbin_watson: number; n: number };
 export type FcMethodResult = {
   method: FcMethod; label: string; fit: FcMetrics; validation: FcMetrics; score: number;
@@ -141,7 +143,10 @@ export type SeriesAnalysis = {
     ranking: FcMethodResult[]; best: FcMethodResult; fitted: number[];
     forecast: number[]; lower: number[]; upper: number[]; interval: number;
     regression?: { fit: RegressionFit; inputs: { name: string; lag: number; method: string; forecast: number[] }[] };
+    events?: { name: string; effect: number[]; relative: number[]; historical_occurrences: number; future_periods: number[] }[];
+    notes?: string[];
   };
+  event_marks: [number, number, string][];
 };
 export type UiError = { kind: "invalid"; diagnostics: Diagnostic[] } | { kind: "error"; message: string };
 

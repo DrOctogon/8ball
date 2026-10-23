@@ -61,6 +61,59 @@ fn load_series(
         .map_err(|e| format!("data '{name}': {e}"))
 }
 
+/// Turn model events (labels or 1-based period numbers) into period indices.
+pub fn resolve_events(
+    events: &[eightball_model::EventSpec],
+    series: &eightball_data::Series,
+) -> Result<Vec<eightball_forecast::events::Event>, String> {
+    use eightball_forecast::events::{Event, Repeat};
+    use eightball_model::PeriodRef;
+    let idx = |p: &PeriodRef, ev: &str| -> Result<usize, String> {
+        match p {
+            // A number that is also a label (yearly data: 2024) means that label.
+            PeriodRef::Number(n)
+                if let Some(i) = eightball_data::period_index(
+                    &series.labels,
+                    series.frequency,
+                    &n.to_string(),
+                )
+                .filter(|_| series.labels.iter().any(|l| l.parse::<u32>() == Ok(*n))) =>
+            {
+                Ok(i)
+            }
+            PeriodRef::Number(n) if *n >= 1 => Ok(*n as usize - 1),
+            PeriodRef::Number(_) => Err(format!("event '{ev}': period numbers start at 1")),
+            PeriodRef::Label(l) => {
+                eightball_data::period_index(&series.labels, series.frequency, l)
+                    .ok_or_else(|| format!("event '{ev}': no period matches '{l}'"))
+            }
+        }
+    };
+    events
+        .iter()
+        .map(|e| {
+            Ok(Event {
+                name: e.name.clone(),
+                start: idx(&e.start, &e.name)?,
+                duration: e.duration as usize,
+                repeat: match (e.every, e.dates.is_empty()) {
+                    (Some(k), _) => Repeat::Every {
+                        interval: k as usize,
+                    },
+                    (None, false) => Repeat::Custom {
+                        starts: e
+                            .dates
+                            .iter()
+                            .map(|d| idx(d, &e.name))
+                            .collect::<Result<_, _>>()?,
+                    },
+                    (None, true) => Repeat::Never,
+                },
+            })
+        })
+        .collect()
+}
+
 /// Run every forecast the model's assumptions use.
 pub fn run_forecasts(
     model: &Model,
@@ -153,6 +206,7 @@ pub fn run_forecasts(
             seed: fseed,
             regressors,
             regression,
+            events: resolve_events(&spec.events, &series)?,
             arima: spec
                 .arima
                 .as_ref()

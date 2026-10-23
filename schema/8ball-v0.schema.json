@@ -1563,6 +1563,13 @@
               "type": "null"
             }
           ]
+        },
+        "events": {
+          "description": "Known events (promotions, strikes, holidays): excluded from fitting, and their\naverage effect added back where they recur in the forecast.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EventSpec"
+          }
         }
       },
       "additionalProperties": false,
@@ -1731,6 +1738,58 @@
         "standard",
         "forward",
         "iterative"
+      ]
+    },
+    "EventSpec": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "start": {
+          "description": "First (or only) occurrence.",
+          "$ref": "#/$defs/PeriodRef"
+        },
+        "duration": {
+          "description": "Periods one occurrence lasts (default 1).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "every": {
+          "description": "Repeat every this many periods (into the forecast too).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "dates": {
+          "description": "Further occurrences at irregular times (may be in the forecast horizon).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PeriodRef"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "start"
+      ]
+    },
+    "PeriodRef": {
+      "description": "A period: a time label from the data (`2024-11-01`, `2024-11`) or a 1-based period number\n(a number that equals a label, like `2024` in yearly data, means that label).",
+      "anyOf": [
+        {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        {
+          "type": "string"
+        }
       ]
     },
     "Grid": {

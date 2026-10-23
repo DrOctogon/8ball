@@ -415,6 +415,41 @@ pub fn future_labels(labels: &[String], freq: Frequency, h: usize) -> Vec<String
         .collect()
 }
 
+/// 0-based period of a label (a history label, or a future one up to 1,000 periods out).
+/// Matches the exact text first, then by date ("2024-11" matches "2024-11-01" for monthly
+/// data: the label whose period contains the date).
+pub fn period_index(labels: &[String], freq: Frequency, label: &str) -> Option<usize> {
+    let label = label.trim();
+    if let Some(i) = labels.iter().position(|l| l == label) {
+        return Some(i);
+    }
+    let future = future_labels(labels, freq, 1000);
+    if let Some(i) = future.iter().position(|l| l == label) {
+        return Some(labels.len() + i);
+    }
+    let target = parse_date(label).or_else(|| parse_date(&format!("{label}-01")))?;
+    // The last period starting on or before the date, if the date falls within its span.
+    let all: Vec<i64> = labels
+        .iter()
+        .chain(&future)
+        .filter_map(|l| parse_date(l))
+        .collect();
+    if all.len() != labels.len() + future.len() {
+        return None;
+    }
+    let i = all.iter().rposition(|&d| d <= target)?;
+    let span = match freq {
+        Frequency::Daily => 1,
+        Frequency::Weekly => 7,
+        Frequency::Monthly => 31,
+        Frequency::Quarterly => 92,
+        Frequency::Yearly => 366,
+        Frequency::Periods => 1,
+    };
+    let next = all.get(i + 1).copied().unwrap_or(all[i] + span);
+    (target < next).then_some(i)
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Series {
     pub name: String,
@@ -461,4 +496,23 @@ pub fn series(table: &Table, time: Option<&str>, value: Option<&str>) -> Result<
         values: value_col.numbers(),
         frequency,
     })
+}
+
+#[cfg(test)]
+mod period_tests {
+    use super::*;
+
+    #[test]
+    fn period_index_matches_labels_dates_and_future_periods() {
+        let labels: Vec<String> = (1..=24)
+            .map(|i| format!("{}-{:02}-01", 2020 + (i - 1) / 12, (i - 1) % 12 + 1))
+            .collect();
+        let f = Frequency::Monthly;
+        assert_eq!(period_index(&labels, f, "2020-01-01"), Some(0));
+        assert_eq!(period_index(&labels, f, "2021-03"), Some(14));
+        assert_eq!(period_index(&labels, f, "2021-03-17"), Some(14));
+        assert_eq!(period_index(&labels, f, "2022-02-01"), Some(25));
+        assert_eq!(period_index(&labels, f, "2019-12"), None);
+        assert_eq!(period_index(&labels, f, "soon"), None);
+    }
 }

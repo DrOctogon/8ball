@@ -491,6 +491,44 @@ pub struct ForecastSpec {
     pub regressors: Vec<RegressorSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub regression: Option<RegressionSettings>,
+    /// Known events (promotions, strikes, holidays): excluded from fitting, and their
+    /// average effect added back where they recur in the forecast.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub events: Vec<EventSpec>,
+}
+
+/// A period: a time label from the data (`2024-11-01`, `2024-11`) or a 1-based period number
+/// (a number that equals a label, like `2024` in yearly data, means that label).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum PeriodRef {
+    Number(u32),
+    Label(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EventSpec {
+    pub name: String,
+    /// First (or only) occurrence.
+    pub start: PeriodRef,
+    /// Periods one occurrence lasts (default 1).
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub duration: u32,
+    /// Repeat every this many periods (into the forecast too).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub every: Option<u32>,
+    /// Further occurrences at irregular times (may be in the forecast horizon).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dates: Vec<PeriodRef>,
+}
+
+fn one() -> u32 {
+    1
+}
+
+fn is_one(v: &u32) -> bool {
+    *v == 1
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

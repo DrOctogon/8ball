@@ -619,6 +619,29 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
                 "multiple_linear_regression needs 'regressors'",
             );
         }
+        for (i, e) in f.events.iter().enumerate() {
+            if e.duration == 0 {
+                c.err(
+                    "E012",
+                    format!("{path}.events[{i}].duration"),
+                    "duration must be >= 1",
+                );
+            }
+            if e.every == Some(0) {
+                c.err(
+                    "E012",
+                    format!("{path}.events[{i}].every"),
+                    "every must be >= 1",
+                );
+            }
+            if e.every.is_some() && !e.dates.is_empty() {
+                c.err(
+                    "E012",
+                    format!("{path}.events[{i}]"),
+                    "set either 'every' or 'dates', not both",
+                );
+            }
+        }
         if f.horizon == 0 {
             c.err("E012", format!("{path}.horizon"), "horizon must be >= 1");
         }

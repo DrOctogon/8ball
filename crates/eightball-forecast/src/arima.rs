@@ -496,21 +496,101 @@ fn nelder_mead(
     s.swap_remove(0)
 }
 
-/// Minimize with restarts until the objective stops improving.
-fn minimize(f: impl Fn(&[f64]) -> f64, x0: &[f64]) -> (Vec<f64>, f64) {
+/// Quasi-Newton (BFGS) with central-difference gradients and a backtracking line search.
+fn bfgs(f: &impl Fn(&[f64]) -> f64, x0: &[f64], max_iter: usize) -> (Vec<f64>, f64) {
     let d = x0.len();
-    let (mut x, mut v) = nelder_mead(&f, x0, 0.5, 300 * d.max(1));
-    for step in [0.2, 0.05] {
-        let (x2, v2) = nelder_mead(&f, &x, step, 300 * d.max(1));
-        let better = v2 < v - 1e-9 * (1.0 + v.abs());
-        if v2 < v {
-            (x, v) = (x2, v2);
+    let mut x = x0.to_vec();
+    let mut fx = f(&x);
+    if d == 0 || !fx.is_finite() {
+        return (x, fx);
+    }
+    let grad = |x: &[f64]| -> Vec<f64> {
+        let mut g = vec![0.0; d];
+        let mut xp = x.to_vec();
+        for i in 0..d {
+            let h = 1e-6 * (1.0 + x[i].abs());
+            xp[i] = x[i] + h;
+            let fp = f(&xp);
+            xp[i] = x[i] - h;
+            let fm = f(&xp);
+            xp[i] = x[i];
+            g[i] = if fp.is_finite() && fm.is_finite() {
+                (fp - fm) / (2.0 * h)
+            } else {
+                0.0
+            };
         }
-        if !better {
+        g
+    };
+    let identity = |d: usize| -> Vec<f64> {
+        (0..d * d)
+            .map(|k| if k / d == k % d { 1.0 } else { 0.0 })
+            .collect()
+    };
+    let mut hinv = identity(d);
+    let mut g = grad(&x);
+    for _ in 0..max_iter {
+        if g.iter().all(|v| v.abs() < 1e-7) {
+            break;
+        }
+        let mut p: Vec<f64> = (0..d)
+            .map(|i| -(0..d).map(|j| hinv[i * d + j] * g[j]).sum::<f64>())
+            .collect();
+        let mut slope: f64 = p.iter().zip(&g).map(|(a, b)| a * b).sum();
+        if !(slope < 0.0) {
+            hinv = identity(d);
+            p = g.iter().map(|v| -v).collect();
+            slope = -g.iter().map(|v| v * v).sum::<f64>();
+        }
+        // Keep steps moderate in the unconstrained coordinates.
+        let pn = p.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let mut t = if pn > 2.0 { 2.0 / pn } else { 1.0 };
+        let mut accepted = None;
+        for _ in 0..40 {
+            let xn: Vec<f64> = x.iter().zip(&p).map(|(a, b)| a + t * b).collect();
+            let fnew = f(&xn);
+            if fnew.is_finite() && fnew <= fx + 1e-4 * t * slope {
+                accepted = Some((xn, fnew));
+                break;
+            }
+            t *= 0.5;
+        }
+        let Some((xn, fnew)) = accepted else { break };
+        let gn = grad(&xn);
+        let sv: Vec<f64> = xn.iter().zip(&x).map(|(a, b)| a - b).collect();
+        let yv: Vec<f64> = gn.iter().zip(&g).map(|(a, b)| a - b).collect();
+        let sy: f64 = sv.iter().zip(&yv).map(|(a, b)| a * b).sum();
+        let improvement = fx - fnew;
+        x = xn;
+        fx = fnew;
+        g = gn;
+        if sy > 1e-12 {
+            let rho = 1.0 / sy;
+            let hy: Vec<f64> = (0..d)
+                .map(|i| (0..d).map(|j| hinv[i * d + j] * yv[j]).sum())
+                .collect();
+            let yhy: f64 = yv.iter().zip(&hy).map(|(a, b)| a * b).sum();
+            for i in 0..d {
+                for j in 0..d {
+                    hinv[i * d + j] += -rho * (hy[i] * sv[j] + sv[i] * hy[j])
+                        + (rho * rho * yhy + rho) * sv[i] * sv[j];
+                }
+            }
+        }
+        if improvement.abs() < 1e-11 * (1.0 + fx.abs()) {
             break;
         }
     }
-    (x, v)
+    (x, fx)
+}
+
+/// Minimize a smooth objective: BFGS, then a short Nelder–Mead polish (which also recovers
+/// when the gradient is unreliable near the stationarity boundary).
+fn minimize(f: impl Fn(&[f64]) -> f64, x0: &[f64]) -> (Vec<f64>, f64) {
+    let d = x0.len();
+    let (x, v) = bfgs(&f, x0, 200);
+    let (x2, v2) = nelder_mead(&f, &x, 0.05, 40 * d.max(1));
+    if v2 < v { (x2, v2) } else { (x, v) }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -596,6 +676,11 @@ fn fit_css(order: Order, w: &[f64], start: usize) -> Option<(Vec<f64>, f64)> {
 
 /// Fit an ARIMA of the given order by exact maximum likelihood.
 pub fn fit(order: Order, y: &[f64]) -> Option<Arima> {
+    fit_opts(order, y, true)
+}
+
+/// `thorough`: also optimize from a zero start (not only from the CSS estimates).
+fn fit_opts(order: Order, y: &[f64], thorough: bool) -> Option<Arima> {
     let mut order = order;
     if order.m <= 1 {
         order.sp = 0;
@@ -618,7 +703,11 @@ pub fn fit(order: Order, y: &[f64]) -> Option<Arima> {
     };
     let mut starts = vec![vec![0.0; lay.dim()]];
     if let Some((x, _)) = fit_css(order, &w, 0) {
-        starts.insert(0, x);
+        if thorough {
+            starts.insert(0, x);
+        } else {
+            starts = vec![x];
+        }
     }
     let (x, v) = starts
         .iter()
@@ -745,7 +834,7 @@ pub fn nsdiffs(y: &[f64], m: usize) -> usize {
 
 /// Automatic order selection: differencing by unit-root / seasonal-strength tests, then a
 /// stepwise search over (p, q, P, Q, constant) by AICc on conditional-sum-of-squares fits, with
-/// the chosen model refitted by exact maximum likelihood.
+/// the two best candidates refitted by exact maximum likelihood.
 pub fn auto(y: &[f64], m: usize) -> Option<Arima> {
     let m = if m >= 2 && y.len() >= 2 * m + 4 { m } else { 0 };
     let sd = if m > 0 { nsdiffs(y, m) } else { 0 };
@@ -863,8 +952,8 @@ pub fn auto(y: &[f64], m: usize) -> Option<Arima> {
     cands.sort_by(|a, b| a.1.total_cmp(&b.1));
     cands
         .into_iter()
-        .take(3)
-        .filter_map(|(o, _)| fit(o, y))
+        .take(2)
+        .filter_map(|(o, _)| fit_opts(o, y, false))
         .min_by(|a, b| a.aicc.total_cmp(&b.aicc))
 }
 

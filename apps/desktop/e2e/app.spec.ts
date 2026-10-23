@@ -133,3 +133,19 @@ test("regression forecast for Toledo Gas shows coefficients and responds to regr
   await expect(page.locator(".regression tbody tr")).toHaveCount(3);
   await expect(page.locator(".timeseries .lead-line")).not.toContainText("regression");
 });
+
+test("events are marked, estimated and carried into the forecast", async ({ page }) => {
+  await open(page, "airline-capacity");
+  await page.getByRole("tab", { name: "Time series" }).click();
+  await expect(page.locator(".timeseries .lead-line")).toContainText("observations", { timeout: 30_000 });
+  await page.getByRole("button", { name: "+ Event" }).click();
+  await page.getByLabel("Event 1 name").fill("summer");
+  await page.getByLabel("Event 1 start").fill("1949-07");
+  await page.getByLabel("Event 1 repeat").fill("12");
+  await expect(page.locator(".event-row")).toContainText("in forecast ×1", { timeout: 30_000 });
+  await expect(page.locator(".event-row")).toContainText("effect");
+  // A date outside the data is reported without losing the view.
+  await page.getByLabel("Event 1 start").fill("1890-01");
+  await expect(page.locator(".banner.bad")).toContainText("no period matches");
+  await expect(page.locator(".timeseries .lead-line")).toBeVisible();
+});

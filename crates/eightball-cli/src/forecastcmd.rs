@@ -54,6 +54,10 @@ pub struct Args {
     /// Fit the regression through the origin.
     #[arg(long)]
     no_constant: bool,
+    /// Known event: NAME=START[,duration=N][,every=N][,dates=D1;D2] where START and dates are
+    /// time labels (e.g. 2024-11) or 1-based period numbers (repeatable).
+    #[arg(long = "event", value_name = "NAME=START[,…]")]
+    events: Vec<String>,
     /// Prediction interval coverage.
     #[arg(long, default_value_t = 0.95)]
     interval: f64,
@@ -74,6 +78,43 @@ enum MeasureArg {
     Rmse,
     Mad,
     Mape,
+}
+
+fn parse_event(s: &str) -> Result<eightball_model::EventSpec, String> {
+    use eightball_model::PeriodRef;
+    let period = |v: &str| match v.trim().parse::<u32>() {
+        Ok(n) => PeriodRef::Number(n),
+        Err(_) => PeriodRef::Label(v.trim().to_string()),
+    };
+    let mut parts = s.split(',');
+    let head = parts.next().unwrap_or_default();
+    let (name, start) = head
+        .split_once('=')
+        .ok_or_else(|| format!("--event expects NAME=START (got '{s}')"))?;
+    let mut e = eightball_model::EventSpec {
+        name: name.trim().to_string(),
+        start: period(start),
+        duration: 1,
+        every: None,
+        dates: vec![],
+    };
+    for p in parts {
+        let (k, v) = p
+            .split_once('=')
+            .ok_or_else(|| format!("--event: '{p}' is not key=value"))?;
+        let num = || {
+            v.trim()
+                .parse::<u32>()
+                .map_err(|_| format!("--event: '{v}' is not a number"))
+        };
+        match k.trim() {
+            "duration" => e.duration = num()?,
+            "every" => e.every = Some(num()?),
+            "dates" => e.dates = v.split(';').map(period).collect(),
+            other => return Err(format!("--event: unknown setting '{other}'")),
+        }
+    }
+    Ok(e)
 }
 
 fn parse_validation(s: &str) -> Result<Validation, String> {
@@ -164,6 +205,19 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         constant: !a.no_constant,
         ..Default::default()
     };
+    let event_specs = match a
+        .events
+        .iter()
+        .map(|e| parse_event(e))
+        .collect::<Result<Vec<_>, _>>()
+    {
+        Ok(v) => v,
+        Err(e) => return fail(e),
+    };
+    let events = match eightball_sim::forecasting::resolve_events(&event_specs, &series) {
+        Ok(v) => v,
+        Err(e) => return fail(e),
+    };
     let validation = match a.validation.as_deref().map(parse_validation).transpose() {
         Ok(v) => v.unwrap_or_default(),
         Err(e) => return fail(e),
@@ -184,6 +238,7 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         arima,
         regressors,
         regression,
+        events,
         ..Options::default()
     };
     let f = match forecast(&series.values, &opts) {
@@ -246,6 +301,31 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         None => serde_json::to_string(&f.best.spec.params).unwrap_or_default(),
     };
     println!("\nbest: {} {params}", f.best.label);
+    for e in &f.events {
+        let eff: Vec<String> = e
+            .effect
+            .iter()
+            .zip(&e.relative)
+            .map(|(a, r)| format!("{a:+.4} ({:+.1}%)", 100.0 * r))
+            .collect();
+        println!(
+            "  event {}: {} past occurrence(s), effect per period {}{}",
+            e.name,
+            e.historical_occurrences,
+            eff.join(", "),
+            if e.future_periods.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    ", recurs in forecast periods {:?}",
+                    e.future_periods.iter().map(|k| k + 1).collect::<Vec<_>>()
+                )
+            }
+        );
+    }
+    for n in &f.notes {
+        println!("  note: {n}");
+    }
     if let Some(r) = &f.regression {
         let fit = &r.fit;
         println!(

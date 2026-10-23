@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, isTauri, type FcMethod, type FcMethodResult, type FcValidation, type Model, type RegSelection, type SeriesAnalysis, type SeriesRequest } from "../api";
+import { api, errorText, isTauri, type FcMethod, type FcMethodResult, type EventSpec, type FcValidation, type Model, type RegSelection, type SeriesAnalysis, type SeriesRequest } from "../api";
 import { Chart, themeColors } from "./Chart";
 import { fmt } from "../format";
 
@@ -11,6 +11,7 @@ type ForecastSpec = {
   series: string; horizon: number; methods?: "auto" | FcMethod[]; validation?: FcValidation | null; metric?: string;
   regressors?: { series: string; lag?: number }[];
   regression?: { selection?: RegSelection; constant?: boolean };
+  events?: EventSpec[];
 };
 type Reg = { column: string; lag: number };
 // Model method names differ from the engine's for regression.
@@ -66,9 +67,18 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
   const [regs, setRegs] = useState<Reg[]>([]);
   const [selection, setSelection] = useState<RegSelection>("standard");
   const [constant, setConstant] = useState(true);
+  const [events, setEvents] = useState<EventSpec[]>([]);
   const [res, setRes] = useState<SeriesAnalysis | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Follow the model: pick its first forecast when nothing (or a vanished forecast) is selected.
+  const fcKey = fcNames.join("\u0000");
+  useEffect(() => {
+    if (pick === "file") return;
+    if (!pick.startsWith("fc:") || !forecasts[pick.slice(3)]) setPick(fcNames[0] ? `fc:${fcNames[0]}` : "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fcKey]);
 
   // Load settings from a model forecast when one is picked.
   useEffect(() => {
@@ -93,6 +103,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
     );
     setSelection(spec.regression?.selection ?? "standard");
     setConstant(spec.regression?.constant ?? true);
+    setEvents(spec.events ?? []);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pick, model]);
 
@@ -111,6 +122,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
         screen: screen ? 3 : undefined,
         regressors: regs.length ? regs : undefined,
         regression: regs.length ? { selection, constant } : undefined,
+        events: events.filter((e) => e.name && e.start !== "").length ? events.filter((e) => e.name && e.start !== "") : undefined,
       }
     : null;
   const key = JSON.stringify(req);
@@ -132,7 +144,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
         },
         (e) => {
           if (!live) return;
-          setRes(null);
+          // Keep the last good result on screen (e.g. while an event date is half typed).
           setError(errorText(e));
           setBusy(false);
         },
@@ -180,6 +192,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
       ...(only ? { methods: [toModelMethod(only) as FcMethod] } : {}),
       ...(regEntries.length ? { regressors: regEntries } : {}),
       ...(regEntries.length && (selection !== "standard" || !constant) ? { regression: { selection, constant } } : {}),
+      ...(events.length ? { events } : {}),
       ...(valKind === "in_sample" ? {} : { validation: { kind: valKind, size: valSize } as FcValidation }),
       ...(measure === "rmse" ? {} : { metric: measure }),
     };
@@ -316,6 +329,39 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
               </label>
             </>
           )}
+        </div>
+      )}
+
+      {res && (
+        <div className="events-editor">
+          {events.map((e, i) => {
+            const eff = res.forecast.events?.find((x) => x.name === e.name);
+            const set = (patch: Partial<EventSpec>) => setEvents(events.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+            return (
+              <div key={i} className="certainty-bar event-row">
+                <input value={e.name} onChange={(ev) => set({ name: ev.target.value })} aria-label={`Event ${i + 1} name`} placeholder="name" style={{ width: 110 }} />
+                <input value={String(e.start)} onChange={(ev) => set({ start: ev.target.value })} aria-label={`Event ${i + 1} start`} placeholder={res.labels[0]} style={{ width: 100 }} />
+                <label className="field inline compact">
+                  <span>periods</span>
+                  <input type="number" min={1} value={e.duration ?? 1} onChange={(ev) => set({ duration: Math.max(1, Number(ev.target.value) || 1) })} style={{ width: 48 }} />
+                </label>
+                <label className="field inline compact">
+                  <span>every</span>
+                  <input type="number" min={0} value={e.every ?? 0} title="Repeat every N periods (0 = once)" aria-label={`Event ${i + 1} repeat`}
+                    onChange={(ev) => { const v = Number(ev.target.value) || 0; set({ every: v > 0 ? v : undefined }); }} style={{ width: 48 }} />
+                </label>
+                {eff && (
+                  <span className="muted">
+                    effect {eff.effect.map((v, k) => `${v >= 0 ? "+" : ""}${fmt(v)} (${(100 * eff.relative[k]).toFixed(1)}%)`).join(", ")}
+                    {eff.future_periods.length ? ` · in forecast ×${eff.future_periods.length}` : ""}
+                  </span>
+                )}
+                <button className="ghost small" onClick={() => setEvents(events.filter((_, j) => j !== i))} aria-label={`Remove event ${i + 1}`}>✕</button>
+              </div>
+            );
+          })}
+          <button className="ghost small" onClick={() => setEvents([...events, { name: `event_${events.length + 1}`, start: "", duration: 1 }])}>+ Event</button>
+          {res.forecast.notes?.map((n) => <span key={n} className="warn hint"> {n}</span>)}
         </div>
       )}
 
@@ -477,7 +523,15 @@ function chartOption(r: SeriesAnalysis) {
     series: [
       { name: "Low", type: "line", data: lo, stack: "band", symbol: "none", lineStyle: { opacity: 0 }, tooltip: { show: false } },
       { name: "Interval", type: "line", data: band, stack: "band", symbol: "none", lineStyle: { opacity: 0 }, areaStyle: { color: c.forecast, opacity: 0.18 }, tooltip: { show: false } },
-      { name: "History", type: "line", data: [...f.history, ...pad(h)], symbol: "none", lineStyle: { color: c.text, width: 1.5 }, itemStyle: { color: c.text } },
+      {
+        name: "History", type: "line", data: [...f.history, ...pad(h)], symbol: "none", lineStyle: { color: c.text, width: 1.5 }, itemStyle: { color: c.text },
+        markArea: {
+          silent: true,
+          itemStyle: { color: c.warn, opacity: 0.12 },
+          label: { show: false },
+          data: r.event_marks.map(([s, len, name]) => [{ xAxis: x[s], name }, { xAxis: x[Math.min(s + len, x.length - 1)] }]),
+        },
+      },
       { name: "Fitted", type: "line", data: [...f.fitted.map((v) => (Number.isFinite(v) ? v : null)), ...pad(h)], symbol: "none", lineStyle: { color: c.assumption, width: 1, type: "dashed" }, itemStyle: { color: c.assumption } },
       { name: "Forecast", type: "line", data: fc, symbol: "none", lineStyle: { color: c.forecast, width: 2 }, itemStyle: { color: c.forecast } },
     ],

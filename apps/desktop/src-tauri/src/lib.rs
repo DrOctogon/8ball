@@ -566,6 +566,8 @@ pub struct SeriesRequest {
     pub regressors: Vec<RegressorRequest>,
     #[serde(default)]
     pub regression: eightball_forecast::regression::Settings,
+    #[serde(default)]
+    pub events: Vec<eightball_model::EventSpec>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -599,6 +601,8 @@ pub struct SeriesAnalysis {
     pub raw: Vec<Option<f64>>,
     pub future: Vec<String>,
     pub forecast: eightball_forecast::Forecast,
+    /// Event occurrences over history + horizon: `(first period, periods, event name)`.
+    pub event_marks: Vec<(usize, usize, String)>,
 }
 
 /// Load a series from a data file and run Predictor-style forecasting on it.
@@ -657,10 +661,25 @@ pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
             .collect::<Result<_, _>>()
             .map_err(err)?,
         regression: req.regression,
+        events: eightball_sim::forecasting::resolve_events(&req.events, &series).map_err(err)?,
         ..Default::default()
     };
     let forecast = eightball_forecast::forecast(&series.values, &opts).map_err(err)?;
     let future = eightball_data::future_labels(&series.labels, series.frequency, opts.horizon);
+    let mut event_marks: Vec<(usize, usize, String)> = Vec::new();
+    if let Ok(lay) =
+        eightball_forecast::events::layout(&opts.events, series.values.len() + opts.horizon)
+    {
+        for (t, slot) in lay.iter().enumerate() {
+            if let Some((e, k)) = slot {
+                if *k == 0 || event_marks.is_empty() {
+                    event_marks.push((t, 1, opts.events[*e].name.clone()));
+                } else if let Some(last) = event_marks.last_mut() {
+                    last.1 += 1;
+                }
+            }
+        }
+    }
     Ok(SeriesAnalysis {
         file: file.display().to_string(),
         columns,
@@ -671,6 +690,7 @@ pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
         raw: series.values,
         future,
         forecast,
+        event_marks,
     })
 }
 

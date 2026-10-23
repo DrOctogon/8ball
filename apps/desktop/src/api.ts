@@ -121,14 +121,14 @@ export type ArimaFit = {
 export type FcValidation = { kind: "in_sample" } | { kind: "holdout" | "simple_lead" | "weighted_lead" | "rolling_origin"; size: number };
 export type SeriesRequest = {
   file: string; model_path?: string; sheet?: string; time?: string; value?: string; horizon?: number;
-  methods?: FcMethod[]; measure?: "rmse" | "mad" | "mape"; validation?: FcValidation; period?: number;
+  methods?: FcMethod[]; measure?: "rmse" | "mad" | "mape" | "mase" | "crps"; validation?: FcValidation; period?: number;
   screen?: number; interval?: number;
   regressors?: { column: string; lag: number }[];
   regression?: { selection: RegSelection; constant: boolean };
   events?: EventSpec[];
 };
 export type EventSpec = { name: string; start: string | number; duration?: number; every?: number; dates?: (string | number)[] };
-export type FcMetrics = { rmse: number; mad: number; mape: number; theils_u: number; durbin_watson: number; n: number };
+export type FcMetrics = { rmse: number; mad: number; mape: number; theils_u: number; durbin_watson: number; mase: number; crps: number; n: number };
 export type FcMethodResult = {
   method: FcMethod; label: string; fit: FcMetrics; validation: FcMetrics; score: number;
   spec: { method: FcMethod; params: { alpha?: number; beta?: number; gamma?: number; phi?: number; window?: number; arima?: ArimaFit }; period: number | null };

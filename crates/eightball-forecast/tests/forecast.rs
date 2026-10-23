@@ -169,3 +169,31 @@ fn paths_are_deterministic() {
     assert_eq!(paths(&s, &y, 6, 50, 9), paths(&s, &y, 6, 50, 9));
     assert_ne!(paths(&s, &y, 6, 50, 9), paths(&s, &y, 6, 50, 10));
 }
+
+#[test]
+fn mase_and_crps() {
+    use eightball_forecast::methods::metrics;
+    // CRPS of N(0, σ²) at its mean is σ (√2 − 1)/√π; for errors ±σ it is
+    // σ[(2Φ(1) − 1) + 2φ(1) − 1/√π] ≈ 0.60244σ.
+    let m = metrics(&[1.0, -1.0], &[0.0, 0.0], &[0.0, 0.0]);
+    assert!((m.crps - 0.602_44).abs() < 1e-5, "{}", m.crps);
+    // MASE: a seasonal series ranked by MASE scales MAD by the seasonal-naive MAD.
+    let y: Vec<Option<f64>> = (0..60)
+        .map(|t| Some(100.0 + t as f64 + 10.0 * ((t % 12) as f64 - 5.5)))
+        .collect();
+    let f = eightball_forecast::forecast(
+        &y,
+        &eightball_forecast::Options {
+            period_hint: Some(12),
+            measure: eightball_forecast::ErrorMeasure::Mase,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let best = &f.best.validation;
+    assert!(best.mase.is_finite() && best.mase < 1.0, "{best:?}");
+    assert_eq!(f.best.score, best.mase);
+    for w in f.ranking.windows(2) {
+        assert!(w[0].score <= w[1].score);
+    }
+}

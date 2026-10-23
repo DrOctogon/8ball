@@ -14,6 +14,7 @@ type ForecastSpec = {
   events?: EventSpec[];
 };
 type Reg = { column: string; lag: number };
+type Measure = "rmse" | "mad" | "mape" | "mase" | "crps";
 // Model method names differ from the engine's for regression.
 const toModelMethod = (m: FcMethod) => (m === "regression" ? "multiple_linear_regression" : m);
 const fromModelMethod = (m: string) => (m === "multiple_linear_regression" ? "regression" : m) as FcMethod;
@@ -61,7 +62,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
   const [horizon, setHorizon] = useState(12);
   const [valKind, setValKind] = useState<ValKind>("in_sample");
   const [valSize, setValSize] = useState(12);
-  const [measure, setMeasure] = useState<"rmse" | "mad" | "mape">("rmse");
+  const [measure, setMeasure] = useState<Measure>("rmse");
   const [screen, setScreen] = useState(false);
   const [only, setOnly] = useState<FcMethod | null>(null);
   const [regs, setRegs] = useState<Reg[]>([]);
@@ -92,7 +93,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
     setHorizon(spec.horizon);
     setValKind(spec.validation?.kind ?? "in_sample");
     if (spec.validation && "size" in spec.validation) setValSize(spec.validation.size);
-    if (spec.metric === "mad" || spec.metric === "mape" || spec.metric === "rmse") setMeasure(spec.metric);
+    if (spec.metric && ["rmse", "mad", "mape", "mase", "crps"].includes(spec.metric)) setMeasure(spec.metric as Measure);
     setOnly(Array.isArray(spec.methods) && spec.methods.length === 1 ? fromModelMethod(spec.methods[0]) : null);
     // Regressors map to columns when they come from the same file as the series.
     setRegs(
@@ -276,6 +277,8 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
               <option value="rmse">RMSE</option>
               <option value="mad">MAD</option>
               <option value="mape">MAPE</option>
+              <option value="mase">MASE</option>
+              <option value="crps">CRPS</option>
             </select>
           </label>
           <label className="check" style={{ margin: 0 }}>
@@ -401,6 +404,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
                   <th className="num">RMSE</th>
                   <th className="num">MAD</th>
                   <th className="num">MAPE</th>
+                  <th className="num">MASE</th>
                   <th className="num">Theil's U</th>
                   <th>Parameters</th>
                 </tr>
@@ -412,6 +416,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
                     <td className="num">{fmt(r.validation.rmse)}</td>
                     <td className="num">{fmt(r.validation.mad)}</td>
                     <td className="num">{fmt(r.validation.mape, { digits: 2 })}%</td>
+                    <td className="num">{fmt(r.validation.mase, { digits: 3 })}</td>
                     <td className="num">{fmt(r.validation.theils_u, { digits: 3 })}</td>
                     <td className="muted params">{paramText(r.spec.params)}</td>
                   </tr>

@@ -621,6 +621,11 @@ pub struct Metrics {
     pub theils_u: f64,
     /// Durbin–Watson statistic of the residuals (≈ 2: no lag-1 autocorrelation).
     pub durbin_watson: f64,
+    /// Mean absolute scaled error: MAD over the in-sample (seasonal) naive forecast's MAD.
+    pub mase: f64,
+    /// Continuous ranked probability score of Gaussian predictive distributions with the
+    /// errors' RMSE as spread (a proper score of the whole forecast distribution).
+    pub crps: f64,
     pub n: usize,
 }
 
@@ -654,6 +659,8 @@ pub fn metrics(actual: &[f64], predicted: &[f64], prev: &[f64]) -> Metrics {
             mape: f64::NAN,
             theils_u: f64::NAN,
             durbin_watson: f64::NAN,
+            mase: f64::NAN,
+            crps: f64::NAN,
             n,
         };
     }
@@ -663,8 +670,26 @@ pub fn metrics(actual: &[f64], predicted: &[f64], prev: &[f64]) -> Metrics {
     } else {
         f64::NAN
     };
+    let rmse = (ss / n as f64).sqrt();
+    let crps = if rmse > 0.0 {
+        // CRPS(N(0, σ²), e) = σ [z (2Φ(z) − 1) + 2φ(z) − 1/√π], z = e/σ.
+        let norm = statrs::distribution::Normal::standard();
+        use statrs::distribution::{Continuous, ContinuousCDF};
+        e.iter()
+            .map(|x| {
+                let z = x / rmse;
+                rmse * (z * (2.0 * norm.cdf(z) - 1.0) + 2.0 * norm.pdf(z)
+                    - 1.0 / std::f64::consts::PI.sqrt())
+            })
+            .sum::<f64>()
+            / n as f64
+    } else {
+        0.0
+    };
     Metrics {
-        rmse: (ss / n as f64).sqrt(),
+        rmse,
+        mase: f64::NAN,
+        crps,
         mad: e.iter().map(|x| x.abs()).sum::<f64>() / n as f64,
         mape: if nape > 0 {
             100.0 * ape / nape as f64

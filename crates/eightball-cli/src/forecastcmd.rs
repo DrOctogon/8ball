@@ -82,6 +82,8 @@ enum MeasureArg {
     Rmse,
     Mad,
     Mape,
+    Mase,
+    Crps,
 }
 
 fn parse_event(s: &str) -> Result<eightball_model::EventSpec, String> {
@@ -258,6 +260,8 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
             MeasureArg::Rmse => ErrorMeasure::Rmse,
             MeasureArg::Mad => ErrorMeasure::Mad,
             MeasureArg::Mape => ErrorMeasure::Mape,
+            MeasureArg::Mase => ErrorMeasure::Mase,
+            MeasureArg::Crps => ErrorMeasure::Crps,
         },
         validation,
         period: a.period,
@@ -314,14 +318,14 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         );
     }
     println!(
-        "\n  {:<30}{:>12}{:>12}{:>10}{:>10}",
-        "method", "RMSE", "MAD", "MAPE %", "Theil U"
+        "\n  {:<34}{:>12}{:>12}{:>10}{:>9}{:>9}{:>12}",
+        "method", "RMSE", "MAD", "MAPE %", "MASE", "Theil U", "CRPS"
     );
     for r in &f.ranking {
         let v = &r.validation;
         println!(
-            "  {:<30}{:>12.4}{:>12.4}{:>10.2}{:>10.3}",
-            r.label, v.rmse, v.mad, v.mape, v.theils_u
+            "  {:<34}{:>12.4}{:>12.4}{:>10.2}{:>9.3}{:>9.3}{:>12.4}",
+            r.label, v.rmse, v.mad, v.mape, v.mase, v.theils_u, v.crps
         );
     }
     let params = match &f.best.spec.params.arima {

@@ -23,6 +23,8 @@ pub enum ErrorMeasure {
     Rmse,
     Mad,
     Mape,
+    Mase,
+    Crps,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize, Default)]
@@ -166,11 +168,27 @@ pub enum ForecastError {
     Regressor(String, String),
 }
 
+/// In-sample MAD of the seasonal naive forecast (yₜ ≈ yₜ₋ₘ), the MASE denominator.
+fn naive_scale(y: &[f64], m: usize) -> f64 {
+    let m = m.max(1);
+    if y.len() <= m {
+        return f64::NAN;
+    }
+    (m..y.len()).map(|t| (y[t] - y[t - m]).abs()).sum::<f64>() / (y.len() - m) as f64
+}
+
+fn scaled(mut x: Metrics, scale: f64) -> Metrics {
+    x.mase = if scale > 0.0 { x.mad / scale } else { f64::NAN };
+    x
+}
+
 fn score(m: &Metrics, measure: ErrorMeasure) -> f64 {
     let v = match measure {
         ErrorMeasure::Rmse => m.rmse,
         ErrorMeasure::Mad => m.mad,
         ErrorMeasure::Mape => m.mape,
+        ErrorMeasure::Mase => m.mase,
+        ErrorMeasure::Crps => m.crps,
     };
     if v.is_finite() { v } else { f64::INFINITY }
 }
@@ -233,6 +251,8 @@ fn validate(
                 mape: avg(|m| m.mape),
                 theils_u: avg(|m| m.theils_u),
                 durbin_watson: avg(|m| m.durbin_watson),
+                mase: avg(|m| m.mase),
+                crps: avg(|m| m.crps),
                 n: all.iter().map(|m| m.n).sum(),
             })
         }
@@ -333,6 +353,7 @@ fn forecast_core(values: &[Option<f64>], opts: &Options) -> Result<Forecast, For
         None => (filled_y.clone(), vec![]),
     };
     let positive = y.iter().all(|&v| v > 0.0);
+    let mase_scale = naive_scale(&y, period.unwrap_or(1));
     // Fixed seasonal ARIMA orders take the detected (or given) period unless one is set.
     let arima_order = opts.arima.map(|mut o| {
         if o.m == 0 {
@@ -362,6 +383,7 @@ fn forecast_core(values: &[Option<f64>], opts: &Options) -> Result<Forecast, For
             let spec = methods::fit_with(meth, &y, m, arima_order);
             let (fit, _) = methods::fit_metrics(&spec, &y);
             let val = validate(meth, &spec, &y, m, opts.validation, arima_order).unwrap_or(fit);
+            let (fit, val) = (scaled(fit, mase_scale), scaled(val, mase_scale));
             MethodResult {
                 method: meth,
                 label: spec.label(),
@@ -374,12 +396,16 @@ fn forecast_core(values: &[Option<f64>], opts: &Options) -> Result<Forecast, For
         .collect();
     // Regression: fit on the regressors, forecast each regressor with its own best method.
     let mut reg_out: Option<RegOutcome> = None;
+    let reg_scale = mase_scale;
     let want_reg = opts
         .methods
         .as_ref()
         .is_none_or(|l| l.contains(&Method::Regression));
     if !opts.regressors.is_empty() && want_reg {
-        let r = regression_candidate(&y, m, opts)?;
+        let mut r = regression_candidate(&y, m, opts)?;
+        r.result.fit = scaled(r.result.fit, reg_scale);
+        r.result.validation = scaled(r.result.validation, reg_scale);
+        r.result.score = score(&r.result.validation, opts.measure);
         ranking.push(r.result.clone());
         reg_out = Some(r);
     }

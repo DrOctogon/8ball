@@ -176,11 +176,8 @@ pub fn run_forecasts(
             ErrorMetric::Rmse => ErrorMeasure::Rmse,
             ErrorMetric::Mad => ErrorMeasure::Mad,
             ErrorMetric::Mape => ErrorMeasure::Mape,
-            other => {
-                return Err(format!(
-                    "error metric {other:?} is not available yet (use rmse, mad or mape)"
-                ));
-            }
+            ErrorMetric::Mase => ErrorMeasure::Mase,
+            ErrorMetric::Crps => ErrorMeasure::Crps,
         };
         let validation = match &spec.validation {
             None => Validation::InSample,

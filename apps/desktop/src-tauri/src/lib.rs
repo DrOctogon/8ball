@@ -133,6 +133,10 @@ pub fn templates() -> Vec<Template> {
         t!("saas-dcf", "SaaS DCF (multi-period)"),
         t!("airline-capacity", "Airline capacity (forecast-backed)"),
         t!("toledo-gas", "Toledo Gas (regression forecast)"),
+        t!(
+            "tropical-shampoo",
+            "Tropical shampoo (forecast with events)"
+        ),
     ]
 }
 
@@ -186,6 +190,10 @@ const TEMPLATE_DATA: &[(&str, &str)] = &[
     (
         "data/toledo-gas.csv",
         include_str!("../../../../templates/data/toledo-gas.csv"),
+    ),
+    (
+        "data/tropical-shampoo.csv",
+        include_str!("../../../../templates/data/tropical-shampoo.csv"),
     ),
 ];
 

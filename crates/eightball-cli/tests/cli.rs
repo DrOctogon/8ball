@@ -274,6 +274,17 @@ fn forecast_command_and_data_backed_model() {
 
 #[test]
 fn regression_backed_template_runs() {
+    let model = root().join("templates/tropical-shampoo.8ball.yaml");
+    let out = bin()
+        .args(["--json", "run", "--trials", "1000", "--seed", "1"])
+        .arg(&model)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let model = root().join("templates/toledo-gas.8ball.yaml");
     let out = bin()
         .args(["--json", "run", "--trials", "2000", "--seed", "1"])

@@ -1,0 +1,48 @@
+# Tropical shampoo (after Crystal Ball Predictor tutorial 1, with synthetic data): nine months
+# of weekly sales with a two-week marketing campaign every quarter. The campaign is an event, so
+# it neither inflates the baseline nor gets lost: its average lift reappears when the campaign
+# repeats in the forecast. Should the company fund more advertising for the rest of the year?
+schema: 8ball/v0
+name: Tropical shampoo — rest of 2015
+description: Forecast weekly sales to year end and test whether an extra advertising push pays back.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+
+data:
+  sales: { source: data/tropical-shampoo.csv, time: week, value: sales }
+
+forecasts:
+  weekly_sales:
+    series: sales
+    horizon: 14
+    events:
+      - { name: marketing_campaign, start: 2015-02-26, duration: 2, every: 13 }
+
+inputs:
+  margin_per_unit: 3.2
+  extra_ad_spend: 9000
+
+assumptions:
+  units_rest_of_year:
+    label: Units sold, rest of 2015
+    from_forecast: { forecast: weekly_sales, aggregate: sum }
+  ad_lift:
+    label: Sales lift from extra advertising
+    dist: { type: beta_pert, min: 0.0, mode: 0.12, max: 0.3 }
+
+formulas:
+  extra_profit: units_rest_of_year * ad_lift * margin_per_unit - extra_ad_spend
+
+outputs:
+  extra_profit:
+    label: Profit from the extra advertising
+    format: currency
+    certainty: { min: 0 }
+  units_rest_of_year: {}
+
+meta:
+  created_by: human
+  tags: [template, forecasting, events, predictor-tutorial]

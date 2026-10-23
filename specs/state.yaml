@@ -100,12 +100,16 @@ m3_done:
   - "Desktop Time series view: model forecasts or any data file, method ranking (click to pin), fitted/forecast chart with interval band, regressor picker, add to model as assumption"
   - "Seasonal ARIMA: exact Kalman likelihood (autocovariance-based initial state), matches statsmodels SARIMAX llf/forecasts/se on 7 cases; auto order selection (KPSS ndiffs, seasonal-strength nsdiffs, stepwise AICc on common-conditioning CSS, exact refit of top 3) ~1 s on AirPassengers; fixed orders via forecasts.*.arima / --arima"
   - "Multiple linear regression: standard/forward/iterative stepwise (R² threshold, partial-F), lags, coefficients/se/t/p/VIF/R²/F/DW match statsmodels OLS; regressors forecast with their own best method; ex-ante holdout; Toledo Gas template (synthetic data — the tutorial workbook is not available)"
+  - "Events: baseline-model cleaning, per-period effects re-applied where events recur (dates or period numbers; CLI --event; desktop editor with chart bands); ARIMA optimizer switched to BFGS + NM polish (~10x faster)"
+  - "Parquet (record API; snappy/gzip/lz4/zstd) and SQLite (table or read-only SELECT) readers; CLI batch forecasting (--all / --value a,b,c, parallel, wide CSV/JSON)"
+  - "MASE and Gaussian CRPS error measures"
+  - "Templates: toledo-gas (regression) and tropical-shampoo (weekly, events; ARIMA wins as in the guide) — synthetic data"
 m3_remaining:
-  - "Events (promotions/holidays) as adjustments"
-  - "Parquet and SQLite readers; multi-series batch forecasting"
+  - "Exit criterion blocked: the Predictor tutorial data (Toledo Gas, Shampoo Sales) exists only in workbook screenshots; templates use synthetic stand-ins. Need the .xls example files to claim parity."
+  - "Desktop data view / profile panel for imported tables (types, labels, summary)"
   - "Known limitation: European decimal commas parse as thousands separators"
 open_questions:
   - "timeline: axis (SPIKE-periods-axis) — implement in M1 second half"
   - uv cannot reach PyPI on this machine (IPv6 route); oracles regenerated with pyenv python3.12 + scipy 1.17.1
-next_step: "M3 remaining: events, Parquet/SQLite readers, batch forecasting; then M4 optimization"
+next_step: "M3: data view/profile panel; then M4 optimization"
 

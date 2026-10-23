@@ -23,6 +23,7 @@ eightball-data = { path = "../eightball-data" }
 serde_json.workspace = true
 clap.workspace = true
 anyhow.workspace = true
+rayon = "1.12"
 
 [lints]
 workspace = true

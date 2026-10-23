@@ -294,3 +294,45 @@ fn regression_backed_template_runs() {
         "{notes:?}"
     );
 }
+
+#[test]
+fn batch_forecast_of_every_column() {
+    let data = root().join("templates/data/toledo-gas.csv");
+    let out_csv = std::env::temp_dir().join(format!("8ball-batch-{}.csv", std::process::id()));
+    let out = bin()
+        .args(["--json", "forecast", "--all", "--horizon", "3", "--out"])
+        .arg(&out_csv)
+        .arg(&data)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let names: Vec<&str> = v["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["series"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        ["usage_ft3", "permits", "avg_temperature_f", "unit_cost"]
+    );
+    let csv = std::fs::read_to_string(&out_csv).unwrap();
+    assert!(
+        csv.starts_with("month,usage_ft3,usage_ft3_lower,usage_ft3_upper,permits,"),
+        "{csv}"
+    );
+    assert_eq!(csv.lines().count(), 4);
+    // An explicit list works too, and a bad column fails that series only.
+    let out = bin()
+        .args(["forecast", "--value", "permits,nope", "--horizon", "2"])
+        .arg(&data)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("nope"));
+}

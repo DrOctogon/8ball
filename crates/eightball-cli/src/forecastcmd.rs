@@ -14,9 +14,13 @@ pub struct Args {
     /// Time/date column (default: the first column that looks like dates).
     #[arg(long)]
     time: Option<String>,
-    /// Value column (default: the first numeric column).
+    /// Value column (default: the first numeric column). A comma-separated list forecasts
+    /// each column (batch).
     #[arg(long)]
     value: Option<String>,
+    /// Forecast every numeric column except the time column and regressors (batch).
+    #[arg(long, conflicts_with = "value")]
+    all: bool,
     /// Worksheet (spreadsheets), or table / SELECT query (SQLite).
     #[arg(long)]
     sheet: Option<String>,
@@ -139,7 +143,32 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         Ok(t) => t,
         Err(e) => return fail(e.to_string()),
     };
-    let series = match eightball_data::series(&table, a.time.as_deref(), a.value.as_deref()) {
+    let batch: Vec<String> = match (&a.value, a.all) {
+        (Some(v), _) if v.contains(',') => v.split(',').map(|c| c.trim().to_string()).collect(),
+        (_, true) => {
+            let time = eightball_data::series(&table, a.time.as_deref(), None)
+                .ok()
+                .and_then(|s| s.time);
+            let regs: Vec<&str> = a
+                .regressors
+                .iter()
+                .map(|r| r.split(':').next().unwrap_or(r))
+                .collect();
+            table
+                .columns
+                .iter()
+                .filter(|c| {
+                    c.numeric_share() > 0.9
+                        && Some(&c.name) != time.as_ref()
+                        && !regs.contains(&c.name.as_str())
+                })
+                .map(|c| c.name.clone())
+                .collect()
+        }
+        _ => vec![],
+    };
+    let first_value = batch.first().cloned().or_else(|| a.value.clone());
+    let series = match eightball_data::series(&table, a.time.as_deref(), first_value.as_deref()) {
         Ok(s) => s,
         Err(e) => return fail(e.to_string()),
     };
@@ -241,6 +270,9 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         events,
         ..Options::default()
     };
+    if !batch.is_empty() {
+        return batch_cmd(&a, &table, &batch, &opts, as_json);
+    }
     let f = match forecast(&series.values, &opts) {
         Ok(f) => f,
         Err(e) => {
@@ -368,4 +400,104 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         println!("  {label:<12}{fc:>14.4}{lo:>14.4}{hi:>14.4}");
     }
     ExitCode::SUCCESS
+}
+
+type SeriesResult = Result<(eightball_data::Series, eightball_forecast::Forecast), String>;
+
+/// Forecast several columns with the same settings (in parallel).
+fn batch_cmd(
+    a: &Args,
+    table: &eightball_data::Table,
+    columns: &[String],
+    opts: &Options,
+    as_json: bool,
+) -> ExitCode {
+    use rayon::prelude::*;
+    let results: Vec<(String, SeriesResult)> = columns
+        .par_iter()
+        .map(|c| {
+            let r = eightball_data::series(table, a.time.as_deref(), Some(c))
+                .map_err(|e| e.to_string())
+                .and_then(|s| {
+                    forecast(&s.values, opts)
+                        .map(|f| (s, f))
+                        .map_err(|e| e.to_string())
+                });
+            (c.clone(), r)
+        })
+        .collect();
+    let labels = results
+        .iter()
+        .find_map(|(_, r)| r.as_ref().ok())
+        .map(|(s, _)| eightball_data::future_labels(&s.labels, s.frequency, opts.horizon))
+        .unwrap_or_default();
+    let failed = results.iter().filter(|(_, r)| r.is_err()).count();
+    if let Some(out) = &a.out {
+        let mut csv = results
+            .iter()
+            .find_map(|(_, r)| r.as_ref().ok().and_then(|(s, _)| s.time.clone()))
+            .unwrap_or_else(|| "period".into());
+        for (c, r) in &results {
+            if r.is_ok() {
+                let _ = write!(csv, ",{c},{c}_lower,{c}_upper");
+            }
+        }
+        csv.push('\n');
+        for (k, label) in labels.iter().enumerate() {
+            csv.push_str(label);
+            for (_, r) in &results {
+                if let Ok((_, f)) = r {
+                    let _ = write!(csv, ",{},{},{}", f.forecast[k], f.lower[k], f.upper[k]);
+                }
+            }
+            csv.push('\n');
+        }
+        if let Err(e) = std::fs::write(out, csv) {
+            eprintln!("error: cannot write {}: {e}", out.display());
+            return ExitCode::from(2);
+        }
+    }
+    if as_json {
+        let items: Vec<serde_json::Value> = results
+            .iter()
+            .map(|(c, r)| match r {
+                Ok((s, f)) => json!({ "series": c, "frequency": s.frequency, "forecast": f }),
+                Err(e) => json!({ "series": c, "error": e }),
+            })
+            .collect();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({ "labels": labels, "results": items }))
+                .expect("json")
+        );
+    } else {
+        println!(
+            "{} series · horizon {} · ranked by {:?}\n",
+            results.len(),
+            opts.horizon,
+            opts.measure
+        );
+        println!(
+            "  {:<24}{:<36}{:>12}{:>10}{:>16}",
+            "series", "best method", "score", "MAPE %", "forecast total"
+        );
+        for (c, r) in &results {
+            match r {
+                Ok((_, f)) => println!(
+                    "  {:<24}{:<36}{:>12.4}{:>10.2}{:>16.4}",
+                    c,
+                    f.best.label,
+                    f.best.score,
+                    f.best.validation.mape,
+                    f.forecast.iter().sum::<f64>()
+                ),
+                Err(e) => println!("  {c:<24}error: {e}"),
+            }
+        }
+    }
+    if failed > 0 {
+        ExitCode::from(1)
+    } else {
+        ExitCode::SUCCESS
+    }
 }

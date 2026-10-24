@@ -1,5 +1,5 @@
 project: 8ball
-phase: M3 complete except tutorial-data parity (blocked on Predictor example workbooks) → next M4 (optimization)
+phase: M4 complete except the Packaging Pump parity check (blocked on the workbook) → next M5 (AI, agents, connectors)
 updated: 2026-10-22
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
@@ -108,8 +108,17 @@ m3_done:
 m3_remaining:
   - "Exit criterion blocked: the Predictor tutorial data (Toledo Gas, Shampoo Sales) exists only in workbook screenshots; templates use synthetic stand-ins. Need the .xls example files to claim parity."
   - "Known limitation: European decimal commas parse as thousands separators"
+m4_done:
+  - "eightball-opt: unit-cube search space (continuous/step/integer/discrete/categorical), common random numbers (same seed for every candidate), deterministic constraints compiled from formulas (decisions/inputs only), chance constraints on output stats incl. new cpk / z_total / defects_ppm"
+  - "Algorithms: CMA-ES with IPOP restarts (Deb feasibility rules), NSGA-II (constrained domination, SBX, polynomial mutation), Bayesian optimization (Matérn-5/2 GP, marginal-likelihood length scale, EI), full grid when all decisions are discrete and fit the budget; auto picks grid → NSGA-II (multi) → CMA-ES"
+  - "Adaptive trials: search at min(settings.trials, 1000), re-simulate leaders at 5× (≤ 20k) and choose among them; solution log; Pareto front; apply() writes decision defaults"
+  - "Newsvendor tests with analytic optimum (Q* ≈ 94.9, constraint, chance constraint ≈ 78.5, grid, categorical, Pareto monotonicity)"
+  - "CLI 8ball optimize (--algorithm, --max-candidates, --trials, --apply, --log, --json); desktop Optimize tab; templates inventory-order and loan-process-improvement"
+m4_remaining:
+  - "Packaging Pump (Tutorial 4) parity: needs Packaging Pump.xls (flow formula, tolerances, costs)"
+  - "Efficient frontier sweeps (one requirement bound varied) and parallel CMA-ES islands — post-v1 unless asked"
 open_questions:
   - "timeline: axis (SPIKE-periods-axis) — implement in M1 second half"
   - uv cannot reach PyPI on this machine (IPv6 route); oracles regenerated with pyenv python3.12 + scipy 1.17.1
-next_step: "M4: decisions/objectives/constraints, CMA-ES, NSGA-II, Bayesian optimization, chance constraints, common random numbers"
+next_step: "M5: MCP server and Python package first (agent interface), then LLM layer, TSFMs, connectors, PRIM/VOI"
 

@@ -39,6 +39,7 @@ Milestones are vertical slices; each ends with something runnable and tested. Ef
 - Decisions, objectives, constraints, chance constraints; CMA-ES, NSGA-II, Bayesian opt; common random numbers; adaptive trials.
 - Solution log, apply-best, Pareto frontier chart.
 - **Exit:** Packaging Pump (DFSS) tutorial optimization reproduced.
+- **Status (2026-10-23):** done except the Packaging Pump reproduction (its formulas exist only in workbook screenshots). Correctness is tested on the newsvendor problem against its analytic optimum.
 
 ## M5 — AI, agents, connectors
 - `eightball-mcp` server and `eightball` Python package (PyO3/maturin, Arrow results); interface-parity test.

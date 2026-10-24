@@ -13,6 +13,7 @@
 pub mod algo;
 pub mod eval;
 pub mod space;
+pub mod voi;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};

@@ -191,3 +191,29 @@ fn an_agent_builds_runs_and_reports_a_model_via_mcp() {
     assert_eq!(bad["error"]["code"], -32602);
     assert_eq!(c.request("ping", json!({}))["result"], json!({}));
 }
+
+#[test]
+fn discovery_and_value_of_information_tools() {
+    let mut c = Client::start();
+    c.request(
+        "initialize",
+        json!({ "protocolVersion": "2025-06-18", "capabilities": {} }),
+    );
+    let model = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../templates/inventory-order.8ball.yaml"
+    ))
+    .unwrap();
+    let d = c.tool(
+        "scenario_discovery",
+        json!({ "model": model, "output": "profit", "below": 20000, "trials": 5000, "seed": 1 }),
+    );
+    let b = &d["trajectory"][d["suggested"].as_u64().unwrap() as usize];
+    assert_eq!(b["limits"][0]["assumption"], "demand", "{d}");
+    let v = c.tool(
+        "value_of_information",
+        json!({ "model": model, "output": "profit", "levels": 4, "trials": 4000, "seed": 1 }),
+    );
+    assert!(v["evpi"].as_f64().unwrap() > 0.0);
+    assert_eq!(v["evppi"][0]["assumption"], "demand");
+}

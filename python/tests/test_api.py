@@ -65,6 +65,17 @@ def test_interface_parity_with_mcp():
         "model_schema": eb.schema, "list_templates": eb.templates, "get_template": eb.Model.from_template,
         "validate_model": eb.Model.validate, "run_simulation": eb.Model.run, "sensitivity": eb.Model.tornado,
         "optimize": eb.Model.optimize, "forecast_data": eb.forecast, "fit_distribution": eb.fit,
-        "write_report": eb.Model.report,
+        "write_report": eb.Model.report, "scenario_discovery": eb.Model.discover,
+        "value_of_information": eb.Model.value_of_information,
     }
     assert {t["name"] for t in eb.tools()} == set(covered)
+
+
+def test_discovery_and_value_of_information(tmp_path):
+    m = eb.Model.from_template("inventory-order")
+    d = m.discover("profit", below=20000, trials=5000, seed=1)
+    assert d["trajectory"] and d["base_rate"] > 0
+    assert d["trajectory"][d["suggested"]]["limits"][0]["assumption"] == "demand"
+    v = m.value_of_information("profit", levels=4, trials=4000, seed=1)
+    assert v["evpi"] > 0
+    assert v["evppi"][0]["assumption"] == "demand"

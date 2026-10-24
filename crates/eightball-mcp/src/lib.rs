@@ -239,6 +239,33 @@ pub fn tools() -> Vec<Value> {
             "annotations": ro(),
         }),
         json!({
+            "name": "scenario_discovery",
+            "title": "Scenario discovery (PRIM)",
+            "description": "Find the ranges of assumptions where an outcome of interest concentrates, e.g. where profit < 0. Returns a trajectory of boxes (coverage vs density) and a suggested box with at most 3 restricted assumptions.",
+            "inputSchema": with_model(json!({
+                "output": { "type": "string" },
+                "below": { "type": "number", "description": "Interesting when output < below." },
+                "above": { "type": "number", "description": "Interesting when output > above." },
+                "min_coverage": { "type": "number", "default": 0.5 },
+                "trials": { "type": "integer", "minimum": 100 },
+                "seed": { "type": "integer", "minimum": 0 }
+            })),
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "value_of_information",
+            "title": "Value of information (EVPI / EVPPI)",
+            "description": "How much it would be worth to learn uncertain quantities before deciding: compares the model's decision alternatives on an output's mean; returns EVPI and per-assumption EVPPI (what to research first).",
+            "inputSchema": with_model(json!({
+                "output": { "type": "string" },
+                "minimize": { "type": "boolean", "default": false },
+                "levels": { "type": "integer", "minimum": 2, "default": 5, "description": "Grid points per continuous decision." },
+                "trials": { "type": "integer", "minimum": 100 },
+                "seed": { "type": "integer", "minimum": 0 }
+            })),
+            "annotations": ro(),
+        }),
+        json!({
             "name": "write_report",
             "title": "Write an HTML report",
             "description": "Simulate the model and write a self-contained HTML report (charts, statistics, sensitivity, assumptions, receipt) to `output`.",
@@ -482,6 +509,44 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
             };
             let fits = eightball_stats::fit::fit(&values, None, rank).map_err(|e| e.to_string())?;
             Ok(json!({ "n": values.len(), "fits": fits.iter().take(8).collect::<Vec<_>>() }))
+        }
+        "scenario_discovery" => {
+            let (m, base) = load_model(a)?;
+            let output = s(a, "output").ok_or("`output` is required")?;
+            let o = eightball_sim::RunOptions {
+                trials: Some(u(a, "trials").unwrap_or(10_000)),
+                seed: u(a, "seed"),
+                base_dir: base,
+                ..Default::default()
+            };
+            let f = |k: &str| a.get(k).and_then(Value::as_f64);
+            let r = eightball_sim::prim::discover(
+                &m,
+                &o,
+                output,
+                f("below"),
+                f("above"),
+                f("min_coverage").unwrap_or(0.5),
+            )
+            .map_err(sim_err)?;
+            serde_json::to_value(r).map_err(|e| e.to_string())
+        }
+        "value_of_information" => {
+            let (m, base) = load_model(a)?;
+            let output = s(a, "output").ok_or("`output` is required")?;
+            let minimize = a.get("minimize").and_then(Value::as_bool).unwrap_or(false);
+            let seed = u(a, "seed").or(m.settings.seed).unwrap_or(1);
+            let r = eightball_opt::voi::voi(
+                &m,
+                output,
+                !minimize,
+                u(a, "trials").unwrap_or(10_000),
+                seed,
+                u(a, "levels").unwrap_or(5),
+                base,
+            )
+            .map_err(sim_err)?;
+            serde_json::to_value(r).map_err(|e| e.to_string())
         }
         "write_report" => {
             let (m, base) = load_model(a)?;

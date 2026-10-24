@@ -9,6 +9,7 @@ pub mod correlate;
 pub mod forecasting;
 pub mod linalg;
 pub mod lint;
+pub mod prim;
 pub mod runner;
 pub mod sobol;
 pub mod tornado;

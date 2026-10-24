@@ -14,6 +14,7 @@ use eightball_model::{
 };
 use serde_json::json;
 
+mod analysiscmd;
 mod fitcmd;
 mod forecastcmd;
 mod history;
@@ -132,6 +133,10 @@ enum Command {
     /// Optimize decision variables under uncertainty (OptQuest): objectives, constraints,
     /// chance constraints; CMA-ES, NSGA-II, Bayesian optimization.
     Optimize(optcmd::Args),
+    /// Scenario discovery (PRIM): which assumption ranges produce an outcome (e.g. a loss).
+    Discover(analysiscmd::DiscoverArgs),
+    /// Value of information: EVPI and per-assumption EVPPI for the model's decision alternatives.
+    Voi(analysiscmd::VoiArgs),
     /// Serve the Model Context Protocol over stdio, for AI agents (Claude, Cursor, …).
     Mcp,
     /// Model history: snapshots, branches, diffs and change attribution.
@@ -241,6 +246,8 @@ fn main() -> ExitCode {
         Command::History { action } => history::cmd(action, cli.json),
         Command::Forecast(args) => forecastcmd::cmd(args, cli.json),
         Command::Optimize(args) => optcmd::cmd(args, cli.json),
+        Command::Discover(args) => analysiscmd::discover(args, cli.json),
+        Command::Voi(args) => analysiscmd::voi(args, cli.json),
         Command::Mcp => {
             match eightball_mcp::serve(std::io::stdin().lock(), std::io::stdout().lock()) {
                 Ok(()) => ExitCode::SUCCESS,

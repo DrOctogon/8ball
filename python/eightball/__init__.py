@@ -223,6 +223,18 @@ class Model:
         """Optimize decisions (``best`` for one objective, ``pareto`` for several)."""
         return call("optimize", **self._args(algorithm=algorithm, max_candidates=max_candidates, trials=trials, seed=seed, apply_to=apply_to))
 
+    def discover(self, output: str, below: Optional[float] = None, above: Optional[float] = None,
+                 min_coverage: float = 0.5, trials: Optional[int] = None, seed: Optional[int] = None) -> dict:
+        """Scenario discovery (PRIM): assumption ranges where ``output`` is below/above a threshold."""
+        return call("scenario_discovery", **self._args(output=output, below=below, above=above,
+                                                        min_coverage=min_coverage, trials=trials, seed=seed))
+
+    def value_of_information(self, output: str, minimize: bool = False, levels: Optional[int] = None,
+                             trials: Optional[int] = None, seed: Optional[int] = None) -> dict:
+        """EVPI and per-assumption EVPPI for choosing among the model's decision alternatives."""
+        return call("value_of_information", **self._args(output=output, minimize=minimize, levels=levels,
+                                                          trials=trials, seed=seed))
+
     def report(self, output: Union[str, os.PathLike], trials: Optional[int] = None, seed: Optional[int] = None) -> str:
         """Simulate and write a self-contained HTML report; returns its path."""
         return call("write_report", **self._args(output=os.fspath(output), trials=trials, seed=seed))["written"]

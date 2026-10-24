@@ -24,7 +24,7 @@ __version__ = _native.__version__
 
 __all__ = [
     "Model", "Result", "OutputStats", "ModelError", "call", "tools", "templates",
-    "forecast", "fit", "schema",
+    "forecast", "fit", "fetch", "schema",
 ]
 
 
@@ -274,6 +274,13 @@ def forecast(
         regressors=list(regressors) if regressors else None,
         events=list(events) if events else None,
     )
+
+
+def fetch(source: str, output: Union[str, os.PathLike], **request: Any) -> dict:
+    """Download a public series to CSV: ``fetch("fred", "gdp.csv", series="GDP")``,
+    ``fetch("world_bank", "x.csv", country="US", indicator="NY.GDP.MKTP.CD")``,
+    ``fetch("edgar", "rev.csv", company="AAPL", concept="Revenues")``, alpha_vantage, polygon, tiingo."""
+    return call("fetch_data", request=dict(request, source=source), output=os.fspath(output))
 
 
 def fit(values: Iterable[float], rank_by: Optional[str] = None) -> List[dict]:

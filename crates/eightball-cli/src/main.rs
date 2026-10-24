@@ -15,6 +15,7 @@ use eightball_model::{
 use serde_json::json;
 
 mod analysiscmd;
+mod fetchcmd;
 mod fitcmd;
 mod forecastcmd;
 mod history;
@@ -133,6 +134,9 @@ enum Command {
     /// Optimize decision variables under uncertainty (OptQuest): objectives, constraints,
     /// chance constraints; CMA-ES, NSGA-II, Bayesian optimization.
     Optimize(optcmd::Args),
+    /// Download a public time series to CSV: FRED, World Bank, SEC EDGAR, Alpha Vantage,
+    /// Polygon, Tiingo (keys from environment variables).
+    Fetch(fetchcmd::Args),
     /// Scenario discovery (PRIM): which assumption ranges produce an outcome (e.g. a loss).
     Discover(analysiscmd::DiscoverArgs),
     /// Value of information: EVPI and per-assumption EVPPI for the model's decision alternatives.
@@ -246,6 +250,7 @@ fn main() -> ExitCode {
         Command::History { action } => history::cmd(action, cli.json),
         Command::Forecast(args) => forecastcmd::cmd(args, cli.json),
         Command::Optimize(args) => optcmd::cmd(args, cli.json),
+        Command::Fetch(args) => fetchcmd::cmd(args, cli.json),
         Command::Discover(args) => analysiscmd::discover(args, cli.json),
         Command::Voi(args) => analysiscmd::voi(args, cli.json),
         Command::Mcp => {

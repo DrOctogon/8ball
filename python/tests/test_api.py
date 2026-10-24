@@ -66,7 +66,7 @@ def test_interface_parity_with_mcp():
         "validate_model": eb.Model.validate, "run_simulation": eb.Model.run, "sensitivity": eb.Model.tornado,
         "optimize": eb.Model.optimize, "forecast_data": eb.forecast, "fit_distribution": eb.fit,
         "write_report": eb.Model.report, "scenario_discovery": eb.Model.discover,
-        "value_of_information": eb.Model.value_of_information,
+        "value_of_information": eb.Model.value_of_information, "fetch_data": eb.fetch,
     }
     assert {t["name"] for t in eb.tools()} == set(covered)
 

@@ -266,6 +266,16 @@ pub fn tools() -> Vec<Value> {
             "annotations": ro(),
         }),
         json!({
+            "name": "fetch_data",
+            "title": "Fetch a public time series",
+            "description": "Download a series to a CSV file the model can read (`data:` source): FRED (e.g. GDP, CPIAUCSL), World Bank indicators, SEC EDGAR company facts (annual/quarterly), Alpha Vantage, Polygon or Tiingo prices (user's API keys from environment variables). Returns the file path, description and first/last values.",
+            "inputSchema": { "type": "object", "properties": {
+                "request": { "type": "object", "description": "One of: {source: fred, series} | {source: world_bank, country, indicator} | {source: edgar, company, concept, taxonomy?, period?: annual|quarterly} | {source: alpha_vantage, symbol, interval?: daily|weekly|monthly} | {source: polygon|tiingo, symbol, from, to} (dates YYYY-MM-DD)." },
+                "output": { "type": "string", "description": "CSV file to write." }
+            }, "required": ["request", "output"] },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": true },
+        }),
+        json!({
             "name": "write_report",
             "title": "Write an HTML report",
             "description": "Simulate the model and write a self-contained HTML report (charts, statistics, sensitivity, assumptions, receipt) to `output`.",
@@ -547,6 +557,31 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
             )
             .map_err(sim_err)?;
             serde_json::to_value(r).map_err(|e| e.to_string())
+        }
+        "fetch_data" => {
+            let req: eightball_connectors::Request =
+                serde_json::from_value(a.get("request").cloned().unwrap_or_default())
+                    .map_err(|e| format!("request: {e}"))?;
+            let out = s(a, "output").ok_or("`output` (a .csv path) is required")?;
+            let f = eightball_connectors::fetch(&req).map_err(|e| e.to_string())?;
+            if let Some(parent) = Path::new(out)
+                .parent()
+                .filter(|d| !d.as_os_str().is_empty())
+            {
+                std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            std::fs::write(out, f.to_csv()).map_err(|e| format!("cannot write {out}: {e}"))?;
+            let last = f
+                .labels
+                .iter()
+                .zip(&f.values)
+                .rev()
+                .find(|(_, v)| v.is_some());
+            Ok(json!({
+                "written": out, "description": f.description, "column": f.name, "time_column": "date",
+                "values": f.values.len(), "first": f.labels.first(), "last": last.map(|(l, v)| json!({ "date": l, "value": v })),
+                "url": f.url,
+            }))
         }
         "write_report" => {
             let (m, base) = load_model(a)?;

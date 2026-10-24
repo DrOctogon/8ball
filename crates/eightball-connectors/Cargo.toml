@@ -1,0 +1,17 @@
+[package]
+name = "eightball-connectors"
+description = "8ball data connectors: FRED, World Bank, SEC EDGAR, Alpha Vantage, Polygon, Tiingo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ureq = "3"
+
+[lints]
+workspace = true

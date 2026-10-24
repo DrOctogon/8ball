@@ -1,0 +1,269 @@
+"""8ball: Monte Carlo simulation, time-series forecasting and optimization under uncertainty.
+
+>>> import eightball as eb
+>>> m = eb.Model.from_template("futura-apartments")
+>>> r = m.run(trials=10_000, seed=1)
+>>> r["profit"].mean, r["profit"].certainty
+>>> m.optimize()                      # models with decisions + an optimize section
+>>> eb.forecast([112, 118, 132, ...], horizon=12)
+
+Everything runs locally in a native engine (Rust). The operations are the same as the
+`8ball mcp` server's tools; ``eightball.call(tool, **args)`` reaches any of them directly.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Union
+
+from . import _native
+
+__version__ = _native.__version__
+
+__all__ = [
+    "Model", "Result", "OutputStats", "ModelError", "call", "tools", "templates",
+    "forecast", "fit", "schema",
+]
+
+
+class ModelError(ValueError):
+    """The model is invalid or an operation failed; the message says why."""
+
+
+def call(tool: str, **args: Any) -> Any:
+    """Run any 8ball operation by its MCP tool name, e.g. ``call("sensitivity", path=..., method="sobol")``."""
+    args = {k: (os.fspath(v) if isinstance(v, os.PathLike) else v) for k, v in args.items() if v is not None}
+    try:
+        return json.loads(_native.call(tool, json.dumps(args)))
+    except ValueError as e:  # the native layer raises ValueError with a readable message
+        if isinstance(e, json.JSONDecodeError):
+            raise
+        raise ModelError(str(e)) from None
+
+
+def tools() -> List[dict]:
+    """The operation catalog: names, descriptions and JSON input schemas."""
+    return json.loads(_native.tools())
+
+
+def templates() -> List[dict]:
+    """Bundled example models (id, name, description)."""
+    return call("list_templates")["templates"]
+
+
+def schema() -> dict:
+    """JSON Schema of the model format."""
+    return call("model_schema")
+
+
+@dataclass
+class OutputStats:
+    """Statistics of one simulated output."""
+
+    name: str
+    raw: dict
+
+    @property
+    def summary(self) -> dict:
+        return self.raw.get("summary") or {}
+
+    @property
+    def mean(self) -> float:
+        return self.summary.get("mean", float("nan"))
+
+    @property
+    def std(self) -> float:
+        return self.summary.get("std", float("nan"))
+
+    def percentile(self, p: float) -> float:
+        """Percentile (0–1) from the reported set (P0…P100 in steps of 10, plus P5/P95, …)."""
+        pts = {round(q, 6): v for q, v in self.raw.get("percentiles", [])}
+        if round(p, 6) in pts:
+            return pts[round(p, 6)]
+        raise KeyError(f"P{p * 100:g} not reported; use Result.values() for any percentile")
+
+    @property
+    def certainty(self) -> Optional[float]:
+        """P(output within its certainty range), when the model defines one."""
+        c = self.raw.get("certainty")
+        return c["certainty"] if c else None
+
+    @property
+    def sensitivity(self) -> List[dict]:
+        return self.raw.get("sensitivity", [])
+
+    def __repr__(self) -> str:
+        return f"<{self.name}: mean {self.mean:.6g}, std {self.std:.6g}>"
+
+
+class Result:
+    """A simulation result: ``r["profit"]`` gives an output's statistics."""
+
+    def __init__(self, raw: dict, model: "Model", args: dict):
+        self.raw = raw
+        self._model = model
+        self._args = args
+        self._values: Optional[Dict[str, List[float]]] = None
+
+    @property
+    def outputs(self) -> Dict[str, OutputStats]:
+        return {o["name"]: OutputStats(o["name"], o) for o in self.raw["outputs"]}
+
+    def __getitem__(self, name: str) -> OutputStats:
+        try:
+            return self.outputs[name]
+        except KeyError:
+            raise KeyError(f"no output '{name}'; outputs: {', '.join(self.outputs)}") from None
+
+    @property
+    def warnings(self) -> List[str]:
+        return self.raw.get("warnings", [])
+
+    @property
+    def receipt(self) -> dict:
+        return self.raw["receipt"]
+
+    def values(self, name: Optional[str] = None) -> Union[List[float], Dict[str, List[float]]]:
+        """Per-trial values (re-simulated with the same seed, so they match these statistics)."""
+        if self._values is None:
+            args = dict(self._args, seed=self.receipt["seed"], trials=self.receipt["trials_run"])
+            self._values = json.loads(_native.trial_values(json.dumps(self._model._args(**args))))
+        return self._values if name is None else self._values[name]
+
+    def to_pandas(self):
+        """Trials as a pandas DataFrame (one column per output and assumption)."""
+        import pandas as pd  # optional dependency
+
+        return pd.DataFrame(self.values())
+
+    def __repr__(self) -> str:
+        r = self.receipt
+        return f"<Result {r['trials_run']} trials, seed {r['seed']}: {list(self.outputs.values())}>"
+
+
+class Model:
+    """An 8ball model (``.8ball.yaml``). Build from text, a dict, a file or a template."""
+
+    def __init__(self, text: str, path: Optional[str] = None, base_dir: Optional[str] = None):
+        self.text = text
+        self.path = path
+        self.base_dir = base_dir
+
+    @classmethod
+    def from_yaml(cls, text: str, base_dir: Optional[str] = None) -> "Model":
+        return cls(text, base_dir=base_dir)
+
+    @classmethod
+    def from_dict(cls, model: dict, base_dir: Optional[str] = None) -> "Model":
+        return cls(json.dumps(model), base_dir=base_dir)
+
+    @classmethod
+    def load(cls, path: Union[str, os.PathLike]) -> "Model":
+        path = os.fspath(path)
+        with open(path, encoding="utf-8") as f:
+            return cls(f.read(), path=path)
+
+    @classmethod
+    def from_template(cls, template_id: str, write_to: Optional[str] = None) -> "Model":
+        """A bundled example; ``write_to`` also writes it (and its data files) to a folder."""
+        t = call("get_template", id=template_id, write_to=write_to)
+        return cls.load(t["path"]) if "path" in t else cls(t["yaml"])
+
+    def _args(self, **extra: Any) -> dict:
+        a: Dict[str, Any] = {"model": self.text}
+        if self.path:
+            a["base_dir"] = os.path.dirname(os.path.abspath(self.path))
+        if self.base_dir:
+            a["base_dir"] = os.fspath(self.base_dir)
+        a.update({k: v for k, v in extra.items() if v is not None})
+        return a
+
+    def save(self, path: Union[str, os.PathLike]) -> None:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(self.text)
+        self.path = os.fspath(path)
+
+    def validate(self) -> List[dict]:
+        """All problems (errors and warnings); empty when the model is clean."""
+        return call("validate_model", **self._args())["diagnostics"]
+
+    @property
+    def ok(self) -> bool:
+        return call("validate_model", **self._args())["ok"]
+
+    def run(
+        self,
+        trials: Optional[int] = None,
+        seed: Optional[int] = None,
+        sampling: Optional[str] = None,
+        decisions: Optional[Dict[str, float]] = None,
+    ) -> Result:
+        """Monte Carlo simulation. ``sampling``: monte_carlo, latin_hypercube or sobol."""
+        args = dict(trials=trials, seed=seed, sampling=sampling, decisions=decisions)
+        return Result(call("run_simulation", **self._args(**args)), self, args)
+
+    def tornado(self) -> dict:
+        """One-at-a-time sensitivity (P10 → P90 swing of each output per assumption)."""
+        return call("sensitivity", **self._args(method="tornado"))
+
+    def sobol(self, samples: int = 4096) -> dict:
+        """Variance-based sensitivity: first-order and total Sobol indices."""
+        return call("sensitivity", **self._args(method="sobol", samples=samples))
+
+    def optimize(
+        self,
+        algorithm: Optional[str] = None,
+        max_candidates: Optional[int] = None,
+        trials: Optional[int] = None,
+        seed: Optional[int] = None,
+        apply_to: Optional[str] = None,
+    ) -> dict:
+        """Optimize decisions (``best`` for one objective, ``pareto`` for several)."""
+        return call("optimize", **self._args(algorithm=algorithm, max_candidates=max_candidates, trials=trials, seed=seed, apply_to=apply_to))
+
+    def report(self, output: Union[str, os.PathLike], trials: Optional[int] = None, seed: Optional[int] = None) -> str:
+        """Simulate and write a self-contained HTML report; returns its path."""
+        return call("write_report", **self._args(output=os.fspath(output), trials=trials, seed=seed))["written"]
+
+    def __repr__(self) -> str:
+        first = next((l for l in self.text.splitlines() if l.startswith("name:")), "name: ?")
+        return f"<Model {first[5:].strip()}>"
+
+
+def forecast(
+    data: Union[Sequence[Optional[float]], str, os.PathLike],
+    horizon: int = 12,
+    *,
+    labels: Optional[Sequence[str]] = None,
+    value: Optional[str] = None,
+    time: Optional[str] = None,
+    sheet: Optional[str] = None,
+    holdout: Optional[int] = None,
+    measure: Optional[str] = None,
+    regressors: Optional[Iterable[dict]] = None,
+    events: Optional[Iterable[dict]] = None,
+) -> dict:
+    """Predictor-style forecast of a series (list of values, pandas Series, or a data file path)."""
+    if isinstance(data, (str, os.PathLike)):
+        src: Dict[str, Any] = {"file": os.fspath(data), "value": value, "time": time, "sheet": sheet}
+    else:
+        if labels is None and hasattr(data, "index") and not callable(data.index):
+            labels = [str(i) for i in data.index]  # pandas Series
+        vals = [None if v is None or v != v else float(v) for v in data]
+        src = {"values": vals, "labels": list(labels) if labels is not None else None}
+    return call(
+        "forecast_data",
+        **src,
+        horizon=horizon,
+        holdout=holdout,
+        measure=measure,
+        regressors=list(regressors) if regressors else None,
+        events=list(events) if events else None,
+    )
+
+
+def fit(values: Iterable[float], rank_by: Optional[str] = None) -> List[dict]:
+    """Rank distributions for observed values; each fit has a ready-to-use ``dist``."""
+    return call("fit_distribution", values=[float(v) for v in values], rank_by=rank_by)["fits"]

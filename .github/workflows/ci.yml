@@ -30,6 +30,9 @@ jobs:
       - name: Build frontend (Tauri needs dist/)
         working-directory: apps/desktop
         run: npm ci && npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
@@ -37,6 +40,30 @@ jobs:
       - name: Templates validate
         shell: bash
         run: cargo run -q -p eightball-cli -- validate --strict templates/*.8ball.yaml
+
+  python:
+    # The `eightball` Python package (PyO3/maturin) and its API tests.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: Swatinem/rust-cache@v2
+      - name: Build and install
+        working-directory: python
+        shell: bash
+        run: |
+          python -m venv .venv
+          if [ "$RUNNER_OS" = "Windows" ]; then source .venv/Scripts/activate; else source .venv/bin/activate; fi
+          pip install maturin pytest
+          maturin develop
+          python -m pytest -q tests
 
   licenses:
     runs-on: ubuntu-latest

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["maturin>=1.5,<2"]
+build-backend = "maturin"
+
+[project]
+name = "eightball"
+description = "Monte Carlo simulation, forecasting and optimization under uncertainty (local, MIT)"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dynamic = ["version"]
+classifiers = ["License :: OSI Approved :: MIT License", "Programming Language :: Rust"]
+
+[project.optional-dependencies]
+pandas = ["pandas"]
+
+[tool.maturin]
+manifest-path = "../crates/eightball-py/Cargo.toml"
+module-name = "eightball._native"
+features = ["extension-module"]
+python-source = "."

@@ -212,7 +212,9 @@ pub fn tools() -> Vec<Value> {
             "title": "Forecast a time series",
             "description": "Forecast a column of a data file (CSV, TSV, XLSX, ODS, JSON, Parquet, SQLite) like Crystal Ball Predictor: ranks smoothing methods, ARIMA and optional regression by error, returns the best method, its forecast and prediction interval.",
             "inputSchema": { "type": "object", "properties": {
-                "file": { "type": "string" },
+                "file": { "type": "string", "description": "Data file. Give this or `values`." },
+                "values": { "type": "array", "items": { "type": ["number", "null"] }, "description": "The series itself (null = missing)." },
+                "labels": { "type": "array", "items": { "type": "string" }, "description": "Dates/period labels for `values` (optional)." },
                 "value": { "type": "string", "description": "Value column (default: first numeric column)." },
                 "time": { "type": "string", "description": "Time column (default: first date column)." },
                 "sheet": { "type": "string", "description": "Worksheet, or SQLite table / SELECT query." },
@@ -221,7 +223,7 @@ pub fn tools() -> Vec<Value> {
                 "holdout": { "type": "integer", "minimum": 1, "description": "Rank methods on forecasts of the last N points." },
                 "regressors": { "type": "array", "items": { "type": "object", "properties": { "column": { "type": "string" }, "lag": { "type": "integer", "minimum": 0 } }, "required": ["column"] } },
                 "events": { "type": "array", "description": "Known events: { name, start (date label or 1-based period), duration, every }.", "items": { "type": "object" } }
-            }, "required": ["file"] },
+            } },
             "annotations": ro(),
         }),
         json!({
@@ -501,8 +503,40 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
 
 fn forecast_data(a: &Value) -> Result<Value, String> {
     use eightball_forecast::{ErrorMeasure, Options, RegressorInput, Validation, forecast};
-    let file = s(a, "file").ok_or("`file` is required")?;
-    let table = eightball_data::load(Path::new(file), s(a, "sheet")).map_err(|e| e.to_string())?;
+    let table = match (s(a, "file"), a.get("values").and_then(Value::as_array)) {
+        (Some(file), _) => {
+            eightball_data::load(Path::new(file), s(a, "sheet")).map_err(|e| e.to_string())?
+        }
+        (None, Some(vals)) => {
+            // In-memory series: `values` (null = missing) and optional `labels` (dates/periods).
+            let mut columns = vec![];
+            if let Some(labels) = a.get("labels").and_then(Value::as_array) {
+                columns.push(eightball_data::Column {
+                    name: "period".into(),
+                    cells: labels
+                        .iter()
+                        .map(|l| {
+                            eightball_data::Cell::Text(
+                                l.as_str().map_or_else(|| l.to_string(), str::to_string),
+                            )
+                        })
+                        .collect(),
+                });
+            }
+            columns.push(eightball_data::Column {
+                name: "value".into(),
+                cells: vals
+                    .iter()
+                    .map(|v| {
+                        v.as_f64()
+                            .map_or(eightball_data::Cell::Empty, eightball_data::Cell::Number)
+                    })
+                    .collect(),
+            });
+            eightball_data::Table { columns }
+        }
+        (None, None) => return Err("give `file` or `values`".into()),
+    };
     let series =
         eightball_data::series(&table, s(a, "time"), s(a, "value")).map_err(|e| e.to_string())?;
     let horizon = u(a, "horizon").unwrap_or(12).clamp(1, 1000) as usize;
@@ -562,4 +596,34 @@ fn forecast_data(a: &Value) -> Result<Value, String> {
         "events": f.events,
         "notes": f.notes,
     }))
+}
+
+/// Per-trial values of every output and assumption (for library callers; too large for agents).
+pub fn trial_values(a: &Value) -> Result<Value, String> {
+    let (m, base) = load_model(a)?;
+    let decisions = a
+        .get("decisions")
+        .and_then(Value::as_object)
+        .map(|o| {
+            o.iter()
+                .filter_map(|(k, v)| v.as_f64().map(|x| (k.clone(), x)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let o = eightball_sim::RunOptions {
+        trials: u(a, "trials"),
+        seed: u(a, "seed"),
+        decisions,
+        base_dir: base,
+        ..Default::default()
+    };
+    let r = eightball_sim::run(&m, &o).map_err(sim_err)?;
+    let mut out = serde_json::Map::new();
+    for x in &r.outputs {
+        out.insert(x.name.clone(), json!(x.values));
+    }
+    for x in &r.assumptions {
+        out.entry(x.name.clone()).or_insert(json!(x.values));
+    }
+    Ok(Value::Object(out))
 }

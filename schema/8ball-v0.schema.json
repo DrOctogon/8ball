@@ -1394,17 +1394,36 @@
       ]
     },
     "StatKind": {
-      "type": "string",
-      "enum": [
-        "mean",
-        "median",
-        "std",
-        "variance",
-        "min",
-        "max",
-        "percentile",
-        "prob_above",
-        "prob_below"
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "mean",
+            "median",
+            "std",
+            "variance",
+            "min",
+            "max",
+            "percentile",
+            "prob_above",
+            "prob_below"
+          ]
+        },
+        {
+          "description": "Process capability index (needs the output's `spec` limits).",
+          "type": "string",
+          "const": "cpk"
+        },
+        {
+          "description": "Sigma level Z = Φ⁻¹(1 − p), with p the normal-theory share outside the spec limits.",
+          "type": "string",
+          "const": "z_total"
+        },
+        {
+          "description": "Observed defects per million trials outside the spec limits.",
+          "type": "string",
+          "const": "defects_ppm"
+        }
       ]
     },
     "Requirement": {

@@ -9,7 +9,7 @@ use eightball_model::{Sampling, content_hash, io};
 use eightball_sim::{RunOptions, SimError, SimResult, run};
 
 /// Folder that relative data paths in a model are resolved against.
-fn base_dir(file: &Path) -> Option<std::path::PathBuf> {
+pub(crate) fn base_dir(file: &Path) -> Option<std::path::PathBuf> {
     file.parent().map(|p| {
         if p.as_os_str().is_empty() {
             Path::new(".").to_path_buf()

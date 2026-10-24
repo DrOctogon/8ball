@@ -521,6 +521,22 @@ fn check_stat(model: &Model, s: &StatRef, path: &str, c: &mut Ctx) {
             format!("{path}.threshold"),
             "prob_above/prob_below require threshold",
         ),
+        StatKind::Cpk | StatKind::ZTotal | StatKind::DefectsPpm
+            if model.outputs.get(&s.output).is_some_and(|o| {
+                o.spec
+                    .as_ref()
+                    .is_none_or(|sp| sp.lsl.is_none() && sp.usl.is_none())
+            }) =>
+        {
+            c.err(
+                "E011",
+                format!("{path}.stat"),
+                format!(
+                    "capability statistics need spec limits (lsl/usl) on output '{}'",
+                    s.output
+                ),
+            )
+        }
         _ => {}
     }
 }

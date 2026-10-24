@@ -406,6 +406,12 @@ pub enum StatKind {
     Percentile,
     ProbAbove,
     ProbBelow,
+    /// Process capability index (needs the output's `spec` limits).
+    Cpk,
+    /// Sigma level Z = Φ⁻¹(1 − p), with p the normal-theory share outside the spec limits.
+    ZTotal,
+    /// Observed defects per million trials outside the spec limits.
+    DefectsPpm,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

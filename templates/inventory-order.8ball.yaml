@@ -1,0 +1,64 @@
+# Seasonal stock order (newsvendor) with OptQuest-style optimization: how many units to order
+# before the season, and whether to pay for the express re-order option, when demand is
+# uncertain. Maximize expected profit while keeping the chance of earning under $20,000 below 10%.
+schema: 8ball/v0
+name: Seasonal inventory order
+description: Order quantity and re-order option that maximize expected profit with at most a 10% chance of profit below $20,000.
+units:
+  currency: USD
+
+settings:
+  trials: 2000
+  seed: 7
+
+inputs:
+  price: 40
+  unit_cost: 22
+  salvage_value: 8
+  express_fee: 1500
+  express_unit_premium: 4
+
+assumptions:
+  demand:
+    label: Season demand (units)
+    dist: { type: lognormal, mean: 2400, sd: 700 }
+  express_capacity:
+    label: Units the express re-order can deliver
+    dist: { type: triangular, min: 200, mode: 500, max: 800 }
+
+decisions:
+  order_qty:
+    type: integer
+    min: 1000
+    max: 4000
+    step: 50
+    initial: 2400
+  express_option:
+    type: categorical
+    values: [standard_only, with_express]
+
+formulas:
+  express_units: IF(express_option = 2, MIN(MAX(demand - order_qty, 0), express_capacity), 0)
+  sold: MIN(demand, order_qty) + express_units
+  leftover: MAX(order_qty - demand, 0)
+  profit: price * sold - unit_cost * order_qty - (unit_cost + express_unit_premium) * express_units + salvage_value * leftover - IF(express_option = 2, express_fee, 0)
+
+outputs:
+  profit:
+    label: Season profit
+    format: currency
+    certainty: { min: 0 }
+  leftover:
+    label: Unsold units
+
+optimize:
+  objectives:
+    - maximize: { output: profit, stat: mean }
+  requirements:
+    - { output: profit, stat: prob_below, threshold: 20000, op: le, value: 0.1 }
+  constraints:
+    - order_qty * unit_cost <= 80000
+
+meta:
+  created_by: human
+  tags: [template, optimization, inventory]

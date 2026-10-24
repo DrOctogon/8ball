@@ -1,0 +1,71 @@
+# Improve phase of Crystal Ball Tutorial 3 (loan processing) with two objectives: shorter,
+# more consistent cycle times versus the cost of the changes. The step distributions are the
+# tutorial's; the improvement options and their costs are illustrative. NSGA-II returns the
+# Pareto front — every plan that cannot get faster without getting more expensive.
+schema: 8ball/v0
+name: Loan process improvement
+description: Which staffing and automation plans give the best trade-off between on-time loans and cost?
+units:
+  currency: USD
+
+settings:
+  trials: 1000
+  seed: 999
+
+inputs:
+  automation_cost: 40000
+
+assumptions:
+  step1_inquiry: { dist: { type: lognormal, mean: 1, sd: 0.25 } }
+  step2_application: { dist: { type: triangular, min: 8, mode: 24, max: 40 } }
+  step3_verification:
+    dist:
+      type: custom
+      entries:
+        - { min: 16, max: 32, weight: 0.8 }
+        - { min: 32, max: 48, weight: 0.2 }
+  step4_underwriting: { dist: { type: uniform, min: 1, max: 8 } }
+  step5_closing: { dist: { type: normal, mean: 16, sd: 4 } }
+  step6_disbursement: { dist: { type: normal, mean: 16, sd: 4 } }
+  verifier_cost:
+    label: Fully loaded cost per verifier
+    dist: { type: triangular, min: 58000, mode: 65000, max: 78000 }
+
+decisions:
+  extra_verifiers:
+    type: integer
+    min: 0
+    max: 4
+    initial: 0
+  application_portal:
+    type: categorical
+    values: [paper, online_form, prefilled]
+  same_day_disbursement:
+    type: discrete
+    values: [0, 1]
+
+formulas:
+  # More verifiers shorten verification (diminishing returns); the portal speeds applications.
+  verification: step3_verification / (1 + 0.35 * extra_verifiers)
+  application: step2_application * CHOOSE(application_portal, 1, 0.7, 0.5)
+  disbursement: IF(same_day_disbursement = 1, step6_disbursement / 2, step6_disbursement)
+  cycle_time: step1_inquiry + application + verification + step4_underwriting + step5_closing + disbursement
+  annual_cost: extra_verifiers * verifier_cost + CHOOSE(application_portal, 0, 25000, 60000) + same_day_disbursement * automation_cost
+
+outputs:
+  cycle_time:
+    label: Total cycle time (hours)
+    spec: { usl: 96 }
+  annual_cost:
+    label: Annual cost of the changes
+    format: currency
+
+optimize:
+  objectives:
+    - minimize: { output: cycle_time, stat: prob_above, threshold: 96 }
+    - minimize: { output: annual_cost, stat: mean }
+  trials_per_candidate: 1000
+
+meta:
+  created_by: human
+  tags: [template, optimization, multi-objective, six-sigma, crystal-ball-tutorial]

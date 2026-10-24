@@ -17,6 +17,7 @@ use serde_json::json;
 mod fitcmd;
 mod forecastcmd;
 mod history;
+mod optcmd;
 mod run;
 
 /// Diagnostics printed in human-readable mode before truncating.
@@ -128,6 +129,9 @@ enum Command {
     },
     /// Forecast a time series from a data file (Predictor): ranks methods, prints the forecast.
     Forecast(forecastcmd::Args),
+    /// Optimize decision variables under uncertainty (OptQuest): objectives, constraints,
+    /// chance constraints; CMA-ES, NSGA-II, Bayesian optimization.
+    Optimize(optcmd::Args),
     /// Model history: snapshots, branches, diffs and change attribution.
     History {
         #[command(subcommand)]
@@ -234,6 +238,7 @@ fn main() -> ExitCode {
         } => run::cmd_report(&file, &output, trials, seed),
         Command::History { action } => history::cmd(action, cli.json),
         Command::Forecast(args) => forecastcmd::cmd(args, cli.json),
+        Command::Optimize(args) => optcmd::cmd(args, cli.json),
         Command::Sensitivity {
             file,
             samples,

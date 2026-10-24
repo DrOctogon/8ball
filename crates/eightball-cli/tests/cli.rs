@@ -347,3 +347,50 @@ fn batch_forecast_of_every_column() {
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stdout).contains("nope"));
 }
+
+#[test]
+fn optimize_command_finds_and_applies_a_solution() {
+    let model = root().join("templates/inventory-order.8ball.yaml");
+    let applied = std::env::temp_dir().join(format!("8ball-opt-{}.yaml", std::process::id()));
+    let out = bin()
+        .args(["--json", "optimize", "--apply"])
+        .arg(&applied)
+        .arg(&model)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["method"], "grid");
+    let best = &v["candidates"][v["best"].as_u64().unwrap() as usize];
+    assert_eq!(best["feasible"], true);
+    assert!(best["requirements"][0].as_f64().unwrap() <= 0.1);
+    // The applied model runs with the chosen order quantity as its default.
+    let text = std::fs::read_to_string(&applied).unwrap();
+    assert!(
+        text.contains(&format!(
+            "initial: {}",
+            best["decisions"]["order_qty"].as_f64().unwrap() as i64
+        )),
+        "{text}"
+    );
+    let out = bin().args(["validate"]).arg(&applied).output().unwrap();
+    assert!(out.status.success());
+
+    let model = root().join("templates/loan-process-improvement.8ball.yaml");
+    let out = bin()
+        .args(["--json", "optimize"])
+        .arg(&model)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(v["pareto"].as_array().unwrap().len() >= 5);
+}

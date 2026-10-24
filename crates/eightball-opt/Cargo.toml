@@ -1,0 +1,24 @@
+[package]
+name = "eightball-opt"
+description = "8ball optimization under uncertainty (OptQuest parity): CMA-ES, NSGA-II, Bayesian optimization, chance constraints, common random numbers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+eightball-model.workspace = true
+eightball-formula = { path = "../eightball-formula" }
+eightball-sim = { path = "../eightball-sim" }
+eightball-stats = { path = "../eightball-stats" }
+rayon = "1.12"
+serde.workspace = true
+statrs = "0.19"
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

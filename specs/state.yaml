@@ -1,5 +1,5 @@
 project: 8ball
-phase: M4 complete except the Packaging Pump parity check (blocked on the workbook) → next M5 (AI, agents, connectors)
+phase: M5 in progress (agent interfaces, analytics, connectors, assistant done; TSFMs and keychain remaining)
 updated: 2026-10-22
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
@@ -117,8 +117,19 @@ m4_done:
 m4_remaining:
   - "Packaging Pump (Tutorial 4) parity: needs Packaging Pump.xls (flow formula, tolerances, costs)"
   - "Efficient frontier sweeps (one requirement bound varied) and parallel CMA-ES islands — post-v1 unless asked"
+m5_done:
+  - "MCP server (`8ball mcp`, stdio JSON-RPC, protocol 2024-11-05…2025-11-25): model_schema, list/get_template, validate_model, run_simulation, sensitivity, optimize, forecast_data, fit_distribution, scenario_discovery, value_of_information, bootstrap, fetch_data, write_report. Exit criterion test: an agent builds (repairing from diagnostics), runs, analyzes and reports a model over MCP only"
+  - "Python package `eightball` (PyO3 0.30 abi3, maturin; python/): Model/Result API over the same tool implementations as MCP (interface-parity test), trial values, pandas export; CI python job on 3 OSes"
+  - "PRIM scenario discovery, EVPI/EVPPI value of information, bootstrap tool (resample / multi-sim)"
+  - "Connectors (ureq): FRED (key optional), World Bank, SEC EDGAR XBRL frames (annual/quarterly), Alpha Vantage, Polygon, Tiingo → CSV; BYO keys via env vars; live test behind EIGHTBALL_LIVE (passes)"
+  - "LLM assistant (eightball-ai): OpenAI-compatible local servers (Ollama/LM Studio/llama.cpp) by default, OpenAI/Anthropic opt-in; build/revise models with engine-validated repair loop, explanations from computed facts only, lint + LLM review, Metalog elicitation; CLI ask/explain/review/elicit; desktop Assistant drawer; tested against scripted servers (no real model run yet: the user's Ollama model store is on an unmounted external drive)"
+  - "Shared eightball-templates crate (desktop + MCP)"
+m5_remaining:
+  - "TSFMs (Chronos-Bolt, TimesFM, Granite TTM) — needs a runtime decision: ONNX Runtime (ort, downloads native binaries + ONNX exports) vs pure-Rust candle loading safetensors; models downloaded on demand (~50–200 MB each)"
+  - "OS keychain for API keys (currently environment variables)"
+  - "Live check of the assistant prompts with a real local model"
 open_questions:
   - "timeline: axis (SPIKE-periods-axis) — implement in M1 second half"
   - uv cannot reach PyPI on this machine (IPv6 route); oracles regenerated with pyenv python3.12 + scipy 1.17.1
-next_step: "M5: MCP server and Python package first (agent interface), then LLM layer, TSFMs, connectors, PRIM/VOI"
+next_step: "M5: time-series foundation models (Chronos-Bolt first), OS keychain for cloud/data API keys; then M6 hardening"
 

@@ -137,3 +137,60 @@ pub fn voi(a: VoiArgs, as_json: bool) -> ExitCode {
     }
     ExitCode::SUCCESS
 }
+
+#[derive(clap::Args)]
+pub struct BootstrapArgs {
+    file: PathBuf,
+    #[arg(long)]
+    output: String,
+    /// `resample` one simulation's trials, or repeat the simulation (`multi-sim`).
+    #[arg(long, default_value = "resample")]
+    method: String,
+    #[arg(long, default_value_t = 200)]
+    samples: u64,
+    #[arg(long, default_value_t = 0.95)]
+    confidence: f64,
+    #[arg(long)]
+    trials: Option<u64>,
+    #[arg(long)]
+    seed: Option<u64>,
+}
+
+pub fn bootstrap(a: BootstrapArgs, as_json: bool) -> ExitCode {
+    let r = match call(
+        "bootstrap",
+        json!({ "path": a.file, "output": a.output, "method": a.method.replace('-', "_"),
+        "samples": a.samples, "confidence": a.confidence, "trials": a.trials, "seed": a.seed }),
+    ) {
+        Ok(r) => r,
+        Err(c) => return c,
+    };
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(&r).expect("json"));
+        return ExitCode::SUCCESS;
+    }
+    println!(
+        "{} · {} bootstrap samples ({}) of {} trials · {:.0}% intervals\n",
+        r["output"].as_str().unwrap_or(""),
+        r["samples"],
+        r["method"].as_str().unwrap_or(""),
+        r["trials"],
+        100.0 * r["confidence"].as_f64().unwrap_or(0.95)
+    );
+    println!(
+        "  {:<8}{:>16}{:>14}{:>16}{:>16}",
+        "stat", "estimate", "std error", "lower", "upper"
+    );
+    for s in r["stats"].as_array().into_iter().flatten() {
+        let f = |k: &str| s[k].as_f64().unwrap_or(f64::NAN);
+        println!(
+            "  {:<8}{:>16.6}{:>14.6}{:>16.6}{:>16.6}",
+            s["stat"].as_str().unwrap_or(""),
+            f("estimate"),
+            f("std_error"),
+            f("lower"),
+            f("upper")
+        );
+    }
+    ExitCode::SUCCESS
+}

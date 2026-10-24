@@ -229,6 +229,12 @@ class Model:
         return call("scenario_discovery", **self._args(output=output, below=below, above=above,
                                                         min_coverage=min_coverage, trials=trials, seed=seed))
 
+    def bootstrap(self, output: str, method: str = "resample", samples: int = 200, confidence: float = 0.95,
+                  trials: Optional[int] = None, seed: Optional[int] = None) -> dict:
+        """Standard errors and confidence intervals of an output's statistics."""
+        return call("bootstrap", **self._args(output=output, method=method, samples=samples,
+                                               confidence=confidence, trials=trials, seed=seed))
+
     def value_of_information(self, output: str, minimize: bool = False, levels: Optional[int] = None,
                              trials: Optional[int] = None, seed: Optional[int] = None) -> dict:
         """EVPI and per-assumption EVPPI for choosing among the model's decision alternatives."""

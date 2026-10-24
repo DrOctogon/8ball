@@ -5,6 +5,7 @@
 //! precision control and reproducible run receipts.
 
 pub mod analysis;
+pub mod bootstrap;
 pub mod correlate;
 pub mod forecasting;
 pub mod linalg;

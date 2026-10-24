@@ -253,6 +253,20 @@ pub fn tools() -> Vec<Value> {
             "annotations": ro(),
         }),
         json!({
+            "name": "bootstrap",
+            "title": "Bootstrap: precision of statistics",
+            "description": "How precise are an output's statistics (mean, median, std, P5, P95, min, max)? Standard errors and confidence intervals by resampling one simulation's trials, or by repeating the simulation with new seeds (multi_sim).",
+            "inputSchema": with_model(json!({
+                "output": { "type": "string" },
+                "method": { "type": "string", "enum": ["resample", "multi_sim"], "default": "resample" },
+                "samples": { "type": "integer", "minimum": 10, "default": 200 },
+                "confidence": { "type": "number", "default": 0.95 },
+                "trials": { "type": "integer", "minimum": 2 },
+                "seed": { "type": "integer", "minimum": 0 }
+            })),
+            "annotations": ro(),
+        }),
+        json!({
             "name": "value_of_information",
             "title": "Value of information (EVPI / EVPPI)",
             "description": "How much it would be worth to learn uncertain quantities before deciding: compares the model's decision alternatives on an output's mean; returns EVPI and per-assumption EVPPI (what to research first).",
@@ -537,6 +551,32 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
                 f("below"),
                 f("above"),
                 f("min_coverage").unwrap_or(0.5),
+            )
+            .map_err(sim_err)?;
+            serde_json::to_value(r).map_err(|e| e.to_string())
+        }
+        "bootstrap" => {
+            let (m, base) = load_model(a)?;
+            let output = s(a, "output").ok_or("`output` is required")?;
+            let method = match s(a, "method").unwrap_or("resample") {
+                "resample" => eightball_sim::bootstrap::Method::Resample,
+                "multi_sim" => eightball_sim::bootstrap::Method::MultiSim,
+                other => return Err(format!("unknown method '{other}'")),
+            };
+            let o = eightball_sim::RunOptions {
+                trials: u(a, "trials"),
+                seed: u(a, "seed"),
+                base_dir: base,
+                ..Default::default()
+            };
+            let conf = a.get("confidence").and_then(Value::as_f64).unwrap_or(0.95);
+            let r = eightball_sim::bootstrap::bootstrap(
+                &m,
+                &o,
+                output,
+                method,
+                u(a, "samples").unwrap_or(200) as usize,
+                conf,
             )
             .map_err(sim_err)?;
             serde_json::to_value(r).map_err(|e| e.to_string())

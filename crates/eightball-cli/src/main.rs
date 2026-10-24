@@ -140,6 +140,8 @@ enum Command {
     Fetch(fetchcmd::Args),
     /// Scenario discovery (PRIM): which assumption ranges produce an outcome (e.g. a loss).
     Discover(analysiscmd::DiscoverArgs),
+    /// Bootstrap: standard errors and confidence intervals for an output's statistics.
+    Bootstrap(analysiscmd::BootstrapArgs),
     /// Value of information: EVPI and per-assumption EVPPI for the model's decision alternatives.
     Voi(analysiscmd::VoiArgs),
     /// Build or revise a model from a description with an LLM (local by default).
@@ -261,6 +263,7 @@ fn main() -> ExitCode {
         Command::Optimize(args) => optcmd::cmd(args, cli.json),
         Command::Fetch(args) => fetchcmd::cmd(args, cli.json),
         Command::Discover(args) => analysiscmd::discover(args, cli.json),
+        Command::Bootstrap(args) => analysiscmd::bootstrap(args, cli.json),
         Command::Voi(args) => analysiscmd::voi(args, cli.json),
         Command::Ask(args) => aicmd::ask(args, cli.json),
         Command::Explain(args) => aicmd::explain(args),

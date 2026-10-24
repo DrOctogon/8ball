@@ -132,6 +132,8 @@ enum Command {
     /// Optimize decision variables under uncertainty (OptQuest): objectives, constraints,
     /// chance constraints; CMA-ES, NSGA-II, Bayesian optimization.
     Optimize(optcmd::Args),
+    /// Serve the Model Context Protocol over stdio, for AI agents (Claude, Cursor, …).
+    Mcp,
     /// Model history: snapshots, branches, diffs and change attribution.
     History {
         #[command(subcommand)]
@@ -239,6 +241,15 @@ fn main() -> ExitCode {
         Command::History { action } => history::cmd(action, cli.json),
         Command::Forecast(args) => forecastcmd::cmd(args, cli.json),
         Command::Optimize(args) => optcmd::cmd(args, cli.json),
+        Command::Mcp => {
+            match eightball_mcp::serve(std::io::stdin().lock(), std::io::stdout().lock()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("mcp: {e}");
+                    ExitCode::from(2)
+                }
+            }
+        }
         Command::Sensitivity {
             file,
             samples,

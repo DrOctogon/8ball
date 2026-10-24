@@ -1,0 +1,24 @@
+[package]
+name = "eightball-mcp"
+description = "8ball Model Context Protocol server: lets AI agents build, run, forecast, optimize and report on models"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+eightball-model.workspace = true
+eightball-sim = { path = "../eightball-sim" }
+eightball-opt = { path = "../eightball-opt" }
+eightball-forecast = { path = "../eightball-forecast" }
+eightball-data = { path = "../eightball-data" }
+eightball-stats = { path = "../eightball-stats" }
+eightball-report = { path = "../eightball-report" }
+eightball-templates = { path = "../eightball-templates" }
+eightball-formula = { path = "../eightball-formula" }
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

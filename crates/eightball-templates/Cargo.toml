@@ -1,0 +1,13 @@
+[package]
+name = "eightball-templates"
+description = "8ball bundled example models and their data files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+
+[lints]
+workspace = true

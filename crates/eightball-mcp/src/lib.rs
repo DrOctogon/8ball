@@ -1,0 +1,565 @@
+//! # eightball-mcp
+//!
+//! A Model Context Protocol server over stdio (newline-delimited JSON-RPC 2.0). Agents use it to
+//! write models, validate them, simulate, analyze sensitivity, forecast data, optimize decisions
+//! and produce reports — everything the desktop app does, through tools.
+//!
+//! Models are passed as text (`model`: YAML or JSON) or as a file (`path`). Relative data paths
+//! resolve against the file's folder (or `base_dir`).
+
+use std::io::{BufRead, Write};
+use std::path::{Path, PathBuf};
+
+use eightball_model::{Model, Severity, io};
+use serde_json::{Value, json};
+
+pub const SERVER_NAME: &str = "8ball";
+const PROTOCOLS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+
+const INSTRUCTIONS: &str = "8ball is a local Monte Carlo simulation, forecasting and optimization engine \
+(Crystal Ball parity). Typical flow: model_schema or get_template for the format → write a model \
+(YAML) → validate_model → run_simulation → sensitivity → optimize (if the model has decisions) → \
+write_report. Models are YAML text in `model` or a file in `path`. Assumptions are uncertain \
+inputs (distributions), formulas are Excel-like expressions over names, outputs are tracked \
+results. Use forecast_data to forecast a time series in a CSV/Excel/Parquet/SQLite file and \
+fit_distribution to choose a distribution for observed data.";
+
+/// Serve until stdin closes.
+pub fn serve(input: impl BufRead, mut output: impl Write) -> std::io::Result<()> {
+    for line in input.lines() {
+        let line = line?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        let reply = match serde_json::from_str::<Value>(&line) {
+            Err(e) => Some(error_response(
+                Value::Null,
+                -32700,
+                &format!("parse error: {e}"),
+            )),
+            Ok(Value::Array(batch)) => {
+                let replies: Vec<Value> = batch.iter().filter_map(handle).collect();
+                (!replies.is_empty()).then_some(Value::Array(replies))
+            }
+            Ok(msg) => handle(&msg),
+        };
+        if let Some(r) = reply {
+            writeln!(output, "{}", serde_json::to_string(&r).expect("json"))?;
+            output.flush()?;
+        }
+    }
+    Ok(())
+}
+
+fn error_response(id: Value, code: i64, message: &str) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
+}
+
+/// Handle one message; `None` for notifications.
+pub fn handle(msg: &Value) -> Option<Value> {
+    let id = msg.get("id").cloned();
+    let method = msg
+        .get("method")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let params = msg.get("params").cloned().unwrap_or(json!({}));
+    let id = id?; // notifications (initialized, cancelled, …) need no reply
+    let result = match method {
+        "initialize" => {
+            let asked = params
+                .get("protocolVersion")
+                .and_then(Value::as_str)
+                .unwrap_or(PROTOCOLS[1]);
+            let version = PROTOCOLS
+                .iter()
+                .find(|p| **p == asked)
+                .copied()
+                .unwrap_or(PROTOCOLS[1]);
+            Ok(json!({
+                "protocolVersion": version,
+                "capabilities": { "tools": { "listChanged": false } },
+                "serverInfo": { "name": SERVER_NAME, "title": "8ball simulation, forecasting and optimization", "version": env!("CARGO_PKG_VERSION") },
+                "instructions": INSTRUCTIONS,
+            }))
+        }
+        "ping" => Ok(json!({})),
+        "tools/list" => Ok(json!({ "tools": tools() })),
+        "tools/call" => {
+            let name = params
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let args = params.get("arguments").cloned().unwrap_or(json!({}));
+            if !tools().iter().any(|t| t["name"] == name) {
+                Err((-32602, format!("unknown tool '{name}'")))
+            } else {
+                Ok(match call(name, &args) {
+                    Ok(v) => json!({
+                        "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).expect("json") }],
+                        "structuredContent": v,
+                        "isError": false,
+                    }),
+                    // Tool failures are results the agent can read and act on.
+                    Err(e) => {
+                        json!({ "content": [{ "type": "text", "text": e }], "isError": true })
+                    }
+                })
+            }
+        }
+        "resources/list" => Ok(json!({ "resources": [] })),
+        "prompts/list" => Ok(json!({ "prompts": [] })),
+        other => Err((-32601, format!("method not found: {other}"))),
+    };
+    Some(match result {
+        Ok(r) => json!({ "jsonrpc": "2.0", "id": id, "result": r }),
+        Err((code, m)) => error_response(id, code, &m),
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tool catalog
+
+fn model_props() -> Value {
+    json!({
+        "model": { "type": "string", "description": "Model text (YAML or JSON, schema 8ball/v0). Give this or `path`." },
+        "path": { "type": "string", "description": "Path to a .8ball.yaml / .json model file. Give this or `model`." },
+        "base_dir": { "type": "string", "description": "Folder that relative data paths resolve against (default: the model file's folder)." },
+    })
+}
+
+fn with_model(extra: Value) -> Value {
+    let mut props = model_props();
+    if let (Some(p), Some(e)) = (props.as_object_mut(), extra.as_object()) {
+        p.extend(e.clone());
+    }
+    json!({ "type": "object", "properties": props })
+}
+
+fn ro() -> Value {
+    json!({ "readOnlyHint": true, "openWorldHint": false })
+}
+
+pub fn tools() -> Vec<Value> {
+    vec![
+        json!({
+            "name": "model_schema",
+            "title": "Model format (JSON Schema)",
+            "description": "JSON Schema of the 8ball model format (YAML/JSON). Read this, or a template, before writing a model.",
+            "inputSchema": { "type": "object", "properties": {} },
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "list_templates",
+            "title": "List example models",
+            "description": "Bundled example models: Crystal Ball tutorials, a DCF, forecasting and optimization examples.",
+            "inputSchema": { "type": "object", "properties": {} },
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "get_template",
+            "title": "Get an example model",
+            "description": "YAML text of a bundled example model. With `write_to` (a folder), also writes the model and its data files there and returns the model path.",
+            "inputSchema": { "type": "object", "properties": {
+                "id": { "type": "string", "description": "Template id from list_templates." },
+                "write_to": { "type": "string", "description": "Folder to write <id>.8ball.yaml and data/ into (optional)." }
+            }, "required": ["id"] },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false },
+        }),
+        json!({
+            "name": "validate_model",
+            "title": "Validate a model",
+            "description": "Check a model: schema, names, formulas (unknown names, cycles), distributions, and modeling lint warnings. Returns all problems at once with paths and codes.",
+            "inputSchema": with_model(json!({})),
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "run_simulation",
+            "title": "Run a Monte Carlo simulation",
+            "description": "Simulate the model. Returns per-output statistics (mean, std, percentiles, certainty for the output's range, capability), rank-correlation sensitivity, warnings and a reproducibility receipt.",
+            "inputSchema": with_model(json!({
+                "trials": { "type": "integer", "minimum": 1, "description": "Trials (default: model settings)." },
+                "seed": { "type": "integer", "minimum": 0 },
+                "sampling": { "type": "string", "enum": ["monte_carlo", "latin_hypercube", "sobol"] },
+                "decisions": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Decision values to use (default: their initial values)." }
+            })),
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "sensitivity",
+            "title": "Sensitivity analysis",
+            "description": "Which assumptions drive the outputs. `tornado`: swing of each output when one assumption moves from its 10th to 90th percentile (others at median). `sobol`: variance-based first-order and total indices (captures interactions).",
+            "inputSchema": with_model(json!({
+                "method": { "type": "string", "enum": ["tornado", "sobol"], "default": "tornado" },
+                "samples": { "type": "integer", "minimum": 64, "description": "Sobol base sample size (default 4096)." }
+            })),
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "optimize",
+            "title": "Optimize decisions",
+            "description": "Search decision values that optimize output statistics subject to the model's constraints and requirements (chance constraints), with common random numbers. One objective → best solution; several → Pareto front.",
+            "inputSchema": with_model(json!({
+                "algorithm": { "type": "string", "enum": ["auto", "cma_es", "nsga2", "bayes"] },
+                "max_candidates": { "type": "integer", "minimum": 1 },
+                "trials": { "type": "integer", "minimum": 1, "description": "Trials per candidate (default adaptive)." },
+                "seed": { "type": "integer", "minimum": 0 },
+                "apply_to": { "type": "string", "description": "Write the model with the best solution applied (as decision defaults) to this path." }
+            })),
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false },
+        }),
+        json!({
+            "name": "forecast_data",
+            "title": "Forecast a time series",
+            "description": "Forecast a column of a data file (CSV, TSV, XLSX, ODS, JSON, Parquet, SQLite) like Crystal Ball Predictor: ranks smoothing methods, ARIMA and optional regression by error, returns the best method, its forecast and prediction interval.",
+            "inputSchema": { "type": "object", "properties": {
+                "file": { "type": "string" },
+                "value": { "type": "string", "description": "Value column (default: first numeric column)." },
+                "time": { "type": "string", "description": "Time column (default: first date column)." },
+                "sheet": { "type": "string", "description": "Worksheet, or SQLite table / SELECT query." },
+                "horizon": { "type": "integer", "minimum": 1, "default": 12 },
+                "measure": { "type": "string", "enum": ["rmse", "mad", "mape", "mase", "crps"] },
+                "holdout": { "type": "integer", "minimum": 1, "description": "Rank methods on forecasts of the last N points." },
+                "regressors": { "type": "array", "items": { "type": "object", "properties": { "column": { "type": "string" }, "lag": { "type": "integer", "minimum": 0 } }, "required": ["column"] } },
+                "events": { "type": "array", "description": "Known events: { name, start (date label or 1-based period), duration, every }.", "items": { "type": "object" } }
+            }, "required": ["file"] },
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "fit_distribution",
+            "title": "Fit a distribution to data",
+            "description": "Rank candidate distributions for observed values (Anderson–Darling by default). Returns each fit as an 8ball `dist` you can paste into an assumption.",
+            "inputSchema": { "type": "object", "properties": {
+                "values": { "type": "array", "items": { "type": "number" } },
+                "file": { "type": "string", "description": "Data file (instead of values)." },
+                "column": { "type": "string" },
+                "rank_by": { "type": "string", "enum": ["anderson_darling", "kolmogorov_smirnov", "aic", "bic"] }
+            } },
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "write_report",
+            "title": "Write an HTML report",
+            "description": "Simulate the model and write a self-contained HTML report (charts, statistics, sensitivity, assumptions, receipt) to `output`.",
+            "inputSchema": with_model(json!({
+                "output": { "type": "string", "description": "Path of the .html file to write." },
+                "trials": { "type": "integer", "minimum": 1 },
+                "seed": { "type": "integer", "minimum": 0 }
+            })),
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false },
+        }),
+    ]
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tool implementations
+
+fn s<'a>(a: &'a Value, k: &str) -> Option<&'a str> {
+    a.get(k).and_then(Value::as_str)
+}
+
+fn u(a: &Value, k: &str) -> Option<u64> {
+    a.get(k).and_then(Value::as_u64)
+}
+
+/// The model and the folder its relative data paths resolve against.
+fn load_model(a: &Value) -> Result<(Model, Option<PathBuf>), String> {
+    let base_arg = s(a, "base_dir").map(PathBuf::from);
+    match (s(a, "model"), s(a, "path")) {
+        (Some(text), _) => {
+            let fmt = if text.trim_start().starts_with('{') {
+                io::Format::Json
+            } else {
+                io::Format::Yaml
+            };
+            let m = io::from_str(text, fmt).map_err(|e| match (e.line, e.column) {
+                (Some(l), Some(c)) => format!("parse error at line {l}, column {c}: {}", e.message),
+                _ => format!("parse error: {}", e.message),
+            })?;
+            Ok((m, base_arg.or_else(eightball_templates::data_dir)))
+        }
+        (None, Some(p)) => {
+            let m = io::load(Path::new(p)).map_err(|e| e.to_string())?;
+            let base = base_arg.or_else(|| Path::new(p).parent().map(Path::to_path_buf));
+            Ok((m, base))
+        }
+        (None, None) => Err("give the model as `model` (YAML text) or `path` (file)".into()),
+    }
+}
+
+fn diagnostics_json(d: &[eightball_model::Diagnostic]) -> Value {
+    json!(
+        d.iter()
+            .map(|x| json!({
+                "severity": if x.severity == Severity::Error { "error" } else { "warning" },
+                "code": x.code, "path": x.path, "message": x.message,
+            }))
+            .collect::<Vec<_>>()
+    )
+}
+
+fn sim_err(e: eightball_sim::SimError) -> String {
+    match e {
+        eightball_sim::SimError::Invalid(d) => format!(
+            "the model has errors; fix them first:\n{}",
+            d.iter()
+                .map(|x| format!("{} {}: {}", x.code, x.path, x.message))
+                .collect::<Vec<_>>()
+                .join("\n")
+        ),
+        other => other.to_string(),
+    }
+}
+
+pub fn call(name: &str, a: &Value) -> Result<Value, String> {
+    match name {
+        "model_schema" => Ok(eightball_model::json_schema()),
+        "list_templates" => Ok(
+            json!({ "templates": eightball_templates::TEMPLATES.iter().map(|t| json!({
+            "id": t.id, "name": t.name,
+            "description": t.text.lines().find_map(|l| l.strip_prefix("description:")).map(str::trim),
+        })).collect::<Vec<_>>() }),
+        ),
+        "get_template" => {
+            let id = s(a, "id").ok_or("`id` is required")?;
+            let t =
+                eightball_templates::get(id).ok_or_else(|| format!("unknown template '{id}'"))?;
+            let mut out = json!({ "id": t.id, "yaml": t.text });
+            if let Some(dir) = s(a, "write_to") {
+                let dir = Path::new(dir);
+                std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+                let p = dir.join(format!("{id}.8ball.yaml"));
+                std::fs::write(&p, t.text).map_err(|e| e.to_string())?;
+                if t.text.contains("source: data/") {
+                    eightball_templates::write_data(dir).map_err(|e| e.to_string())?;
+                }
+                out["path"] = json!(p.display().to_string());
+            }
+            Ok(out)
+        }
+        "validate_model" => {
+            let (m, _) = load_model(a)?;
+            let mut diags = eightball_model::validate(&m);
+            if diags.iter().all(|d| !matches!(d.code, "E002" | "E003")) {
+                match eightball_formula::Program::compile(&m) {
+                    Err(more) => diags.extend(more),
+                    Ok(_) => diags.extend(eightball_sim::lint::lint(&m)),
+                }
+            }
+            let ok = diags.iter().all(|d| d.severity != Severity::Error);
+            Ok(json!({
+                "ok": ok,
+                "content_hash": eightball_model::content_hash(&m),
+                "counts": { "assumptions": m.assumptions.len(), "formulas": m.formulas.len(), "outputs": m.outputs.len(), "decisions": m.decisions.len() },
+                "diagnostics": diagnostics_json(&diags),
+            }))
+        }
+        "run_simulation" => {
+            let (m, base) = load_model(a)?;
+            let decisions = a
+                .get("decisions")
+                .and_then(Value::as_object)
+                .map(|o| {
+                    o.iter()
+                        .filter_map(|(k, v)| v.as_f64().map(|x| (k.clone(), x)))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let sampling = match s(a, "sampling") {
+                None => None,
+                Some(x) => Some(
+                    serde_json::from_value(json!(x))
+                        .map_err(|_| format!("unknown sampling '{x}'"))?,
+                ),
+            };
+            let o = eightball_sim::RunOptions {
+                trials: u(a, "trials"),
+                seed: u(a, "seed"),
+                sampling,
+                decisions,
+                base_dir: base,
+                ..Default::default()
+            };
+            let r = eightball_sim::run(&m, &o).map_err(sim_err)?;
+            let mut v = serde_json::to_value(&r).map_err(|e| e.to_string())?;
+            // Agents rarely need per-assumption summaries; keep the payload focused.
+            if let Some(obj) = v.as_object_mut() {
+                obj.remove("assumptions");
+            }
+            Ok(v)
+        }
+        "sensitivity" => {
+            let (m, base) = load_model(a)?;
+            let o = eightball_sim::RunOptions {
+                base_dir: base,
+                ..Default::default()
+            };
+            match s(a, "method").unwrap_or("tornado") {
+                "sobol" => eightball_sim::sobol::sobol(&m, &o, u(a, "samples").unwrap_or(4096))
+                    .map_err(sim_err)
+                    .and_then(|r| serde_json::to_value(r).map_err(|e| e.to_string())),
+                "tornado" => eightball_sim::tornado::tornado(&m, &o, &[0.1, 0.9])
+                    .map_err(sim_err)
+                    .and_then(|r| serde_json::to_value(r).map_err(|e| e.to_string())),
+                other => Err(format!("unknown method '{other}' (tornado or sobol)")),
+            }
+        }
+        "optimize" => {
+            let (m, base) = load_model(a)?;
+            let algorithm = match s(a, "algorithm") {
+                None => None,
+                Some(x) => Some(
+                    serde_json::from_value(json!(x))
+                        .map_err(|_| format!("unknown algorithm '{x}'"))?,
+                ),
+            };
+            let o = eightball_opt::OptOptions {
+                seed: u(a, "seed"),
+                trials: u(a, "trials"),
+                max_candidates: u(a, "max_candidates"),
+                algorithm,
+                base_dir: base,
+                ..Default::default()
+            };
+            let r = eightball_opt::optimize(&m, &o).map_err(|e| match e {
+                eightball_opt::OptError::Invalid(d) => format!(
+                    "the model has errors:\n{}",
+                    d.iter()
+                        .map(|x| format!("{} {}: {}", x.code, x.path, x.message))
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                ),
+                other => other.to_string(),
+            })?;
+            let pick = |i: usize| serde_json::to_value(&r.candidates[i]).unwrap_or(Value::Null);
+            let mut out = json!({
+                "method": r.method, "seed": r.seed, "evaluations": r.evaluations, "budget": r.budget,
+                "trials_per_candidate": r.trials_per_candidate, "warnings": r.warnings,
+                "objectives": m.optimize.as_ref().map(|o| serde_json::to_value(&o.objectives).unwrap_or_default()),
+            });
+            if let Some(b) = r.best {
+                out["best"] = pick(b);
+            }
+            if !r.pareto.is_empty() {
+                out["pareto"] = json!(r.pareto.iter().map(|&i| pick(i)).collect::<Vec<_>>());
+            }
+            if let (Some(p), Some(b)) = (s(a, "apply_to"), r.best_candidate()) {
+                std::fs::write(
+                    p,
+                    io::to_yaml_string(&eightball_opt::apply(&m, &b.decisions)),
+                )
+                .map_err(|e| format!("cannot write {p}: {e}"))?;
+                out["applied_to"] = json!(p);
+            }
+            Ok(out)
+        }
+        "forecast_data" => forecast_data(a),
+        "fit_distribution" => {
+            let values: Vec<f64> = match (a.get("values").and_then(Value::as_array), s(a, "file")) {
+                (Some(v), _) => v.iter().filter_map(Value::as_f64).collect(),
+                (None, Some(f)) => {
+                    let t = eightball_data::load(Path::new(f), None).map_err(|e| e.to_string())?;
+                    let col = match s(a, "column") {
+                        Some(c) => t.column(c).map_err(|e| e.to_string())?,
+                        None => t
+                            .columns
+                            .iter()
+                            .find(|c| c.numeric_share() > 0.9)
+                            .ok_or("no numeric column")?,
+                    };
+                    col.numbers().into_iter().flatten().collect()
+                }
+                (None, None) => return Err("give `values` or `file`".into()),
+            };
+            use eightball_stats::fit::RankBy;
+            let rank = match s(a, "rank_by").unwrap_or("anderson_darling") {
+                "anderson_darling" => RankBy::AndersonDarling,
+                "kolmogorov_smirnov" => RankBy::KolmogorovSmirnov,
+                "aic" => RankBy::Aic,
+                "bic" => RankBy::Bic,
+                other => return Err(format!("unknown rank_by '{other}'")),
+            };
+            let fits = eightball_stats::fit::fit(&values, None, rank).map_err(|e| e.to_string())?;
+            Ok(json!({ "n": values.len(), "fits": fits.iter().take(8).collect::<Vec<_>>() }))
+        }
+        "write_report" => {
+            let (m, base) = load_model(a)?;
+            let out = s(a, "output").ok_or("`output` (an .html path) is required")?;
+            let o = eightball_sim::RunOptions {
+                trials: u(a, "trials"),
+                seed: u(a, "seed"),
+                base_dir: base,
+                ..Default::default()
+            };
+            let r = eightball_sim::run(&m, &o).map_err(sim_err)?;
+            let html = eightball_report::render(&m, &r, &eightball_report::today_utc());
+            std::fs::write(out, &html).map_err(|e| format!("cannot write {out}: {e}"))?;
+            Ok(json!({ "written": out, "bytes": html.len(), "run_id": r.receipt.run_id }))
+        }
+        other => Err(format!("unknown tool '{other}'")),
+    }
+}
+
+fn forecast_data(a: &Value) -> Result<Value, String> {
+    use eightball_forecast::{ErrorMeasure, Options, RegressorInput, Validation, forecast};
+    let file = s(a, "file").ok_or("`file` is required")?;
+    let table = eightball_data::load(Path::new(file), s(a, "sheet")).map_err(|e| e.to_string())?;
+    let series =
+        eightball_data::series(&table, s(a, "time"), s(a, "value")).map_err(|e| e.to_string())?;
+    let horizon = u(a, "horizon").unwrap_or(12).clamp(1, 1000) as usize;
+    let regressors = a
+        .get("regressors")
+        .and_then(Value::as_array)
+        .map(|rs| {
+            rs.iter()
+                .map(|r| {
+                    let col = s(r, "column").ok_or("each regressor needs `column`")?;
+                    let c = table.column(col).map_err(|e| e.to_string())?;
+                    Ok(RegressorInput {
+                        name: col.to_string(),
+                        values: c.numbers(),
+                        lag: u(r, "lag").unwrap_or(0) as usize,
+                    })
+                })
+                .collect::<Result<Vec<_>, String>>()
+        })
+        .transpose()?
+        .unwrap_or_default();
+    let event_specs: Vec<eightball_model::EventSpec> = match a.get("events") {
+        None => vec![],
+        Some(e) => serde_json::from_value(e.clone()).map_err(|e| format!("events: {e}"))?,
+    };
+    let events = eightball_sim::forecasting::resolve_events(&event_specs, &series)?;
+    let measure = match s(a, "measure").unwrap_or("rmse") {
+        "rmse" => ErrorMeasure::Rmse,
+        "mad" => ErrorMeasure::Mad,
+        "mape" => ErrorMeasure::Mape,
+        "mase" => ErrorMeasure::Mase,
+        "crps" => ErrorMeasure::Crps,
+        other => return Err(format!("unknown measure '{other}'")),
+    };
+    let opts = Options {
+        horizon,
+        measure,
+        validation: u(a, "holdout")
+            .map_or(Validation::InSample, |n| Validation::Holdout(n as usize)),
+        period_hint: series.frequency.season(),
+        regressors,
+        events,
+        ..Options::default()
+    };
+    let f = forecast(&series.values, &opts).map_err(|e| e.to_string())?;
+    let labels = eightball_data::future_labels(&series.labels, series.frequency, horizon);
+    Ok(json!({
+        "series": series.name,
+        "frequency": series.frequency,
+        "observations": f.history.len(),
+        "seasonal_period": f.period,
+        "best": { "method": f.best.label, "fit": f.best.fit, "validation": f.best.validation },
+        "ranking": f.ranking.iter().map(|r| json!({ "method": r.label, "score": r.score, "rmse": r.validation.rmse, "mape": r.validation.mape })).collect::<Vec<_>>(),
+        "forecast": labels.iter().enumerate().map(|(k, l)| json!({ "period": l, "forecast": f.forecast[k], "lower": f.lower[k], "upper": f.upper[k] })).collect::<Vec<_>>(),
+        "interval": f.interval,
+        "regression": f.regression,
+        "events": f.events,
+        "notes": f.notes,
+    }))
+}

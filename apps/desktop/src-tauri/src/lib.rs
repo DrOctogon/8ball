@@ -114,35 +114,14 @@ pub struct Template {
 }
 
 pub fn templates() -> Vec<Template> {
-    macro_rules! t {
-        ($id:literal, $name:literal) => {
-            Template {
-                id: $id,
-                name: $name,
-                text: include_str!(concat!("../../../../templates/", $id, ".8ball.yaml")),
-            }
-        };
-    }
-    vec![
-        t!("futura-apartments", "Futura Apartments (CB tutorial 1)"),
-        t!("vision-research", "Vision Research (CB tutorial 2)"),
-        t!(
-            "loan-process-quality",
-            "Loan Process Quality (CB tutorial 3)"
-        ),
-        t!("saas-dcf", "SaaS DCF (multi-period)"),
-        t!("airline-capacity", "Airline capacity (forecast-backed)"),
-        t!("toledo-gas", "Toledo Gas (regression forecast)"),
-        t!(
-            "tropical-shampoo",
-            "Tropical shampoo (forecast with events)"
-        ),
-        t!("inventory-order", "Seasonal inventory order (optimization)"),
-        t!(
-            "loan-process-improvement",
-            "Loan process improvement (multi-objective)"
-        ),
-    ]
+    eightball_templates::TEMPLATES
+        .iter()
+        .map(|t| Template {
+            id: t.id,
+            name: t.name,
+            text: t.text,
+        })
+        .collect()
 }
 
 #[tauri::command]
@@ -185,36 +164,8 @@ pub fn histograms(names: &[String], values: &[Vec<f64>]) -> Vec<OutputHistogram>
         .collect()
 }
 
-/// Data files the bundled templates reference, materialized once into a temp folder so an
-/// unsaved template can still read `data/…` relative to "its" directory.
-const TEMPLATE_DATA: &[(&str, &str)] = &[
-    (
-        "data/airline-passengers.csv",
-        include_str!("../../../../templates/data/airline-passengers.csv"),
-    ),
-    (
-        "data/toledo-gas.csv",
-        include_str!("../../../../templates/data/toledo-gas.csv"),
-    ),
-    (
-        "data/tropical-shampoo.csv",
-        include_str!("../../../../templates/data/tropical-shampoo.csv"),
-    ),
-];
-
 fn template_dir() -> Option<std::path::PathBuf> {
-    static DIR: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
-    DIR.get_or_init(|| {
-        let dir =
-            std::env::temp_dir().join(format!("8ball-templates-{}", env!("CARGO_PKG_VERSION")));
-        for (rel, body) in TEMPLATE_DATA {
-            let p = dir.join(rel);
-            std::fs::create_dir_all(p.parent()?).ok()?;
-            std::fs::write(&p, body).ok()?;
-        }
-        Some(dir)
-    })
-    .clone()
+    eightball_templates::data_dir()
 }
 
 /// Folder that relative data paths resolve against: the saved model's directory, or the

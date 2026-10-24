@@ -1,0 +1,193 @@
+//! M5 exit criterion: an agent builds, runs, and reports a model end-to-end via MCP only.
+//! Drives `8ball mcp` over stdio exactly as an MCP client would.
+
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Command, Stdio};
+
+use serde_json::{Value, json};
+
+struct Client {
+    child: std::process::Child,
+    out: BufReader<std::process::ChildStdout>,
+    next: u64,
+}
+
+impl Client {
+    fn start() -> Client {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_8ball"))
+            .arg("mcp")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let out = BufReader::new(child.stdout.take().unwrap());
+        Client {
+            child,
+            out,
+            next: 1,
+        }
+    }
+
+    fn send(&mut self, msg: &Value) {
+        let stdin = self.child.stdin.as_mut().unwrap();
+        writeln!(stdin, "{msg}").unwrap();
+        stdin.flush().unwrap();
+    }
+
+    fn request(&mut self, method: &str, params: Value) -> Value {
+        let id = self.next;
+        self.next += 1;
+        self.send(&json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
+        let mut line = String::new();
+        self.out.read_line(&mut line).unwrap();
+        let v: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(v["id"], id);
+        v
+    }
+
+    /// Call a tool; returns its structured result (panics on tool errors).
+    fn tool(&mut self, name: &str, args: Value) -> Value {
+        let r = self.request("tools/call", json!({ "name": name, "arguments": args }));
+        let res = &r["result"];
+        assert_eq!(
+            res["isError"], false,
+            "{name}: {}",
+            res["content"][0]["text"]
+        );
+        // The text content mirrors the structured content.
+        let text: Value =
+            serde_json::from_str(res["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(text, res["structuredContent"]);
+        res["structuredContent"].clone()
+    }
+
+    fn tool_error(&mut self, name: &str, args: Value) -> String {
+        let r = self.request("tools/call", json!({ "name": name, "arguments": args }));
+        assert_eq!(r["result"]["isError"], true);
+        r["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+}
+
+impl Drop for Client {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+    }
+}
+
+#[test]
+fn an_agent_builds_runs_and_reports_a_model_via_mcp() {
+    let dir = std::env::temp_dir().join(format!("8ball-mcp-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut c = Client::start();
+
+    // Handshake.
+    let init = c.request("initialize", json!({ "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "test", "version": "0" } }));
+    assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
+    assert_eq!(init["result"]["serverInfo"]["name"], "8ball");
+    assert!(init["result"]["capabilities"]["tools"].is_object());
+    c.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+    let tools = c.request("tools/list", json!({}));
+    let names: Vec<&str> = tools["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap())
+        .collect();
+    for t in [
+        "model_schema",
+        "validate_model",
+        "run_simulation",
+        "sensitivity",
+        "optimize",
+        "forecast_data",
+        "fit_distribution",
+        "write_report",
+    ] {
+        assert!(names.contains(&t), "{t} missing from {names:?}");
+    }
+
+    // The agent learns the format, then drafts a model with a mistake and fixes it from the diagnostics.
+    let schema = c.tool("model_schema", json!({}));
+    assert_eq!(schema["title"], "Model");
+    let draft = "schema: 8ball/v0\nname: Launch\nassumptions:\n  units: { dist: { type: triangular, min: 800, mode: 1200, max: 2000 } }\n  price: { dist: { type: normal, mean: 25, sd: 3 } }\ninputs:\n  fixed_cost: 15000\nformulas:\n  profit: units * price - fixed_costs\noutputs:\n  profit: { certainty: { min: 0 } }\n";
+    let v = c.tool("validate_model", json!({ "model": draft }));
+    assert_eq!(v["ok"], false);
+    assert!(v["diagnostics"].to_string().contains("fixed_costs"), "{v}");
+    let model = draft.replace("- fixed_costs", "- fixed_cost");
+    assert_eq!(
+        c.tool("validate_model", json!({ "model": model }))["ok"],
+        true
+    );
+
+    // Data → distribution fit → simulation → sensitivity → report.
+    let fit = c.tool("fit_distribution", json!({ "values": [22.1, 25.3, 24.8, 27.9, 23.5, 26.1, 24.0, 25.7, 28.2, 21.9, 24.4, 26.6] }));
+    assert!(fit["fits"][0]["dist"]["type"].is_string());
+    let run = c.tool(
+        "run_simulation",
+        json!({ "model": model, "trials": 5000, "seed": 1 }),
+    );
+    let profit = &run["outputs"][0];
+    assert_eq!(profit["name"], "profit");
+    let mean = profit["summary"]["mean"].as_f64().unwrap();
+    assert!((mean - (1333.3 * 25.0 - 15000.0)).abs() < 600.0, "{mean}");
+    assert!(profit["certainty"]["certainty"].as_f64().unwrap() > 0.9);
+    let tornado = c.tool("sensitivity", json!({ "model": model }));
+    assert_eq!(tornado["outputs"][0]["bars"][0]["assumption"], "units");
+    let path = dir.join("launch.8ball.yaml");
+    std::fs::write(&path, &model).unwrap();
+    let report = dir.join("launch.html");
+    let w = c.tool(
+        "write_report",
+        json!({ "path": path, "output": report, "seed": 1 }),
+    );
+    assert!(w["bytes"].as_u64().unwrap() > 1000);
+    assert!(std::fs::read_to_string(&report).unwrap().contains("<svg"));
+
+    // Templates with data, forecasting and optimization through the same interface.
+    let t = c.tool(
+        "get_template",
+        json!({ "id": "inventory-order", "write_to": dir }),
+    );
+    let opt = c.tool(
+        "optimize",
+        json!({ "path": t["path"], "apply_to": dir.join("applied.yaml") }),
+    );
+    assert_eq!(opt["best"]["feasible"], true);
+    assert!(dir.join("applied.yaml").exists());
+    let t = c.tool(
+        "get_template",
+        json!({ "id": "airline-capacity", "write_to": dir }),
+    );
+    let run = c.tool(
+        "run_simulation",
+        json!({ "path": t["path"], "trials": 500, "seed": 2 }),
+    );
+    assert!(
+        run["notes"][0]
+            .as_str()
+            .unwrap()
+            .contains("forecast 'demand'")
+    );
+    let fc = c.tool(
+        "forecast_data",
+        json!({ "file": dir.join("data/airline-passengers.csv"), "horizon": 6, "holdout": 12 }),
+    );
+    assert_eq!(fc["best"]["method"], "Holt-Winters multiplicative");
+    assert_eq!(fc["forecast"].as_array().unwrap().len(), 6);
+
+    // Failures come back as readable tool errors, protocol errors as JSON-RPC errors.
+    assert!(
+        c.tool_error("run_simulation", json!({}))
+            .contains("`model`")
+    );
+    assert!(
+        c.tool_error("run_simulation", json!({ "model": draft }))
+            .contains("fixed_costs")
+    );
+    let bad = c.request("tools/call", json!({ "name": "nope", "arguments": {} }));
+    assert_eq!(bad["error"]["code"], -32602);
+    assert_eq!(c.request("ping", json!({}))["result"], json!({}));
+}

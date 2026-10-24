@@ -14,6 +14,7 @@ use eightball_model::{
 };
 use serde_json::json;
 
+mod aicmd;
 mod analysiscmd;
 mod fetchcmd;
 mod fitcmd;
@@ -141,6 +142,14 @@ enum Command {
     Discover(analysiscmd::DiscoverArgs),
     /// Value of information: EVPI and per-assumption EVPPI for the model's decision alternatives.
     Voi(analysiscmd::VoiArgs),
+    /// Build or revise a model from a description with an LLM (local by default).
+    Ask(aicmd::AskArgs),
+    /// Run a model and explain the results in plain language (LLM).
+    Explain(aicmd::ExplainArgs),
+    /// Engine lint plus an LLM review of a model.
+    Review(aicmd::ReviewArgs),
+    /// Turn an expert's judgement (low / likely / high, or words) into a Metalog distribution.
+    Elicit(aicmd::ElicitArgs),
     /// Serve the Model Context Protocol over stdio, for AI agents (Claude, Cursor, …).
     Mcp,
     /// Model history: snapshots, branches, diffs and change attribution.
@@ -253,6 +262,10 @@ fn main() -> ExitCode {
         Command::Fetch(args) => fetchcmd::cmd(args, cli.json),
         Command::Discover(args) => analysiscmd::discover(args, cli.json),
         Command::Voi(args) => analysiscmd::voi(args, cli.json),
+        Command::Ask(args) => aicmd::ask(args, cli.json),
+        Command::Explain(args) => aicmd::explain(args),
+        Command::Review(args) => aicmd::review(args, cli.json),
+        Command::Elicit(args) => aicmd::elicit(args),
         Command::Mcp => {
             match eightball_mcp::serve(std::io::stdin().lock(), std::io::stdout().lock()) {
                 Ok(()) => ExitCode::SUCCESS,

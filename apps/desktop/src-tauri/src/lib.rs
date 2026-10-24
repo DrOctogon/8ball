@@ -858,6 +858,85 @@ pub fn apply_solution(
     )))
 }
 
+// ---------------------------------------------------------------------------------------------
+// Assistant (LLM): local models by default, cloud only when the user chooses one.
+
+fn ai_provider(llm: Option<&str>) -> Result<eightball_ai::Provider, UiError> {
+    match llm.filter(|s| !s.trim().is_empty()) {
+        Some(spec) => eightball_ai::Provider::from_spec(spec),
+        None => eightball_ai::Provider::default_provider(),
+    }
+    .map_err(err)
+}
+
+#[derive(Serialize)]
+pub struct AiStatus {
+    /// Running local servers and their models.
+    pub local: Vec<(String, Vec<String>)>,
+    /// The provider requests would use, if any.
+    pub provider: Option<String>,
+    pub cloud: bool,
+    pub error: Option<String>,
+}
+
+pub fn ai_status(llm: Option<&str>) -> AiStatus {
+    let local = eightball_ai::detect_local();
+    match ai_provider(llm) {
+        Ok(p) => AiStatus {
+            local,
+            provider: Some(p.label()),
+            cloud: p.is_cloud(),
+            error: None,
+        },
+        Err(e) => AiStatus {
+            local,
+            provider: None,
+            cloud: false,
+            error: Some(match e {
+                UiError::Error { message } => message,
+                UiError::Invalid { .. } => "invalid".into(),
+            }),
+        },
+    }
+}
+
+pub fn ai_build(
+    request: &str,
+    current: Option<&str>,
+    llm: Option<&str>,
+) -> Result<eightball_ai::Built, UiError> {
+    eightball_ai::build_model(&ai_provider(llm)?, request, current, 3).map_err(err)
+}
+
+pub fn ai_explain(text: &str, path: Option<&str>, llm: Option<&str>) -> Result<String, UiError> {
+    let model = parse(text)?;
+    let r = eightball_sim::run(
+        &model,
+        &RunOptions {
+            base_dir: base_of(path),
+            ..Default::default()
+        },
+    )?;
+    eightball_ai::explain(&ai_provider(llm)?, &model, &r).map_err(err)
+}
+
+pub fn ai_review(text: &str, llm: Option<&str>) -> Result<Vec<eightball_ai::Finding>, UiError> {
+    eightball_ai::review(&ai_provider(llm)?, text).map_err(err)
+}
+
+pub fn ai_elicit(
+    judgement: Option<&str>,
+    q: Option<[f64; 3]>,
+    bounds: (Option<f64>, Option<f64>),
+    llm: Option<&str>,
+) -> Result<eightball_model::Distribution, UiError> {
+    match (q, judgement) {
+        (Some([l, m, h]), _) => eightball_ai::elicit(l, m, h, bounds.0, bounds.1).map_err(err),
+        (None, Some(j)) => eightball_ai::elicit_text(&ai_provider(llm)?, j).map_err(err),
+        _ => Err(err("give low/likely/high or a judgement in words")),
+    }
+}
+
 /// Run the model and render the self-contained HTML report.
 pub fn report_for(
     text: &str,
@@ -996,6 +1075,61 @@ mod commands {
         super::apply_solution(&text, decisions)
     }
     #[tauri::command]
+    pub async fn ai_status(llm: Option<String>) -> Result<super::AiStatus, UiError> {
+        tauri::async_runtime::spawn_blocking(move || super::ai_status(llm.as_deref()))
+            .await
+            .map_err(err)
+    }
+    #[tauri::command]
+    pub async fn ai_build(
+        request: String,
+        current: Option<String>,
+        llm: Option<String>,
+    ) -> Result<eightball_ai::Built, UiError> {
+        tauri::async_runtime::spawn_blocking(move || {
+            super::ai_build(&request, current.as_deref(), llm.as_deref())
+        })
+        .await
+        .map_err(err)?
+    }
+    #[tauri::command]
+    pub async fn ai_explain(
+        text: String,
+        path: Option<String>,
+        llm: Option<String>,
+    ) -> Result<String, UiError> {
+        tauri::async_runtime::spawn_blocking(move || {
+            super::ai_explain(&text, path.as_deref(), llm.as_deref())
+        })
+        .await
+        .map_err(err)?
+    }
+    #[tauri::command]
+    pub async fn ai_review(
+        text: String,
+        llm: Option<String>,
+    ) -> Result<Vec<eightball_ai::Finding>, UiError> {
+        tauri::async_runtime::spawn_blocking(move || super::ai_review(&text, llm.as_deref()))
+            .await
+            .map_err(err)?
+    }
+    #[tauri::command]
+    pub fn ai_elicit(
+        judgement: Option<String>,
+        low: Option<f64>,
+        likely: Option<f64>,
+        high: Option<f64>,
+        min: Option<f64>,
+        max: Option<f64>,
+        llm: Option<String>,
+    ) -> Result<eightball_model::Distribution, UiError> {
+        let q = match (low, likely, high) {
+            (Some(a), Some(b), Some(c)) => Some([a, b, c]),
+            _ => None,
+        };
+        super::ai_elicit(judgement.as_deref(), q, (min, max), llm.as_deref())
+    }
+    #[tauri::command]
     pub fn model_schema() -> serde_json::Value {
         super::model_schema()
     }
@@ -1127,6 +1261,11 @@ pub fn run() {
             commands::model_schema,
             commands::analyze_series,
             commands::apply_solution,
+            commands::ai_status,
+            commands::ai_build,
+            commands::ai_explain,
+            commands::ai_review,
+            commands::ai_elicit,
             optimize,
             commands::tornado,
             commands::export_report,

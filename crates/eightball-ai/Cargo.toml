@@ -1,0 +1,24 @@
+[package]
+name = "eightball-ai"
+description = "8ball LLM layer: local-first providers (Ollama, LM Studio, llama.cpp) and opt-in cloud (OpenAI, Anthropic); model building, result explanations, model review, elicitation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+eightball-model.workspace = true
+eightball-formula = { path = "../eightball-formula" }
+eightball-sim = { path = "../eightball-sim" }
+eightball-stats = { path = "../eightball-stats" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ureq = "3"
+
+[dev-dependencies]
+tiny_http = "0.12"
+
+[lints]
+workspace = true

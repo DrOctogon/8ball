@@ -251,3 +251,13 @@ button.primary.small { padding: 2px 10px; }
 .optimize .stat.objective { border-color: var(--forecast); }
 .optimize .stat.bad dd { color: var(--bad); }
 pre.example { text-align: left; display: inline-block; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; font-size: 12px; }
+.assistant textarea { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--bg); color: var(--text); resize: vertical; }
+.assistant h3 { margin: 16px 0 6px; font-size: 13px; }
+.drawer-actions { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.yaml-preview { max-height: 260px; overflow: auto; font-size: 11px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+.explanation { line-height: 1.5; }
+.findings { padding-left: 0; list-style: none; }
+.findings li { margin: 6px 0; }
+.kind.high { background: var(--bad); color: white; }
+.kind.medium { background: var(--warn); color: white; }
+.kind.low { background: var(--line); }

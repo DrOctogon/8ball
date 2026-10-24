@@ -1,4 +1,5 @@
 import { copyFileSync, mkdtempSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -174,4 +175,37 @@ test("optimization finds a feasible plan and applies it to the model", async ({ 
   expect(await page.locator("table.solutions tbody tr").count()).toBeGreaterThanOrEqual(5);
   await page.locator("table.solutions tbody tr").nth(2).click();
   await expect(page.locator(".optimize .solution b")).toContainText("Solution #");
+});
+
+
+test("assistant builds a model through a (mock) local LLM and the user adopts it", async ({ page }) => {
+  // An OpenAI-compatible endpoint scripted like a local model server.
+  const model = "schema: 8ball/v0\nname: Coffee shop\ninputs: { rent: 72000 }\nassumptions:\n  customers: { dist: { type: triangular, min: 150, mode: 220, max: 300 } }\n  spend: { dist: { type: normal, mean: 7, sd: 1 } }\nformulas:\n  profit: customers * spend * 360 * 0.35 - rent\noutputs:\n  profit: { certainty: { min: 0 } }\n";
+  const replies = ["```yaml\n" + model + "```\nAssumed 360 trading days and a 35% margin.", "Profit is positive in most simulated years."];
+  let n = 0;
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      res.setHeader("Content-Type", "application/json");
+      if (req.url?.endsWith("/models")) return res.end(JSON.stringify({ data: [{ id: "mock" }] }));
+      res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: replies[Math.min(n++, replies.length - 1)] } }] }));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  const port = (server.address() as { port: number }).port;
+  try {
+    await open(page);
+    await page.getByRole("button", { name: "✦ Assistant" }).click();
+    await page.getByLabel("LLM").fill(`http://127.0.0.1:${port}/v1#mock`);
+    await page.getByLabel("Model request").fill("A coffee shop with uncertain customers and spend");
+    await page.getByRole("button", { name: "New model" }).click();
+    await expect(page.locator(".assistant .panel")).toContainText("Valid model");
+    await page.getByRole("button", { name: "Use this model" }).click();
+    await expect(page.locator(".model-name")).toHaveText("Coffee shop");
+    await page.getByRole("button", { name: "Explain results" }).click();
+    await expect(page.locator(".assistant .explanation")).toContainText("positive in most");
+  } finally {
+    server.close();
+  }
 });

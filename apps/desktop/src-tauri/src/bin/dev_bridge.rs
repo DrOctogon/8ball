@@ -88,6 +88,41 @@ fn main() {
             .map(|v| json!(v))
             .map_err(|e| json!(e)),
             "cancel_simulation" => Ok(Value::Null),
+            "ai_status" => Ok(json!(app::ai_status(
+                arg::<String>(&args, "llm").as_deref()
+            ))),
+            "ai_build" => app::ai_build(
+                &s("request"),
+                arg::<String>(&args, "current").as_deref(),
+                arg::<String>(&args, "llm").as_deref(),
+            )
+            .map(|v| json!(v))
+            .map_err(|e| json!(e)),
+            "ai_explain" => app::ai_explain(
+                &s("text"),
+                arg::<String>(&args, "path").as_deref(),
+                arg::<String>(&args, "llm").as_deref(),
+            )
+            .map(|v| json!(v))
+            .map_err(|e| json!(e)),
+            "ai_review" => app::ai_review(&s("text"), arg::<String>(&args, "llm").as_deref())
+                .map(|v| json!(v))
+                .map_err(|e| json!(e)),
+            "ai_elicit" => {
+                let f = |k: &str| arg::<f64>(&args, k);
+                let q = match (f("low"), f("likely"), f("high")) {
+                    (Some(a), Some(b), Some(c)) => Some([a, b, c]),
+                    _ => None,
+                };
+                app::ai_elicit(
+                    arg::<String>(&args, "judgement").as_deref(),
+                    q,
+                    (f("min"), f("max")),
+                    arg::<String>(&args, "llm").as_deref(),
+                )
+                .map(|v| json!(v))
+                .map_err(|e| json!(e))
+            }
             "optimize" => app::optimize_model(
                 &s("text"),
                 arg::<String>(&args, "path").as_deref(),

@@ -167,6 +167,9 @@ export type OptimizeView = {
   categories: Record<string, string[]>;
 };
 export type OptProgress = { done: number; budget: number; candidate: OptCandidate };
+export type AiStatus = { local: [string, string[]][]; provider: string | null; cloud: boolean; error: string | null };
+export type AiBuilt = { yaml: string; ok: boolean; problems: string[]; attempts: number; transcript: { role: string; content: string }[] };
+export type AiFinding = { severity: string; path: string; issue: string; suggestion: string };
 export type UiError = { kind: "invalid"; diagnostics: Diagnostic[] } | { kind: "error"; message: string };
 
 export function errorText(e: unknown): string {
@@ -210,6 +213,12 @@ export const api = {
   applySolution: (text: string, decisions: Record<string, number>) => invoke<string>("apply_solution", { text, decisions }),
   onOptProgress: (cb: (p: OptProgress) => void): Promise<UnlistenFn> =>
     isTauri ? listen<OptProgress>("opt-progress", (e) => cb(e.payload)) : Promise.resolve(() => {}),
+  aiStatus: (llm?: string) => invoke<AiStatus>("ai_status", { llm: llm || undefined }),
+  aiBuild: (request: string, current?: string, llm?: string) =>
+    invoke<AiBuilt>("ai_build", { request, current, llm: llm || undefined }),
+  aiExplain: (text: string, path?: string | null, llm?: string) =>
+    invoke<string>("ai_explain", { text, path: path ?? undefined, llm: llm || undefined }),
+  aiReview: (text: string, llm?: string) => invoke<AiFinding[]>("ai_review", { text, llm: llm || undefined }),
   onProgress: (cb: (p: Progress) => void): Promise<UnlistenFn> =>
     isTauri ? listen<Progress>("sim-progress", (e) => cb(e.payload)) : Promise.resolve(() => {}),
 };

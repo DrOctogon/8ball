@@ -23,6 +23,7 @@ import { HistoryPanel } from "./components/HistoryPanel";
 import { TornadoView } from "./components/TornadoView";
 import { TimeSeriesView } from "./components/TimeSeriesView";
 import { OptimizeView } from "./components/OptimizeView";
+import { AssistantPanel } from "./components/AssistantPanel";
 import "./App.css";
 
 const BLANK = `schema: 8ball/v0
@@ -68,6 +69,7 @@ export default function App() {
   const [histograms, setHistograms] = useState<Record<string, Histogram>>({});
   const [error, setError] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
+  const [assistant, setAssistant] = useState(false);
   const [ready, setReady] = useState(false);
   const [rightView, setRightView] = useState<"forecast" | "charts" | "tornado" | "timeseries" | "optimize" | "history">("forecast");
   const [historyVersion, setHistoryVersion] = useState(0);
@@ -256,6 +258,7 @@ export default function App() {
     { id: "v-timeseries", label: "Show time series (forecast data)", action: () => setRightView("timeseries") },
     { id: "v-optimize", label: "Show optimization (OptQuest)", action: () => setRightView("optimize") },
     { id: "v-history", label: "Show history", action: () => setRightView("history") },
+    { id: "assistant", label: "Open assistant (build, explain, review with AI)", action: () => setAssistant(true) },
     { id: "sheet", label: "Show sheet", action: () => setView("sheet") },
     { id: "code", label: "Show YAML", action: () => setView("code") },
     ...templates.map((t) => ({ id: `tpl-${t.id}`, label: `Open template: ${t.name}`, action: () => loadText(t.text, null) })),
@@ -328,6 +331,7 @@ export default function App() {
             <button role="tab" aria-selected={view === "sheet"} className={view === "sheet" ? "active" : ""} onClick={() => setView("sheet")}>Sheet</button>
             <button role="tab" aria-selected={view === "code"} className={view === "code" ? "active" : ""} onClick={() => setView("code")}>YAML</button>
             <div className="spacer" />
+            <button className="ghost small" onClick={() => setAssistant(true)} title="Assistant: build, explain and review with AI">✦ Assistant</button>
             <button className="ghost small" onClick={() => setPalette(true)} title="Command palette (⌘K)">⌘K</button>
           </nav>
           <div className="pane-body">
@@ -402,6 +406,7 @@ export default function App() {
         />
       )}
       {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
+      {assistant && <AssistantPanel text={text} path={path} onUse={(y) => setText(y)} onClose={() => setAssistant(false)} />}
     </div>
   );
 }

@@ -154,3 +154,24 @@ test("events are marked, estimated and carried into the forecast", async ({ page
   await expect(page.locator(".banner.bad")).toContainText("no period matches");
   await expect(page.locator(".timeseries .lead-line")).toBeVisible();
 });
+
+test("optimization finds a feasible plan and applies it to the model", async ({ page }) => {
+  await open(page, "inventory-order");
+  await page.getByRole("tab", { name: "Optimize" }).click();
+  await page.getByRole("button", { name: "▶ Optimize" }).click();
+  await expect(page.locator(".optimize .lead-line")).toContainText("Every combination", { timeout: 60_000 });
+  await expect(page.locator(".optimize .solution")).toContainText("Best solution");
+  await expect(page.locator(".optimize .solution")).toContainText("with_express");
+  await page.getByRole("button", { name: "Apply to model" }).click();
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await expect(page.locator(".cm-content")).toContainText("initial: 2100");
+
+  // Two objectives give a Pareto front.
+  await open(page, "loan-process-improvement");
+  await page.getByRole("tab", { name: "Optimize" }).click();
+  await page.getByRole("button", { name: "▶ Optimize" }).click();
+  await expect(page.locator(".optimize .panel b", { hasText: "Pareto front" })).toBeVisible({ timeout: 60_000 });
+  expect(await page.locator("table.solutions tbody tr").count()).toBeGreaterThanOrEqual(5);
+  await page.locator("table.solutions tbody tr").nth(2).click();
+  await expect(page.locator(".optimize .solution b")).toContainText("Solution #");
+});

@@ -22,6 +22,7 @@ import { ChartsView } from "./components/ChartsView";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { TornadoView } from "./components/TornadoView";
 import { TimeSeriesView } from "./components/TimeSeriesView";
+import { OptimizeView } from "./components/OptimizeView";
 import "./App.css";
 
 const BLANK = `schema: 8ball/v0
@@ -68,7 +69,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
   const [ready, setReady] = useState(false);
-  const [rightView, setRightView] = useState<"forecast" | "charts" | "tornado" | "timeseries" | "history">("forecast");
+  const [rightView, setRightView] = useState<"forecast" | "charts" | "tornado" | "timeseries" | "optimize" | "history">("forecast");
   const [historyVersion, setHistoryVersion] = useState(0);
 
   const debounced = useDebounced(text, 150);
@@ -253,6 +254,7 @@ export default function App() {
     { id: "v-tornado", label: "Show tornado / spider", action: () => setRightView("tornado") },
     { id: "v-charts", label: "Show overlay & scatter", action: () => setRightView("charts") },
     { id: "v-timeseries", label: "Show time series (forecast data)", action: () => setRightView("timeseries") },
+    { id: "v-optimize", label: "Show optimization (OptQuest)", action: () => setRightView("optimize") },
     { id: "v-history", label: "Show history", action: () => setRightView("history") },
     { id: "sheet", label: "Show sheet", action: () => setView("sheet") },
     { id: "code", label: "Show YAML", action: () => setView("code") },
@@ -365,9 +367,9 @@ export default function App() {
 
         <section className="pane right">
           <nav className="tabs view-tabs" role="tablist" aria-label="Analysis">
-            {(["forecast", "charts", "tornado", "timeseries", "history"] as const).map((v) => (
+            {(["forecast", "charts", "tornado", "timeseries", "optimize", "history"] as const).map((v) => (
               <button key={v} role="tab" aria-selected={rightView === v} className={rightView === v ? "active" : ""} onClick={() => setRightView(v)}>
-                {{ forecast: "Forecast", charts: "Overlay & scatter", tornado: "Tornado", timeseries: "Time series", history: "History" }[v]}
+                {{ forecast: "Forecast", charts: "Overlay & scatter", tornado: "Tornado", timeseries: "Time series", optimize: "Optimize", history: "History" }[v]}
               </button>
             ))}
           </nav>
@@ -379,6 +381,7 @@ export default function App() {
           {rightView === "tornado" && errors === 0 && <TornadoView text={text} path={path} model={model} selected={selected} onSelect={setSelected} />}
           {rightView === "tornado" && errors > 0 && <div className="empty muted">Fix the model's errors to compute the tornado.</div>}
           {rightView === "timeseries" && <TimeSeriesView model={model} path={path} onChange={editModel} />}
+          {rightView === "optimize" && <OptimizeView text={text} path={path} model={model} errors={errors} onApply={setText} />}
           {rightView === "history" && (
             <HistoryPanel path={path} text={text} model={model} selected={selected} version={historyVersion} onLoadText={(t) => setText(t)} />
           )}

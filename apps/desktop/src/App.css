@@ -245,3 +245,9 @@ button.primary.small { padding: 2px 10px; }
 .data-profile summary { cursor: pointer; }
 .data-profile .preview-table { overflow-x: auto; margin-top: 6px; }
 .data-profile .preview-table td, .data-profile .preview-table th { white-space: nowrap; }
+.optimize table.solutions tbody tr { cursor: pointer; }
+.optimize table.solutions tr.best td { font-weight: 600; }
+.optimize table.solutions tr.picked td { background: var(--bg); }
+.optimize .stat.objective { border-color: var(--forecast); }
+.optimize .stat.bad dd { color: var(--bad); }
+pre.example { text-align: left; display: inline-block; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; font-size: 12px; }

@@ -153,6 +153,20 @@ export type SeriesAnalysis = {
   };
   event_marks: [number, number, string][];
 };
+export type OptCandidate = {
+  id: number; decisions: Record<string, number>; objectives: number[]; requirements: number[];
+  violations: number[]; feasible: boolean; trials: number; refined?: boolean; error?: string;
+};
+export type OptimizeView = {
+  result: {
+    method: "cma_es" | "nsga2" | "bayes" | "grid"; seed: number; trials_per_candidate: number; evaluations: number;
+    budget: number; candidates: OptCandidate[]; best?: number; pareto?: number[]; cancelled: boolean; warnings: string[];
+  };
+  objectives: string[];
+  requirements: string[];
+  categories: Record<string, string[]>;
+};
+export type OptProgress = { done: number; budget: number; candidate: OptCandidate };
 export type UiError = { kind: "invalid"; diagnostics: Diagnostic[] } | { kind: "error"; message: string };
 
 export function errorText(e: unknown): string {
@@ -191,6 +205,11 @@ export const api = {
   sensitivity: (text: string, samples: number, path?: string | null) =>
     invoke<SobolResult>("sensitivity", { text, samples, path: path ?? undefined }),
   analyzeSeries: (req: SeriesRequest) => invoke<SeriesAnalysis>("analyze_series", { req }),
+  optimize: (text: string, path?: string | null, maxCandidates?: number, trials?: number) =>
+    invoke<OptimizeView>("optimize", { text, path: path ?? undefined, maxCandidates, trials }),
+  applySolution: (text: string, decisions: Record<string, number>) => invoke<string>("apply_solution", { text, decisions }),
+  onOptProgress: (cb: (p: OptProgress) => void): Promise<UnlistenFn> =>
+    isTauri ? listen<OptProgress>("opt-progress", (e) => cb(e.payload)) : Promise.resolve(() => {}),
   onProgress: (cb: (p: Progress) => void): Promise<UnlistenFn> =>
     isTauri ? listen<Progress>("sim-progress", (e) => cb(e.payload)) : Promise.resolve(() => {}),
 };

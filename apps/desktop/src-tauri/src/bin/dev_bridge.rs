@@ -88,6 +88,21 @@ fn main() {
             .map(|v| json!(v))
             .map_err(|e| json!(e)),
             "cancel_simulation" => Ok(Value::Null),
+            "optimize" => app::optimize_model(
+                &s("text"),
+                arg::<String>(&args, "path").as_deref(),
+                arg(&args, "maxCandidates"),
+                arg(&args, "trials"),
+                &cancel,
+                None,
+            )
+            .map(|v| json!(v))
+            .map_err(|e| json!(e)),
+            "apply_solution" => {
+                app::apply_solution(&s("text"), arg(&args, "decisions").unwrap_or_default())
+                    .map(|v| json!(v))
+                    .map_err(|e| json!(e))
+            }
             "overlay" | "scatter" => match last.lock().expect("lock").as_ref() {
                 None => Err(json!({ "kind": "error", "message": "no results" })),
                 Some(r) if cmd == "overlay" => app::overlay_of(

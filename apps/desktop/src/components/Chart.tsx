@@ -10,14 +10,18 @@ type Props = {
   option: echarts.EChartsCoreOption;
   height: number | string;
   onBrush?: (range: [number, number] | null) => void;
+  /// Click on a data point whose value's third element is an index.
+  onPick?: (index: number) => void;
 };
 
 /// Thin ECharts wrapper: resizes with its container, keeps one instance per mount.
-export function Chart({ option, height, onBrush }: Props) {
+export function Chart({ option, height, onBrush, onPick }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
   const brushRef = useRef(onBrush);
   brushRef.current = onBrush;
+  const pickRef = useRef(onPick);
+  pickRef.current = onPick;
 
   useEffect(() => {
     if (!el.current) return;
@@ -25,6 +29,10 @@ export function Chart({ option, height, onBrush }: Props) {
     chart.current = c;
     const ro = new ResizeObserver(() => c.resize());
     ro.observe(el.current);
+    c.on("click", (e: unknown) => {
+      const v = (e as { value?: unknown }).value;
+      if (Array.isArray(v) && typeof v[2] === "number") pickRef.current?.(v[2]);
+    });
     c.on("brushEnd", (e: unknown) => {
       const areas = (e as { areas?: { coordRange?: [number, number] }[] }).areas ?? [];
       brushRef.current?.(areas[0]?.coordRange ?? null);

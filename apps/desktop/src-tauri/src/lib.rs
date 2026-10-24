@@ -137,6 +137,11 @@ pub fn templates() -> Vec<Template> {
             "tropical-shampoo",
             "Tropical shampoo (forecast with events)"
         ),
+        t!("inventory-order", "Seasonal inventory order (optimization)"),
+        t!(
+            "loan-process-improvement",
+            "Loan process improvement (multi-objective)"
+        ),
     ]
 }
 
@@ -331,6 +336,48 @@ async fn run_simulation(
         );
     }
     Ok(response)
+}
+
+#[derive(Serialize, Clone)]
+struct OptProgress {
+    done: usize,
+    budget: usize,
+    candidate: eightball_opt::Candidate,
+}
+
+#[tauri::command]
+async fn optimize(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    text: String,
+    path: Option<String>,
+    max_candidates: Option<u64>,
+    trials: Option<u64>,
+) -> Result<OptimizeView, UiError> {
+    let cancel = state.cancel.clone();
+    cancel.store(false, Ordering::Relaxed);
+    tauri::async_runtime::spawn_blocking(move || {
+        let emit = |c: &eightball_opt::Candidate, done: usize, budget: usize| {
+            let _ = app.emit(
+                "opt-progress",
+                OptProgress {
+                    done,
+                    budget,
+                    candidate: c.clone(),
+                },
+            );
+        };
+        optimize_model(
+            &text,
+            path.as_deref(),
+            max_candidates,
+            trials,
+            &cancel,
+            Some(&emit),
+        )
+    })
+    .await
+    .map_err(err)?
 }
 
 #[tauri::command]
@@ -762,6 +809,104 @@ pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
     })
 }
 
+/// Optimization results for the UI, with display labels for decisions and statistics.
+#[derive(Serialize)]
+pub struct OptimizeView {
+    pub result: eightball_opt::OptResult,
+    /// Objective labels, e.g. "max mean(profit)".
+    pub objectives: Vec<String>,
+    /// Requirement labels, e.g. "prob_below(profit) <= 0.1".
+    pub requirements: Vec<String>,
+    /// Decision name → display text per candidate value (categories by name).
+    pub categories: std::collections::BTreeMap<String, Vec<String>>,
+}
+
+fn stat_label(s: &eightball_model::StatRef) -> String {
+    let k = serde_json::to_value(s.stat)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default();
+    let arg =
+        s.p.map(|p| format!(" p{}", p * 100.0))
+            .or(s.threshold.map(|t| format!(" {t}")))
+            .unwrap_or_default();
+    format!("{k}{arg}({})", s.output)
+}
+
+/// Optimize the model's decisions (OptQuest).
+pub fn optimize_model(
+    text: &str,
+    path: Option<&str>,
+    max_candidates: Option<u64>,
+    trials: Option<u64>,
+    cancel: &AtomicBool,
+    progress: Option<&eightball_opt::ProgressFn>,
+) -> Result<OptimizeView, UiError> {
+    let model = parse(text)?;
+    let opts = eightball_opt::OptOptions {
+        max_candidates,
+        trials,
+        base_dir: base_of(path),
+        cancel: Some(cancel),
+        progress,
+        ..Default::default()
+    };
+    let result = eightball_opt::optimize(&model, &opts).map_err(|e| match e {
+        eightball_opt::OptError::Invalid(d) => UiError::Invalid { diagnostics: d },
+        other => err(other.to_string()),
+    })?;
+    let opt = model.optimize.as_ref().expect("optimized");
+    Ok(OptimizeView {
+        objectives: opt
+            .objectives
+            .iter()
+            .map(|o| {
+                let dir = if matches!(o, eightball_model::Objective::Maximize(_)) {
+                    "max"
+                } else {
+                    "min"
+                };
+                format!("{dir} {}", stat_label(o.stat()))
+            })
+            .collect(),
+        requirements: opt
+            .requirements
+            .iter()
+            .map(|q| {
+                let op = match q.op {
+                    eightball_model::CompareOp::Lt => "<",
+                    eightball_model::CompareOp::Le => "≤",
+                    eightball_model::CompareOp::Gt => ">",
+                    eightball_model::CompareOp::Ge => "≥",
+                };
+                format!("{} {op} {}", stat_label(&q.stat_ref()), q.value)
+            })
+            .collect(),
+        categories: model
+            .decisions
+            .iter()
+            .filter_map(|(n, d)| match d {
+                eightball_model::Decision::Categorical { values } => {
+                    Some((n.clone(), values.clone()))
+                }
+                _ => None,
+            })
+            .collect(),
+        result,
+    })
+}
+
+/// The model text with a solution applied (decision defaults set to its values).
+pub fn apply_solution(
+    text: &str,
+    decisions: std::collections::BTreeMap<String, f64>,
+) -> Result<String, UiError> {
+    let model = parse(text)?;
+    Ok(io::to_yaml_string(&eightball_opt::apply(
+        &model, &decisions,
+    )))
+}
+
 /// Run the model and render the self-contained HTML report.
 pub fn report_for(
     text: &str,
@@ -891,6 +1036,13 @@ mod commands {
         tauri::async_runtime::spawn_blocking(move || super::analyze_series(&req))
             .await
             .map_err(err)?
+    }
+    #[tauri::command]
+    pub fn apply_solution(
+        text: String,
+        decisions: std::collections::BTreeMap<String, f64>,
+    ) -> Result<String, UiError> {
+        super::apply_solution(&text, decisions)
     }
     #[tauri::command]
     pub fn model_schema() -> serde_json::Value {
@@ -1023,6 +1175,8 @@ pub fn run() {
             commands::summarize,
             commands::model_schema,
             commands::analyze_series,
+            commands::apply_solution,
+            optimize,
             commands::tornado,
             commands::export_report,
             commands::overlay,

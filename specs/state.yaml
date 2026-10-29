@@ -1,6 +1,6 @@
 project: 8ball
-phase: M5 in progress (agent interfaces, analytics, connectors, assistant done; TSFMs and keychain remaining)
-updated: 2026-10-22
+phase: M5 complete; M6 release candidate hardening in progress
+updated: 2026-10-28
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
   - docs/reference/MonteCarloSimulationinCrystal_Ball_7.3_UK.pdf
@@ -122,14 +122,14 @@ m5_done:
   - "Python package `eightball` (PyO3 0.30 abi3, maturin; python/): Model/Result API over the same tool implementations as MCP (interface-parity test), trial values, pandas export; CI python job on 3 OSes"
   - "PRIM scenario discovery, EVPI/EVPPI value of information, bootstrap tool (resample / multi-sim)"
   - "Connectors (ureq): FRED (key optional), World Bank, SEC EDGAR XBRL frames (annual/quarterly), Alpha Vantage, Polygon, Tiingo → CSV; BYO keys via env vars; live test behind EIGHTBALL_LIVE (passes)"
-  - "LLM assistant (eightball-ai): OpenAI-compatible local servers (Ollama/LM Studio/llama.cpp) by default, OpenAI/Anthropic opt-in; build/revise models with engine-validated repair loop, explanations from computed facts only, lint + LLM review, Metalog elicitation; CLI ask/explain/review/elicit; desktop Assistant drawer; tested against scripted servers (no real model run yet: the user's Ollama model store is on an unmounted external drive)"
+  - "LLM assistant (eightball-ai): OpenAI-compatible local servers (Ollama/LM Studio/llama.cpp) by default, OpenAI/Anthropic opt-in; build/revise models with engine-validated repair loop, explanations from computed facts only, lint + LLM review, Metalog elicitation; CLI ask/explain/review/elicit; desktop Assistant drawer; scripted protocol tests plus real Ollama qwen2.5:3b build/repair, explain and review smoke pass"
   - "Shared eightball-templates crate (desktop + MCP)"
-m5_remaining:
-  - "TSFMs (Chronos-Bolt, TimesFM, Granite TTM) — needs a runtime decision: ONNX Runtime (ort, downloads native binaries + ONNX exports) vs pure-Rust candle loading safetensors; models downloaded on demand (~50–200 MB each)"
-  - "OS keychain for API keys (currently environment variables)"
-  - "Live check of the assistant prompts with a real local model"
+  - "OS keychain credentials shared by cloud LLM and market-data connectors; environment variables override for CI/headless use; `8ball credentials` manages entries"
+  - "Chronos-Bolt Tiny local ONNX TSFM: pinned/checksummed ~35 MB on-demand model, numerical oracle, CLI/desktop/MCP/Python/from_forecast support, and holdout-tested equal-weight classical ensemble. ADR-0010 moves TimesFM/Granite to v1.1 because available local exports are too large, unofficial, or license-unclear."
+m5_remaining: []
 open_questions:
   - "timeline: axis (SPIKE-periods-axis) — implement in M1 second half"
   - uv cannot reach PyPI on this machine (IPv6 route); oracles regenerated with pyenv python3.12 + scipy 1.17.1
-next_step: "M5: time-series foundation models (Chronos-Bolt first), OS keychain for cloud/data API keys; then M6 hardening"
+roadmap: "v1.1/v2 planned in specs/release-plan.md (Post-v1) with proposed ADR-0011..0015: calibrated intervals, intermittent demand, panel forecasting + reconciliation, TSFM license gate + covariates, learned ensembles"
+next_step: "M6: version, docs, accessibility/offline/package gates, release workflow, v1.0.0-rc.1 testing release"
 

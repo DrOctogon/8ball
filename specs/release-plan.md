@@ -45,13 +45,41 @@ Milestones are vertical slices; each ends with something runnable and tested. Ef
 - `eightball-mcp` server and `eightball` Python package (PyO3/maturin, Arrow results); interface-parity test.
 - LLM layer (Ollama default; cloud opt-in, keychain); assistant panel: NL model builder, explain results, AI review/lint, expert elicitation (Metalog).
 - Scenario discovery (PRIM), value of information, bootstrap tool.
-- TSFMs via ONNX (Chronos-Bolt, TimesFM, Granite TTM), ensembling with classic methods.
+- Local TSFM via ONNX: pinned/checksummed Chronos-Bolt Tiny, downloaded on demand and holdout-ensembled with classical methods. TimesFM/Granite deferred to v1.1 by ADR-0010.
 - Connectors: FRED, World Bank, SEC EDGAR, Alpha Vantage/Polygon/Tiingo (BYO key).
 - **Exit:** an agent builds, runs, and reports a model end-to-end via MCP only.
+- **Status (2026-10-28):** complete. MCP/Python/assistant/connectors/PRIM/VOI/bootstrap, OS-keychain credentials, and local Chronos-Bolt with numerical oracle are implemented. Real Ollama qwen2.5:3b build-repair/explain/review smoke passed.
 
 ## M6 — Hardening & v1.0 release
 - Four Crystal Ball tutorial templates + Process Quality; docs site; signed installers; offline test pass; performance pass; accessibility pass.
 - **Exit:** v1.0.0 tagged.
 
 ## Post-v1
-v1.x: decision table, 2D simulation, PDF report polish. v2: LAN P2P collaboration (y-webrtc), R package, Excel add-in, SPSS-style inferential stats, encryption.
+
+Prior art reviewed 2026-10-28: databricks-industry-solutions/many-model-forecasting (Databricks-only license), hsh819/stats-modeling (no license), mikeblythe/supply-chain-ops (MIT), heka-ai/claude-code-workshop (no license). **Ideas only — no code, data, or text is copied from the unlicensed or restricted repos.** Textbook formulas (EOQ, safety stock, ABC) are implemented from standard references.
+
+### v1.1 — forecast trust and supply-chain basics
+- **Calibrated intervals (ADR-0011):** per-horizon split-conformal intervals from rolling-origin residuals; report empirical coverage of 80%/95% intervals in CLI, desktop, MCP, Python, and reports.
+- **Intermittent demand (ADR-0012):** ADI/CV² classification (smooth, erratic, intermittent, lumpy); Croston, SBA, TSB; method recommendation per class.
+- **Data quality gate:** minimum history, missing periods, negatives, regressor gaps, and too-short series flagged before fitting, with per-series reasons. Extends the data profile; no new architecture.
+- **Inventory templates:** EOQ, reorder point/safety stock with simulated service level, (s,Q) policy optimization, newsvendor, ABC/XYZ classification from a data file.
+- **Pricing templates** (from Wittman & Belobaba 2017; van de Geer, den Boer et al. 2018 — ideas only, papers are not redistributed):
+  - customized segment pricing: willingness-to-pay distribution per segment, price per segment as a decision, demand = arrivals × P(WTP ≥ price); single-segment analytic oracle;
+  - two-fare seat protection (Littlewood's rule, the EMSR-b base case): protection level as a decision, analytic oracle;
+  - competitive pricing over time: rival follows the lowest price, demand redrawn per period, undercut margin tuned by the optimizer and judged across many simulated markets.
+  No engine change; sequential learning policies (bandits, online demand re-estimation) are out of scope.
+- **TSFMs:** TimesFM/Granite TTM per ADR-0010, subject to the license gate in ADR-0014.
+- Carried over: decision table, 2D simulation, PDF report polish.
+- **Exit:** a shipped intermittent-demand template beats SES on MASE in an oracle test; interval coverage on held-out data is within ±5 points of nominal on the oracle suite.
+
+### v2 — many series and hierarchies
+- **Panel forecasting (ADR-0013):** long-format `id, time, value` input; per-series best-model selection; parallel rolling backtests with `backtest_length`/`stride`; WAPE, sMAPE, and per-horizon error tables; summary of which methods win where.
+- **Hierarchical reconciliation (ADR-0013):** bottom-up, top-down (forecast proportions), middle-out, MinT (shrinkage, WLS structural/variance); membership table input; coherent paths usable as simulation assumptions.
+- **Covariate-aware TSFMs (ADR-0014):** known-future covariates (price, promotions, events) for models that support them, admitted only through the per-model license gate.
+- **Learned ensembles (ADR-0015):** non-negative weights fit on out-of-fold backtest predictions; kept only when they beat the best single method on holdout.
+- **Guided agent workflow:** MCP prompts and a Claude Code skill pack for prepare → profile → forecast → evaluate → reconcile → simulate, built only on existing MCP tools.
+- Carried over: LAN P2P collaboration (y-webrtc), R package, Excel add-in, SPSS-style inferential stats, encryption.
+- **Exit:** 1,000 monthly series forecast, backtested, and reconciled with classical methods in under 5 minutes on an 8-core laptop (target to confirm); reconciliation matches a reference implementation on an oracle fixture.
+
+### Explicitly out of scope
+Spark/distributed clusters, MLflow/Unity Catalog integration, and GPU-trained global deep-learning models (neuralforecast, Transformer/PatchTST training). They conflict with local-first, lightweight operation.

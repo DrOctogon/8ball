@@ -210,12 +210,13 @@ pub fn tools() -> Vec<Value> {
         json!({
             "name": "forecast_data",
             "title": "Forecast a time series",
-            "description": "Forecast a column of a data file (CSV, TSV, XLSX, ODS, JSON, Parquet, SQLite) like Crystal Ball Predictor: ranks smoothing methods, ARIMA and optional regression by error, returns the best method, its forecast and prediction interval.",
+            "description": "Forecast a column of a data file (CSV, TSV, XLSX, ODS, JSON, Parquet, SQLite), or provide `id` for a long-format panel: one best method per series in parallel, per-series errors, method win counts and pooled WAPE. Panel mode requires a file and does not yet support regressors or events. Returns forecasts and intervals without simulation paths or full histories.",
             "inputSchema": { "type": "object", "properties": {
                 "file": { "type": "string", "description": "Data file. Give this or `values`." },
                 "values": { "type": "array", "items": { "type": ["number", "null"] }, "description": "The series itself (null = missing)." },
                 "labels": { "type": "array", "items": { "type": "string" }, "description": "Dates/period labels for `values` (optional)." },
-                "value": { "type": "string", "description": "Value column (default: first numeric column)." },
+                "id": { "type": "string", "minLength": 1, "description": "Series-id column for long-format panel data (file only). Results contain `summary` and `series`; an unforecastable series gets an error entry without failing the others." },
+                "value": { "type": "string", "description": "Value column (default: first numeric column, excluding id in panel mode)." },
                 "time": { "type": "string", "description": "Time column (default: first date column)." },
                 "sheet": { "type": "string", "description": "Worksheet, or SQLite table / SELECT query." },
                 "horizon": { "type": "integer", "minimum": 1, "default": 12 },
@@ -644,6 +645,28 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
 
 fn forecast_data(a: &Value) -> Result<Value, String> {
     use eightball_forecast::{ErrorMeasure, Options, RegressorInput, Validation, forecast};
+    let id = match a.get("id") {
+        None => None,
+        Some(v) => Some(
+            v.as_str()
+                .filter(|s| !s.trim().is_empty())
+                .ok_or("`id` must be a non-empty column name")?,
+        ),
+    };
+    if id.is_some() {
+        if s(a, "file").is_none() {
+            return Err("panel forecasting requires `file` and an `id` column".into());
+        }
+        for name in ["regressors", "events"] {
+            if let Some(v) = a.get(name)
+                && v.as_array().is_none_or(|items| !items.is_empty())
+            {
+                return Err(
+                    "regressors and events are not supported for panel forecasts yet".into(),
+                );
+            }
+        }
+    }
     let table = match (s(a, "file"), a.get("values").and_then(Value::as_array)) {
         (Some(file), _) => {
             eightball_data::load(Path::new(file), s(a, "sheet")).map_err(|e| e.to_string())?
@@ -678,8 +701,15 @@ fn forecast_data(a: &Value) -> Result<Value, String> {
         }
         (None, None) => return Err("give `file` or `values`".into()),
     };
-    let series =
-        eightball_data::series(&table, s(a, "time"), s(a, "value")).map_err(|e| e.to_string())?;
+    let panel = id
+        .map(|id| eightball_data::panel(&table, id, s(a, "time"), s(a, "value")))
+        .transpose()
+        .map_err(|e| e.to_string())?;
+    let series = match &panel {
+        Some(p) => p.first().cloned().ok_or("the file has no rows")?,
+        None => eightball_data::series(&table, s(a, "time"), s(a, "value"))
+            .map_err(|e| e.to_string())?,
+    };
     let horizon = u(a, "horizon").unwrap_or(12).clamp(1, 1000) as usize;
     let regressors = a
         .get("regressors")
@@ -732,26 +762,60 @@ fn forecast_data(a: &Value) -> Result<Value, String> {
         measure,
         validation: u(a, "holdout")
             .map_or(Validation::InSample, |n| Validation::Holdout(n as usize)),
-        period_hint: series.frequency.season(),
+        period_hint: if panel.is_some() {
+            None
+        } else {
+            series.frequency.season()
+        },
         regressors,
         events,
         ..Options::default()
     };
+    if let Some(series) = panel {
+        use eightball_forecast::panel::{PanelInput, forecast_panel};
+        let inputs: Vec<_> = series
+            .iter()
+            .map(|s| PanelInput {
+                id: &s.name,
+                values: &s.values,
+                period_hint: s.frequency.season(),
+            })
+            .collect();
+        let panel = forecast_panel(&inputs, &opts)?;
+        let entries: Vec<Value> = panel
+            .entries
+            .iter()
+            .zip(&series)
+            .map(|(entry, series)| {
+                let mut result = match &entry.forecast {
+                    Some(f) => forecast_result(series, f),
+                    None => json!({ "error": entry.error }),
+                };
+                result["id"] = json!(entry.id);
+                result
+            })
+            .collect();
+        return Ok(json!({ "summary": panel.summary, "series": entries }));
+    }
     let f = forecast(&series.values, &opts).map_err(|e| e.to_string())?;
-    let labels = eightball_data::future_labels(&series.labels, series.frequency, horizon);
-    Ok(json!({
+    Ok(forecast_result(&series, &f))
+}
+
+fn forecast_result(series: &eightball_data::Series, f: &eightball_forecast::Forecast) -> Value {
+    let labels = eightball_data::future_labels(&series.labels, series.frequency, f.forecast.len());
+    json!({
         "series": series.name,
         "frequency": series.frequency,
         "observations": f.history.len(),
         "seasonal_period": f.period,
         "best": { "method": f.best.label, "fit": f.best.fit, "validation": f.best.validation },
-        "ranking": f.ranking.iter().map(|r| json!({ "method": r.label, "score": r.score, "rmse": r.validation.rmse, "mape": r.validation.mape })).collect::<Vec<_>>(),
+        "ranking": f.ranking.iter().map(|r| json!({ "method": r.label, "score": r.score, "rmse": r.validation.rmse, "mape": r.validation.mape, "wape": r.validation.wape })).collect::<Vec<_>>(),
         "forecast": labels.iter().enumerate().map(|(k, l)| json!({ "period": l, "forecast": f.forecast[k], "lower": f.lower[k], "upper": f.upper[k] })).collect::<Vec<_>>(),
         "interval": f.interval,
         "regression": f.regression,
         "events": f.events,
         "notes": f.notes,
-    }))
+    })
 }
 
 /// Per-trial values of every output and assumption (for library callers; too large for agents).

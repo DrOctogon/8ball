@@ -78,6 +78,64 @@ impl Drop for Client {
 }
 
 #[test]
+fn panel_forecasts_through_mcp_keep_labels_errors_and_summary() {
+    let dir = std::env::temp_dir().join(format!("8ball-mcp-panel-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("stores.csv");
+    let mut csv = String::from("store,month,sales\nbroken,2024-01-01,1\n");
+    for t in (0..24).rev() {
+        for (id, base) in [("north", 100), ("south", 1000)] {
+            csv.push_str(&format!(
+                "{id},{}-{:02}-01,{}\n",
+                2023 + t / 12,
+                1 + t % 12,
+                base + t
+            ));
+        }
+    }
+    std::fs::write(&file, csv).unwrap();
+    let mut c = Client::start();
+    let tools = c.request("tools/list", json!({}));
+    let tool = tools["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "forecast_data")
+        .unwrap();
+    assert_eq!(tool["inputSchema"]["properties"]["id"]["type"], "string");
+    let args = json!({ "file": file, "id": "store", "horizon": 3, "holdout": 4,
+        "measure": "wape", "methods": ["single_exponential_smoothing"] });
+    let p = c.tool("forecast_data", args.clone());
+    assert_eq!(p["summary"]["series"], 3);
+    assert_eq!(p["summary"]["failed"], 1);
+    assert!(p["summary"]["wape"].is_number());
+    assert_eq!(p["series"][0]["id"], "broken");
+    assert!(p["series"][0]["error"].is_string());
+    let north = &p["series"][1];
+    assert_eq!(north["id"], "north");
+    assert_eq!(north["observations"], 24);
+    assert_eq!(north["forecast"][0]["period"], "2025-01-01");
+    assert_eq!(north["forecast"].as_array().unwrap().len(), 3);
+    assert!(north["best"]["validation"]["wape"].is_number());
+    assert!(north.get("history").is_none() && north.get("paths").is_none());
+    let mut bad = args;
+    bad["regressors"] = json!([{ "column": "sales" }]);
+    assert!(c.tool_error("forecast_data", bad).contains("regressors"));
+    assert!(
+        c.tool_error(
+            "forecast_data",
+            json!({ "values": [1, 2, 3, 4], "id": "store" })
+        )
+        .contains("file")
+    );
+    assert!(
+        c.tool_error("forecast_data", json!({ "file": file, "id": "" }))
+            .contains("non-empty")
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn an_agent_builds_runs_and_reports_a_model_via_mcp() {
     let dir = std::env::temp_dir().join(format!("8ball-mcp-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

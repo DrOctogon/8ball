@@ -54,6 +54,43 @@ def test_forecast_values_and_files(tmp_path):
     assert g["best"]["method"] == "Holt-Winters multiplicative"
 
 
+def test_forecast_panel(tmp_path):
+    data = tmp_path / "panel.csv"
+    rows = ["store,month,sales", "short,2024-01-01,1"]
+    for t in reversed(range(24)):
+        for store, base in [("north", 100), ("south", 1000)]:
+            rows.append(f"{store},{2023 + t // 12}-{1 + t % 12:02d}-01,{base + t}")
+    data.write_text("\n".join(rows) + "\n")
+    p = eb.forecast(data, id="store", horizon=3, holdout=4, measure="wape",
+                    methods=["single_exponential_smoothing"])
+    assert p["summary"]["series"] == 3
+    assert p["summary"]["failed"] == 1
+    assert p["summary"]["wins"] == [["Single exponential smoothing", 2]]
+    assert p["summary"]["wape"] > 0
+    short, north, south = p["series"]
+    assert short["id"] == "short" and short["error"]
+    assert north["id"] == "north" and south["id"] == "south"
+    assert len(north["forecast"]) == 3
+    assert north["forecast"][0]["period"] == "2025-01-01"
+    assert north["best"]["validation"]["wape"] >= 0
+    assert "paths" not in north and "history" not in north
+    # The Python wrapper and generic MCP call have identical output.
+    assert p == eb.call("forecast_data", file=data, id="store", horizon=3,
+                        holdout=4, measure="wape", methods=["single_exponential_smoothing"])
+    with pytest.raises(eb.ModelError, match="regressors"):
+        eb.forecast(data, id="store", regressors=[{"column": "sales"}])
+    with pytest.raises(eb.ModelError, match="events"):
+        eb.forecast(data, id="store", events=[{"name": "sale", "start": 1}])
+    for invalid_id in ["", "   ", 7]:
+        with pytest.raises(eb.ModelError, match="non-empty"):
+            eb.forecast(data, id=invalid_id)
+    with pytest.raises(ValueError, match="file"):
+        eb.forecast([1, 2, 3, 4], id="store")
+    data.write_text("store,month,sales\n")
+    with pytest.raises(eb.ModelError, match="no rows"):
+        eb.forecast(data, id="store", time="month", value="sales")
+
+
 def test_fit():
     fits = eb.fit([2.1, 2.5, 1.9, 3.2, 2.8, 2.2, 2.6, 2.4, 3.0, 2.7])
     assert fits[0]["dist"]["type"]

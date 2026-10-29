@@ -7,6 +7,7 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 ### Added
 
 - Panel forecasting: `8ball forecast DATA --id COLUMN` splits long-format data into one series per id, forecasts them in parallel with per-series method selection, and reports pooled WAPE and best-method counts. `--out` writes `id,time,forecast,lower,upper`.
+- Panel access through MCP `forecast_data(file=..., id=...)` and Python `forecast(file, id=...)`, with compact per-series forecasts/intervals or errors and a shared summary. Existing single-series responses are unchanged.
 - WAPE (weighted absolute percentage error) as a metric and ranking measure in the CLI, desktop, MCP, Python and model files.
 
 ### Fixed

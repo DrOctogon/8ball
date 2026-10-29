@@ -255,6 +255,7 @@ def forecast(
     horizon: int = 12,
     *,
     labels: Optional[Sequence[str]] = None,
+    id: Optional[str] = None,
     value: Optional[str] = None,
     time: Optional[str] = None,
     sheet: Optional[str] = None,
@@ -264,7 +265,15 @@ def forecast(
     regressors: Optional[Iterable[dict]] = None,
     events: Optional[Iterable[dict]] = None,
 ) -> dict:
-    """Predictor-style forecast of a series (list of values, pandas Series, or a data file path)."""
+    """Forecast values, a pandas Series, or a data file.
+
+    Pass ``id="store"`` for long-format panel files (one row per series and period).
+    Returns ``summary`` (pooled WAPE, best-method counts, failed count) and ``series``
+    (per-id forecasts/intervals or an error). Regressors/events are not yet supported
+    for panels. Without ``id``, the existing single-series result shape is unchanged.
+    """
+    if id is not None and not isinstance(data, (str, os.PathLike)):
+        raise ValueError("panel forecasting requires a data file path")
     if isinstance(data, (str, os.PathLike)):
         src: Dict[str, Any] = {"file": os.fspath(data), "value": value, "time": time, "sheet": sheet}
     else:
@@ -275,6 +284,7 @@ def forecast(
     return call(
         "forecast_data",
         **src,
+        id=id,
         horizon=horizon,
         holdout=holdout,
         measure=measure,

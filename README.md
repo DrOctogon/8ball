@@ -121,6 +121,20 @@ print(result.summary())
 
 The Python package also exposes forecasting, optimization, connectors, PRIM, VOI, and bootstrap. Optional pandas conversion is available with the `pandas` extra.
 
+On the unreleased `v2` branch, long-format panel files can be forecast through Python or MCP:
+
+```python
+from eightball import forecast
+
+panel = forecast("stores.csv", id="store", time="month", value="sales",
+                 horizon=12, holdout=12, measure="wape")
+print(panel["summary"])  # pooled WAPE, method win counts, failed-series count
+for series in panel["series"]:
+    print(series["id"], series.get("error") or series["forecast"])
+```
+
+The equivalent MCP call is `forecast_data` with the same arguments (`file` instead of the first Python argument). Panel results omit full histories and simulated paths; each series has its own date labels and forecast or error. Panel regressors and events are not supported yet.
+
 ## Credentials and privacy
 
 `8ball credentials set openai` stores supported cloud and market-data keys in the native OS credential store. Environment variables override keychain entries for CI and headless systems. Secret values are never shown by `credentials status`.

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="8ball documentation: local-first simulation, forecasting, optimization, Python, CLI, and MCP.">
+  <title>8ball documentation</title>
+  <style>
+    :root{color-scheme:light dark;--bg:#f7f5ef;--ink:#181a1f;--muted:#62666f;--line:#d9d5ca;--accent:#185fd3;--panel:#fff}@media(prefers-color-scheme:dark){:root{--bg:#101217;--ink:#edf0f5;--muted:#a8aebb;--line:#303541;--accent:#79a8ff;--panel:#171a21}}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}.wrap{width:min(1080px,calc(100% - 40px));margin:auto}header{border-bottom:1px solid var(--line);padding:18px 0;position:sticky;top:0;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);z-index:2}nav{display:flex;align-items:center;gap:22px;flex-wrap:wrap}.brand{font-weight:850;font-size:21px;margin-right:auto}.brand b{color:var(--accent)}a{color:var(--accent)}nav a{text-decoration:none;color:var(--muted);font-size:14px}nav a:hover,nav a:focus{color:var(--ink)}main{padding:82px 0 100px}.hero{max-width:850px;margin-bottom:72px}.eyebrow{text-transform:uppercase;letter-spacing:.13em;font-size:12px;font-weight:750;color:var(--accent)}h1{font-size:clamp(46px,8vw,86px);line-height:.94;letter-spacing:-.055em;margin:16px 0 24px;max-width:850px}h2{font-size:31px;letter-spacing:-.035em;margin:72px 0 24px}h3{font-size:18px;margin:0 0 8px}.lead{font-size:20px;color:var(--muted);max-width:760px}.notice{border-left:4px solid var(--accent);padding:14px 18px;background:var(--panel);margin:28px 0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line)}.card{background:var(--panel);padding:24px}.card p{color:var(--muted);margin:0}pre{background:#11141a;color:#e9edf5;border-radius:8px;padding:20px;overflow:auto;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.steps{counter-reset:step;display:grid;gap:20px}.step{display:grid;grid-template-columns:42px 1fr;gap:16px}.step:before{counter-increment:step;content:counter(step);display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--line);border-radius:50%;font-weight:700}.two{display:grid;grid-template-columns:1fr 1fr;gap:32px}table{border-collapse:collapse;width:100%;background:var(--panel)}th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}footer{border-top:1px solid var(--line);padding:30px 0;color:var(--muted);font-size:14px}@media(max-width:760px){.grid,.two{grid-template-columns:1fr}main{padding-top:50px}nav a{display:none}}
+  </style>
+</head>
+<body>
+<header><nav class="wrap" aria-label="Documentation"><a class="brand" href="#top"><b>●</b> 8ball</a><a href="#quickstart">Quickstart</a><a href="#interfaces">Interfaces</a><a href="#privacy">Privacy</a><a href="#limits">Limits</a></nav></header>
+<main id="top" class="wrap">
+  <section class="hero"><div class="eyebrow">v1.0.0-rc.1 · public testing candidate</div><h1>Make uncertainty inspectable.</h1><p class="lead">Local-first Monte Carlo simulation, forecasting, and optimization for analysts, developers, and AI agents. One readable model format across desktop, CLI, Python, and MCP.</p><div class="notice"><strong>Testing release:</strong> verify results before making consequential decisions. Exact proprietary-product parity is not claimed where source workbooks were unavailable.</div></section>
+
+  <section aria-labelledby="what"><h2 id="what">What ships</h2><div class="grid"><article class="card"><h3>Simulation</h3><p>Correlated assumptions, timelines, reproducible sampling, sensitivity, PRIM, VOI, and bootstrap.</p></article><article class="card"><h3>Forecasting</h3><p>Classical methods, ARIMA/SARIMA, regression, events, intervals, and local Chronos-Bolt.</p></article><article class="card"><h3>Optimization</h3><p>Discrete search, CMA-ES, NSGA-II, Bayesian optimization, constraints, and Pareto fronts.</p></article><article class="card"><h3>Desktop</h3><p>Model sheet, YAML, charts, history, reports, forecasting, optimization, and AI assistant.</p></article><article class="card"><h3>Automation</h3><p>Machine-readable CLI, Python bindings, and an MCP server with end-to-end analysis tools.</p></article><article class="card"><h3>Local first</h3><p>No telemetry. Offline core. Explicit model downloads and cloud-provider selection.</p></article></div></section>
+
+  <section id="quickstart" aria-labelledby="quick"><h2 id="quick">Quickstart</h2><div class="steps"><div class="step"><div><h3>Create a model</h3><pre><code>schema: 8ball/v0
+name: Product launch
+inputs: { price: 25, fixed_cost: 15000 }
+assumptions:
+  units_sold:
+    dist: { type: triangular, min: 800, mode: 1200, max: 2000 }
+formulas:
+  profit: units_sold * price - fixed_cost
+outputs:
+  profit: { format: currency, certainty: { min: 0 } }</code></pre></div></div><div class="step"><div><h3>Validate and simulate</h3><pre><code>8ball validate launch.8ball.yaml
+8ball run launch.8ball.yaml --seed 1</code></pre></div></div><div class="step"><div><h3>Forecast, optimize, or report</h3><pre><code>8ball forecast observations.csv --horizon 12
+8ball optimize launch.8ball.yaml
+8ball report launch.8ball.yaml -o report.html</code></pre></div></div></div></section>
+
+  <section id="interfaces" aria-labelledby="faces"><h2 id="faces">Four interfaces, one engine</h2><div class="two"><div><h3>CLI and desktop</h3><p>The CLI is scriptable and emits JSON where automation needs it. The Tauri desktop app adds model authoring, diagnostics, interactive charts, history, and guided analysis.</p><pre><code>8ball --help
+8ball schema
+8ball models status
+8ball credentials status</code></pre></div><div><h3>Python and MCP</h3><pre><code>from eightball import Model
+
+model = Model.from_file("launch.8ball.yaml")
+result = model.run(seed=1)
+print(result.summary())</code></pre><pre><code>{ "mcpServers": {
+  "8ball": { "command": "8ball", "args": ["mcp"] }
+}}</code></pre></div></div></section>
+
+  <section aria-labelledby="chronos"><h2 id="chronos">Local models</h2><div class="two"><div><h3>Chronos-Bolt Tiny</h3><p>Classical forecasting is offline with no setup. Chronos is a deliberate ~35 MB download whose pinned SHA-256 is checked before installation.</p><pre><code>8ball models install chronos-bolt
+8ball forecast data.csv --method chronos_bolt --horizon 12</code></pre></div><div><h3>Local assistant</h3><p>Ollama, LM Studio, and llama.cpp are first-class. A 3B-or-larger instruct model is recommended for reliable model repair.</p><pre><code>ollama pull qwen2.5:3b
+8ball ask "Build a launch model" \
+  --llm ollama:qwen2.5:3b -o launch.8ball.yaml</code></pre></div></div></section>
+
+  <section id="privacy" aria-labelledby="private"><h2 id="private">Privacy and network behavior</h2><table><thead><tr><th>Operation</th><th>Network</th><th>Data destination</th></tr></thead><tbody><tr><td>Simulation, optimization, classical forecast, report</td><td>None</td><td>Local machine</td></tr><tr><td>Chronos forecast after install</td><td>None</td><td>Local machine</td></tr><tr><td>Install Chronos</td><td>Explicit download</td><td>Pinned model host → local cache</td></tr><tr><td>Local LLM</td><td>Loopback/local server</td><td>Configured local endpoint</td></tr><tr><td>Cloud LLM or data connector</td><td>Explicit request</td><td>Selected provider</td></tr></tbody></table><p>Credentials can be held by the native OS credential store. Environment variables override it for CI and headless systems.</p></section>
+
+  <section id="limits" aria-labelledby="limitations"><h2 id="limitations">Release-candidate limits</h2><ul><li>Not a certified replacement for Oracle Crystal Ball, Predictor, or OptQuest.</li><li>Exact tutorial parity remains unverified where original workbooks or formulas were unavailable.</li><li>TimesFM and Granite TTM are deferred to v1.1.</li><li>DuckDB and arbitrary SQL transforms are post-v1.</li><li>Installers are unsigned unless the release explicitly states otherwise.</li></ul></section>
+</main>
+<footer><div class="wrap">8ball is MIT licensed. Source, full installation guide, changelog, and security policy are distributed with the repository.</div></footer>
+</body>
+</html>

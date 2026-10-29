@@ -10,7 +10,7 @@ export default defineConfig({
   use: { baseURL: "http://localhost:1420", viewport: { width: 1280, height: 860 }, trace: "retain-on-failure" },
   webServer: [
     {
-      command: "cargo run -q -p eightball-desktop --features dev-bridge --bin dev-bridge",
+      command: "cargo run -q -p eightball-desktop --features dev-bridge --example dev-bridge",
       cwd: "../..",
       url: "http://127.0.0.1:1430/invoke/templates",
       reuseExistingServer: !process.env.CI,

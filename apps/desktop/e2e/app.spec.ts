@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 const templates = fileURLToPath(new URL("../../../templates", import.meta.url));
@@ -20,6 +21,12 @@ async function run(page: Page) {
   await page.getByRole("button", { name: "▶ Run" }).click();
   await expect(page.locator(".stats-grid")).toBeVisible({ timeout: 30_000 });
 }
+
+test("main authoring view has no serious automated accessibility violations", async ({ page }) => {
+  await open(page);
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? ""))).toEqual([]);
+});
 
 test("runs Futura Apartments and reports the tutorial's ~90% chance of profit", async ({ page }) => {
   await open(page);

@@ -33,12 +33,12 @@
     --muted: #667085;
     --faint: #d5d9e0;
     --forecast: #2f6fe4;
-    --assumption: #12a86b;
+    --assumption: #087a4c;
     --decision: #b7791f;
     --input: #667085;
     --warn: #a15c00;
     --bad: #d92d50;
-    --ok: #12a86b;
+    --ok: #087a4c;
     --focus: #2f6fe4;
     color-scheme: light;
   }
@@ -91,6 +91,7 @@ button.link:hover { color: var(--text); }
 .pane-body { flex: 1; min-height: 0; overflow: auto; position: relative; }
 
 .tabs { display: flex; align-items: center; gap: 2px; padding: 6px 10px 0; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+.tab-group { display: flex; align-items: center; gap: 2px; }
 .tabs button { border: 0; background: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 10px; color: var(--muted); }
 .tabs button.active { color: var(--text); border-bottom-color: var(--forecast); }
 .tabs button.small { border: 1px solid var(--line); border-radius: 6px; margin-bottom: 4px; }

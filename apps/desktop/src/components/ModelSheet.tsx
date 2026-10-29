@@ -90,6 +90,7 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
         <td colSpan={5}>
           <input
             autoFocus
+            aria-label={`New ${label} name`}
             value={newName}
             placeholder="name"
             onChange={(e) => setNewName(e.target.value)}
@@ -129,6 +130,7 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
                 {typeof v === "number" ? (
                   <input
                     className="cell"
+                    aria-label={`Input ${name}`}
                     defaultValue={String(v)}
                     key={String(v)}
                     inputMode="decimal"
@@ -175,6 +177,7 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
               <td>
                 <input
                   className="cell formula"
+                  aria-label={`Formula ${name}`}
                   title={src}
                   defaultValue={src}
                   key={src}

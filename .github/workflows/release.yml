@@ -1,0 +1,163 @@
+name: Release candidate
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --draft --prerelease \
+            --title "8ball ${GITHUB_REF_NAME#v} — testing release candidate" \
+            --notes "Public testing release candidate. Installers are unsigned. Verify results before consequential use; see CHANGELOG.md and INSTALL.md for limits and setup."
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq .id)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos-latest, macos-15-intel, ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - working-directory: apps/desktop
+        run: npm ci
+      - name: Build and upload desktop bundles
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          releaseId: ${{ needs.prepare.outputs.release_id }}
+          tagName: ${{ github.ref_name }}
+
+  cli:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: linux-x86_64
+            executable: target/release/8ball
+          - os: macos-15-intel
+            label: macos-x86_64
+            executable: target/release/8ball
+          - os: macos-latest
+            label: macos-aarch64
+            executable: target/release/8ball
+          - os: windows-latest
+            label: windows-x86_64
+            executable: target/release/8ball.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked --release -p eightball-cli
+      - name: Package Unix CLI
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          dir="8ball-${GITHUB_REF_NAME#v}-${{ matrix.label }}"
+          mkdir "$dir"
+          cp "${{ matrix.executable }}" README.md INSTALL.md CHANGELOG.md LICENSE "$dir/"
+          tar -czf "$dir.tar.gz" "$dir"
+      - name: Package Windows CLI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = "8ball-$($env:GITHUB_REF_NAME.TrimStart('v'))-${{ matrix.label }}"
+          New-Item -ItemType Directory $dir
+          Copy-Item "${{ matrix.executable }}", README.md, INSTALL.md, CHANGELOG.md, LICENSE $dir
+          Compress-Archive -Path $dir -DestinationPath "$dir.zip"
+      - name: Upload CLI archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh release upload "$GITHUB_REF_NAME" 8ball-*-${{ matrix.label }}.* --clobber
+
+  python-wheels:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64
+            manylinux: "2014"
+          - os: macos-15-intel
+            target: x86_64
+            manylinux: auto
+          - os: macos-latest
+            target: aarch64
+            manylinux: auto
+          - os: windows-latest
+            target: x64
+            manylinux: auto
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: PyO3/maturin-action@v1
+        with:
+          command: build
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux }}
+          working-directory: python
+          args: --release --out dist --interpreter 3.12
+          sccache: "true"
+      - name: Upload wheel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh release upload "$GITHUB_REF_NAME" python/dist/*.whl --clobber
+
+  source-distribution:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install maturin
+      - working-directory: python
+        run: maturin sdist --out dist
+      - name: Upload source distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" python/dist/*.tar.gz --clobber

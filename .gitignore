@@ -9,3 +9,8 @@ docs/reference/*.pdf
 *.so
 *.pyd
 .pytest_cache/
+# Copyrighted reference material never belongs in the repository.
+*.pdf
+test-results/
+playwright-report/
+.venv/

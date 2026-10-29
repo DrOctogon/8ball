@@ -327,9 +327,11 @@ export default function App() {
 
       <main className="split">
         <section className="pane left">
-          <nav className="tabs" role="tablist">
-            <button role="tab" aria-selected={view === "sheet"} className={view === "sheet" ? "active" : ""} onClick={() => setView("sheet")}>Sheet</button>
-            <button role="tab" aria-selected={view === "code"} className={view === "code" ? "active" : ""} onClick={() => setView("code")}>YAML</button>
+          <nav className="tabs">
+            <div className="tab-group" role="tablist">
+              <button role="tab" aria-selected={view === "sheet"} className={view === "sheet" ? "active" : ""} onClick={() => setView("sheet")}>Sheet</button>
+              <button role="tab" aria-selected={view === "code"} className={view === "code" ? "active" : ""} onClick={() => setView("code")}>YAML</button>
+            </div>
             <div className="spacer" />
             <button className="ghost small" onClick={() => setAssistant(true)} title="Assistant: build, explain and review with AI">✦ Assistant</button>
             <button className="ghost small" onClick={() => setPalette(true)} title="Command palette (⌘K)">⌘K</button>

@@ -1,43 +1,168 @@
 # 8ball
 
-Open-source (MIT), local-first tool for **Monte Carlo simulation**, **time-series forecasting**, and **optimization under uncertainty** — for financial analysts, data scientists, and AI agents. It aims at parity with Oracle Crystal Ball, Crystal Ball Predictor and OptQuest.
+Open-source, local-first software for **Monte Carlo simulation**, **time-series forecasting**, and **optimization under uncertainty**. 8ball provides a Tauri desktop app, one CLI, a Python package, and an MCP server for AI agents.
 
-Status: pre-release (milestones M0–M4 done; M5 agents/AI in progress). Interfaces: desktop app (Tauri), `8ball` CLI, MCP server.
+> **v1.0.0-rc.1 is a public testing release candidate.** Use it to evaluate workflows and report defects. It is not a certified replacement for Oracle Crystal Ball, Predictor, or OptQuest, and exact workbook parity remains unverified where source workbooks were unavailable.
+
+- MIT licensed
+- Models are readable `.8ball.yaml` files
+- Simulation and classical forecasting run fully offline
+- Chronos-Bolt Tiny runs locally through ONNX after an explicit ~35 MB model download
+- Local LLMs are the default; cloud AI is opt-in and uses your credentials
+- No telemetry
+
+## Install
+
+Download the desktop installer or CLI archive for your platform from the GitHub release. The release candidate's desktop artifacts are unsigned, so your operating system may require an explicit approval. See [INSTALL.md](INSTALL.md) for source builds, Python, MCP, model downloads, and platform-specific notes.
+
+## First model
+
+Save this as `launch.8ball.yaml`:
+
+```yaml
+schema: 8ball/v0
+name: Product launch
+settings: { trials: 10000, seed: 1, sampling: latin_hypercube }
+inputs:
+  price: 25
+  fixed_cost: 15000
+assumptions:
+  units_sold:
+    dist: { type: triangular, min: 800, mode: 1200, max: 2000 }
+formulas:
+  profit: units_sold * price - fixed_cost
+outputs:
+  profit: { label: Profit, format: currency, certainty: { min: 0 } }
+```
+
+Then validate, run, and create a report:
+
+```sh
+8ball validate launch.8ball.yaml
+8ball run launch.8ball.yaml --seed 1
+8ball report launch.8ball.yaml -o launch-report.html
+```
+
+Example models and datasets are in [`templates/`](templates/).
 
 ## Command line
 
-```sh
-8ball validate model.8ball.yaml          # schema, formulas, lint
-8ball run model.8ball.yaml --seed 1      # simulate; --json for machine output
-8ball tornado model.8ball.yaml           # one-at-a-time sensitivity
-8ball sensitivity model.8ball.yaml       # Sobol indices
-8ball forecast data.csv --horizon 12     # Predictor-style forecasting (--all for every column)
-8ball optimize model.8ball.yaml          # OptQuest-style optimization (--apply out.yaml)
-8ball report model.8ball.yaml -o r.html  # self-contained HTML report
-8ball schema                             # JSON Schema of the model format
+```text
+8ball validate MODEL                    validate schema, formulas, and lint rules
+8ball run MODEL --seed 1                simulate; add --json for machine output
+8ball tornado MODEL                     one-at-a-time sensitivity
+8ball sensitivity MODEL                 Sobol sensitivity indices
+8ball forecast DATA --horizon 12        backtested Predictor-style forecasting
+8ball optimize MODEL                    constrained and multi-objective optimization
+8ball fit DATA                          distribution fitting
+8ball prim MODEL                        scenario discovery
+8ball voi MODEL                         EVPI / EVPPI value of information
+8ball bootstrap MODEL                   bootstrap uncertainty estimates
+8ball report MODEL -o report.html       self-contained local HTML report
+8ball models status|install|remove      manage local Chronos-Bolt weights
+8ball credentials set|delete|status     manage cloud/data keys in the OS keychain
+8ball ask|explain|review|elicit          local-first AI assistance
+8ball mcp                               MCP server over stdio
+8ball schema                            JSON Schema for the model format
 ```
 
-Example models are in `templates/`.
+Run `8ball help` or `8ball <command> --help` for all options.
+
+## Forecasting and Chronos
+
+Classical methods, ARIMA/SARIMA, regression, events, validation, and intervals require no network. Chronos-Bolt is opt-in:
+
+```sh
+8ball models install chronos-bolt
+8ball forecast observations.csv --method chronos_bolt --horizon 12
+```
+
+The downloader pins the upstream revision, verifies SHA-256, and stores the ONNX file in the user cache. TimesFM and Granite TTM are deferred to v1.1; see [ADR-0010](specs/adr/0010-chronos-first-tsfm-scope.md).
+
+## AI assistant
+
+Ollama is the shortest local setup:
+
+```sh
+ollama serve
+ollama pull qwen2.5:3b
+8ball ask "Build a launch profit model with uncertain demand" --llm ollama:qwen2.5:3b -o launch.8ball.yaml
+8ball explain launch.8ball.yaml --llm ollama:qwen2.5:3b
+```
+
+The assistant validates generated models and asks the model to repair errors before writing a file. A 3B-or-larger instruct model is recommended; 0.5B and 1.5B models did not reliably repair YAML in release testing. Ollama, LM Studio, llama.cpp, OpenAI-compatible endpoints, OpenAI, and Anthropic are supported. Cloud providers are never selected implicitly.
 
 ## AI agents (MCP)
 
-`8ball mcp` serves the Model Context Protocol over stdio. Tools: `model_schema`, `list_templates`, `get_template`, `validate_model`, `run_simulation`, `sensitivity`, `optimize`, `forecast_data`, `fit_distribution`, `write_report`. Everything runs locally.
+`8ball mcp` exposes model authoring, validation, simulation, sensitivity, optimization, forecasting, fitting, connectors, PRIM, value of information, bootstrap, and reports over stdio.
 
-Claude Desktop / Claude Code (`claude_desktop_config.json` or `claude mcp add 8ball -- 8ball mcp`):
+Claude Desktop / Claude Code:
 
 ```json
-{ "mcpServers": { "8ball": { "command": "8ball", "args": ["mcp"] } } }
+{
+  "mcpServers": {
+    "8ball": { "command": "8ball", "args": ["mcp"] }
+  }
+}
 ```
 
-## Specs
+Or run `claude mcp add 8ball -- 8ball mcp`.
 
-- `specs/product/vision.md` — vision, users, principles
-- `specs/product/parity-matrix.md` — feature parity vs Crystal Ball / Predictor / SPSS guides
-- `specs/product/SCOPE_v1.md` — v1 in/out of scope, performance targets, success criteria
-- `specs/tech-architecture/architecture.md` — system design, crates, dependencies, testing
-- `specs/tech-architecture/model-format.md` — `.8ball.yaml` model format
-- `specs/adr/` — architecture decision records
-- `specs/release-plan.md` — milestones M0–M6
-- `specs/state.yaml` — decisions log and open questions
+## Python
 
-Reference user guides (vendor PDFs) are in `docs/reference/` and are not covered by the project license.
+```python
+from eightball import Model
+
+model = Model.from_file("launch.8ball.yaml")
+result = model.run(seed=1)
+print(result.summary())
+```
+
+The Python package also exposes forecasting, optimization, connectors, PRIM, VOI, and bootstrap. Optional pandas conversion is available with the `pandas` extra.
+
+## Credentials and privacy
+
+`8ball credentials set openai` stores supported cloud and market-data keys in the native OS credential store. Environment variables override keychain entries for CI and headless systems. Secret values are never shown by `credentials status`.
+
+Models, datasets, simulation results, and local-AI prompts stay on the machine unless you explicitly choose a cloud LLM or data connector. See [SECURITY.md](SECURITY.md) for reporting and the trust boundary.
+
+## Compatibility and limitations
+
+The detailed, evidence-labelled comparison is in [`specs/product/parity-matrix.md`](specs/product/parity-matrix.md). Important release-candidate limits:
+
+- Exact parity is not claimed for proprietary tutorials whose original workbooks or formulas were unavailable.
+- Spreadsheet plugin/Excel add-in workflows are out of scope; 8ball uses YAML and imported data files.
+- DuckDB and arbitrary SQL transforms are post-v1; v1 readers are pure Rust.
+- Chronos-Bolt is the only v1 TSFM. Its weights require a one-time explicit download.
+- Release-candidate desktop installers are unsigned unless a release explicitly says otherwise.
+
+## Build and test
+
+Requires Rust 1.89+, Node 22, and platform dependencies required by Tauri 2.
+
+```sh
+export PATH="$HOME/.cargo/bin:$PATH" CARGO_INCREMENTAL=0
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo deny check advisories licenses bans sources
+cd apps/desktop && npm ci && npm run build && npx playwright test
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development details.
+
+## Project documentation
+
+- [`INSTALL.md`](INSTALL.md) — installation and first-run guide
+- [`CHANGELOG.md`](CHANGELOG.md) — release history
+- [`specs/product/SCOPE_v1.md`](specs/product/SCOPE_v1.md) — v1 scope and success criteria
+- [`specs/product/parity-matrix.md`](specs/product/parity-matrix.md) — supported and unverified parity
+- [`specs/tech-architecture/model-format.md`](specs/tech-architecture/model-format.md) — model format
+- [`specs/tech-architecture/architecture.md`](specs/tech-architecture/architecture.md) — system design
+- [`specs/adr/`](specs/adr/) — architecture decisions
+- [`specs/release-plan.md`](specs/release-plan.md) — delivery milestones
+
+Vendor reference PDFs, if present under `docs/reference/`, are not covered by the project license.
+
+## License
+
+[MIT](LICENSE)

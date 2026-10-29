@@ -221,10 +221,7 @@ fn validate(
         Validation::Holdout(size) | Validation::RollingOrigin(size) => {
             let n = y.len();
             if size == 0 || n <= size || n - size < method.min_obs(m) {
-                return Some(Metrics {
-                    rmse: f64::NAN,
-                    ..Metrics::default()
-                });
+                return Some(methods::metrics(&[], &[], &[]));
             }
             let train = &y[..n - size];
             // Refit on the training part; ARIMA keeps the selected orders.
@@ -742,10 +739,7 @@ fn regression_candidate(y: &[f64], m: usize, opts: &Options) -> Result<RegOutcom
                 })
                 .collect();
             match regression::fit(&y[..cut], &train_regs, &opts.regression) {
-                None => Metrics {
-                    rmse: f64::NAN,
-                    ..Metrics::default()
-                },
+                None => methods::metrics(&[], &[], &[]),
                 Some(tfit) => {
                     let pred: Vec<f64> = if matches!(opts.validation, Validation::Holdout(_)) {
                         let xs: Vec<Vec<f64>> = inputs

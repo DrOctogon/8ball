@@ -260,6 +260,8 @@ def forecast(
     time: Optional[str] = None,
     sheet: Optional[str] = None,
     holdout: Optional[int] = None,
+    backtest_length: Optional[int] = None,
+    stride: Optional[int] = None,
     measure: Optional[str] = None,
     methods: Optional[Iterable[str]] = None,
     regressors: Optional[Iterable[dict]] = None,
@@ -271,6 +273,12 @@ def forecast(
     Returns ``summary`` (pooled WAPE, best-method counts, failed count) and ``series``
     (per-id forecasts/intervals or an error). Regressors/events are not yet supported
     for panels. Without ``id``, the existing single-series result shape is unchanged.
+
+    ``backtest_length=N, stride=1`` refits on expanding raw-history prefixes over the last
+    N periods and scores each lead up to ``horizon`` (final windows truncate). Mutually
+    exclusive with ``holdout``. ``backtest`` returns fold metadata and pooled/per-horizon
+    errors, not all historical predictions. Events, regressors and TSFMs are unsupported
+    with expanding windows.
     """
     if id is not None and not isinstance(data, (str, os.PathLike)):
         raise ValueError("panel forecasting requires a data file path")
@@ -287,6 +295,8 @@ def forecast(
         id=id,
         horizon=horizon,
         holdout=holdout,
+        backtest_length=backtest_length,
+        stride=stride,
         measure=measure,
         methods=list(methods) if methods else None,
         regressors=list(regressors) if regressors else None,
@@ -297,7 +307,14 @@ def forecast(
 def fetch(source: str, output: Union[str, os.PathLike], **request: Any) -> dict:
     """Download a public series to CSV: ``fetch("fred", "gdp.csv", series="GDP")``,
     ``fetch("world_bank", "x.csv", country="US", indicator="NY.GDP.MKTP.CD")``,
-    ``fetch("edgar", "rev.csv", company="AAPL", concept="Revenues")``, alpha_vantage, polygon, tiingo."""
+    ``fetch("edgar", "rev.csv", company="AAPL", concept="Revenues")``, alpha_vantage, polygon, tiingo.
+
+    For monitoring data: ``fetch("prometheus", "metrics.csv", endpoint="http://localhost:8428",
+    query="up", start=1704067200, end=1704067620, step=60)``. This writes long-format
+    ``id,timestamp,value`` query evaluations. Use the returned ``id_column`` and
+    ``time_column`` to forecast a panel; resample missing periods first. Optional
+    ``bearer_token_env`` names an environment/keychain credential, never an inline token.
+    """
     return call("fetch_data", request=dict(request, source=source), output=os.fspath(output))
 
 

@@ -135,6 +135,31 @@ for series in panel["series"]:
 
 The equivalent MCP call is `forecast_data` with the same arguments (`file` instead of the first Python argument). Panel results omit full histories and simulated paths; each series has its own date labels and forecast or error. Panel regressors and events are not supported yet.
 
+### Expanding-window backtests (unreleased v2)
+
+```sh
+8ball forecast stores.csv --id store --time month --value sales \
+  --horizon 3 --backtest-length 12 --stride 2 --measure wape --json
+```
+
+Python: `forecast("stores.csv", id="store", horizon=3, backtest_length=12, stride=2)`; MCP uses the same fields on `forecast_data`. Each origin refits on the raw history available at that point. Only finite observed targets are scored; the last windows truncate at the end of the data. Results include pooled/per-horizon errors and sample counts. CLI JSON retains fold predictions; MCP/Python return compact fold metadata.
+
+This mode is mutually exclusive with holdout, and currently rejects regressors, events, Chronos and ensembles. The older `--validation rolling:N` remains fixed-parameter one-step validation; it is not the new refitting mode. Panel calendar/numeric grids must be regular; resample gaps first. Undefined percentage metrics (such as WAPE for all-zero actuals) cannot select a winner—use RMSE or MAD instead.
+
+## Monitoring metrics (unreleased v2)
+
+8ball can read Prometheus-compatible range queries, including VictoriaMetrics endpoints. It does not embed or start a database:
+
+```sh
+8ball fetch prometheus --endpoint http://localhost:8428 --query 'up' \
+  --start 1704067200 --end 1704070800 --step 60 --out metrics.csv
+8ball forecast metrics.csv --id id --time timestamp --value value --horizon 12
+```
+
+The CSV contains `id,timestamp,value`. IDs preserve every metric label as canonical JSON; timestamps retain Unix seconds and their sampling step, including fractions. These are **query evaluations**, not raw stored samples. Nonfinite metric values become missing cells. Absent periods stay absent, and panel forecasting rejects irregular grids rather than compressing time—resample those inputs first.
+
+Endpoint prefixes (for example VictoriaMetrics `/select/0/prometheus`) are supported. Optional `--bearer-token-env METRICS_TOKEN` reads a credential from the environment/keychain; never put tokens in the URL. Authenticated requests require HTTPS, except literal loopback IPs (such as `127.0.0.1`), which connect directly without inherited proxies. The client rejects redirects and partial-result warnings, and bounds compressed/decoded response size (8 MiB), series (1,000), samples (100,000), and duration (30 s). Requests occur only when explicitly invoked.
+
 ## Credentials and privacy
 
 `8ball credentials set openai` stores supported cloud and market-data keys in the native OS credential store. Environment variables override keychain entries for CI and headless systems. Secret values are never shown by `credentials status`.

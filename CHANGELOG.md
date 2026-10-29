@@ -8,11 +8,19 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 - Panel forecasting: `8ball forecast DATA --id COLUMN` splits long-format data into one series per id, forecasts them in parallel with per-series method selection, and reports pooled WAPE and best-method counts. `--out` writes `id,time,forecast,lower,upper`.
 - Panel access through MCP `forecast_data(file=..., id=...)` and Python `forecast(file, id=...)`, with compact per-series forecasts/intervals or errors and a shared summary. Existing single-series responses are unchanged.
+- Expanding-window backtests: `--backtest-length N --stride K` (or matching MCP/Python arguments), fold-local refits, pooled/per-horizon errors, explicit truncated final windows and observed-only targets. Current support is classical/ARIMA without events or regressors.
+- Read-only Prometheus/VictoriaMetrics-compatible range-query connector through CLI, MCP and Python; canonical metric label IDs, long CSV, fractional Unix timestamps, bounded decoded responses, and environment/keychain bearer credentials.
 - WAPE (weighted absolute percentage error) as a metric and ranking measure in the CLI, desktop, MCP, Python and model files.
 
 ### Fixed
 
-- A method that could not be validated (for example, a holdout too large for it) could rank first under MAD, MAPE, MASE or CRPS, because its undefined errors were recorded as zero.
+- Undefined validation scores and failed ARIMA fits can no longer become successful best-method selections.
+- Holdout fitting, missing-value handling, seasonality and regression/event preparation now use raw training prefixes, not held-out targets. This can change previously reported rankings (including synthetic Toledo Gas).
+- Seasonal lead validation no longer panics with insufficient prefix lengths; panel WAPE pools actual absolute-error totals, including unequal lead counts.
+- Panel extraction rejects duplicate/missing periods and irregular date/numeric grids; sorts numeric timestamps and preserves their step in future labels.
+- Large integer identifiers remain exact through JSON, SQLite, Parquet and spreadsheet integer imports; CLI panel CSV escapes identifiers and refuses formula-like text before overwriting output.
+- Mixed-frequency panel results no longer depend on which series is first.
+- Metrics downloads reject warnings/partial results, oversized gzip-decoded bodies and remote plaintext bearer authentication; authenticated loopback HTTP explicitly bypasses inherited proxies.
 
 ## [1.0.0-rc.1] - 2026-10-28
 

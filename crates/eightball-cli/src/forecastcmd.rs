@@ -38,8 +38,10 @@ pub struct Args {
     #[arg(long, value_enum, default_value = "rmse")]
     measure: MeasureArg,
     /// Validation: in-sample (default), holdout:N, simple-lead:N, weighted-lead:N, rolling:N.
-    #[arg(long)]
+    #[arg(long, conflicts_with = "backtest_length")]
     validation: Option<String>,
+    #[command(flatten)]
+    rolling: Box<RollingArgs>,
     /// Seasonal period (default: detect).
     #[arg(long)]
     period: Option<usize>,
@@ -72,6 +74,16 @@ pub struct Args {
     /// Write the forecast table (label, forecast, lower, upper) to this CSV file.
     #[arg(long)]
     out: Option<PathBuf>,
+}
+
+#[derive(clap::Args)]
+struct RollingArgs {
+    /// Tail periods for expanding-window refits, scored at each lead through --horizon.
+    #[arg(long)]
+    backtest_length: Option<usize>,
+    /// Periods between rolling origins (default: 1); requires --backtest-length.
+    #[arg(long, requires = "backtest_length")]
+    stride: Option<usize>,
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -273,9 +285,15 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         Ok(v) => v,
         Err(e) => return fail(e),
     };
-    let validation = match a.validation.as_deref().map(parse_validation).transpose() {
-        Ok(v) => v.unwrap_or_default(),
-        Err(e) => return fail(e),
+    let validation = match a.rolling.backtest_length {
+        Some(backtest_length) => Validation::RollingWindows {
+            backtest_length,
+            stride: a.rolling.stride.unwrap_or(1),
+        },
+        None => match a.validation.as_deref().map(parse_validation).transpose() {
+            Ok(v) => v.unwrap_or_default(),
+            Err(e) => return fail(e),
+        },
     };
     let opts = Options {
         horizon: a.horizon,
@@ -290,7 +308,11 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         },
         validation,
         period: a.period,
-        period_hint: series.frequency.season(),
+        period_hint: if panel.is_some() {
+            None
+        } else {
+            series.frequency.season()
+        },
         screen_outliers: a.screen.map(|k| (OutlierRule::MedianMad, k)),
         interval: a.interval,
         arima,
@@ -355,6 +377,28 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
             "  {:<34}{:>12.4}{:>12.4}{:>10.2}{:>9.3}{:>9.3}{:>12.4}{:>9.2}",
             r.label, v.rmse, v.mad, v.mape, v.mase, v.theils_u, v.crps, v.wape
         );
+    }
+    if let Some(bt) = &f.backtest {
+        println!(
+            "\nrolling windows: {} origins · horizon {} · stride {}",
+            bt.folds.len(),
+            bt.horizon,
+            bt.stride
+        );
+        for method in &bt.methods {
+            println!(
+                "  {} · pooled score {:.4}",
+                method.method.label(),
+                method.score
+            );
+            for lead in &method.per_horizon {
+                let m = &lead.metrics;
+                println!(
+                    "    lead {} · n {} · RMSE {:.4} · MAD {:.4} · WAPE {:.2}%",
+                    lead.horizon, m.n, m.rmse, m.mad, m.wape
+                );
+            }
+        }
     }
     let params = match &f.best.spec.params.arima {
         Some(m) => format!(
@@ -534,6 +578,42 @@ fn batch_cmd(
     }
 }
 
+/// Preserve literal identifiers without letting spreadsheet applications evaluate them.
+fn csv_text(value: &str) -> Result<String, String> {
+    if value.trim_start().starts_with(['=', '+', '-', '@'])
+        && !value.parse::<f64>().is_ok_and(f64::is_finite)
+    {
+        return Err("CSV text begins with a spreadsheet formula marker".into());
+    }
+    Ok(if value.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", value.replace('"', "\"\""))
+    } else {
+        value.to_string()
+    })
+}
+
+fn panel_csv(
+    id: &str,
+    time: &str,
+    entries: &[eightball_forecast::panel::PanelEntry],
+    labels: &[Vec<String>],
+) -> Result<String, String> {
+    let mut csv = format!(
+        "{},{},forecast,lower,upper\n",
+        csv_text(id)?,
+        csv_text(time)?
+    );
+    for (e, labels) in entries.iter().zip(labels) {
+        if let Some(f) = &e.forecast {
+            let id = csv_text(&e.id)?;
+            for (((l, fc), lo), hi) in labels.iter().zip(&f.forecast).zip(&f.lower).zip(&f.upper) {
+                let _ = writeln!(csv, "{id},{},{fc},{lo},{hi}", csv_text(l)?);
+            }
+        }
+    }
+    Ok(csv)
+}
+
 /// Long-format panel: one forecast per id, in parallel, plus a pooled summary.
 fn panel_cmd(
     a: &Args,
@@ -564,16 +644,13 @@ fn panel_cmd(
     if let Some(out) = &a.out {
         let time = series[0].time.clone().unwrap_or_else(|| "period".into());
         let id = a.id.as_deref().unwrap_or("id");
-        let mut csv = format!("{id},{time},forecast,lower,upper\n");
-        for (e, labels) in panel.entries.iter().zip(&labels) {
-            if let Some(f) = &e.forecast {
-                for (((l, fc), lo), hi) in
-                    labels.iter().zip(&f.forecast).zip(&f.lower).zip(&f.upper)
-                {
-                    let _ = writeln!(csv, "{},{l},{fc},{lo},{hi}", e.id);
-                }
+        let csv = match panel_csv(id, &time, &panel.entries, &labels) {
+            Ok(csv) => csv,
+            Err(e) => {
+                eprintln!("error: {e}; use --json without --out to preserve the original text");
+                return ExitCode::from(2);
             }
-        }
+        };
         if let Err(e) = std::fs::write(out, csv) {
             eprintln!("error: cannot write {}: {e}", out.display());
             return ExitCode::from(2);

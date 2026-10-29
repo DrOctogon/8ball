@@ -1,4 +1,4 @@
-//! `8ball fetch`: download a public time series (FRED, World Bank, SEC EDGAR, market data) to CSV.
+//! `8ball fetch`: download time series to CSV.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -16,6 +16,26 @@ pub struct Args {
 
 #[derive(clap::Subcommand)]
 enum Source {
+    /// Prometheus-compatible query_range evaluations, not raw metric exports.
+    Prometheus {
+        /// HTTP(S) server URL (optional path prefix; no credentials/query/fragment).
+        #[arg(long)]
+        endpoint: String,
+        #[arg(long)]
+        query: String,
+        /// Inclusive Unix seconds; fractional seconds supported.
+        #[arg(long, allow_hyphen_values = true)]
+        start: f64,
+        /// Inclusive Unix seconds.
+        #[arg(long, allow_hyphen_values = true)]
+        end: f64,
+        /// Evaluation interval in seconds (positive).
+        #[arg(long)]
+        step: f64,
+        /// Environment/keychain credential name, not the token itself.
+        #[arg(long)]
+        bearer_token_env: Option<String>,
+    },
     /// FRED series (e.g. GDP, CPIAUCSL, UNRATE); FRED_API_KEY optional.
     Fred { series: String },
     /// World Bank indicator for a country (e.g. US NY.GDP.MKTP.CD).
@@ -63,6 +83,21 @@ enum IntervalArg {
 
 pub fn cmd(a: Args, as_json: bool) -> ExitCode {
     let req = match a.source {
+        Source::Prometheus {
+            endpoint,
+            query,
+            start,
+            end,
+            step,
+            bearer_token_env,
+        } => Request::Prometheus {
+            endpoint,
+            query,
+            start,
+            end,
+            step,
+            bearer_token_env,
+        },
         Source::Fred { series } => Request::Fred { series },
         Source::WorldBank { country, indicator } => Request::WorldBank { country, indicator },
         Source::Edgar {

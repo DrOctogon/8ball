@@ -639,6 +639,9 @@ pub struct Metrics {
     /// Σ|actual| over the scored pairs, so WAPE can be pooled across series.
     #[serde(skip)]
     pub abs_actual: f64,
+    /// Σ|error| over scored pairs, retained even when ranking metrics are lead averages.
+    #[serde(skip)]
+    pub abs_error: f64,
 }
 
 impl Metrics {
@@ -685,6 +688,7 @@ pub fn metrics(actual: &[f64], predicted: &[f64], prev: &[f64]) -> Metrics {
             wape: f64::NAN,
             n,
             abs_actual,
+            abs_error: 0.0,
         };
     }
     let ss: f64 = e.iter().map(|x| x * x).sum();
@@ -720,6 +724,7 @@ pub fn metrics(actual: &[f64], predicted: &[f64], prev: &[f64]) -> Metrics {
             f64::NAN
         },
         abs_actual,
+        abs_error,
         mad: abs_error / n as f64,
         mape: if nape > 0 {
             100.0 * ape / nape as f64

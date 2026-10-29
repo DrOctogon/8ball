@@ -91,6 +91,74 @@ def test_forecast_panel(tmp_path):
         eb.forecast(data, id="store", time="month", value="sales")
 
 
+def test_expanding_window_forecast_and_panel(tmp_path):
+    values = [100.0 + t for t in range(24)]
+    options = dict(horizon=3, backtest_length=5, stride=2, measure="wape",
+                   methods=["single_moving_average"])
+    f = eb.forecast(values, **options)
+    bt = f["backtest"]
+    assert [fold["origin"] for fold in bt["folds"]] == [19, 21, 23]
+    assert [fold["horizon"] for fold in bt["folds"]] == [3, 3, 1]
+    assert [lead["metrics"]["n"] for lead in bt["methods"][0]["per_horizon"]] == [3, 2, 2]
+    assert bt["methods"][0]["aggregate"]["n"] == 7
+    assert "methods" not in bt["folds"][0]  # compact MCP/Python response
+    data = tmp_path / "panel.csv"
+    data.write_text("id,period,value\n" + "".join(f"a,{t+1},{v}\n" for t, v in enumerate(values)))
+    p = eb.forecast(data, id="id", time="period", value="value", **options)
+    assert p["summary"]["failed"] == 0
+    assert p["series"][0]["backtest"] == bt
+    for bad in [dict(stride=2), dict(backtest_length=5, holdout=3),
+                dict(backtest_length=0), dict(backtest_length=5, stride=0),
+                dict(backtest_length=-1), dict(backtest_length=1.5)]:
+        with pytest.raises(eb.ModelError):
+            eb.forecast(values, **bad)
+
+
+def test_prometheus_fetch_then_panel_forecast(tmp_path):
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    start = 1704067200
+    body = json.dumps({"status": "success", "data": {"resultType": "matrix", "result": [
+        {"metric": {"__name__": "load", "instance": name},
+         "values": [[start + t * 60, str(base + t)] for t in range(8)]}
+        for name, base in [("north", 100), ("south", 1000)]
+    ]}}).encode()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            assert self.path.startswith("/api/v1/query_range?")
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    server.timeout = 5
+    thread = threading.Thread(target=server.handle_request, daemon=True)
+    thread.start()
+    try:
+        output = tmp_path / "metrics.csv"
+        fetched = eb.fetch("prometheus", output,
+                           endpoint=f"http://127.0.0.1:{server.server_port}",
+                           query="load", start=start, end=start + 7 * 60, step=60)
+    finally:
+        thread.join(timeout=6)
+        server.server_close()
+    assert fetched["time_column"] == "timestamp"
+    assert fetched["id_column"] == "id" and fetched["series"] == 2
+    assert fetched["values"] == 16
+    p = eb.forecast(output, id=fetched["id_column"], time=fetched["time_column"],
+                    value=fetched["column"], horizon=2, methods=["single_moving_average"])
+    assert p["summary"]["failed"] == 0
+    assert p["summary"]["series"] == 2
+    assert all(s["forecast"][0]["period"] == str(start + 8 * 60) for s in p["series"])
+
+
 def test_fit():
     fits = eb.fit([2.1, 2.5, 1.9, 3.2, 2.8, 2.2, 2.6, 2.4, 3.0, 2.7])
     assert fits[0]["dist"]["type"]

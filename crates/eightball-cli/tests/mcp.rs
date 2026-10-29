@@ -118,6 +118,16 @@ fn panel_forecasts_through_mcp_keep_labels_errors_and_summary() {
     assert_eq!(north["forecast"].as_array().unwrap().len(), 3);
     assert!(north["best"]["validation"]["wape"].is_number());
     assert!(north.get("history").is_none() && north.get("paths").is_none());
+    let mut rolling = args.clone();
+    rolling.as_object_mut().unwrap().remove("holdout");
+    rolling["backtest_length"] = json!(5);
+    rolling["stride"] = json!(2);
+    let r = c.tool("forecast_data", rolling);
+    let bt = &r["series"][1]["backtest"];
+    assert_eq!(bt["folds"][0]["origin"], 19);
+    assert_eq!(bt["folds"].as_array().unwrap().len(), 3);
+    assert_eq!(bt["methods"][0]["aggregate"]["n"], 7);
+    assert!(bt["folds"][0].get("methods").is_none());
     let mut bad = args;
     bad["regressors"] = json!([{ "column": "sales" }]);
     assert!(c.tool_error("forecast_data", bad).contains("regressors"));

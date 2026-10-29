@@ -222,7 +222,9 @@ pub fn tools() -> Vec<Value> {
                 "horizon": { "type": "integer", "minimum": 1, "default": 12 },
                 "measure": { "type": "string", "enum": ["rmse", "mad", "mape", "mase", "crps", "wape"] },
                 "methods": { "type": "array", "items": { "type": "string" }, "description": "Methods to compare; include `chronos_bolt` to run the local ONNX model and automatically test an ensemble with requested classical methods." },
-                "holdout": { "type": "integer", "minimum": 1, "description": "Rank methods on forecasts of the last N points." },
+                "holdout": { "type": "integer", "minimum": 1, "description": "Rank methods on forecasts of the last N points; mutually exclusive with backtest_length." },
+                "backtest_length": { "type": "integer", "minimum": 1, "description": "Tail periods for expanding-window refits; uses horizon and optional stride. Results include fold metadata and pooled/per-horizon errors, not each fold's predictions. Not supported with events, regressors, Chronos or ensembles." },
+                "stride": { "type": "integer", "minimum": 1, "default": 1, "description": "Periods between expanding-window origins; requires backtest_length." },
                 "regressors": { "type": "array", "items": { "type": "object", "properties": { "column": { "type": "string" }, "lag": { "type": "integer", "minimum": 0 } }, "required": ["column"] } },
                 "events": { "type": "array", "description": "Known events: { name, start (date label or 1-based period), duration, every }.", "items": { "type": "object" } }
             } },
@@ -284,9 +286,9 @@ pub fn tools() -> Vec<Value> {
         json!({
             "name": "fetch_data",
             "title": "Fetch a public time series",
-            "description": "Download a series to a CSV file the model can read (`data:` source): FRED (e.g. GDP, CPIAUCSL), World Bank indicators, SEC EDGAR company facts (annual/quarterly), Alpha Vantage, Polygon or Tiingo prices (user's API keys from environment variables). Returns the file path, description and first/last values.",
+            "description": "Download data to CSV: FRED, World Bank, SEC EDGAR, Alpha Vantage, Polygon, Tiingo, or a caller-selected Prometheus/VictoriaMetrics-compatible query_range endpoint. Credentials use the environment/keychain; no inline tokens. Metrics queries produce id,timestamp,value (numeric Unix seconds, not raw samples); gaps stay absent and must be resampled before forecasting. Returns the path and column metadata.",
             "inputSchema": { "type": "object", "properties": {
-                "request": { "type": "object", "description": "One of: {source: fred, series} | {source: world_bank, country, indicator} | {source: edgar, company, concept, taxonomy?, period?: annual|quarterly} | {source: alpha_vantage, symbol, interval?: daily|weekly|monthly} | {source: polygon|tiingo, symbol, from, to} (dates YYYY-MM-DD)." },
+                "request": { "type": "object", "description": "One of: {source: fred, series} | {source: world_bank, country, indicator} | {source: edgar, company, concept, taxonomy?, period?: annual|quarterly} | {source: alpha_vantage, symbol, interval?: daily|weekly|monthly} | {source: polygon|tiingo, symbol, from, to} (dates YYYY-MM-DD) | {source: prometheus, endpoint, query, start, end, step, bearer_token_env?}. Metrics start/end are finite ordered Unix seconds (fractional allowed), step is positive seconds; endpoint may include a path prefix but no userinfo/query/fragment. bearer_token_env names a stored credential, never its value." },
                 "output": { "type": "string", "description": "CSV file to write." }
             }, "required": ["request", "output"] },
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": true },
@@ -619,11 +621,20 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
                 .zip(&f.values)
                 .rev()
                 .find(|(_, v)| v.is_some());
-            Ok(json!({
+            let mut result = json!({
                 "written": out, "description": f.description, "column": f.name, "time_column": "date",
                 "values": f.values.len(), "first": f.labels.first(), "last": last.map(|(l, v)| json!({ "date": l, "value": v })),
                 "url": f.url,
-            }))
+            });
+            if let Some(ids) = &f.series_ids {
+                result["time_column"] = json!("timestamp");
+                result["id_column"] = json!("id");
+                result["series"] =
+                    json!(ids.iter().collect::<std::collections::HashSet<_>>().len());
+                result["last"] =
+                    last.map_or(Value::Null, |(l, v)| json!({ "timestamp": l, "value": v }));
+            }
+            Ok(result)
         }
         "write_report" => {
             let (m, base) = load_model(a)?;
@@ -756,12 +767,34 @@ fn forecast_data(a: &Value) -> Result<Value, String> {
                 .collect::<Result<Vec<_>, String>>()
         })
         .transpose()?;
+    let positive_count = |key: &str| -> Result<Option<usize>, String> {
+        a.get(key)
+            .map(|v| {
+                v.as_u64()
+                    .and_then(|n| usize::try_from(n).ok())
+                    .filter(|&n| n > 0)
+                    .ok_or_else(|| format!("`{key}` must be a positive integer"))
+            })
+            .transpose()
+    };
+    let backtest_length = positive_count("backtest_length")?;
+    let stride = positive_count("stride")?;
+    let validation = match backtest_length {
+        Some(_) if a.get("holdout").is_some() => {
+            return Err("holdout and backtest_length are mutually exclusive".into());
+        }
+        Some(backtest_length) => Validation::RollingWindows {
+            backtest_length,
+            stride: stride.unwrap_or(1),
+        },
+        None if stride.is_some() => return Err("stride requires backtest_length".into()),
+        None => u(a, "holdout").map_or(Validation::InSample, |n| Validation::Holdout(n as usize)),
+    };
     let opts = Options {
         horizon,
         methods,
         measure,
-        validation: u(a, "holdout")
-            .map_or(Validation::InSample, |n| Validation::Holdout(n as usize)),
+        validation,
         period_hint: if panel.is_some() {
             None
         } else {
@@ -803,7 +836,7 @@ fn forecast_data(a: &Value) -> Result<Value, String> {
 
 fn forecast_result(series: &eightball_data::Series, f: &eightball_forecast::Forecast) -> Value {
     let labels = eightball_data::future_labels(&series.labels, series.frequency, f.forecast.len());
-    json!({
+    let mut result = json!({
         "series": series.name,
         "frequency": series.frequency,
         "observations": f.history.len(),
@@ -815,7 +848,16 @@ fn forecast_result(series: &eightball_data::Series, f: &eightball_forecast::Fore
         "regression": f.regression,
         "events": f.events,
         "notes": f.notes,
-    })
+    });
+    if let Some(bt) = &f.backtest {
+        result["backtest"] = json!({
+            "horizon": bt.horizon, "backtest_length": bt.backtest_length, "stride": bt.stride,
+            "folds": bt.folds.iter().map(|fold| json!({ "origin": fold.origin,
+                "horizon": fold.horizon, "observed": fold.observed, "period": fold.period })).collect::<Vec<_>>(),
+            "methods": bt.methods,
+        });
+    }
+    result
 }
 
 /// Per-trial values of every output and assumption (for library callers; too large for agents).

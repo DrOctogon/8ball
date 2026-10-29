@@ -6,7 +6,9 @@
 //! prediction intervals / stochastic paths for use as simulation assumptions.
 
 pub mod arima;
+pub mod backtest;
 pub mod events;
+mod holdout;
 pub mod methods;
 pub mod panel;
 pub mod prep;
@@ -41,9 +43,15 @@ pub enum Validation {
     SimpleLead(usize),
     /// Rank on the average of in-sample 1..=`size`-step-ahead errors.
     WeightedLead(usize),
-    /// Fit on data before the last `size` points, then score one-step forecasts across them
-    /// (each from its own origin, no peeking).
+    /// Legacy one-step validation: fit parameters once before the last `size` points, then
+    /// update state across those points. Use `RollingWindows` for fold-local refitting.
     RollingOrigin(usize),
+    /// Expanding-window refits over the last `backtest_length` periods, with origins separated
+    /// by `stride`. Uses `Options::horizon`; final windows are truncated to observed history.
+    RollingWindows {
+        backtest_length: usize,
+        stride: usize,
+    },
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -138,6 +146,9 @@ pub struct Forecast {
     pub history: Vec<f64>,
     /// All methods tried, best first.
     pub ranking: Vec<MethodResult>,
+    /// Fold predictions and pooled/per-lead errors for expanding-window validation only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backtest: Option<backtest::Backtest>,
     pub best: MethodResult,
     pub fitted: Vec<f64>,
     pub forecast: Vec<f64>,
@@ -170,6 +181,8 @@ pub enum ForecastError {
     Regressor(String, String),
     #[error("time-series foundation model: {0}")]
     Tsfm(String),
+    #[error("validation: {0}")]
+    Validation(String),
 }
 
 /// In-sample MAD of the seasonal naive forecast (yₜ ≈ yₜ₋ₘ), the MASE denominator.
@@ -182,7 +195,11 @@ fn naive_scale(y: &[f64], m: usize) -> f64 {
 }
 
 fn scaled(mut x: Metrics, scale: f64) -> Metrics {
-    x.mase = if scale > 0.0 { x.mad / scale } else { f64::NAN };
+    x.mase = if scale.is_finite() && scale > 0.0 {
+        x.mad / scale
+    } else {
+        f64::NAN
+    };
     x
 }
 
@@ -200,7 +217,10 @@ fn score(m: &Metrics, measure: ErrorMeasure) -> f64 {
 
 /// k-step-ahead in-sample errors: for each t, forecast y_t from data up to t−k.
 fn lead_metrics(spec: &Spec, y: &[f64], k: usize) -> Metrics {
-    let start = spec.method.min_obs(spec.period).max(k);
+    let start = spec
+        .method
+        .min_obs(spec.period)
+        .saturating_add(k.saturating_sub(1));
     let (mut act, mut pred, mut prev) = (vec![], vec![], vec![]);
     for t in start..y.len() {
         let fc = methods::run(spec, &y[..t + 1 - k], k).1;
@@ -220,8 +240,9 @@ fn validate(
     order: Option<arima::Order>,
 ) -> Option<Metrics> {
     match v {
-        Validation::InSample => None,
-        Validation::Holdout(size) | Validation::RollingOrigin(size) => {
+        // Raw-prefix holdout and rolling windows are handled before full-history preprocessing.
+        Validation::InSample | Validation::Holdout(_) | Validation::RollingWindows { .. } => None,
+        Validation::RollingOrigin(size) => {
             let n = y.len();
             if size == 0 || n <= size || n - size < method.min_obs(m) {
                 return Some(Metrics::undefined());
@@ -230,21 +251,17 @@ fn validate(
             // Refit on the training part; ARIMA keeps the selected orders.
             let order = order.or_else(|| spec.params.arima.as_ref().map(|a| a.order));
             let tspec = methods::fit_with(method, train, m, order);
-            let (pred, prev): (Vec<f64>, Vec<f64>) = if matches!(v, Validation::Holdout(_)) {
-                let fc = methods::run(&tspec, train, size).1;
-                (fc, (0..size).map(|i| y[n - size + i - 1]).collect())
-            } else {
-                (
-                    (n - size..n)
-                        .map(|t| methods::run(&tspec, &y[..t], 1).1[0])
-                        .collect(),
-                    (n - size..n).map(|t| y[t - 1]).collect(),
-                )
-            };
+            let pred: Vec<f64> = (n - size..n)
+                .map(|t| methods::run(&tspec, &y[..t], 1).1[0])
+                .collect();
+            let prev: Vec<f64> = (n - size..n).map(|t| y[t - 1]).collect();
             Some(methods::metrics(&y[n - size..], &pred, &prev))
         }
         Validation::SimpleLead(k) => Some(lead_metrics(spec, y, k.max(1))),
         Validation::WeightedLead(k) => {
+            if k.max(1) > y.len().saturating_sub(method.min_obs(m)) {
+                return Some(Metrics::undefined());
+            }
             let all: Vec<Metrics> = (1..=k.max(1)).map(|j| lead_metrics(spec, y, j)).collect();
             let avg = |f: fn(&Metrics) -> f64| all.iter().map(f).sum::<f64>() / all.len() as f64;
             Some(Metrics {
@@ -258,6 +275,7 @@ fn validate(
                 wape: avg(|m| m.wape),
                 n: all.iter().map(|m| m.n).sum(),
                 abs_actual: all.iter().map(|m| m.abs_actual).sum(),
+                abs_error: all.iter().map(|m| m.abs_error).sum(),
             })
         }
     }
@@ -267,8 +285,41 @@ fn validate(
 /// periods are replaced by a baseline before fitting, and event effects are added back to the
 /// forecast wherever the events recur.
 pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, ForecastError> {
+    let f = if let Validation::Holdout(size) = opts.validation {
+        let validation = holdout::validation(values, opts, size);
+        let plain = Options {
+            validation: Validation::InSample,
+            ..opts.clone()
+        };
+        forecast_with_validation(values, &plain, Some(&validation))?
+    } else {
+        forecast_with_validation(values, opts, None)?
+    };
+    if !f.best.score.is_finite() {
+        return Err(ForecastError::NoMethod("no finite validation score".into()));
+    }
+    Ok(f)
+}
+
+fn forecast_with_validation(
+    values: &[Option<f64>],
+    opts: &Options,
+    validation: Option<&[(Method, Metrics)]>,
+) -> Result<Forecast, ForecastError> {
+    if let Validation::RollingWindows {
+        backtest_length,
+        stride,
+    } = opts.validation
+    {
+        let backtest = backtest::run(values, opts, backtest_length, stride)?;
+        let plain = Options {
+            validation: Validation::InSample,
+            ..opts.clone()
+        };
+        return forecast_core_with_validation(values, &plain, Some(backtest), None);
+    }
     if opts.events.is_empty() {
-        return forecast_core(values, opts);
+        return forecast_core_with_validation(values, opts, None, validation);
     }
     let n = values.len();
     let h = opts.horizon;
@@ -276,7 +327,7 @@ pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, Fore
     let (hist, fut) = lay.split_at(n);
     let n_ev = hist.iter().filter(|s| s.is_some()).count();
     if n_ev == 0 && fut.iter().all(Option::is_none) {
-        return forecast_core(values, opts);
+        return forecast_core_with_validation(values, opts, None, validation);
     }
     if n - n_ev < 4 {
         return Err(ForecastError::Events(
@@ -312,7 +363,7 @@ pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, Fore
             }
         })
         .collect();
-    let mut f = forecast_core(&cleaned, &plain)?;
+    let mut f = forecast_core_with_validation(&cleaned, &plain, None, validation)?;
     let eff = events::effects(
         &opts.events,
         &hist.to_vec(),
@@ -346,6 +397,15 @@ pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, Fore
 }
 
 fn forecast_core(values: &[Option<f64>], opts: &Options) -> Result<Forecast, ForecastError> {
+    forecast_core_with_validation(values, opts, None, None)
+}
+
+fn forecast_core_with_validation(
+    values: &[Option<f64>],
+    opts: &Options,
+    backtest: Option<backtest::Backtest>,
+    validation_scores: Option<&[(Method, Metrics)]>,
+) -> Result<Forecast, ForecastError> {
     let (filled_y, filled) = prep::fill_missing(values);
     if filled_y.iter().filter(|v| v.is_finite()).count() < 4 {
         return Err(ForecastError::TooShort(filled_y.len()));
@@ -388,19 +448,35 @@ fn forecast_core(values: &[Option<f64>], opts: &Options) -> Result<Forecast, For
                 Method::Regression | Method::ChronosBolt | Method::Ensemble
             )
         })
-        .map(|meth| {
+        .filter_map(|meth| {
             let spec = methods::fit_with(meth, &y, m, arima_order);
+            // A failed ARIMA fit must not masquerade as run()'s naive fallback.
+            if meth == Method::Arima && spec.params.arima.is_none() {
+                return None;
+            }
             let (fit, _) = methods::fit_metrics(&spec, &y);
             let val = validate(meth, &spec, &y, m, opts.validation, arima_order).unwrap_or(fit);
-            let (fit, val) = (scaled(fit, mase_scale), scaled(val, mase_scale));
-            MethodResult {
+            let (fit, mut val) = (scaled(fit, mase_scale), scaled(val, mase_scale));
+            if let Some(validation) = validation_scores {
+                val = validation
+                    .iter()
+                    .find(|(method, _)| *method == meth)
+                    .map_or_else(Metrics::undefined, |(_, metrics)| *metrics);
+            }
+            let mut ranking_score = score(&val, opts.measure);
+            if let Some(bt) = &backtest {
+                let result = bt.methods.iter().find(|r| r.method == meth);
+                val = result.map_or_else(Metrics::undefined, |r| r.aggregate);
+                ranking_score = result.map_or(f64::INFINITY, |r| r.score);
+            }
+            Some(MethodResult {
                 method: meth,
                 label: spec.label(),
                 spec,
                 fit,
                 validation: val,
-                score: score(&val, opts.measure),
-            }
+                score: ranking_score,
+            })
         })
         .collect();
     // Regression: fit on the regressors, forecast each regressor with its own best method.
@@ -413,7 +489,15 @@ fn forecast_core(values: &[Option<f64>], opts: &Options) -> Result<Forecast, For
     if !opts.regressors.is_empty() && want_reg {
         let mut r = regression_candidate(&y, m, opts)?;
         r.result.fit = scaled(r.result.fit, reg_scale);
-        r.result.validation = scaled(r.result.validation, reg_scale);
+        r.result.validation = validation_scores.map_or_else(
+            || scaled(r.result.validation, reg_scale),
+            |validation| {
+                validation
+                    .iter()
+                    .find(|(method, _)| *method == Method::Regression)
+                    .map_or_else(Metrics::undefined, |(_, metrics)| *metrics)
+            },
+        );
         r.result.score = score(&r.result.validation, opts.measure);
         ranking.push(r.result.clone());
         reg_out = Some(r);
@@ -441,6 +525,12 @@ fn forecast_core(values: &[Option<f64>], opts: &Options) -> Result<Forecast, For
             methods::metrics(&y[split..], &validation.median, prev),
             mase_scale,
         );
+        let validation_metrics = validation_scores.map_or(metrics, |scores| {
+            scores
+                .iter()
+                .find(|(method, _)| *method == Method::ChronosBolt)
+                .map_or_else(Metrics::undefined, |(_, metrics)| *metrics)
+        });
         let result = MethodResult {
             method: Method::ChronosBolt,
             label: Method::ChronosBolt.label().into(),
@@ -450,8 +540,8 @@ fn forecast_core(values: &[Option<f64>], opts: &Options) -> Result<Forecast, For
                 period: m,
             },
             fit: metrics,
-            validation: metrics,
-            score: score(&metrics, opts.measure),
+            validation: validation_metrics,
+            score: score(&validation_metrics, opts.measure),
         };
         let full = eightball_tsfm::forecast(&y, opts.horizon, opts.paths.max(10), opts.seed)
             .map_err(|e| ForecastError::Tsfm(e.to_string()))?;
@@ -484,6 +574,13 @@ fn forecast_core(values: &[Option<f64>], opts: &Options) -> Result<Forecast, For
                 methods::metrics(&y[split..], &ensemble_validation, prev),
                 mase_scale,
             );
+            let ensemble_validation_metrics =
+                validation_scores.map_or(ensemble_metrics, |scores| {
+                    scores
+                        .iter()
+                        .find(|(method, _)| *method == Method::Ensemble)
+                        .map_or_else(Metrics::undefined, |(_, metrics)| *metrics)
+                });
             let ensemble_result = MethodResult {
                 method: Method::Ensemble,
                 label: format!("Chronos + {} ensemble", classic.label),
@@ -493,8 +590,8 @@ fn forecast_core(values: &[Option<f64>], opts: &Options) -> Result<Forecast, For
                     period: m,
                 },
                 fit: ensemble_metrics,
-                validation: ensemble_metrics,
-                score: score(&ensemble_metrics, opts.measure),
+                validation: ensemble_validation_metrics,
+                score: score(&ensemble_validation_metrics, opts.measure),
             };
             let (_, classic_forecast) = methods::run(&classic.spec, &y, opts.horizon);
             let classic_paths = methods::paths(
@@ -607,6 +704,7 @@ fn forecast_core(values: &[Option<f64>], opts: &Options) -> Result<Forecast, For
         adjusted,
         history: y,
         ranking,
+        backtest,
         best,
         fitted,
         forecast: fc,
@@ -627,6 +725,9 @@ fn tsfm_validation_size(n: usize, validation: Validation) -> usize {
         | Validation::SimpleLead(size)
         | Validation::WeightedLead(size)
         | Validation::RollingOrigin(size) => size,
+        Validation::RollingWindows {
+            backtest_length, ..
+        } => backtest_length,
     };
     requested.clamp(1, 64).min(n.saturating_sub(4))
 }
@@ -732,9 +833,9 @@ fn regression_candidate(y: &[f64], m: usize, opts: &Options) -> Result<RegOutcom
         .map(|t| if t == 0 { f64::NAN } else { y[t - 1] })
         .collect();
     let fit_m = methods::metrics(y, &fitted, &prev);
-    // Ex-ante validation: regressors are forecast from the training rows only.
+    // Legacy rolling validation; raw-prefix holdout is handled at the public entry point.
     let val = match opts.validation {
-        Validation::Holdout(size) | Validation::RollingOrigin(size) if size > 0 && n > size + 8 => {
+        Validation::RollingOrigin(size) if size > 0 && n.saturating_sub(size) > 8 => {
             let cut = n - size;
             let train_regs: Vec<regression::Regressor> = regs
                 .iter()
@@ -746,32 +847,19 @@ fn regression_candidate(y: &[f64], m: usize, opts: &Options) -> Result<RegOutcom
             match regression::fit(&y[..cut], &train_regs, &opts.regression) {
                 None => Metrics::undefined(),
                 Some(tfit) => {
-                    let pred: Vec<f64> = if matches!(opts.validation, Validation::Holdout(_)) {
-                        let xs: Vec<Vec<f64>> = inputs
-                            .iter()
-                            .map(|p| {
-                                let tspec = methods::fit(p.best.method, &p.reg.values[..cut], m);
-                                let mut v = p.reg.values[..cut].to_vec();
-                                v.extend(methods::run(&tspec, &p.reg.values[..cut], size).1);
-                                v
-                            })
-                            .collect();
-                        reg_predict(&tfit, &train_regs, &xs, cut, n)
-                    } else {
-                        (cut..n)
-                            .map(|t| {
-                                let xs: Vec<Vec<f64>> = inputs
-                                    .iter()
-                                    .map(|p| {
-                                        let mut v = p.reg.values[..t].to_vec();
-                                        v.extend(methods::run(&p.best, &p.reg.values[..t], 1).1);
-                                        v
-                                    })
-                                    .collect();
-                                reg_predict(&tfit, &train_regs, &xs, t, t + 1)[0]
-                            })
-                            .collect()
-                    };
+                    let pred: Vec<f64> = (cut..n)
+                        .map(|t| {
+                            let xs: Vec<Vec<f64>> = inputs
+                                .iter()
+                                .map(|p| {
+                                    let mut v = p.reg.values[..t].to_vec();
+                                    v.extend(methods::run(&p.best, &p.reg.values[..t], 1).1);
+                                    v
+                                })
+                                .collect();
+                            reg_predict(&tfit, &train_regs, &xs, t, t + 1)[0]
+                        })
+                        .collect();
                     methods::metrics(&y[cut..], &pred, &prev[cut..])
                 }
             }

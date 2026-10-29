@@ -14,6 +14,8 @@
 //!
 //! Keys are the user's own (bring your own key); nothing is sent anywhere else.
 
+mod prometheus;
+
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -40,6 +42,20 @@ pub enum ConnError {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "source", rename_all = "snake_case")]
 pub enum Request {
+    /// Prometheus-compatible range query evaluations (not raw metric exports).
+    Prometheus {
+        /// HTTP(S) server URL, optionally including a path prefix; no query or credentials.
+        endpoint: String,
+        query: String,
+        /// Unix seconds, inclusive; fractional seconds are retained.
+        start: f64,
+        end: f64,
+        /// Evaluation interval in seconds, strictly positive.
+        step: f64,
+        /// Optional environment/keychain credential name, never an inline bearer token.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bearer_token_env: Option<String>,
+    },
     /// FRED series id, e.g. `GDP`, `CPIAUCSL`, `UNRATE`.
     Fred { series: String },
     /// World Bank indicator for a country (ISO code), e.g. `US` + `NY.GDP.MKTP.CD`.
@@ -103,13 +119,34 @@ pub struct Fetched {
     pub description: String,
     pub labels: Vec<String>,
     pub values: Vec<Option<f64>>,
+    /// Per-row canonical label maps for long-format results; aligned with labels/values.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub series_ids: Option<Vec<String>>,
     /// URL without credentials.
     pub url: String,
 }
 
 impl Fetched {
-    /// Two-column CSV (`date,<name>`), empty cells for missing values.
+    /// Two-column CSV (`date,<name>`), or `id,timestamp,value` for range queries.
+    /// Missing/nonfinite range samples are empty cells; absent evaluations are not filled.
     pub fn to_csv(&self) -> String {
+        if let Some(ids) = &self.series_ids {
+            assert_eq!(ids.len(), self.labels.len(), "series_ids/labels mismatch");
+            assert_eq!(ids.len(), self.values.len(), "series_ids/values mismatch");
+            let mut s = String::from("id,timestamp,value\n");
+            for ((id, timestamp), value) in ids.iter().zip(&self.labels).zip(&self.values) {
+                s.push('"');
+                s.push_str(&id.replace('"', "\"\""));
+                s.push_str("\",");
+                s.push_str(timestamp);
+                s.push(',');
+                if let Some(value) = value {
+                    s.push_str(&value.to_string());
+                }
+                s.push('\n');
+            }
+            return s;
+        }
         let col = self.name.replace([',', '"', '\n'], "_");
         let mut s = format!("date,{col}\n");
         for (l, v) in self.labels.iter().zip(&self.values) {
@@ -189,6 +226,21 @@ fn json(source_name: &'static str, body: &str) -> Result<Value, ConnError> {
 /// Fetch a series.
 pub fn fetch(req: &Request) -> Result<Fetched, ConnError> {
     match req {
+        Request::Prometheus {
+            endpoint,
+            query,
+            start,
+            end,
+            step,
+            bearer_token_env,
+        } => prometheus::fetch(
+            endpoint,
+            query,
+            *start,
+            *end,
+            *step,
+            bearer_token_env.as_deref(),
+        ),
         Request::Fred { series } => {
             let id = encode(series);
             match eightball_secrets::get("FRED_API_KEY")
@@ -332,6 +384,7 @@ fn fetched(
         description,
         labels,
         values,
+        series_ids: None,
         url: String::new(),
     }
 }

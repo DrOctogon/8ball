@@ -75,7 +75,7 @@ pub fn forecast_panel(inputs: &[PanelInput], opts: &Options) -> Result<Panel, St
         }
         let v = &f.best.validation;
         if v.mad.is_finite() && v.n > 0 {
-            abs_error += v.mad * v.n as f64;
+            abs_error += v.abs_error;
             abs_actual += v.abs_actual;
         }
     }

@@ -27,6 +27,10 @@ Supported API keys can be stored in the native OS credential store. Environment 
 
 Never commit credentials to model files, shell scripts, fixtures, or issue reports. Rotate a credential immediately if it may have been exposed.
 
+## Monitoring endpoints (unreleased v2)
+
+The Prometheus-compatible connector only reads caller-selected range queries. It rejects redirects, embedded URL credentials and incomplete/partial results, with bounds on both compressed and decoded responses. Bearer credentials require HTTPS for remote servers; HTTP is permitted only for literal loopback IPs and those authenticated requests bypass environment proxies. Error messages do not include server bodies or tokens. No metrics database is bundled or started.
+
 ## Model downloads
 
 Chronos-Bolt uses a pinned upstream revision and SHA-256 verification. A mismatched download is rejected and not installed. Release binaries and desktop installers should be downloaded only from this repository's GitHub releases.

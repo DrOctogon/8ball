@@ -285,7 +285,24 @@ fn regression_backed_template_runs() {
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
-    let model = root().join("templates/toledo-gas.8ball.yaml");
+    let mut model =
+        eightball_model::io::load(&root().join("templates/toledo-gas.8ball.yaml")).unwrap();
+    // Test regression-backed simulation explicitly: unbiased holdout may prefer ARIMA.
+    model.forecasts.get_mut("gas_usage").unwrap().methods =
+        eightball_model::MethodSelection::List(vec![
+            eightball_model::ForecastMethod::MultipleLinearRegression,
+        ]);
+    for source in model.data.values_mut() {
+        source.source = root()
+            .join("templates")
+            .join(&source.source)
+            .display()
+            .to_string();
+    }
+    let model = tmp(
+        "toledo-regression.8ball.yaml",
+        &eightball_model::io::to_yaml_string(&model),
+    );
     let out = bin()
         .args(["--json", "run", "--trials", "2000", "--seed", "1"])
         .arg(&model)
@@ -399,8 +416,8 @@ fn optimize_command_finds_and_applies_a_solution() {
 fn forecast_long_format_panel_by_id() {
     let mut body = String::from("sku,week,units\n");
     for t in 0..30 {
-        let day = 1 + t % 28;
-        let month = 1 + t / 28;
+        let day = 1 + t;
+        let month = 1;
         body.push_str(&format!("a,2024-{month:02}-{day:02},{}\n", 10 + t));
         body.push_str(&format!(
             "b,2024-{month:02}-{day:02},{}\n",
@@ -445,4 +462,142 @@ fn forecast_long_format_panel_by_id() {
         .output()
         .unwrap();
     assert_eq!(bad.status.code(), Some(2));
+}
+
+#[test]
+fn forecast_expanding_windows_single_series_and_cli_validation() {
+    let mut body = String::from("period,units\n");
+    for t in 1..=16 {
+        body.push_str(&format!("{t},{t}\n"));
+    }
+    let file = tmp("rolling-single.csv", &body);
+    let output = bin()
+        .args(["--json", "forecast"])
+        .arg(&file)
+        .args([
+            "--value",
+            "units",
+            "--methods",
+            "single_moving_average",
+            "--horizon",
+            "3",
+            "--backtest-length",
+            "4",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let f = &v["forecast"];
+    assert_eq!(f["forecast"].as_array().unwrap().len(), 3);
+    assert_eq!(f["backtest"]["stride"], 1);
+    assert_eq!(f["backtest"]["folds"].as_array().unwrap().len(), 4);
+    assert_eq!(f["backtest"]["folds"][0]["origin"], 12);
+    assert_eq!(f["backtest"]["folds"][3]["horizon"], 1);
+    assert_eq!(
+        f["backtest"]["methods"][0]["per_horizon"][0]["metrics"]["n"],
+        4
+    );
+    assert_eq!(
+        f["best"]["validation"],
+        f["backtest"]["methods"][0]["aggregate"]
+    );
+
+    for args in [
+        vec!["--stride", "2"],
+        vec!["--backtest-length", "4", "--validation", "holdout:4"],
+    ] {
+        let bad = bin()
+            .arg("forecast")
+            .arg(&file)
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(bad.status.code(), Some(2));
+    }
+    for args in [
+        vec!["--stride", "0"],
+        vec!["--horizon", "0"],
+        vec!["--regressor", "units"],
+        vec!["--event", "sale=2"],
+    ] {
+        let bad = bin()
+            .arg("forecast")
+            .arg(&file)
+            .args(["--value", "units", "--backtest-length", "4"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(!bad.status.success());
+        assert!(String::from_utf8_lossy(&bad.stderr).contains("validation:"));
+    }
+}
+
+#[test]
+fn forecast_expanding_windows_panel_stride_and_pooled_wape() {
+    let mut body = String::from("sku,period,units\n");
+    for t in 1..=16 {
+        body.push_str(&format!("a,{t},{t}\nb,{t},{}\n", 10 * t));
+    }
+    body.push_str("short,1,1\n");
+    let file = tmp("rolling-panel.csv", &body);
+    let output = bin()
+        .args(["--json", "forecast"])
+        .arg(&file)
+        .args([
+            "--id",
+            "sku",
+            "--value",
+            "units",
+            "--methods",
+            "single_moving_average",
+            "--horizon",
+            "3",
+            "--backtest-length",
+            "5",
+            "--stride",
+            "2",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1)); // The short series is isolated.
+    let v: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(v["summary"]["failed"], 1);
+    let mut error = 0.0;
+    let mut actual = 0.0;
+    for entry in v["series"].as_array().unwrap() {
+        if entry["forecast"].is_null() {
+            assert_eq!(entry["id"], "short");
+            continue;
+        }
+        let f = &entry["forecast"];
+        let folds = f["backtest"]["folds"].as_array().unwrap();
+        assert_eq!(
+            folds
+                .iter()
+                .map(|f| f["origin"].as_u64().unwrap())
+                .collect::<Vec<_>>(),
+            [11, 13, 15]
+        );
+        assert_eq!(folds[2]["horizon"], 1);
+        let multiplier = if entry["id"] == "b" { 10.0 } else { 1.0 };
+        for fold in folds {
+            let origin = fold["origin"].as_u64().unwrap();
+            for (k, prediction) in fold["methods"][0]["forecast"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .enumerate()
+            {
+                let target = (origin + k as u64 + 1) as f64 * multiplier;
+                error += (target - prediction.as_f64().unwrap()).abs();
+                actual += target;
+            }
+        }
+    }
+    assert!((v["summary"]["wape"].as_f64().unwrap() - 100.0 * error / actual).abs() < 1e-9);
 }

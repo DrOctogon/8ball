@@ -154,6 +154,15 @@ fn read_err(path: &Path, e: impl std::fmt::Display) -> DataError {
     }
 }
 
+// Keep integer identifiers exact; numeric consumers can still parse the text as f64.
+fn integer_cell(v: i128) -> Cell {
+    if v.unsigned_abs() > (1_u128 << 53) {
+        Cell::Text(v.to_string())
+    } else {
+        Cell::Number(v as f64)
+    }
+}
+
 fn text_cell(s: &str) -> Cell {
     let t = s.trim();
     if t.is_empty() {
@@ -247,7 +256,7 @@ fn load_workbook(path: &Path, sheet: Option<&str>) -> Result<Table, DataError> {
     let mut rows = range.rows().map(|r| {
         r.iter()
             .map(|c| match c {
-                Data::Int(i) => Cell::Number(*i as f64),
+                Data::Int(i) => integer_cell(i128::from(*i)),
                 Data::Float(f) => Cell::Number(*f),
                 Data::Bool(b) => Cell::Number(f64::from(u8::from(*b))),
                 Data::String(s) => text_cell(s),
@@ -313,11 +322,11 @@ fn load_parquet(path: &Path) -> Result<Table, DataError> {
                 Field::Byte(v) => Cell::Number(f64::from(*v)),
                 Field::Short(v) => Cell::Number(f64::from(*v)),
                 Field::Int(v) => Cell::Number(f64::from(*v)),
-                Field::Long(v) => Cell::Number(*v as f64),
+                Field::Long(v) => integer_cell(i128::from(*v)),
                 Field::UByte(v) => Cell::Number(f64::from(*v)),
                 Field::UShort(v) => Cell::Number(f64::from(*v)),
                 Field::UInt(v) => Cell::Number(f64::from(*v)),
-                Field::ULong(v) => Cell::Number(*v as f64),
+                Field::ULong(v) => integer_cell(i128::from(*v)),
                 Field::Float(v) => Cell::Number(f64::from(*v)),
                 Field::Double(v) => Cell::Number(*v),
                 Field::Float16(v) => Cell::Number(f64::from(*v)),
@@ -371,7 +380,7 @@ fn load_sqlite(path: &Path, table: Option<&str>) -> Result<Table, DataError> {
         rows.push(
             (0..n)
                 .map(|i| match r.get_ref(i) {
-                    Ok(ValueRef::Integer(v)) => Cell::Number(v as f64),
+                    Ok(ValueRef::Integer(v)) => integer_cell(i128::from(v)),
                     Ok(ValueRef::Real(v)) => Cell::Number(v),
                     Ok(ValueRef::Text(t)) => text_cell(&String::from_utf8_lossy(t)),
                     _ => Cell::Empty,
@@ -408,9 +417,14 @@ fn load_json(path: &Path) -> Result<Table, DataError> {
             header
                 .iter()
                 .map(|k| match r.get(k) {
-                    Some(serde_json::Value::Number(n)) => {
-                        n.as_f64().map_or(Cell::Empty, Cell::Number)
-                    }
+                    Some(serde_json::Value::Number(n)) => n
+                        .as_i64()
+                        .map(i128::from)
+                        .or_else(|| n.as_u64().map(i128::from))
+                        .map_or_else(
+                            || n.as_f64().map_or(Cell::Empty, Cell::Number),
+                            integer_cell,
+                        ),
                     Some(serde_json::Value::String(s)) => text_cell(s),
                     Some(serde_json::Value::Bool(b)) => Cell::Number(f64::from(u8::from(*b))),
                     _ => Cell::Empty,
@@ -457,6 +471,20 @@ pub fn parse_date(s: &str) -> Option<i64> {
     let m: i64 = parts.get(1)?.parse().ok()?;
     let d: i64 = parts.get(2).map_or(Some(1), |d| d.parse().ok())?;
     if !(1000..=9999).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
+    let max_day = match m {
+        2 => {
+            if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) {
+                29
+            } else {
+                28
+            }
+        }
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    };
+    if d > max_day {
         return None;
     }
     let (y2, m2) = if m <= 2 { (y - 1, m + 9) } else { (y, m - 3) };
@@ -514,6 +542,7 @@ pub fn future_labels(labels: &[String], freq: Frequency, h: usize) -> Vec<String
         ][(nm - 1) as usize];
         format!("{ny:04}-{nm:02}-{:02}", day.min(max_day))
     };
+    let numeric_step = numeric_step(labels);
     (1..=h as i64)
         .map(|k| match (last, freq) {
             (Some(d), Frequency::Daily) => iso(d + k),
@@ -522,9 +551,11 @@ pub fn future_labels(labels: &[String], freq: Frequency, h: usize) -> Vec<String
             (Some(d), Frequency::Quarterly) => add_months(d, 3 * k),
             (Some(d), Frequency::Yearly) => add_months(d, 12 * k),
             _ => {
-                // Numeric labels count up; otherwise "+k".
-                match labels.last().and_then(|l| l.parse::<f64>().ok()) {
-                    Some(v) if v.fract() == 0.0 => format!("{}", v as i64 + k),
+                // Preserve numeric time cadence, including fractional Unix seconds.
+                match labels.last().and_then(|l| l.trim().parse::<f64>().ok()) {
+                    Some(v) if v.is_finite() => {
+                        format!("{}", v + numeric_step.unwrap_or(1.0) * k as f64)
+                    }
                     _ => format!("+{k}"),
                 }
             }
@@ -617,8 +648,8 @@ pub fn series(table: &Table, time: Option<&str>, value: Option<&str>) -> Result<
 
 /// Split a long-format table (one row per series and period) into one series per `id` value,
 /// in first-seen order. Rows are ordered by date within each series when the time column has
-/// dates; otherwise they keep file order. `time`/`value` default as in [`series`], never picking
-/// the id column.
+/// dates or numeric timestamps; other labels keep file order. Explicit periods must be unique,
+/// and date/numeric grids must be regular. `time`/`value` default as in [`series`], excluding id.
 pub fn panel(
     table: &Table,
     id: &str,
@@ -655,25 +686,11 @@ pub fn panel(
         .into_iter()
         .map(|(key, mut rows)| {
             let labels: Vec<String> = if all.time.is_some() {
-                let dates: Option<Vec<i64>> =
-                    rows.iter().map(|&r| parse_date(&all.labels[r])).collect();
-                if let Some(d) = dates {
-                    let mut order: Vec<usize> = (0..rows.len()).collect();
-                    order.sort_by_key(|&k| d[k]);
-                    if let Some(w) = order.windows(2).find(|w| d[w[0]] == d[w[1]]) {
-                        return Err(DataError::Invalid(format!(
-                            "series '{key}' has more than one row for {}",
-                            all.labels[rows[w[0]]]
-                        )));
-                    }
-                    rows = order.iter().map(|&k| rows[k]).collect();
-                }
+                order_panel_rows(&key, &all.labels, &mut rows)?;
                 rows.iter().map(|&r| all.labels[r].clone()).collect()
             } else {
                 (1..=rows.len()).map(|i| i.to_string()).collect()
             };
-            // shortcut: missing periods are not inserted as gaps; the v1.1 data-quality gate
-            // should flag them before panel forecasting relies on regular spacing.
             Ok(Series {
                 name: key,
                 time: all.time.clone(),
@@ -683,6 +700,125 @@ pub fn panel(
             })
         })
         .collect()
+}
+
+/// Positive numeric cadence, or None for nonnumeric/irregular labels.
+fn numeric_step(labels: &[String]) -> Option<f64> {
+    let values: Vec<f64> = labels
+        .iter()
+        .map(|s| s.trim().parse::<f64>().ok())
+        .collect::<Option<_>>()?;
+    values.get(1)?;
+    let step = (values.last()? - values[0]) / (values.len() - 1) as f64;
+    // Fractional epoch seconds incur rounding at the timestamp's scale, not the step's.
+    let tolerance =
+        (4.0 * f64::EPSILON * values[0].abs().max(values.last()?.abs())).max(1e-9 * step.abs());
+    (step.is_finite()
+        && step > 0.0
+        && values.iter().all(|v| v.is_finite())
+        && values
+            .windows(2)
+            .all(|w| ((w[1] - w[0]) - step).abs() <= tolerance))
+    .then_some(step)
+}
+
+fn order_panel_rows(id: &str, labels: &[String], rows: &mut [usize]) -> Result<(), DataError> {
+    let invalid = |message: &str| DataError::Invalid(format!("series '{id}': {message}"));
+    let mut seen = std::collections::HashSet::new();
+    for &row in rows.iter() {
+        let label = labels[row].trim();
+        if label.is_empty() {
+            return Err(invalid("time labels must not be empty"));
+        }
+        if !seen.insert(label) {
+            return Err(invalid(&format!("more than one row for {label}")));
+        }
+    }
+    let is_date = |s: &str| {
+        s.get(..4).is_some_and(|y| y.parse::<u32>().is_ok())
+            && s.as_bytes()
+                .get(4)
+                .is_some_and(|c| matches!(c, b'-' | b'/'))
+    };
+    if rows.iter().any(|&r| is_date(&labels[r])) {
+        let dates: Option<Vec<i64>> = rows
+            .iter()
+            .map(|&r| {
+                let label = &labels[r];
+                if matches!(label.len(), 7 | 10) {
+                    parse_date(label)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let dates = dates.ok_or_else(|| invalid("use valid date-only labels, or numeric Unix seconds for sub-day data; mixed time labels are unsupported"))?;
+        let mut order: Vec<usize> = (0..rows.len()).collect();
+        order.sort_by_key(|&k| dates[k]);
+        let sorted: Vec<usize> = order.iter().map(|&k| rows[k]).collect();
+        if let Some(w) = order.windows(2).find(|w| dates[w[0]] == dates[w[1]]) {
+            return Err(invalid(&format!(
+                "more than one row for {}",
+                labels[rows[w[0]]]
+            )));
+        }
+        rows.copy_from_slice(&sorted);
+        if rows.len() >= 3 {
+            let sorted_labels: Vec<String> = rows.iter().map(|&r| labels[r].clone()).collect();
+            let frequency = infer_frequency(&sorted_labels);
+            let months = |r: usize| -> i64 {
+                let parts: Vec<_> = labels[r].split(['-', '/']).collect();
+                parts[0].parse::<i64>().unwrap() * 12 + parts[1].parse::<i64>().unwrap()
+            };
+            let regular = match frequency {
+                Frequency::Daily | Frequency::Weekly => {
+                    let gap = if frequency == Frequency::Daily { 1 } else { 7 };
+                    order.windows(2).all(|w| dates[w[1]] - dates[w[0]] == gap)
+                }
+                Frequency::Monthly | Frequency::Quarterly | Frequency::Yearly => {
+                    let gap = match frequency {
+                        Frequency::Monthly => 1,
+                        Frequency::Quarterly => 3,
+                        _ => 12,
+                    };
+                    rows.windows(2).all(|w| months(w[1]) - months(w[0]) == gap)
+                }
+                Frequency::Periods => false,
+            };
+            if !regular {
+                return Err(invalid(
+                    "irregular or unsupported calendar grid; resample to regular periods before forecasting",
+                ));
+            }
+        }
+    } else {
+        let numeric: Option<Vec<f64>> = rows
+            .iter()
+            .map(|&r| labels[r].trim().parse::<f64>().ok())
+            .collect();
+        if let Some(values) = numeric {
+            if values.iter().any(|v| !v.is_finite()) {
+                return Err(invalid("numeric time labels must be finite"));
+            }
+            let mut order: Vec<usize> = (0..rows.len()).collect();
+            order.sort_by(|&a, &b| values[a].total_cmp(&values[b]));
+            if let Some(w) = order.windows(2).find(|w| values[w[0]] == values[w[1]]) {
+                return Err(invalid(&format!(
+                    "more than one row for {}",
+                    labels[rows[w[0]]]
+                )));
+            }
+            let sorted: Vec<usize> = order.iter().map(|&k| rows[k]).collect();
+            rows.copy_from_slice(&sorted);
+            let sorted_labels: Vec<String> = rows.iter().map(|&r| labels[r].clone()).collect();
+            if rows.len() >= 2 && numeric_step(&sorted_labels).is_none() {
+                return Err(invalid(
+                    "irregular numeric time grid; resample before forecasting",
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

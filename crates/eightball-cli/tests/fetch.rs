@@ -1,0 +1,97 @@
+//! Fetch-specific CLI checks against a scripted loopback server.
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::process::Command;
+
+#[test]
+fn fetch_prometheus_long_csv_and_explicit_parameters() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream
+            .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+            .unwrap();
+        let mut wire = Vec::new();
+        let mut buf = [0u8; 1024];
+        while !wire.windows(4).any(|w| w == b"\r\n\r\n") {
+            let n = stream.read(&mut buf).unwrap();
+            assert!(n > 0);
+            wire.extend_from_slice(&buf[..n]);
+        }
+        let body = r#"{"status":"success","data":{"resultType":"matrix","result":[{"metric":{"job":"local"},"values":[[-0.5,"2"],[0.5,"NaN"]]}]}}"#;
+        write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+    });
+    let output = Command::new(env!("CARGO_BIN_EXE_8ball"))
+        .args([
+            "fetch",
+            "prometheus",
+            "--endpoint",
+            &endpoint,
+            "--query",
+            "up",
+            "--start",
+            "-0.5",
+            "--end",
+            "0.5",
+            "--step",
+            "0.5",
+        ])
+        .output()
+        .unwrap();
+    server.join().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "id,timestamp,value\n\"{\"\"job\"\":\"\"local\"\"}\",-0.5,2\n\"{\"\"job\"\":\"\"local\"\"}\",0.5,\n"
+    );
+}
+
+#[test]
+fn fetch_prometheus_requires_explicit_range_and_validates_endpoint() {
+    let output = Command::new(env!("CARGO_BIN_EXE_8ball"))
+        .args([
+            "fetch",
+            "prometheus",
+            "--endpoint",
+            "http://localhost",
+            "--query",
+            "up",
+        ])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let error = String::from_utf8_lossy(&output.stderr);
+    for flag in ["--start", "--end", "--step"] {
+        assert!(error.contains(flag), "{error}");
+    }
+    let output = Command::new(env!("CARGO_BIN_EXE_8ball"))
+        .args([
+            "fetch",
+            "prometheus",
+            "--endpoint",
+            "http://user:secret@localhost",
+            "--query",
+            "up",
+            "--start",
+            "0",
+            "--end",
+            "1",
+            "--step",
+            "1",
+        ])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("secret"));
+    assert!(output.stdout.is_empty());
+}

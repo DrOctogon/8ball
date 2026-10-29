@@ -11,7 +11,7 @@
 - **Reproducibility**: run receipts, version history with branches and result diffs.
 - **Interfaces**: desktop app, `8ball` CLI, MCP server, Python package.
 - **AI**: provider-agnostic LLM layer — Ollama/LM Studio/llama.cpp default; Anthropic/OpenAI/Gemini/OpenRouter opt-in (BYO key). NL model building, elicitation, explanations, linting.
-- **Time-series foundation models** (Chronos-Bolt, TimesFM, Granite TTM) running locally via ONNX — late v1 (M5). *Assumption — confirm.*
+- **Time-series foundation model:** Chronos-Bolt Tiny running locally via ONNX, downloaded on demand and ensembled with classical methods (ADR-0010). TimesFM and Granite TTM are v1.1 candidates.
 - **Data connectors** (opt-in, network): FRED, World Bank, SEC EDGAR, Alpha Vantage / Polygon / Tiingo (BYO key).
 - **Templates**: Crystal Ball tutorial equivalents (Futura Apartments, Vision Research, Process Quality, Packaging Pump).
 

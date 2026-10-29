@@ -261,11 +261,11 @@ pub fn cmd_run(file: &Path, args: RunArgs, as_json: bool) -> ExitCode {
         Ok(r) => r,
         Err(e) => return print_sim_error(&e, as_json),
     };
-    if let Some(dir) = out {
-        if let Err(e) = write_outputs(dir, &result) {
-            eprintln!("cannot write {}: {e}", dir.display());
-            return ExitCode::from(2);
-        }
+    if let Some(dir) = out
+        && let Err(e) = write_outputs(dir, &result)
+    {
+        eprintln!("cannot write {}: {e}", dir.display());
+        return ExitCode::from(2);
     }
     if let Some(message) = record {
         let text = std::fs::read_to_string(file).unwrap_or_default();

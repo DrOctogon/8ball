@@ -30,7 +30,7 @@
 - Live, streaming simulation (charts fill as trials run; edits re-run instantly).
 - Vectorized columnar engine (evaluate all trials per variable at once) instead of per-trial spreadsheet recalc.
 - Copula correlations, Metalog distributions, Sobol sensitivity, scenario discovery, value of information.
-- Classic + ARIMA + time-series foundation models (Chronos, TimesFM, Granite TTM) with ensembling and backtesting.
+- Classic + ARIMA + local Chronos-Bolt Tiny forecasting with holdout-tested ensembling and backtesting; additional TSFMs follow in v1.1.
 - Open optimizers (CMA-ES, NSGA-II Pareto frontier, Bayesian opt) with chance constraints.
 - AI assist: natural-language model building, expert elicitation, explanations, model linting — local LLM by default.
 - Version history with branches and result diffs; one-click narrative reports.

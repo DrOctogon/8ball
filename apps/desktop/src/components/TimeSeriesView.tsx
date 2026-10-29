@@ -18,6 +18,12 @@ type Measure = "rmse" | "mad" | "mape" | "mase" | "crps";
 // Model method names differ from the engine's for regression.
 const toModelMethod = (m: FcMethod) => (m === "regression" ? "multiple_linear_regression" : m);
 const fromModelMethod = (m: string) => (m === "multiple_linear_regression" ? "regression" : m) as FcMethod;
+const CLASSIC_METHODS: FcMethod[] = [
+  "single_moving_average", "double_moving_average", "single_exponential_smoothing",
+  "double_exponential_smoothing", "damped_trend", "seasonal_additive", "seasonal_multiplicative",
+  "holt_winters_additive", "holt_winters_multiplicative", "damped_trend_additive",
+  "damped_trend_multiplicative", "arima",
+];
 
 type ValKind = FcValidation["kind"];
 const VALIDATIONS: [ValKind, string][] = [
@@ -65,6 +71,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
   const [measure, setMeasure] = useState<Measure>("rmse");
   const [screen, setScreen] = useState(false);
   const [only, setOnly] = useState<FcMethod | null>(null);
+  const [includeChronos, setIncludeChronos] = useState(false);
   const [regs, setRegs] = useState<Reg[]>([]);
   const [selection, setSelection] = useState<RegSelection>("standard");
   const [constant, setConstant] = useState(true);
@@ -95,6 +102,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
     if (spec.validation && "size" in spec.validation) setValSize(spec.validation.size);
     if (spec.metric && ["rmse", "mad", "mape", "mase", "crps"].includes(spec.metric)) setMeasure(spec.metric as Measure);
     setOnly(Array.isArray(spec.methods) && spec.methods.length === 1 ? fromModelMethod(spec.methods[0]) : null);
+    setIncludeChronos(Array.isArray(spec.methods) && spec.methods.length > 1 && spec.methods.includes("chronos_bolt" as FcMethod));
     // Regressors map to columns when they come from the same file as the series.
     setRegs(
       (spec.regressors ?? []).flatMap((r) => {
@@ -119,7 +127,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
         horizon,
         measure,
         validation: valKind === "in_sample" ? { kind: "in_sample" } : { kind: valKind, size: valSize },
-        methods: only ? [only] : undefined,
+        methods: only ? [only] : includeChronos ? [...CLASSIC_METHODS, ...(regs.length ? ["regression" as FcMethod] : []), "chronos_bolt"] : undefined,
         screen: screen ? 3 : undefined,
         regressors: regs.length ? regs : undefined,
         regression: regs.length ? { selection, constant } : undefined,
@@ -167,6 +175,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
       setTime("");
       setValue("");
       setOnly(null);
+      setIncludeChronos(false);
       setRegs([]);
     }
   };
@@ -190,7 +199,11 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
     fcSec[fc] = {
       series: ds,
       horizon,
-      ...(only ? { methods: [toModelMethod(only) as FcMethod] } : {}),
+      ...(only
+        ? { methods: [toModelMethod(only) as FcMethod] }
+        : includeChronos
+          ? { methods: [...CLASSIC_METHODS, ...(regEntries.length ? ["regression" as FcMethod] : []), "chronos_bolt" as FcMethod].map(toModelMethod) as FcMethod[] }
+          : {}),
       ...(regEntries.length ? { regressors: regEntries } : {}),
       ...(regEntries.length && (selection !== "standard" || !constant) ? { regression: { selection, constant } } : {}),
       ...(events.length ? { events } : {}),
@@ -398,6 +411,9 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
               <span className="muted">ranked by {measure.toUpperCase()} ({VALIDATIONS.find(([k]) => k === valKind)?.[1].toLowerCase()}{valKind !== "in_sample" ? `, ${valSize}` : ""})</span>
               <div className="spacer" />
               {only && <button className="ghost small" onClick={() => setOnly(null)}>Compare all methods</button>}
+              {!only && <button className="ghost small" onClick={() => setIncludeChronos((v) => !v)}>
+                {includeChronos ? "Exclude Chronos" : "Include local Chronos (~35 MB)"}
+              </button>}
             </div>
             <table className="sobol methods">
               <thead>

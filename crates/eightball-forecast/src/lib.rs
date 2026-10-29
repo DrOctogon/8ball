@@ -166,6 +166,8 @@ pub enum ForecastError {
     Events(String),
     #[error("regressor '{0}': {1}")]
     Regressor(String, String),
+    #[error("time-series foundation model: {0}")]
+    Tsfm(String),
 }
 
 /// In-sample MAD of the seasonal naive forecast (yₜ ≈ yₜ₋ₘ), the MASE denominator.
@@ -378,7 +380,12 @@ fn forecast_core(values: &[Option<f64>], opts: &Options) -> Result<Forecast, For
         .filter(|meth| y.len() >= meth.min_obs(m) && (!meth.is_seasonal() || period.is_some()))
         .filter(|meth| positive || !meth.is_multiplicative())
         .filter(|meth| *meth != Method::Arima || y.len() >= 10)
-        .filter(|meth| *meth != Method::Regression)
+        .filter(|meth| {
+            !matches!(
+                meth,
+                Method::Regression | Method::ChronosBolt | Method::Ensemble
+            )
+        })
         .map(|meth| {
             let spec = methods::fit_with(meth, &y, m, arima_order);
             let (fit, _) = methods::fit_metrics(&spec, &y);
@@ -409,20 +416,163 @@ fn forecast_core(values: &[Option<f64>], opts: &Options) -> Result<Forecast, For
         ranking.push(r.result.clone());
         reg_out = Some(r);
     }
+    // TSFMs are opt-in because first use downloads model weights. Rank Chronos on a genuine
+    // tail holdout, then retain its full-history forecast if it wins.
+    let mut tsfm_out = None;
+    let mut ensemble_out = None;
+    if opts
+        .methods
+        .as_ref()
+        .is_some_and(|methods| methods.contains(&Method::ChronosBolt))
+    {
+        if y.len() < Method::ChronosBolt.min_obs(m) {
+            return Err(ForecastError::Tsfm(
+                "Chronos-Bolt needs at least 8 observations".into(),
+            ));
+        }
+        let validation_size = tsfm_validation_size(y.len(), opts.validation);
+        let split = y.len() - validation_size;
+        let validation = eightball_tsfm::forecast(&y[..split], validation_size, 10, opts.seed)
+            .map_err(|e| ForecastError::Tsfm(e.to_string()))?;
+        let prev = &y[split - 1..y.len() - 1];
+        let metrics = scaled(
+            methods::metrics(&y[split..], &validation.median, prev),
+            mase_scale,
+        );
+        let result = MethodResult {
+            method: Method::ChronosBolt,
+            label: Method::ChronosBolt.label().into(),
+            spec: Spec {
+                method: Method::ChronosBolt,
+                params: Params::default(),
+                period: m,
+            },
+            fit: metrics,
+            validation: metrics,
+            score: score(&metrics, opts.measure),
+        };
+        let full = eightball_tsfm::forecast(&y, opts.horizon, opts.paths.max(10), opts.seed)
+            .map_err(|e| ForecastError::Tsfm(e.to_string()))?;
+        let mut fitted = vec![f64::NAN; y.len()];
+        fitted[split..].copy_from_slice(&validation.median);
+        ranking.push(result.clone());
+
+        // If the caller also requested classical methods, test an equal-weight ensemble on the
+        // same holdout. This is deliberately simple and auditable; it is kept only if it wins.
+        let classic = ranking
+            .iter()
+            .filter(|candidate| {
+                !matches!(
+                    candidate.method,
+                    Method::ChronosBolt | Method::Regression | Method::Ensemble
+                )
+            })
+            .min_by(|a, b| a.score.total_cmp(&b.score))
+            .cloned();
+        if let Some(classic) = classic {
+            let validation_spec = methods::fit_with(classic.method, &y[..split], m, arima_order);
+            let (_, classic_validation) =
+                methods::run(&validation_spec, &y[..split], validation_size);
+            let ensemble_validation: Vec<f64> = classic_validation
+                .iter()
+                .zip(&validation.median)
+                .map(|(a, b)| (a + b) / 2.0)
+                .collect();
+            let ensemble_metrics = scaled(
+                methods::metrics(&y[split..], &ensemble_validation, prev),
+                mase_scale,
+            );
+            let ensemble_result = MethodResult {
+                method: Method::Ensemble,
+                label: format!("Chronos + {} ensemble", classic.label),
+                spec: Spec {
+                    method: Method::Ensemble,
+                    params: Params::default(),
+                    period: m,
+                },
+                fit: ensemble_metrics,
+                validation: ensemble_metrics,
+                score: score(&ensemble_metrics, opts.measure),
+            };
+            let (_, classic_forecast) = methods::run(&classic.spec, &y, opts.horizon);
+            let classic_paths = methods::paths(
+                &classic.spec,
+                &y,
+                opts.horizon,
+                opts.paths.max(10),
+                opts.seed,
+            );
+            let forecast: Vec<f64> = classic_forecast
+                .iter()
+                .zip(&full.median)
+                .map(|(a, b)| (a + b) / 2.0)
+                .collect();
+            let paths = classic_paths
+                .into_iter()
+                .zip(&full.paths)
+                .map(|(classic, tsfm)| {
+                    classic
+                        .into_iter()
+                        .zip(tsfm)
+                        .map(|(a, b)| (a + b) / 2.0)
+                        .collect()
+                })
+                .collect();
+            let mut ensemble_fitted = vec![f64::NAN; y.len()];
+            ensemble_fitted[split..].copy_from_slice(&ensemble_validation);
+            ranking.push(ensemble_result);
+            ensemble_out = Some(EnsembleOutcome {
+                fitted: ensemble_fitted,
+                forecast,
+                paths,
+                classical: classic.label,
+            });
+        }
+        tsfm_out = Some(TsfmOutcome { fitted, full });
+    }
     ranking.sort_by(|a, b| a.score.total_cmp(&b.score));
     let best = ranking.first().cloned().ok_or_else(|| {
         ForecastError::NoMethod(format!("{} observations, period {:?}", y.len(), period))
     })?;
     let n_paths = opts.paths.max(10);
-    let (fitted, fc, sims, regression) = match reg_out {
-        Some(r) if best.method == Method::Regression => {
-            (r.fitted, r.forecast, r.paths, Some(r.detail))
-        }
-        other => {
-            let (fitted, fc) = methods::run(&best.spec, &y, opts.horizon);
-            let sims = methods::paths(&best.spec, &y, opts.horizon, n_paths, opts.seed);
-            (fitted, fc, sims, other.map(|r| r.detail))
-        }
+    let (fitted, fc, sims, regression, model_bounds, mut notes) = match ensemble_out {
+        Some(e) if best.method == Method::Ensemble => (
+            e.fitted,
+            e.forecast,
+            e.paths,
+            reg_out.map(|r| r.detail),
+            None,
+            vec![format!(
+                "equal-weight local ensemble: {} @ {} + {}",
+                eightball_tsfm::MODEL_ID,
+                eightball_tsfm::REVISION,
+                e.classical
+            )],
+        ),
+        _ => match tsfm_out {
+            Some(t) if best.method == Method::ChronosBolt => (
+                t.fitted,
+                t.full.median,
+                t.full.paths,
+                reg_out.map(|r| r.detail),
+                Some((t.full.p10, t.full.p90)),
+                vec![format!(
+                    "{} @ {} ran locally; interval is the model's P10–P90 band",
+                    eightball_tsfm::MODEL_ID,
+                    eightball_tsfm::REVISION
+                )],
+            ),
+            _ => match reg_out {
+                Some(r) if best.method == Method::Regression => {
+                    (r.fitted, r.forecast, r.paths, Some(r.detail), None, vec![])
+                }
+                other => {
+                    let (fitted, fc) = methods::run(&best.spec, &y, opts.horizon);
+                    let sims = methods::paths(&best.spec, &y, opts.horizon, n_paths, opts.seed);
+                    (fitted, fc, sims, other.map(|r| r.detail), None, vec![])
+                }
+            },
+        },
     };
     let (lo_p, hi_p) = (
         (1.0 - opts.interval) / 2.0,
@@ -432,12 +582,22 @@ fn forecast_core(values: &[Option<f64>], opts: &Options) -> Result<Forecast, For
         Vec::with_capacity(opts.horizon),
         Vec::with_capacity(opts.horizon),
     );
-    for k in 0..opts.horizon {
-        let mut col: Vec<f64> = sims.iter().map(|p| p[k]).collect();
-        col.sort_by(f64::total_cmp);
-        lower.push(eightball_stats::percentile(&col, lo_p));
-        upper.push(eightball_stats::percentile(&col, hi_p));
+    if let Some((lo, hi)) = model_bounds {
+        lower = lo;
+        upper = hi;
+    } else {
+        for k in 0..opts.horizon {
+            let mut col: Vec<f64> = sims.iter().map(|p| p[k]).collect();
+            col.sort_by(f64::total_cmp);
+            lower.push(eightball_stats::percentile(&col, lo_p));
+            upper.push(eightball_stats::percentile(&col, hi_p));
+        }
     }
+    let interval = if best.method == Method::ChronosBolt {
+        0.8
+    } else {
+        opts.interval
+    };
     Ok(Forecast {
         seasonality,
         period,
@@ -450,12 +610,35 @@ fn forecast_core(values: &[Option<f64>], opts: &Options) -> Result<Forecast, For
         forecast: fc,
         lower,
         upper,
-        interval: opts.interval,
+        interval,
         regression,
         events: vec![],
-        notes: vec![],
+        notes: std::mem::take(&mut notes),
         paths: sims,
     })
+}
+
+fn tsfm_validation_size(n: usize, validation: Validation) -> usize {
+    let requested = match validation {
+        Validation::InSample => (n / 5).max(1),
+        Validation::Holdout(size)
+        | Validation::SimpleLead(size)
+        | Validation::WeightedLead(size)
+        | Validation::RollingOrigin(size) => size,
+    };
+    requested.clamp(1, 64).min(n.saturating_sub(4))
+}
+
+struct TsfmOutcome {
+    fitted: Vec<f64>,
+    full: eightball_tsfm::Forecast,
+}
+
+struct EnsembleOutcome {
+    fitted: Vec<f64>,
+    forecast: Vec<f64>,
+    paths: Vec<Vec<f64>>,
+    classical: String,
 }
 
 struct RegOutcome {

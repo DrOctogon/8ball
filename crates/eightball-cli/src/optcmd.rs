@@ -46,7 +46,7 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
     };
     let quiet = as_json;
     let progress = |_: &eightball_opt::Candidate, done: usize, budget: usize| {
-        if !quiet && (done % 25 == 0 || done == budget) {
+        if !quiet && (done.is_multiple_of(25) || done == budget) {
             eprint!("\r  {done}/{budget} candidates…");
         }
     };

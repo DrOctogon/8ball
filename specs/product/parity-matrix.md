@@ -61,7 +61,7 @@ Legend — **Plan**: `P` = parity (match), `I` = improve beyond reference, `N` =
 | Paste / extract results, reports | CBP | I | Parquet/CSV/model outputs | M3 |
 | Use forecast as simulation assumption | CBP, CB* | I | Stochastic forecast paths feed Monte Carlo | M3 |
 | Hierarchical/multi-series batch forecasting | CBP | P | Many series at once, parallel | M3 |
-| Time-series foundation models (Chronos-Bolt, TimesFM, Granite TTM) + ensembling | — | N | ONNX via `ort`; local | M5 |
+| Local TSFM (Chronos-Bolt Tiny) + classical ensembling | — | Y | Pinned/checksummed ONNX via `ort`; TimesFM/Granite deferred by ADR-0010 | M5 |
 
 ## 4. Data & reproducibility (SPSS-inspired, v1 subset)
 

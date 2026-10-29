@@ -260,6 +260,7 @@ def forecast(
     sheet: Optional[str] = None,
     holdout: Optional[int] = None,
     measure: Optional[str] = None,
+    methods: Optional[Iterable[str]] = None,
     regressors: Optional[Iterable[dict]] = None,
     events: Optional[Iterable[dict]] = None,
 ) -> dict:
@@ -277,6 +278,7 @@ def forecast(
         horizon=horizon,
         holdout=holdout,
         measure=measure,
+        methods=list(methods) if methods else None,
         regressors=list(regressors) if regressors else None,
         events=list(events) if events else None,
     )

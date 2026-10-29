@@ -284,12 +284,11 @@ impl History {
 
     /// Snapshot the model text. Returns the current head unchanged when the text is identical.
     pub fn snapshot(&self, text: &str, message: &str) -> Result<Entry, StoreError> {
-        if let Some(head) = self.log(None)?.into_iter().next() {
-            if head.text_sha256 == hex::encode(Sha256::digest(text.as_bytes()))
-                && head.run.is_none()
-            {
-                return Ok(head);
-            }
+        if let Some(head) = self.log(None)?.into_iter().next()
+            && head.text_sha256 == hex::encode(Sha256::digest(text.as_bytes()))
+            && head.run.is_none()
+        {
+            return Ok(head);
         }
         self.append(text, message, None)
     }

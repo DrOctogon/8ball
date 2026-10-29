@@ -16,10 +16,12 @@ use serde_json::json;
 
 mod aicmd;
 mod analysiscmd;
+mod credentialscmd;
 mod fetchcmd;
 mod fitcmd;
 mod forecastcmd;
 mod history;
+mod modelscmd;
 mod optcmd;
 mod run;
 
@@ -136,8 +138,18 @@ enum Command {
     /// chance constraints; CMA-ES, NSGA-II, Bayesian optimization.
     Optimize(optcmd::Args),
     /// Download a public time series to CSV: FRED, World Bank, SEC EDGAR, Alpha Vantage,
-    /// Polygon, Tiingo (keys from environment variables).
+    /// Polygon or Tiingo.
     Fetch(fetchcmd::Args),
+    /// Store cloud and market-data API keys in the native OS keychain.
+    Credentials {
+        #[command(subcommand)]
+        action: credentialscmd::Action,
+    },
+    /// Manage optional local foundation-model weights.
+    Models {
+        #[command(subcommand)]
+        action: modelscmd::Action,
+    },
     /// Scenario discovery (PRIM): which assumption ranges produce an outcome (e.g. a loss).
     Discover(analysiscmd::DiscoverArgs),
     /// Bootstrap: standard errors and confidence intervals for an output's statistics.
@@ -262,6 +274,8 @@ fn main() -> ExitCode {
         Command::Forecast(args) => forecastcmd::cmd(args, cli.json),
         Command::Optimize(args) => optcmd::cmd(args, cli.json),
         Command::Fetch(args) => fetchcmd::cmd(args, cli.json),
+        Command::Credentials { action } => credentialscmd::cmd(action, cli.json),
+        Command::Models { action } => modelscmd::cmd(action, cli.json),
         Command::Discover(args) => analysiscmd::discover(args, cli.json),
         Command::Bootstrap(args) => analysiscmd::bootstrap(args, cli.json),
         Command::Voi(args) => analysiscmd::voi(args, cli.json),
@@ -429,12 +443,13 @@ fn cmd_fmt(files: &[PathBuf], check: bool, as_json: bool) -> ExitCode {
         if changed && check {
             code = code.max(1);
         }
-        if changed && !check {
-            if let Err(e) = std::fs::write(f, &formatted) {
-                code = 2;
-                eprintln!("cannot write {}: {e}", f.display());
-                continue;
-            }
+        if changed
+            && !check
+            && let Err(e) = std::fs::write(f, &formatted)
+        {
+            code = 2;
+            eprintln!("cannot write {}: {e}", f.display());
+            continue;
         }
         if as_json {
             out.push(json!({ "file": f, "changed": changed, "written": changed && !check }));

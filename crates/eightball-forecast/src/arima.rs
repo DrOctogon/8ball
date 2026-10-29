@@ -791,7 +791,7 @@ pub fn nsdiffs(y: &[f64], m: usize) -> usize {
             if t < half || t + half >= n {
                 return f64::NAN;
             }
-            if m % 2 == 0 {
+            if m.is_multiple_of(2) {
                 let s: f64 = y[t - half + 1..t + half].iter().sum();
                 (s + 0.5 * (y[t - half] + y[t + half])) / m as f64
             } else {

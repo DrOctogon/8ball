@@ -284,10 +284,10 @@ impl Custom {
         }
         // Snap to an exact point value or step when the answer sits on one.
         for e in &self.entries {
-            if let CustomEntry::Value { value, .. } = e {
-                if (value - hi).abs() <= 1e-9 * value.abs().max(1.0) {
-                    return *value;
-                }
+            if let CustomEntry::Value { value, .. } = e
+                && (value - hi).abs() <= 1e-9 * value.abs().max(1.0)
+            {
+                return *value;
             }
         }
         hi

@@ -136,6 +136,18 @@ fn elicitation() {
 }
 
 #[test]
+fn embedded_authoring_example_is_a_valid_model() {
+    let yaml = extract_yaml(GUIDE).expect("guide has a YAML example");
+    let (_, diagnostics) = check(&yaml).expect("guide example parses");
+    assert!(
+        diagnostics
+            .iter()
+            .all(|d| d.severity != eightball_model::Severity::Error),
+        "{diagnostics:?}"
+    );
+}
+
+#[test]
 fn providers() {
     assert!(!Provider::ollama("qwen2.5").is_cloud());
     assert!(

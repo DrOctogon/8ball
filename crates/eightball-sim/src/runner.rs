@@ -321,13 +321,13 @@ impl<'m> Plan<'m> {
             .keys()
             .map(|n| (n.clone(), program.index_of(n).expect("output node")))
             .collect();
-        if let Some(c) = &correlator {
-            if let Some(&m) = c.members.iter().find(|&&m| sampled[m].per_period) {
-                return Err(SimError::Unsupported(format!(
-                    "correlating per_period assumption '{}' is not supported yet",
-                    sampled[m].name
-                )));
-            }
+        if let Some(c) = &correlator
+            && let Some(&m) = c.members.iter().find(|&&m| sampled[m].per_period)
+        {
+            return Err(SimError::Unsupported(format!(
+                "correlating per_period assumption '{}' is not supported yet",
+                sampled[m].name
+            )));
         }
         let by_node = sampled
             .iter()
@@ -680,11 +680,12 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
                 }
             }
             done += *len as u64;
-            if let (Some(p), Some(z)) = (precision, z) {
-                if done < total && precision_reached(&plan, &outputs, p, z) {
-                    stop = StopReason::PrecisionReached;
-                    break 'outer;
-                }
+            if let (Some(p), Some(z)) = (precision, z)
+                && done < total
+                && precision_reached(&plan, &outputs, p, z)
+            {
+                stop = StopReason::PrecisionReached;
+                break 'outer;
             }
         }
         if let Some(cb) = opts.progress {
@@ -701,10 +702,10 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
     }
 
     let mut warnings = Vec::new();
-    if let Some(c) = &plan.correlator {
-        if c.repaired {
-            warnings.push("the correlation matrix was not consistent (not positive definite) and was adjusted to the nearest valid matrix".into());
-        }
+    if let Some(c) = &plan.correlator
+        && c.repaired
+    {
+        warnings.push("the correlation matrix was not consistent (not positive definite) and was adjusted to the nearest valid matrix".into());
     }
     let assumption_results: Vec<AssumptionResult> = plan
         .sampled

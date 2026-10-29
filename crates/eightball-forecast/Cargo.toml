@@ -8,6 +8,7 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+eightball-tsfm = { path = "../eightball-tsfm" }
 eightball-stats = { path = "../eightball-stats" }
 serde.workspace = true
 statrs = "0.19"

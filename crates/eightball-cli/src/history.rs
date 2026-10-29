@@ -324,13 +324,13 @@ pub fn cmd(action: Action, as_json: bool) -> ExitCode {
                         _ => {}
                     }
                 }
-                if let Some(i) = o.interaction_mean {
-                    if i.abs() > 1e-9 {
-                        println!(
-                            "  {:<28} mean {i:+.4}   (changes acting together)",
-                            "interaction"
-                        );
-                    }
+                if let Some(i) = o.interaction_mean
+                    && i.abs() > 1e-9
+                {
+                    println!(
+                        "  {:<28} mean {i:+.4}   (changes acting together)",
+                        "interaction"
+                    );
                 }
             }
             ExitCode::SUCCESS

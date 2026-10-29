@@ -12,13 +12,12 @@ units: { currency: USD }          # optional
 settings: { trials: 10000, seed: 1, sampling: latin_hypercube }   # monte_carlo | latin_hypercube | sobol
 inputs:            # known constants (numbers, lists of numbers)
   price: 25
+  fixed_cost: 15000
 assumptions:       # uncertain inputs
   units_sold:
     label: Units sold in year 1
     dist: { type: triangular, min: 800, mode: 1200, max: 2000 }
     truncate: { min: 0 }          # optional
-correlations:      # optional, rank correlations between assumptions
-  pairs: [[units_sold, price, -0.4]]
 formulas:          # Excel-like expressions over names
   revenue: units_sold * price
   profit: revenue - fixed_cost

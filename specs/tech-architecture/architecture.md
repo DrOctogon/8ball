@@ -32,7 +32,9 @@ crates/
   eightball-optim     # decision vars, objectives, chance constraints, CMA-ES, NSGA-II, BO
   eightball-data      # DuckDB embedding, importers/exporters, connectors (feature-gated, opt-in)
   eightball-store     # SQLite history/branches, run receipts, Parquet result store
-  eightball-ai        # LLM provider layer, tool definitions shared with MCP, ONNX TSFM runtime
+  eightball-ai        # LLM provider layer and validated assistant workflows
+  eightball-tsfm      # pinned local Chronos-Bolt Tiny ONNX runtime + model cache
+  eightball-secrets   # OS keychain boundary (env override for CI/headless)
   eightball-api       # facade used by every interface
   eightball-cli       # `8ball` binary
   eightball-mcp       # MCP server (stdio)

@@ -116,11 +116,13 @@ pub fn lint(model: &Model) -> Vec<Diagnostic> {
                 | Distribution::Logistic { .. }
                 | Distribution::StudentT { .. }
         );
-        if symmetric && a.truncate.as_ref().is_none_or(|t| t.min.is_none()) {
-            if let Ok(dist) = Dist::from_model(d, None) {
-                let (median, below) = (dist.ppf(0.5), dist.cdf(0.0));
-                if median > 0.0 && below > 0.001 {
-                    out.push(warn(
+        if symmetric
+            && a.truncate.as_ref().is_none_or(|t| t.min.is_none())
+            && let Ok(dist) = Dist::from_model(d, None)
+        {
+            let (median, below) = (dist.ppf(0.5), dist.cdf(0.0));
+            if median > 0.0 && below > 0.001 {
+                out.push(warn(
                         "W104",
                         path,
                         format!(
@@ -128,7 +130,6 @@ pub fn lint(model: &Model) -> Vec<Diagnostic> {
                             below * 100.0
                         ),
                     ));
-                }
             }
         }
     }

@@ -3,11 +3,11 @@ resolver = "3"
 members = ["crates/*", "apps/desktop/src-tauri"]
 
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0-rc.1"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/tylerkrebs/8ball"
-rust-version = "1.85"
+rust-version = "1.89"
 
 [workspace.dependencies]
 eightball-model = { path = "crates/eightball-model" }

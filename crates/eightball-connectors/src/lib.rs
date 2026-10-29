@@ -21,8 +21,12 @@ use serde_json::Value;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ConnError {
-    #[error("{0} needs an API key: set {1} (free key at {2})")]
-    MissingKey(&'static str, &'static str, &'static str),
+    #[error(
+        "{0} needs an API key: store {1} with `8ball credentials set {3}` or set the environment variable (free key at {2})"
+    )]
+    MissingKey(&'static str, &'static str, &'static str, &'static str),
+    #[error("credential store: {0}")]
+    Secret(String),
     #[error("request to {url} failed: {message}")]
     Http { url: String, message: String },
     #[error("{source_name}: {message}")]
@@ -120,11 +124,15 @@ impl Fetched {
     }
 }
 
-fn key(var: &'static str, source: &'static str, signup: &'static str) -> Result<String, ConnError> {
-    std::env::var(var)
-        .ok()
-        .filter(|k| !k.trim().is_empty())
-        .ok_or(ConnError::MissingKey(source, var, signup))
+fn key(
+    var: &'static str,
+    alias: &'static str,
+    source: &'static str,
+    signup: &'static str,
+) -> Result<String, ConnError> {
+    eightball_secrets::get(var)
+        .map_err(|e| ConnError::Secret(e.to_string()))?
+        .ok_or(ConnError::MissingKey(source, var, signup, alias))
 }
 
 fn get(url: &str, shown: &str) -> Result<String, ConnError> {
@@ -183,7 +191,9 @@ pub fn fetch(req: &Request) -> Result<Fetched, ConnError> {
     match req {
         Request::Fred { series } => {
             let id = encode(series);
-            match std::env::var("FRED_API_KEY").ok().filter(|k| !k.is_empty()) {
+            match eightball_secrets::get("FRED_API_KEY")
+                .map_err(|e| ConnError::Secret(e.to_string()))?
+            {
                 Some(k) => {
                     let base = format!(
                         "https://api.stlouisfed.org/fred/series/observations?series_id={id}&file_type=json"
@@ -231,6 +241,7 @@ pub fn fetch(req: &Request) -> Result<Fetched, ConnError> {
         Request::AlphaVantage { symbol, interval } => {
             let k = key(
                 "ALPHAVANTAGE_API_KEY",
+                "alphavantage",
                 "Alpha Vantage",
                 "https://www.alphavantage.co/support/#api-key",
             )?;
@@ -252,6 +263,7 @@ pub fn fetch(req: &Request) -> Result<Fetched, ConnError> {
         Request::Polygon { symbol, from, to } => {
             let k = key(
                 "POLYGON_API_KEY",
+                "polygon",
                 "Polygon",
                 "https://polygon.io/dashboard/signup",
             )?;
@@ -270,6 +282,7 @@ pub fn fetch(req: &Request) -> Result<Fetched, ConnError> {
         Request::Tiingo { symbol, from, to } => {
             let k = key(
                 "TIINGO_API_KEY",
+                "tiingo",
                 "Tiingo",
                 "https://www.tiingo.com/account/api/token",
             )?;

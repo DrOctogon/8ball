@@ -38,7 +38,7 @@ fn method(m: ForecastMethod) -> Result<Method, String> {
         F::DampedTrendMultiplicative => Method::DampedTrendMultiplicative,
         F::Arima | F::Sarima => Method::Arima,
         F::MultipleLinearRegression => Method::Regression,
-        other => return Err(format!("forecast method {other:?} is not available yet")),
+        F::ChronosBolt => Method::ChronosBolt,
     })
 }
 
@@ -70,19 +70,20 @@ pub fn resolve_events(
     use eightball_model::PeriodRef;
     let idx = |p: &PeriodRef, ev: &str| -> Result<usize, String> {
         match p {
-            // A number that is also a label (yearly data: 2024) means that label.
-            PeriodRef::Number(n)
-                if let Some(i) = eightball_data::period_index(
-                    &series.labels,
-                    series.frequency,
-                    &n.to_string(),
-                )
-                .filter(|_| series.labels.iter().any(|l| l.parse::<u32>() == Ok(*n))) =>
-            {
-                Ok(i)
+            PeriodRef::Number(n) => {
+                // A number that is also a label (yearly data: 2024) means that label.
+                if let Some(i) =
+                    eightball_data::period_index(&series.labels, series.frequency, &n.to_string())
+                        .filter(|_| series.labels.iter().any(|l| l.parse::<u32>() == Ok(*n)))
+                {
+                    return Ok(i);
+                }
+                if *n >= 1 {
+                    Ok(*n as usize - 1)
+                } else {
+                    Err(format!("event '{ev}': period numbers start at 1"))
+                }
             }
-            PeriodRef::Number(n) if *n >= 1 => Ok(*n as usize - 1),
-            PeriodRef::Number(_) => Err(format!("event '{ev}': period numbers start at 1")),
             PeriodRef::Label(l) => {
                 eightball_data::period_index(&series.labels, series.frequency, l)
                     .ok_or_else(|| format!("event '{ev}': no period matches '{l}'"))

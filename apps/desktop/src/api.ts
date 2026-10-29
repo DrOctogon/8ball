@@ -108,7 +108,8 @@ export type Template = { id: string; name: string; text: string };
 export type FcMethod =
   | "single_moving_average" | "double_moving_average" | "single_exponential_smoothing" | "double_exponential_smoothing"
   | "damped_trend" | "seasonal_additive" | "seasonal_multiplicative" | "holt_winters_additive"
-  | "holt_winters_multiplicative" | "damped_trend_additive" | "damped_trend_multiplicative" | "arima" | "regression";
+  | "holt_winters_multiplicative" | "damped_trend_additive" | "damped_trend_multiplicative" | "arima" | "regression"
+  | "chronos_bolt" | "ensemble";
 export type RegSelection = "standard" | "forward" | "iterative";
 export type RegressionFit = {
   coefficients: { term: string; value: number; std_error: number; t: number; p: number; vif?: number }[];

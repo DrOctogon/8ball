@@ -27,6 +27,10 @@ pub enum Method {
     Arima,
     /// Multiple linear regression on other series (needs regressors).
     Regression,
+    /// Local Chronos-Bolt Tiny ONNX foundation model (downloaded on explicit use).
+    ChronosBolt,
+    /// Equal-weight Chronos/classical ensemble, added automatically when both are requested.
+    Ensemble,
 }
 
 impl Method {
@@ -75,6 +79,8 @@ impl Method {
             DampedTrendMultiplicative => "Damped trend multiplicative",
             Arima => "ARIMA",
             Regression => "Multiple linear regression",
+            ChronosBolt => "Chronos-Bolt Tiny",
+            Ensemble => "Chronos + classical ensemble",
         }
     }
 
@@ -87,6 +93,7 @@ impl Method {
             DoubleExponentialSmoothing | DampedTrend => 4,
             SeasonalAdditive | SeasonalMultiplicative => m + 2,
             Arima | Regression => 10,
+            ChronosBolt | Ensemble => 8,
             _ => 2 * m + 2,
         }
     }
@@ -215,7 +222,7 @@ pub fn heuristic_init(method: Method, y: &[f64], m: usize) -> Init {
     let ma: Vec<(usize, f64)> = (half..n - half)
         .filter(|&t| m % 2 == 1 || t + half < n)
         .map(|t| {
-            let v = if m % 2 == 0 {
+            let v = if m.is_multiple_of(2) {
                 (0.5 * y[t - half]
                     + y[t + 1 - half..t + half].iter().sum::<f64>()
                     + 0.5 * y[t + half])
@@ -413,8 +420,8 @@ pub fn run(spec: &Spec, y: &[f64], h: usize) -> (Vec<f64>, Vec<f64>) {
             let (level, trend) = (2.0 * s1 - s2, a / (1.0 - a) * (s1 - s2));
             (fitted, (1..=h).map(|j| level + trend * j as f64).collect())
         }
-        // Regression needs its regressors; it is evaluated in `crate::forecast`.
-        Regression => (vec![f64::NAN; n], vec![f64::NAN; h]),
+        // Regression and TSFMs are evaluated in `crate::forecast`.
+        Regression | ChronosBolt | Ensemble => (vec![f64::NAN; n], vec![f64::NAN; h]),
         Arima => match &spec.params.arima {
             Some(a) => {
                 let f = crate::arima::forecast(a, y, h);
@@ -535,7 +542,7 @@ pub fn fit_with(
         period,
     };
     match method {
-        Regression => base,
+        Regression | ChronosBolt | Ensemble => base,
         Arima => {
             let a = match order {
                 Some(o) => crate::arima::fit(o, y),

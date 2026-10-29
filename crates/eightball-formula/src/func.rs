@@ -162,7 +162,7 @@ impl Func {
                 self.name()
             ));
         }
-        if self == Func::Ifs && n % 2 != 0 {
+        if self == Func::Ifs && !n.is_multiple_of(2) {
             return Err("IFS takes condition/value pairs".into());
         }
         Ok(())

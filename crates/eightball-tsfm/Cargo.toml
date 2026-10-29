@@ -1,0 +1,21 @@
+[package]
+name = "eightball-tsfm"
+description = "Local time-series foundation models for 8ball (Chronos-Bolt ONNX)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+eightball-stats = { path = "../eightball-stats" }
+hex.workspace = true
+ort = { version = "=2.0.0-rc.10", default-features = true }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+ureq = "3"
+
+[lints]
+workspace = true

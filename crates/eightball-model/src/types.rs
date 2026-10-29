@@ -625,8 +625,6 @@ pub enum ForecastMethod {
     Sarima,
     MultipleLinearRegression,
     ChronosBolt,
-    Timesfm,
-    GraniteTtm,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

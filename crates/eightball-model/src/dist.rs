@@ -263,10 +263,10 @@ impl Distribution {
         let n = |p: &Param| p.as_number();
 
         let positive = |field: &'static str, p: &Param, out: &mut Vec<ParamIssue>| {
-            if let Some(v) = n(p) {
-                if !(v > 0.0) || !v.is_finite() {
-                    out.push((field, format!("must be > 0 (got {v})")));
-                }
+            if let Some(v) = n(p)
+                && (!(v > 0.0) || !v.is_finite())
+            {
+                out.push((field, format!("must be > 0 (got {v})")));
             }
         };
         let probability =
@@ -284,10 +284,10 @@ impl Distribution {
                 }
             };
         let integer = |field: &'static str, p: &Param, min: f64, out: &mut Vec<ParamIssue>| {
-            if let Some(v) = n(p) {
-                if v.fract() != 0.0 || v < min {
-                    out.push((field, format!("must be an integer >= {min} (got {v})")));
-                }
+            if let Some(v) = n(p)
+                && (v.fract() != 0.0 || v < min)
+            {
+                out.push((field, format!("must be an integer >= {min} (got {v})")));
             }
         };
         let ordered = |a: (&'static str, &Param),
@@ -394,28 +394,28 @@ impl Distribution {
                     if !(p > 0.0 && p < 1.0) {
                         out.push(("quantiles", format!("p must be in (0, 1) (got {p})")));
                     }
-                    if let Some((lp, lx)) = last {
-                        if p <= lp || x <= lx {
-                            out.push((
-                                "quantiles",
-                                "pairs must be strictly increasing in p and x".into(),
-                            ));
-                        }
+                    if let Some((lp, lx)) = last
+                        && (p <= lp || x <= lx)
+                    {
+                        out.push((
+                            "quantiles",
+                            "pairs must be strictly increasing in p and x".into(),
+                        ));
                     }
                     last = Some((p, x));
                 }
-                if let (Some(l), Some(u)) = (lower, upper) {
-                    if l >= u {
-                        out.push(("upper", format!("lower must be < upper (got {l} and {u})")));
-                    }
+                if let (Some(l), Some(u)) = (lower, upper)
+                    && l >= u
+                {
+                    out.push(("upper", format!("lower must be < upper (got {l} and {u})")));
                 }
-                if let Some(t) = terms {
-                    if *t < 2 || usize::from(*t) > quantiles.len() {
-                        out.push((
-                            "terms",
-                            format!("must be in 2..=number of quantiles (got {t})"),
-                        ));
-                    }
+                if let Some(t) = terms
+                    && (*t < 2 || usize::from(*t) > quantiles.len())
+                {
+                    out.push((
+                        "terms",
+                        format!("must be in 2..=number of quantiles (got {t})"),
+                    ));
                 }
             }
             Custom { entries } => {
@@ -438,13 +438,10 @@ impl Distribution {
                                     format!("range min must be < max (got {min} and {max})"),
                                 ));
                             }
-                            if let Some(s) = step {
-                                if *s <= 0.0 {
-                                    out.push((
-                                        "entries",
-                                        format!("range step must be > 0 (got {s})"),
-                                    ));
-                                }
+                            if let Some(s) = step
+                                && *s <= 0.0
+                            {
+                                out.push(("entries", format!("range step must be > 0 (got {s})")));
                             }
                             *weight
                         }

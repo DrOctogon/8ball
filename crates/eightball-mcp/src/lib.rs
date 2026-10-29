@@ -220,6 +220,7 @@ pub fn tools() -> Vec<Value> {
                 "sheet": { "type": "string", "description": "Worksheet, or SQLite table / SELECT query." },
                 "horizon": { "type": "integer", "minimum": 1, "default": 12 },
                 "measure": { "type": "string", "enum": ["rmse", "mad", "mape", "mase", "crps"] },
+                "methods": { "type": "array", "items": { "type": "string" }, "description": "Methods to compare; include `chronos_bolt` to run the local ONNX model and automatically test an ensemble with requested classical methods." },
                 "holdout": { "type": "integer", "minimum": 1, "description": "Rank methods on forecasts of the last N points." },
                 "regressors": { "type": "array", "items": { "type": "object", "properties": { "column": { "type": "string" }, "lag": { "type": "integer", "minimum": 0 } }, "required": ["column"] } },
                 "events": { "type": "array", "description": "Known events: { name, start (date label or 1-based period), duration, every }.", "items": { "type": "object" } }
@@ -711,8 +712,22 @@ fn forecast_data(a: &Value) -> Result<Value, String> {
         "crps" => ErrorMeasure::Crps,
         other => return Err(format!("unknown measure '{other}'")),
     };
+    let methods = a
+        .get("methods")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .map(|item| {
+                    serde_json::from_value(item.clone())
+                        .map_err(|_| format!("unknown forecast method {item}"))
+                })
+                .collect::<Result<Vec<_>, String>>()
+        })
+        .transpose()?;
     let opts = Options {
         horizon,
+        methods,
         measure,
         validation: u(a, "holdout")
             .map_or(Validation::InSample, |n| Validation::Holdout(n as usize)),

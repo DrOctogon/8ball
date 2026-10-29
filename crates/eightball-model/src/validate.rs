@@ -303,14 +303,14 @@ fn check_assumptions(model: &Model, c: &mut Ctx) {
             }
         }
         if let Some(t) = &a.truncate {
-            if let (Some(lo), Some(hi)) = (t.min, t.max) {
-                if lo >= hi {
-                    c.err(
-                        "E007",
-                        format!("{path}.truncate"),
-                        format!("min must be < max (got {lo} and {hi})"),
-                    );
-                }
+            if let (Some(lo), Some(hi)) = (t.min, t.max)
+                && lo >= hi
+            {
+                c.err(
+                    "E007",
+                    format!("{path}.truncate"),
+                    format!("min must be < max (got {lo} and {hi})"),
+                );
             }
             if t.min.is_none() && t.max.is_none() {
                 c.warn(
@@ -332,19 +332,19 @@ fn check_dist(d: &Distribution, path: &str, c: &mut Ctx) {
         );
     }
     for (field, p) in d.params() {
-        if let Param::Expr(e) = p {
-            if e.trim().is_empty() {
-                c.err(
-                    "E005",
-                    format!("{path}.{field}"),
-                    "expression must not be empty",
-                );
-            }
+        if let Param::Expr(e) = p
+            && e.trim().is_empty()
+        {
+            c.err(
+                "E005",
+                format!("{path}.{field}"),
+                "expression must not be empty",
+            );
         }
-        if let Param::Number(v) = p {
-            if !v.is_finite() {
-                c.err("E005", format!("{path}.{field}"), "must be finite");
-            }
+        if let Param::Number(v) = p
+            && !v.is_finite()
+        {
+            c.err("E005", format!("{path}.{field}"), "must be finite");
         }
     }
 }
@@ -406,27 +406,26 @@ fn check_outputs(model: &Model, c: &mut Ctx) {
                 format!("output '{name}' does not name an input, assumption, formula or decision"),
             );
         }
-        if let Some(b) = &o.certainty {
-            if let (Some(lo), Some(hi)) = (b.min, b.max) {
-                if lo > hi {
-                    c.err("E004", format!("{path}.certainty"), "min must be <= max");
-                }
-            }
+        if let Some(b) = &o.certainty
+            && let (Some(lo), Some(hi)) = (b.min, b.max)
+            && lo > hi
+        {
+            c.err("E004", format!("{path}.certainty"), "min must be <= max");
         }
         if let Some(s) = &o.spec {
-            if let (Some(l), Some(u)) = (s.lsl, s.usl) {
-                if l >= u {
-                    c.err("E004", format!("{path}.spec"), "lsl must be < usl");
-                }
+            if let (Some(l), Some(u)) = (s.lsl, s.usl)
+                && l >= u
+            {
+                c.err("E004", format!("{path}.spec"), "lsl must be < usl");
             }
-            if let Some(t) = s.target {
-                if s.lsl.is_some_and(|l| t < l) || s.usl.is_some_and(|u| t > u) {
-                    c.warn(
-                        "W004",
-                        format!("{path}.spec.target"),
-                        "target lies outside [lsl, usl]",
-                    );
-                }
+            if let Some(t) = s.target
+                && (s.lsl.is_some_and(|l| t < l) || s.usl.is_some_and(|u| t > u))
+            {
+                c.warn(
+                    "W004",
+                    format!("{path}.spec.target"),
+                    "target lies outside [lsl, usl]",
+                );
             }
         }
     }
@@ -607,14 +606,14 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
                 format!("{path}.series"),
                 format!("unknown data source '{}'", f.series),
             );
-        } else if let Some(d) = model.data.get(&f.series) {
-            if d.value.is_none() {
-                c.warn(
-                    "W006",
-                    format!("data.{}.value", f.series),
-                    "time series should name a value column",
-                );
-            }
+        } else if let Some(d) = model.data.get(&f.series)
+            && d.value.is_none()
+        {
+            c.warn(
+                "W006",
+                format!("data.{}.value", f.series),
+                "time series should name a value column",
+            );
         }
         for (i, r) in f.regressors.iter().enumerate() {
             if !model.data.contains_key(&r.series) {
@@ -661,32 +660,32 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
         if f.horizon == 0 {
             c.err("E012", format!("{path}.horizon"), "horizon must be >= 1");
         }
-        if let Some(v) = &f.validation {
-            if v.size == 0 {
-                c.err(
-                    "E012",
-                    format!("{path}.validation.size"),
-                    "size must be >= 1",
-                );
-            }
+        if let Some(v) = &f.validation
+            && v.size == 0
+        {
+            c.err(
+                "E012",
+                format!("{path}.validation.size"),
+                "size must be >= 1",
+            );
         }
-        if let Some(i) = f.interval {
-            if !(i > 0.0 && i < 1.0) {
-                c.err(
-                    "E012",
-                    format!("{path}.interval"),
-                    "interval must be in (0, 1)",
-                );
-            }
+        if let Some(i) = f.interval
+            && !(i > 0.0 && i < 1.0)
+        {
+            c.err(
+                "E012",
+                format!("{path}.interval"),
+                "interval must be in (0, 1)",
+            );
         }
-        if let MethodSelection::List(l) = &f.methods {
-            if l.is_empty() {
-                c.err(
-                    "E012",
-                    format!("{path}.methods"),
-                    "method list must not be empty (use 'auto')",
-                );
-            }
+        if let MethodSelection::List(l) = &f.methods
+            && l.is_empty()
+        {
+            c.err(
+                "E012",
+                format!("{path}.methods"),
+                "method list must not be empty (use 'auto')",
+            );
         }
     }
 }

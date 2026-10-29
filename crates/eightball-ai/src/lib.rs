@@ -16,6 +16,15 @@ use serde_json::{Value, json};
 
 pub const GUIDE: &str = include_str!("guide.md");
 
+fn credential_alias(var: &str) -> &str {
+    match var {
+        "OPENAI_API_KEY" => "openai",
+        "ANTHROPIC_API_KEY" => "anthropic",
+        "EIGHTBALL_LLM_KEY" => "llm",
+        _ => var,
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum AiError {
     #[error("{0}")]
@@ -66,13 +75,13 @@ impl Provider {
     /// Parse `ollama:<model>`, `lmstudio:<model>`, `llamacpp:<model>`, `openai:<model>`
     /// (OPENAI_API_KEY), `anthropic:<model>` (ANTHROPIC_API_KEY) or `<base-url>#<model>`.
     pub fn from_spec(spec: &str) -> Result<Provider, AiError> {
-        let env_key = |var: &str| {
-            std::env::var(var)
-                .ok()
-                .filter(|k| !k.trim().is_empty())
+        let secret_key = |var: &str| {
+            eightball_secrets::get(var)
+                .map_err(|e| AiError::Config(e.to_string()))?
                 .ok_or_else(|| {
                     AiError::Config(format!(
-                        "set {var} to use this cloud provider (your own key)"
+                        "store {var} with `8ball credentials set {}` or set the environment variable",
+                        credential_alias(var)
                     ))
                 })
         };
@@ -85,7 +94,8 @@ impl Provider {
             return Ok(Provider::OpenAiCompatible {
                 base_url: url.into(),
                 model: model.into(),
-                api_key: std::env::var("EIGHTBALL_LLM_KEY").ok(),
+                api_key: eightball_secrets::get("EIGHTBALL_LLM_KEY")
+                    .map_err(|e| AiError::Config(e.to_string()))?,
             });
         }
         let (kind, model) = spec.split_once(':').ok_or_else(|| {
@@ -100,11 +110,11 @@ impl Provider {
             "openai" => Provider::OpenAiCompatible {
                 base_url: "https://api.openai.com/v1".into(),
                 model: model.into(),
-                api_key: Some(env_key("OPENAI_API_KEY")?),
+                api_key: Some(secret_key("OPENAI_API_KEY")?),
             },
             "anthropic" => Provider::Anthropic {
                 model: model.into(),
-                api_key: env_key("ANTHROPIC_API_KEY")?,
+                api_key: secret_key("ANTHROPIC_API_KEY")?,
             },
             other => return Err(AiError::Config(format!("unknown provider '{other}'"))),
         })
@@ -126,7 +136,7 @@ impl Provider {
         }
         Err(AiError::Config(
             "no local model found: start Ollama (`ollama serve`, then `ollama pull qwen2.5:7b`), LM Studio or llama.cpp, \
-             or set EIGHTBALL_LLM (e.g. ollama:qwen2.5:7b, anthropic:<model> with ANTHROPIC_API_KEY)"
+             or set EIGHTBALL_LLM (e.g. ollama:qwen2.5:7b); cloud keys can be stored with `8ball credentials set`"
                 .into(),
         ))
     }

@@ -133,7 +133,7 @@ Rules:
 {
   "run_id": "01J…",
   "model_sha256": "…",
-  "engine_version": "0.1.0",
+  "engine_version": "1.0.0-rc.1",
   "platform": "aarch64-apple-darwin",
   "rng": "philox4x32-10",
   "seed": 999,

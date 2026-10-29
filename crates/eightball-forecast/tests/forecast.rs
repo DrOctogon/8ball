@@ -197,3 +197,45 @@ fn mase_and_crps() {
         assert!(w[0].score <= w[1].score);
     }
 }
+
+#[test]
+fn a_method_that_cannot_be_validated_never_wins_on_any_measure() {
+    // Holdout of 8 leaves 4 training points: enough for SES (3), not for DMA (6).
+    let y: Vec<Option<f64>> = (0..12).map(|t| Some(10.0 + 2.0 * t as f64)).collect();
+    for measure in [
+        ErrorMeasure::Rmse,
+        ErrorMeasure::Mad,
+        ErrorMeasure::Mape,
+        ErrorMeasure::Mase,
+        ErrorMeasure::Crps,
+        ErrorMeasure::Wape,
+    ] {
+        let opts = Options {
+            horizon: 3,
+            methods: Some(vec![
+                Method::SingleExponentialSmoothing,
+                Method::DoubleMovingAverage,
+            ]),
+            measure,
+            validation: Validation::Holdout(8),
+            ..Options::default()
+        };
+        let f = forecast(&y, &opts).unwrap();
+        assert_eq!(
+            f.best.method,
+            Method::SingleExponentialSmoothing,
+            "{measure:?}"
+        );
+    }
+}
+
+#[test]
+fn wape_weights_errors_by_volume() {
+    use eightball_forecast::methods::metrics;
+    // |errors| 1 + 10 over |actuals| 10 + 100: 10%, while MAPE averages 10% and 10%.
+    let m = metrics(&[10.0, 100.0], &[9.0, 110.0], &[10.0, 100.0]);
+    assert!((m.wape - 10.0).abs() < 1e-12, "{}", m.wape);
+    let m = metrics(&[10.0, 100.0], &[0.0, 100.0], &[10.0, 100.0]);
+    assert!((m.wape - 100.0 * 10.0 / 110.0).abs() < 1e-12, "{}", m.wape);
+    assert!((m.mape - 50.0).abs() < 1e-12, "{}", m.mape);
+}

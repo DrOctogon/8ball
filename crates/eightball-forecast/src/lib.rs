@@ -8,6 +8,7 @@
 pub mod arima;
 pub mod events;
 pub mod methods;
+pub mod panel;
 pub mod prep;
 pub mod regression;
 
@@ -25,6 +26,7 @@ pub enum ErrorMeasure {
     Mape,
     Mase,
     Crps,
+    Wape,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize, Default)]
@@ -191,6 +193,7 @@ fn score(m: &Metrics, measure: ErrorMeasure) -> f64 {
         ErrorMeasure::Mape => m.mape,
         ErrorMeasure::Mase => m.mase,
         ErrorMeasure::Crps => m.crps,
+        ErrorMeasure::Wape => m.wape,
     };
     if v.is_finite() { v } else { f64::INFINITY }
 }
@@ -221,10 +224,7 @@ fn validate(
         Validation::Holdout(size) | Validation::RollingOrigin(size) => {
             let n = y.len();
             if size == 0 || n <= size || n - size < method.min_obs(m) {
-                return Some(Metrics {
-                    rmse: f64::NAN,
-                    ..Metrics::default()
-                });
+                return Some(Metrics::undefined());
             }
             let train = &y[..n - size];
             // Refit on the training part; ARIMA keeps the selected orders.
@@ -255,7 +255,9 @@ fn validate(
                 durbin_watson: avg(|m| m.durbin_watson),
                 mase: avg(|m| m.mase),
                 crps: avg(|m| m.crps),
+                wape: avg(|m| m.wape),
                 n: all.iter().map(|m| m.n).sum(),
+                abs_actual: all.iter().map(|m| m.abs_actual).sum(),
             })
         }
     }
@@ -742,10 +744,7 @@ fn regression_candidate(y: &[f64], m: usize, opts: &Options) -> Result<RegOutcom
                 })
                 .collect();
             match regression::fit(&y[..cut], &train_regs, &opts.regression) {
-                None => Metrics {
-                    rmse: f64::NAN,
-                    ..Metrics::default()
-                },
+                None => Metrics::undefined(),
                 Some(tfit) => {
                     let pred: Vec<f64> = if matches!(opts.validation, Validation::Holdout(_)) {
                         let xs: Vec<Vec<f64>> = inputs

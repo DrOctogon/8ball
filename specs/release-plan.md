@@ -74,6 +74,8 @@ Prior art reviewed 2026-10-28: databricks-industry-solutions/many-model-forecast
 
 ### v2 — many series and hierarchies
 - **Panel forecasting (ADR-0013):** long-format `id, time, value` input; per-series best-model selection; parallel rolling backtests with `backtest_length`/`stride`; WAPE, sMAPE, and per-horizon error tables; summary of which methods win where.
+  - **Status (2026-10-28, branch `v2`):** core done. `8ball forecast DATA --id COL` reads long-format data, forecasts each series in parallel with its own best method, and reports a pooled WAPE (also a new ranking measure everywhere). 1,000 × 60 monthly series, all methods, holdout 12: 137 s, 166 MB on a 10-core laptop. Still to do: MCP/Python/desktop access, `backtest_length`/`stride` rolling windows, per-horizon error tables.
+- **Metrics/TSDB connector:** Prometheus-compatible HTTP API (`/api/v1/query_range`), covering Prometheus, VictoriaMetrics, Thanos and Mimir. Each returned label set becomes one panel series. 8ball reads from these databases and never embeds or runs one.
 - **Hierarchical reconciliation (ADR-0013):** bottom-up, top-down (forecast proportions), middle-out, MinT (shrinkage, WLS structural/variance); membership table input; coherent paths usable as simulation assumptions.
 - **Covariate-aware TSFMs (ADR-0014):** known-future covariates (price, promotions, events) for models that support them, admitted only through the per-model license gate.
 - **Learned ensembles (ADR-0015):** non-negative weights fit on out-of-fold backtest predictions; kept only when they beat the best single method on holdout.

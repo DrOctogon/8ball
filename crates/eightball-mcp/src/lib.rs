@@ -219,7 +219,7 @@ pub fn tools() -> Vec<Value> {
                 "time": { "type": "string", "description": "Time column (default: first date column)." },
                 "sheet": { "type": "string", "description": "Worksheet, or SQLite table / SELECT query." },
                 "horizon": { "type": "integer", "minimum": 1, "default": 12 },
-                "measure": { "type": "string", "enum": ["rmse", "mad", "mape", "mase", "crps"] },
+                "measure": { "type": "string", "enum": ["rmse", "mad", "mape", "mase", "crps", "wape"] },
                 "methods": { "type": "array", "items": { "type": "string" }, "description": "Methods to compare; include `chronos_bolt` to run the local ONNX model and automatically test an ensemble with requested classical methods." },
                 "holdout": { "type": "integer", "minimum": 1, "description": "Rank methods on forecasts of the last N points." },
                 "regressors": { "type": "array", "items": { "type": "object", "properties": { "column": { "type": "string" }, "lag": { "type": "integer", "minimum": 0 } }, "required": ["column"] } },
@@ -710,6 +710,7 @@ fn forecast_data(a: &Value) -> Result<Value, String> {
         "mape" => ErrorMeasure::Mape,
         "mase" => ErrorMeasure::Mase,
         "crps" => ErrorMeasure::Crps,
+        "wape" => ErrorMeasure::Wape,
         other => return Err(format!("unknown measure '{other}'")),
     };
     let methods = a

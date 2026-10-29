@@ -2,6 +2,17 @@
 
 All notable changes are documented here. This project uses Semantic Versioning; prerelease versions are testing candidates.
 
+## [Unreleased]
+
+### Added
+
+- Panel forecasting: `8ball forecast DATA --id COLUMN` splits long-format data into one series per id, forecasts them in parallel with per-series method selection, and reports pooled WAPE and best-method counts. `--out` writes `id,time,forecast,lower,upper`.
+- WAPE (weighted absolute percentage error) as a metric and ranking measure in the CLI, desktop, MCP, Python and model files.
+
+### Fixed
+
+- A method that could not be validated (for example, a holdout too large for it) could rank first under MAD, MAPE, MASE or CRPS, because its undefined errors were recorded as zero.
+
 ## [1.0.0-rc.1] - 2026-10-28
 
 First public testing release candidate.

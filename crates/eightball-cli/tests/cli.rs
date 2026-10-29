@@ -394,3 +394,55 @@ fn optimize_command_finds_and_applies_a_solution() {
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert!(v["pareto"].as_array().unwrap().len() >= 5);
 }
+
+#[test]
+fn forecast_long_format_panel_by_id() {
+    let mut body = String::from("sku,week,units\n");
+    for t in 0..30 {
+        let day = 1 + t % 28;
+        let month = 1 + t / 28;
+        body.push_str(&format!("a,2024-{month:02}-{day:02},{}\n", 10 + t));
+        body.push_str(&format!(
+            "b,2024-{month:02}-{day:02},{}\n",
+            500 + (t % 7) * 3
+        ));
+    }
+    let data = tmp("panel.csv", &body);
+    let out = data.with_file_name("panel-forecast.csv");
+    let res = bin()
+        .args(["--json", "forecast"])
+        .arg(&data)
+        .args([
+            "--id",
+            "sku",
+            "--horizon",
+            "4",
+            "--validation",
+            "holdout:5",
+            "--out",
+        ])
+        .arg(&out)
+        .output()
+        .unwrap();
+    assert!(
+        res.status.success(),
+        "{}",
+        String::from_utf8_lossy(&res.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&res.stdout).unwrap();
+    assert_eq!(v["summary"]["series"], 2);
+    assert_eq!(v["summary"]["failed"], 0);
+    assert_eq!(v["series"][0]["id"], "a");
+    assert_eq!(v["series"][1]["labels"].as_array().unwrap().len(), 4);
+    let csv = std::fs::read_to_string(&out).unwrap();
+    assert_eq!(csv.lines().next(), Some("sku,week,forecast,lower,upper"));
+    assert_eq!(csv.lines().count(), 1 + 2 * 4);
+    // A per-series regressor has no meaning across a panel.
+    let bad = bin()
+        .arg("forecast")
+        .arg(&data)
+        .args(["--id", "sku", "--regressor", "units"])
+        .output()
+        .unwrap();
+    assert_eq!(bad.status.code(), Some(2));
+}

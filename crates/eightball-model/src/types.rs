@@ -652,6 +652,7 @@ pub enum ErrorMetric {
     Mape,
     Mase,
     Crps,
+    Wape,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

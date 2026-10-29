@@ -615,6 +615,76 @@ pub fn series(table: &Table, time: Option<&str>, value: Option<&str>) -> Result<
     })
 }
 
+/// Split a long-format table (one row per series and period) into one series per `id` value,
+/// in first-seen order. Rows are ordered by date within each series when the time column has
+/// dates; otherwise they keep file order. `time`/`value` default as in [`series`], never picking
+/// the id column.
+pub fn panel(
+    table: &Table,
+    id: &str,
+    time: Option<&str>,
+    value: Option<&str>,
+) -> Result<Vec<Series>, DataError> {
+    let ids = table.column(id)?;
+    let rest = Table {
+        columns: table
+            .columns
+            .iter()
+            .filter(|c| c.name != id)
+            .cloned()
+            .collect(),
+    };
+    let all = series(&rest, time, value)?;
+    let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
+    let mut index: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for (row, cell) in ids.cells.iter().enumerate() {
+        let key = cell.text();
+        if key.is_empty() {
+            return Err(DataError::Invalid(format!(
+                "row {} has no value in id column '{id}'",
+                row + 1
+            )));
+        }
+        let g = *index.entry(key.clone()).or_insert_with(|| {
+            groups.push((key, vec![]));
+            groups.len() - 1
+        });
+        groups[g].1.push(row);
+    }
+    groups
+        .into_iter()
+        .map(|(key, mut rows)| {
+            let labels: Vec<String> = if all.time.is_some() {
+                let dates: Option<Vec<i64>> =
+                    rows.iter().map(|&r| parse_date(&all.labels[r])).collect();
+                if let Some(d) = dates {
+                    let mut order: Vec<usize> = (0..rows.len()).collect();
+                    order.sort_by_key(|&k| d[k]);
+                    if let Some(w) = order.windows(2).find(|w| d[w[0]] == d[w[1]]) {
+                        return Err(DataError::Invalid(format!(
+                            "series '{key}' has more than one row for {}",
+                            all.labels[rows[w[0]]]
+                        )));
+                    }
+                    rows = order.iter().map(|&k| rows[k]).collect();
+                }
+                rows.iter().map(|&r| all.labels[r].clone()).collect()
+            } else {
+                (1..=rows.len()).map(|i| i.to_string()).collect()
+            };
+            // shortcut: missing periods are not inserted as gaps; the v1.1 data-quality gate
+            // should flag them before panel forecasting relies on regular spacing.
+            Ok(Series {
+                name: key,
+                time: all.time.clone(),
+                frequency: infer_frequency(&labels),
+                values: rows.iter().map(|&r| all.values[r]).collect(),
+                labels,
+            })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod period_tests {
     use super::*;

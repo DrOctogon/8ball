@@ -14,7 +14,7 @@ type ForecastSpec = {
   events?: EventSpec[];
 };
 type Reg = { column: string; lag: number };
-type Measure = "rmse" | "mad" | "mape" | "mase" | "crps";
+type Measure = "rmse" | "mad" | "mape" | "mase" | "crps" | "wape";
 // Model method names differ from the engine's for regression.
 const toModelMethod = (m: FcMethod) => (m === "regression" ? "multiple_linear_regression" : m);
 const fromModelMethod = (m: string) => (m === "multiple_linear_regression" ? "regression" : m) as FcMethod;
@@ -100,7 +100,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
     setHorizon(spec.horizon);
     setValKind(spec.validation?.kind ?? "in_sample");
     if (spec.validation && "size" in spec.validation) setValSize(spec.validation.size);
-    if (spec.metric && ["rmse", "mad", "mape", "mase", "crps"].includes(spec.metric)) setMeasure(spec.metric as Measure);
+    if (spec.metric && ["rmse", "mad", "mape", "mase", "crps", "wape"].includes(spec.metric)) setMeasure(spec.metric as Measure);
     setOnly(Array.isArray(spec.methods) && spec.methods.length === 1 ? fromModelMethod(spec.methods[0]) : null);
     setIncludeChronos(Array.isArray(spec.methods) && spec.methods.length > 1 && spec.methods.includes("chronos_bolt" as FcMethod));
     // Regressors map to columns when they come from the same file as the series.
@@ -292,6 +292,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
               <option value="mape">MAPE</option>
               <option value="mase">MASE</option>
               <option value="crps">CRPS</option>
+              <option value="wape">WAPE</option>
             </select>
           </label>
           <label className="check" style={{ margin: 0 }}>

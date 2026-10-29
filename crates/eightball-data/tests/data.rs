@@ -1,5 +1,6 @@
 use eightball_data::{
-    Cell, Frequency, excel_serial_to_iso, future_labels, load, parse_date, parse_number, series,
+    Cell, Frequency, excel_serial_to_iso, future_labels, load, panel, parse_date, parse_number,
+    series,
 };
 
 fn tmp(name: &str, body: &str) -> std::path::PathBuf {
@@ -143,4 +144,47 @@ fn reads_sqlite_tables_and_read_only_queries() {
     assert_eq!(q.column("twice").unwrap().numbers(), [Some(4.0), Some(6.0)]);
     assert!(eightball_data::load(&p, Some("WITH x AS (SELECT 1) DELETE FROM orders")).is_err());
     assert!(eightball_data::load(&p, Some("missing_table")).is_err());
+}
+
+#[test]
+fn long_format_splits_into_series_sorted_by_date() {
+    // Numeric store ids must not be taken as the value column; rows arrive out of order.
+    let p = tmp(
+        "panel.csv",
+        "store,month,sales\n7,2024-02-01,12\n3,2024-01-01,30\n7,2024-01-01,10\n3,2024-02-01,31\n7,2024-03-01,14\n",
+    );
+    let t = load(&p, None).unwrap();
+    let ps = panel(&t, "store", None, None).unwrap();
+    let got: Vec<(&str, Vec<Option<f64>>)> = ps
+        .iter()
+        .map(|s| (s.name.as_str(), s.values.clone()))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("7", vec![Some(10.0), Some(12.0), Some(14.0)]),
+            ("3", vec![Some(30.0), Some(31.0)])
+        ]
+    );
+    assert_eq!(ps[0].labels, ["2024-01-01", "2024-02-01", "2024-03-01"]);
+    assert_eq!(ps[0].time.as_deref(), Some("month"));
+    assert_eq!(ps[0].frequency, Frequency::Monthly);
+}
+
+#[test]
+fn long_format_rejects_duplicate_periods_and_missing_ids() {
+    let dup = tmp("dup.csv", "id,day,v\na,2024-01-01,1\na,2024-01-01,2\n");
+    let e = panel(&load(&dup, None).unwrap(), "id", None, None).unwrap_err();
+    assert!(
+        e.to_string().contains("more than one row for 2024-01-01"),
+        "{e}"
+    );
+    let blank = tmp("blank.csv", "id,v\na,1\n,2\n");
+    let e = panel(&load(&blank, None).unwrap(), "id", None, None).unwrap_err();
+    assert!(e.to_string().contains("row 2 has no value"), "{e}");
+    // Without a time column each series is numbered from 1.
+    let plain = tmp("plain.csv", "id,v\na,1\nb,5\na,2\n");
+    let ps = panel(&load(&plain, None).unwrap(), "id", None, None).unwrap();
+    assert_eq!(ps[0].labels, ["1", "2"]);
+    assert_eq!(ps[1].values, [Some(5.0)]);
 }

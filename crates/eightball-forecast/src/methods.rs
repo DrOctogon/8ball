@@ -618,8 +618,8 @@ fn mean_sq(spec: &Spec, y: &[f64]) -> f64 {
     }
 }
 
-/// Error measures (Crystal Ball Predictor's set plus MASE).
-#[derive(Debug, Clone, Copy, Serialize, Default)]
+/// Error measures (Crystal Ball Predictor's set plus MASE, CRPS and WAPE).
+#[derive(Debug, Clone, Copy, Serialize)]
 pub struct Metrics {
     pub rmse: f64,
     pub mad: f64,
@@ -633,7 +633,19 @@ pub struct Metrics {
     /// Continuous ranked probability score of Gaussian predictive distributions with the
     /// errors' RMSE as spread (a proper score of the whole forecast distribution).
     pub crps: f64,
+    /// Weighted absolute percentage error: Σ|error| / Σ|actual|, in percent.
+    pub wape: f64,
     pub n: usize,
+    /// Σ|actual| over the scored pairs, so WAPE can be pooled across series.
+    #[serde(skip)]
+    pub abs_actual: f64,
+}
+
+impl Metrics {
+    /// No scored pairs: every measure undefined, so the method can never rank first.
+    pub fn undefined() -> Metrics {
+        metrics(&[], &[], &[])
+    }
 }
 
 /// Metrics over aligned (actual, predicted) pairs. `prev` gives the previous actual for each
@@ -642,12 +654,14 @@ pub fn metrics(actual: &[f64], predicted: &[f64], prev: &[f64]) -> Metrics {
     let mut e = Vec::new();
     let (mut ape, mut nape) = (0.0, 0usize);
     let (mut un, mut ud) = (0.0, 0.0);
+    let mut abs_actual = 0.0;
     for i in 0..actual.len() {
         let (a, p) = (actual[i], predicted[i]);
         if !p.is_finite() {
             continue;
         }
         e.push(a - p);
+        abs_actual += a.abs();
         if a != 0.0 {
             ape += ((a - p) / a).abs();
             nape += 1;
@@ -668,7 +682,9 @@ pub fn metrics(actual: &[f64], predicted: &[f64], prev: &[f64]) -> Metrics {
             durbin_watson: f64::NAN,
             mase: f64::NAN,
             crps: f64::NAN,
+            wape: f64::NAN,
             n,
+            abs_actual,
         };
     }
     let ss: f64 = e.iter().map(|x| x * x).sum();
@@ -693,11 +709,18 @@ pub fn metrics(actual: &[f64], predicted: &[f64], prev: &[f64]) -> Metrics {
     } else {
         0.0
     };
+    let abs_error: f64 = e.iter().map(|x| x.abs()).sum();
     Metrics {
         rmse,
         mase: f64::NAN,
         crps,
-        mad: e.iter().map(|x| x.abs()).sum::<f64>() / n as f64,
+        wape: if abs_actual > 0.0 {
+            100.0 * abs_error / abs_actual
+        } else {
+            f64::NAN
+        },
+        abs_actual,
+        mad: abs_error / n as f64,
         mape: if nape > 0 {
             100.0 * ape / nape as f64
         } else {

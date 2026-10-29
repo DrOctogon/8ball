@@ -53,6 +53,7 @@ Example models and datasets are in [`templates/`](templates/).
 8ball tornado MODEL                     one-at-a-time sensitivity
 8ball sensitivity MODEL                 Sobol sensitivity indices
 8ball forecast DATA --horizon 12        backtested Predictor-style forecasting
+8ball forecast DATA --id store          many series in long format (one best method per series)
 8ball optimize MODEL                    constrained and multi-objective optimization
 8ball fit DATA                          distribution fitting
 8ball prim MODEL                        scenario discovery

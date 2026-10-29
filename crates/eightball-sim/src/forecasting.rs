@@ -179,6 +179,7 @@ pub fn run_forecasts(
             ErrorMetric::Mape => ErrorMeasure::Mape,
             ErrorMetric::Mase => ErrorMeasure::Mase,
             ErrorMetric::Crps => ErrorMeasure::Crps,
+            ErrorMetric::Wape => ErrorMeasure::Wape,
         };
         let validation = match &spec.validation {
             None => Validation::InSample,

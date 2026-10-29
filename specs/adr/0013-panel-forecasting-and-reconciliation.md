@@ -13,6 +13,7 @@ v1 batch-forecasts the columns of one wide table. Retail and supply-chain users 
 - Backtests are configured by `backtest_length` and `stride`. Store results per series, method, window, and horizon, and pick the best method per series by a chosen metric (adds WAPE and sMAPE).
 - Reconciliation methods: bottom-up, top-down (forecast proportions), middle-out, and MinT (shrinkage covariance, WLS structural, WLS variance). Implement them with nalgebra, and use a sparse structural matrix where the covariance is diagonal.
 - A membership table gives parent→child relationships. Reconcile simulated paths, not just means, so that reconciled forecasts can back assumptions.
+- Monitoring metrics come in through a Prometheus-compatible `query_range` connector (Prometheus, VictoriaMetrics, Thanos, Mimir): each label set becomes a panel series. We do not embed a time-series database. Local files and Parquet stay the storage format, and VictoriaMetrics (a Go server for monitoring workloads) does not fit 8ball's model of one local process.
 - Results are stored in Parquet. MCP/Python return summaries and paths, not full tables, by default.
 
 ## Open questions

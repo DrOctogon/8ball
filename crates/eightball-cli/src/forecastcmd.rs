@@ -21,6 +21,10 @@ pub struct Args {
     /// Forecast every numeric column except the time column and regressors (batch).
     #[arg(long, conflicts_with = "value")]
     all: bool,
+    /// Long-format data: column that identifies the series (one row per series and period).
+    /// Each series is forecast separately, in parallel, with its own best method.
+    #[arg(long, conflicts_with = "all")]
+    id: Option<String>,
     /// Worksheet (spreadsheets), or table / SELECT query (SQLite).
     #[arg(long)]
     sheet: Option<String>,
@@ -84,6 +88,7 @@ enum MeasureArg {
     Mape,
     Mase,
     Crps,
+    Wape,
 }
 
 fn parse_event(s: &str) -> Result<eightball_model::EventSpec, String> {
@@ -169,10 +174,29 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         }
         _ => vec![],
     };
+    let panel = match &a.id {
+        Some(id) => {
+            if !batch.is_empty() || !a.regressors.is_empty() || !a.events.is_empty() {
+                return fail(
+                    "--id cannot be combined with a list of --value columns, --regressor or --event"
+                        .into(),
+                );
+            }
+            match eightball_data::panel(&table, id, a.time.as_deref(), a.value.as_deref()) {
+                Ok(p) if !p.is_empty() => Some(p),
+                Ok(_) => return fail("the file has no rows".into()),
+                Err(e) => return fail(e.to_string()),
+            }
+        }
+        None => None,
+    };
     let first_value = batch.first().cloned().or_else(|| a.value.clone());
-    let series = match eightball_data::series(&table, a.time.as_deref(), first_value.as_deref()) {
-        Ok(s) => s,
-        Err(e) => return fail(e.to_string()),
+    let series = match &panel {
+        Some(p) => p[0].clone(),
+        None => match eightball_data::series(&table, a.time.as_deref(), first_value.as_deref()) {
+            Ok(s) => s,
+            Err(e) => return fail(e.to_string()),
+        },
     };
     let methods = if a.methods.is_empty() {
         None
@@ -262,6 +286,7 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
             MeasureArg::Mape => ErrorMeasure::Mape,
             MeasureArg::Mase => ErrorMeasure::Mase,
             MeasureArg::Crps => ErrorMeasure::Crps,
+            MeasureArg::Wape => ErrorMeasure::Wape,
         },
         validation,
         period: a.period,
@@ -274,6 +299,9 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         events,
         ..Options::default()
     };
+    if let Some(p) = &panel {
+        return panel_cmd(&a, p, &opts, as_json);
+    }
     if !batch.is_empty() {
         return batch_cmd(&a, &table, &batch, &opts, as_json);
     }
@@ -318,14 +346,14 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         );
     }
     println!(
-        "\n  {:<34}{:>12}{:>12}{:>10}{:>9}{:>9}{:>12}",
-        "method", "RMSE", "MAD", "MAPE %", "MASE", "Theil U", "CRPS"
+        "\n  {:<34}{:>12}{:>12}{:>10}{:>9}{:>9}{:>12}{:>9}",
+        "method", "RMSE", "MAD", "MAPE %", "MASE", "Theil U", "CRPS", "WAPE %"
     );
     for r in &f.ranking {
         let v = &r.validation;
         println!(
-            "  {:<34}{:>12.4}{:>12.4}{:>10.2}{:>9.3}{:>9.3}{:>12.4}",
-            r.label, v.rmse, v.mad, v.mape, v.mase, v.theils_u, v.crps
+            "  {:<34}{:>12.4}{:>12.4}{:>10.2}{:>9.3}{:>9.3}{:>12.4}{:>9.2}",
+            r.label, v.rmse, v.mad, v.mape, v.mase, v.theils_u, v.crps, v.wape
         );
     }
     let params = match &f.best.spec.params.arima {
@@ -500,6 +528,107 @@ fn batch_cmd(
         }
     }
     if failed > 0 {
+        ExitCode::from(1)
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+/// Long-format panel: one forecast per id, in parallel, plus a pooled summary.
+fn panel_cmd(
+    a: &Args,
+    series: &[eightball_data::Series],
+    opts: &Options,
+    as_json: bool,
+) -> ExitCode {
+    use eightball_forecast::panel::{PanelInput, forecast_panel};
+    let inputs: Vec<PanelInput> = series
+        .iter()
+        .map(|s| PanelInput {
+            id: &s.name,
+            values: &s.values,
+            period_hint: s.frequency.season(),
+        })
+        .collect();
+    let panel = match forecast_panel(&inputs, opts) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let labels: Vec<Vec<String>> = series
+        .iter()
+        .map(|s| eightball_data::future_labels(&s.labels, s.frequency, opts.horizon))
+        .collect();
+    if let Some(out) = &a.out {
+        let time = series[0].time.clone().unwrap_or_else(|| "period".into());
+        let id = a.id.as_deref().unwrap_or("id");
+        let mut csv = format!("{id},{time},forecast,lower,upper\n");
+        for (e, labels) in panel.entries.iter().zip(&labels) {
+            if let Some(f) = &e.forecast {
+                for (((l, fc), lo), hi) in
+                    labels.iter().zip(&f.forecast).zip(&f.lower).zip(&f.upper)
+                {
+                    let _ = writeln!(csv, "{},{l},{fc},{lo},{hi}", e.id);
+                }
+            }
+        }
+        if let Err(e) = std::fs::write(out, csv) {
+            eprintln!("error: cannot write {}: {e}", out.display());
+            return ExitCode::from(2);
+        }
+    }
+    let s = &panel.summary;
+    if as_json {
+        let entries: Vec<serde_json::Value> = panel
+            .entries
+            .iter()
+            .zip(series)
+            .zip(&labels)
+            .map(|((e, s), l)| json!({ "id": e.id, "frequency": s.frequency, "labels": l, "forecast": e.forecast, "error": e.error }))
+            .collect();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({ "summary": s, "series": entries }))
+                .expect("json")
+        );
+    } else {
+        println!(
+            "{} series · horizon {} · ranked by {:?} · validation {:?}\n",
+            s.series, opts.horizon, opts.measure, opts.validation
+        );
+        println!(
+            "  {:<24}{:>6}  {:<34}{:>12}{:>9}{:>16}",
+            "series", "obs", "best method", "score", "WAPE %", "forecast total"
+        );
+        for (e, ser) in panel.entries.iter().zip(series) {
+            match &e.forecast {
+                Some(f) => println!(
+                    "  {:<24}{:>6}  {:<34}{:>12.4}{:>9.2}{:>16.4}",
+                    e.id,
+                    ser.values.len(),
+                    f.best.label,
+                    f.best.score,
+                    f.best.validation.wape,
+                    f.forecast.iter().sum::<f64>()
+                ),
+                None => println!(
+                    "  {:<24}{:>6}  error: {}",
+                    e.id,
+                    ser.values.len(),
+                    e.error.as_deref().unwrap_or_default()
+                ),
+            }
+        }
+        let wins: Vec<String> = s.wins.iter().map(|(m, n)| format!("{m} {n}")).collect();
+        println!("\n  best method counts: {}", wins.join(" · "));
+        println!("  pooled WAPE: {:.2}%", s.wape);
+        if s.failed > 0 {
+            println!("  {} series could not be forecast", s.failed);
+        }
+    }
+    if s.failed > 0 {
         ExitCode::from(1)
     } else {
         ExitCode::SUCCESS

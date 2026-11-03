@@ -118,6 +118,170 @@ pub fn resolve_events(
         .collect()
 }
 
+/// Methods, ranking measure and validation of a forecast definition.
+fn selection(
+    spec: &eightball_model::ForecastSpec,
+) -> Result<(Option<Vec<Method>>, ErrorMeasure, Validation), String> {
+    let methods = match &spec.methods {
+        // Fixed ARIMA orders imply the ARIMA method.
+        MethodSelection::Auto(_) if spec.arima.is_some() => Some(vec![Method::Arima]),
+        MethodSelection::Auto(_) => None,
+        MethodSelection::List(l) => Some(
+            l.iter()
+                .map(|m| method(*m))
+                .collect::<Result<Vec<_>, _>>()?,
+        ),
+    };
+    let measure = match spec.metric {
+        ErrorMetric::Rmse => ErrorMeasure::Rmse,
+        ErrorMetric::Mad => ErrorMeasure::Mad,
+        ErrorMetric::Mape => ErrorMeasure::Mape,
+        ErrorMetric::Mase => ErrorMeasure::Mase,
+        ErrorMetric::Crps => ErrorMeasure::Crps,
+        ErrorMetric::Wape => ErrorMeasure::Wape,
+        ErrorMetric::Smape => ErrorMeasure::Smape,
+    };
+    let validation = match &spec.validation {
+        None => Validation::InSample,
+        Some(v) => {
+            let n = v.size as usize;
+            match v.kind {
+                ValidationKind::Holdout => Validation::Holdout(n),
+                ValidationKind::SimpleLead => Validation::SimpleLead(n),
+                ValidationKind::WeightedLead => Validation::WeightedLead(n),
+                ValidationKind::RollingOrigin => Validation::RollingOrigin(n),
+            }
+        }
+    };
+    Ok((methods, measure, validation))
+}
+
+/// A hierarchy node's reconciled joint paths (every level forecast from the leaf data).
+fn hierarchy_run(
+    model: &Model,
+    base_dir: Option<&Path>,
+    name: &str,
+    spec: &eightball_model::ForecastSpec,
+    h: &eightball_model::HierarchySpec,
+    seed: u64,
+) -> Result<ForecastRun, String> {
+    use eightball_forecast::hierarchy::{Request, Structure, forecast};
+    use eightball_forecast::panel::PanelInput;
+    use eightball_forecast::reconcile::{Edge, Method as Rm};
+    let src = model
+        .data
+        .get(&spec.series)
+        .ok_or_else(|| format!("unknown data source '{}'", spec.series))?;
+    let resolve = |p: &str| base_dir.map_or_else(|| Path::new(p).to_path_buf(), |d| d.join(p));
+    let table = eightball_data::load(&resolve(&src.source), src.table.as_deref())
+        .map_err(|e| format!("data '{}': {e}", spec.series))?;
+    let (time, value) = (src.time.as_deref(), src.value.as_deref());
+    let (series, structure) = match (&h.id, &h.edges, h.keys.is_empty()) {
+        (Some(id), Some(edges), true) => {
+            let edges = match edges {
+                eightball_model::HierarchyEdges::File(f) => {
+                    eightball_forecast::reconcile::read_edges(&resolve(f))?
+                }
+                eightball_model::HierarchyEdges::Inline(list) => list
+                    .iter()
+                    .map(|e| Edge {
+                        parent: e.parent.clone(),
+                        child: e.child.clone(),
+                    })
+                    .collect(),
+            };
+            let p = eightball_data::panel(&table, id, time, value)
+                .map_err(|e| format!("data '{}': {e}", spec.series))?;
+            (p, Structure::Tree(edges))
+        }
+        (None, None, false) => {
+            let (p, maps) = eightball_data::panel_by_keys(&table, &h.keys, time, value)
+                .map_err(|e| format!("data '{}': {e}", spec.series))?;
+            let values = p.iter().map(|s| s.name.clone()).zip(maps).collect();
+            (
+                p,
+                Structure::Keys {
+                    keys: h.keys.clone(),
+                    values,
+                    crossed: h.crossed,
+                },
+            )
+        }
+        _ => {
+            return Err(format!(
+                "forecast '{name}': hierarchy needs `id` with `edges`, or `keys`"
+            ));
+        }
+    };
+    let first = series
+        .first()
+        .ok_or_else(|| format!("data '{}' has no rows", spec.series))?;
+    let (methods, measure, validation) = selection(spec)?;
+    let horizon = spec.horizon as usize;
+    let hint = first.frequency.season();
+    let method = match h.method {
+        eightball_model::ReconcileMethod::BottomUp => Rm::BottomUp,
+        eightball_model::ReconcileMethod::TopDown => Rm::TopDown,
+        eightball_model::ReconcileMethod::MiddleOut => Rm::MiddleOut,
+        eightball_model::ReconcileMethod::Ols => Rm::Ols,
+        eightball_model::ReconcileMethod::WlsStruct => Rm::WlsStruct,
+        eightball_model::ReconcileMethod::WlsVar => Rm::WlsVar,
+        eightball_model::ReconcileMethod::MintShrink => Rm::MintShrink,
+    };
+    let r = forecast(&Request {
+        leaves: series
+            .iter()
+            .map(|s| PanelInput {
+                id: &s.name,
+                values: &s.values,
+                period_hint: hint,
+            })
+            .collect(),
+        structure,
+        labels: eightball_data::future_labels(&first.labels, first.frequency, horizon),
+        method,
+        level: h.level.map(|l| l as usize),
+        options: Options {
+            horizon,
+            methods,
+            measure,
+            validation,
+            interval: spec.interval.unwrap_or(0.95),
+            seed: mix64(seed ^ stream_id(&format!("forecast/{name}"))),
+            ..Options::default()
+        },
+        paths: PATHS,
+    })
+    .map_err(|e| format!("forecast '{name}': {e}"))?;
+    let node = r
+        .reconciliation
+        .series
+        .iter()
+        .find(|s| s.id == h.node)
+        .ok_or_else(|| {
+            let ids: Vec<&str> = r
+                .reconciliation
+                .series
+                .iter()
+                .map(|s| s.id.as_str())
+                .collect();
+            format!(
+                "forecast '{name}': no hierarchy node '{}' (nodes: {})",
+                h.node,
+                ids.join(", ")
+            )
+        })?;
+    Ok(ForecastRun {
+        paths: node.paths.clone(),
+        note: format!(
+            "forecast '{name}': node '{}' of a {}-node hierarchy, {} reconciliation of joint paths",
+            h.node,
+            r.reconciliation.series.len(),
+            r.reconciliation.method
+        ),
+    })
+}
+
 /// Run every forecast the model's assumptions use.
 pub fn run_forecasts(
     model: &Model,
@@ -135,6 +299,13 @@ pub fn run_forecasts(
             .forecasts
             .get(name)
             .ok_or_else(|| format!("unknown forecast '{name}'"))?;
+        if let Some(h) = &spec.hierarchy {
+            out.insert(
+                name.clone(),
+                hierarchy_run(model, base_dir, name, spec, h, seed)?,
+            );
+            continue;
+        }
         let series = load_series(model, base_dir, &spec.series)?;
         let regressors = spec
             .regressors
@@ -166,37 +337,7 @@ pub fn run_forecasts(
                 ..Default::default()
             }
         });
-        let methods = match &spec.methods {
-            // Fixed ARIMA orders imply the ARIMA method.
-            MethodSelection::Auto(_) if spec.arima.is_some() => Some(vec![Method::Arima]),
-            MethodSelection::Auto(_) => None,
-            MethodSelection::List(l) => Some(
-                l.iter()
-                    .map(|m| method(*m))
-                    .collect::<Result<Vec<_>, _>>()?,
-            ),
-        };
-        let measure = match spec.metric {
-            ErrorMetric::Rmse => ErrorMeasure::Rmse,
-            ErrorMetric::Mad => ErrorMeasure::Mad,
-            ErrorMetric::Mape => ErrorMeasure::Mape,
-            ErrorMetric::Mase => ErrorMeasure::Mase,
-            ErrorMetric::Crps => ErrorMeasure::Crps,
-            ErrorMetric::Wape => ErrorMeasure::Wape,
-            ErrorMetric::Smape => ErrorMeasure::Smape,
-        };
-        let validation = match &spec.validation {
-            None => Validation::InSample,
-            Some(v) => {
-                let n = v.size as usize;
-                match v.kind {
-                    ValidationKind::Holdout => Validation::Holdout(n),
-                    ValidationKind::SimpleLead => Validation::SimpleLead(n),
-                    ValidationKind::WeightedLead => Validation::WeightedLead(n),
-                    ValidationKind::RollingOrigin => Validation::RollingOrigin(n),
-                }
-            }
-        };
+        let (methods, measure, validation) = selection(spec)?;
         let fseed = mix64(seed ^ stream_id(&format!("forecast/{name}")));
         let opts = Options {
             horizon: spec.horizon as usize,

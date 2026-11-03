@@ -39,6 +39,8 @@ check "forecast-backed model" "$BIN" run templates/airline-capacity.8ball.yaml -
 check "optimize"              "$BIN" optimize templates/segment-pricing.8ball.yaml --max-candidates 40
 check "panel backtest"        "$BIN" forecast templates/data/store-sales.csv --id store --horizon 3 --backtest-length 6
 check "reconcile"             "$BIN" reconcile templates/reconcile-shops.json
+check "hierarchy forecast"    "$BIN" forecast-hierarchy templates/data/region-product-sales.csv --keys region,product --crossed --horizon 3 --paths 200
+check "hierarchy-backed model" "$BIN" run templates/shop-hierarchy-plan.8ball.yaml --trials 500
 check "classify"              "$BIN" classify templates/data/spare-parts.csv --id month
 check "decision table"        "$BIN" decision-table templates/inventory-order.8ball.yaml --vars order_qty --output profit --points 3 --trials 200
 check "report"                "$BIN" report templates/vision-research.8ball.yaml --output "$WORK/report.html"

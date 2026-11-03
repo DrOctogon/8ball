@@ -634,6 +634,54 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
                 "multiple_linear_regression needs 'regressors'",
             );
         }
+        if let Some(h) = &f.hierarchy {
+            let hp = format!("{path}.hierarchy");
+            if h.node.trim().is_empty() {
+                c.err(
+                    "E012",
+                    format!("{hp}.node"),
+                    "name the hierarchy node to use",
+                );
+            }
+            match (&h.id, &h.edges, h.keys.is_empty()) {
+                (Some(_), Some(_), true) | (None, None, false) => {}
+                _ => c.err(
+                    "E012",
+                    hp.clone(),
+                    "give `id` with `edges`, or `keys` (not both)",
+                ),
+            }
+            if h.crossed && h.keys.is_empty() {
+                c.err("E012", format!("{hp}.crossed"), "`crossed` needs `keys`");
+            }
+            if h.crossed
+                && matches!(
+                    h.method,
+                    crate::ReconcileMethod::TopDown | crate::ReconcileMethod::MiddleOut
+                )
+            {
+                c.err(
+                    "E012",
+                    format!("{hp}.method"),
+                    "top_down and middle_out need a tree; crossed keys are grouped",
+                );
+            }
+            if h.method == crate::ReconcileMethod::MiddleOut && h.level.is_none() {
+                c.err("E012", format!("{hp}.level"), "middle_out needs `level`");
+            }
+            if !f.regressors.is_empty() || !f.events.is_empty() || f.arima.is_some() {
+                c.err(
+                    "E012",
+                    hp.clone(),
+                    "hierarchy forecasts do not support regressors, events or fixed ARIMA orders",
+                );
+            }
+            if let MethodSelection::List(l) = &f.methods
+                && l.contains(&crate::ForecastMethod::ChronosBolt)
+            {
+                c.err("E012", format!("{path}.methods"), "hierarchy forecasts need classical methods (joint paths are simulated from each model)");
+            }
+        }
         for (i, e) in f.events.iter().enumerate() {
             if e.duration == 0 {
                 c.err(

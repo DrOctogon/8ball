@@ -501,6 +501,61 @@ pub struct ForecastSpec {
     /// average effect added back where they recur in the forecast.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub events: Vec<EventSpec>,
+    /// Forecast one node of a hierarchy built from long-format leaf data: every level is
+    /// forecast, joint paths are simulated and reconciled, and this node's paths are used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hierarchy: Option<HierarchySpec>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HierarchySpec {
+    /// Node whose reconciled paths back the assumption (e.g. `total`, `north`, `region=north`).
+    pub node: String,
+    /// Leaf id column; used with `edges`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// Parent/child edges: inline `[{parent, child}]` or a JSON/CSV file relative to the model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edges: Option<HierarchyEdges>,
+    /// Key columns that identify a leaf (instead of `id` + `edges`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keys: Vec<String>,
+    /// With `keys`: aggregate every key combination (grouped) instead of nesting them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub crossed: bool,
+    #[serde(default)]
+    pub method: ReconcileMethod,
+    /// Middle-out anchor depth.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum HierarchyEdges {
+    File(String),
+    Inline(Vec<HierarchyEdge>),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HierarchyEdge {
+    pub parent: String,
+    pub child: String,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ReconcileMethod {
+    BottomUp,
+    TopDown,
+    MiddleOut,
+    Ols,
+    WlsStruct,
+    WlsVar,
+    #[default]
+    MintShrink,
 }
 
 /// A period: a time label from the data (`2024-11-01`, `2024-11`) or a 1-based period number

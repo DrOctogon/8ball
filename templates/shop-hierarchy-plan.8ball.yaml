@@ -1,0 +1,59 @@
+# Staffing budget from a reconciled hierarchy forecast. Four shops' monthly sales are forecast
+# with every region and the total built from the shop histories; joint paths keep the shops'
+# shared ups and downs, and MinT reconciliation makes every level add up. The next six months of
+# total sales then drive the staffing cost.
+schema: 8ball/v0
+name: Shop staffing plan
+description: Six-month staffing budget driven by a reconciled hierarchy forecast of shop sales.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  seed: 3
+
+data:
+  shops:
+    source: data/shop-sales.csv
+    time: month
+    value: sales
+
+forecasts:
+  total_sales:
+    series: shops
+    horizon: 6
+    validation: { kind: holdout, size: 6 }
+    hierarchy:
+      id: store
+      edges: shop-hierarchy.csv
+      node: total
+      method: mint_shrink
+
+inputs:
+  sales_per_staff_month: 40
+  cost_per_staff_month: 3200
+  staff_months_budgeted: 69
+
+assumptions:
+  sales_6m:
+    label: Total sales over the next six months
+    from_forecast: { forecast: total_sales, aggregate: sum }
+
+formulas:
+  staff_needed: sales_6m / sales_per_staff_month
+  shortfall: MAX(staff_needed - staff_months_budgeted, 0)
+  cost: cost_per_staff_month * MAX(staff_needed, staff_months_budgeted)
+
+outputs:
+  staff_needed:
+    label: Staff-months needed
+  shortfall:
+    label: Staff-months short of budget
+    certainty: { max: 0 }
+  cost:
+    label: Staffing cost
+    format: currency
+
+meta:
+  created_by: human
+  tags: [template, forecasting, hierarchy]

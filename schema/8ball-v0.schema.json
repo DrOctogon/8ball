@@ -1589,6 +1589,17 @@
           "items": {
             "$ref": "#/$defs/EventSpec"
           }
+        },
+        "hierarchy": {
+          "description": "Forecast one node of a hierarchy built from long-format leaf data: every level is\nforecast, joint paths are simulated and reconciled, and this node's paths are used.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HierarchySpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -1812,6 +1823,102 @@
         {
           "type": "string"
         }
+      ]
+    },
+    "HierarchySpec": {
+      "type": "object",
+      "properties": {
+        "node": {
+          "description": "Node whose reconciled paths back the assumption (e.g. `total`, `north`, `region=north`).",
+          "type": "string"
+        },
+        "id": {
+          "description": "Leaf id column; used with `edges`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "edges": {
+          "description": "Parent/child edges: inline `[{parent, child}]` or a JSON/CSV file relative to the model.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HierarchyEdges"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "keys": {
+          "description": "Key columns that identify a leaf (instead of `id` + `edges`).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "crossed": {
+          "description": "With `keys`: aggregate every key combination (grouped) instead of nesting them.",
+          "type": "boolean"
+        },
+        "method": {
+          "$ref": "#/$defs/ReconcileMethod",
+          "default": "mint_shrink"
+        },
+        "level": {
+          "description": "Middle-out anchor depth.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "node"
+      ]
+    },
+    "HierarchyEdges": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HierarchyEdge"
+          }
+        }
+      ]
+    },
+    "HierarchyEdge": {
+      "type": "object",
+      "properties": {
+        "parent": {
+          "type": "string"
+        },
+        "child": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "parent",
+        "child"
+      ]
+    },
+    "ReconcileMethod": {
+      "type": "string",
+      "enum": [
+        "bottom_up",
+        "top_down",
+        "middle_out",
+        "ols",
+        "wls_struct",
+        "wls_var",
+        "mint_shrink"
       ]
     },
     "Grid": {

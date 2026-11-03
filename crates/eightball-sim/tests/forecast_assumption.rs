@@ -161,3 +161,54 @@ fn events_resolve_by_date_and_shift_the_forecast() {
     let e = run(&bad, &o).unwrap_err();
     assert!(format!("{e:?}").contains("no period matches"), "{e:?}");
 }
+
+fn templates() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates")
+}
+
+/// A hierarchy node's reconciled paths back the assumption: the simulated six-month total equals
+/// the sum of the reconciled total forecast (bootstrap residuals have mean ≈ 0).
+#[test]
+fn hierarchy_node_paths_back_assumptions() {
+    let dir = templates();
+    let m = io::load(&dir.join("shop-hierarchy-plan.8ball.yaml")).unwrap();
+    let r = run(
+        &m,
+        &RunOptions {
+            base_dir: Some(dir.clone()),
+            trials: Some(4000),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let sales = r.assumptions.iter().find(|a| a.name == "sales_6m").unwrap();
+    let mean = sales.summary.as_ref().unwrap().mean;
+    let fc = eightball_sim::forecasting::run_forecasts(&m, Some(&dir), 3).unwrap();
+    let paths = &fc["total_sales"].paths;
+    assert_eq!(paths.len(), eightball_sim::forecasting::PATHS);
+    let path_mean = paths.iter().map(|p| p.iter().sum::<f64>()).sum::<f64>() / paths.len() as f64;
+    assert!(
+        (mean - path_mean).abs() < 0.02 * path_mean,
+        "{mean} vs {path_mean}"
+    );
+    assert!(
+        r.notes
+            .iter()
+            .any(|n| n.contains("node 'total'") && n.contains("mint_shrink")),
+        "{:?}",
+        r.notes
+    );
+}
+
+#[test]
+fn hierarchy_forecast_definitions_are_validated() {
+    let bad = "schema: 8ball/v0\nname: h\ndata:\n  d: { source: x.csv, value: v }\nforecasts:\n  f:\n    series: d\n    horizon: 3\n    hierarchy: { node: total, keys: [region], crossed: true, method: top_down, id: store }\nassumptions:\n  a: { from_forecast: { forecast: f, aggregate: sum } }\noutputs:\n  a: {}\n";
+    let diags = eightball_model::validate(&io::from_yaml_str(bad).unwrap());
+    let msgs: Vec<&str> = diags.iter().map(|d| d.message.as_str()).collect();
+    assert!(
+        msgs.iter()
+            .any(|m| m.contains("`id` with `edges`, or `keys`")),
+        "{msgs:?}"
+    );
+    assert!(msgs.iter().any(|m| m.contains("need a tree")), "{msgs:?}");
+}

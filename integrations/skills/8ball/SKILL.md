@@ -25,8 +25,8 @@ The server also offers guided prompts (`forecast_pipeline`, `inventory_plan`, `d
 1. `classify_items` (file, id): ABC/XYZ and demand classes; lumpy/intermittent items also try Croston/SBA/TSB.
 2. `forecast_data` with `file`, `id`, `horizon`, `backtest_length` (≈ 2 × horizon) and `measure` (`mase`, `wape` or `smape`). Read per-series `quality` and `error`.
 3. Evaluate `summary.wins`, pooled `wape`/`smape`, `summary.coverage`, each series' `calibration.interval_method` and `learned_ensemble` verdict.
-4. `reconcile_forecasts`: `bottom_up` for leaf-only forecasts; with every node forecast, `mint_shrink` (time-aligned residuals) or `wls_struct`.
-5. Feed results into a model (`from_forecast` or explicit distributions) and `run_simulation`, `sensitivity`.
+4. Hierarchies: `forecast_hierarchy` (leaf file + `id`/`hierarchy` edges, or `keys` with `crossed` for grouped totals) forecasts every level, simulates joint paths at shared dates and reconciles with MinT. Use `reconcile_forecasts` only for forecasts you already have.
+5. Feed results into a model (a forecast `hierarchy: {node, ...}` block, `from_forecast`, or explicit distributions) and `run_simulation`, `sensitivity`.
 
 ## Inventory
 

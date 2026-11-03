@@ -6,6 +6,10 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ### Added
 
+- Hierarchical forecasting from data: `8ball forecast-hierarchy`, MCP `forecast_hierarchy`, Python `forecast_hierarchy()` and the desktop Panel tab build every aggregate from leaf histories (edges, nested or crossed keys), forecast every node, simulate joint paths by a block bootstrap of residuals at shared dates, and reconcile (MinT shrinkage by default) with intervals from the reconciled paths.
+- Grouped (cross-classified) reconciliation via `aggregates`.
+- Model forecasts can name a hierarchy node (`forecasts.*.hierarchy`) so its reconciled paths back assumptions; template `shop-hierarchy-plan`.
+- Faster exact ARIMA likelihood (single-pass Kalman covariance step): about 1.7× on single-threaded panels; 1,000 × 120 all-methods now 45 s (was 92 s).
 - Calibrated intervals (ADR-0011): with `--backtest-length`, split-conformal per-lead intervals when there are enough errors, plus out-of-sample 80%/95% coverage of model and conformal intervals per series and pooled per panel.
 - Intermittent demand (ADR-0012): Syntetos–Boylan classes and Croston, SBA and TSB methods with zero-keeping simulated paths, tried automatically for intermittent/lumpy series. ABC/XYZ classification via `8ball classify`, MCP `classify_items`, Python `classify()`.
 - Learned ensembles (ADR-0015): per-lead weights fit on earlier backtest folds, kept only when they beat the best single method and equal weights on later folds.

@@ -188,4 +188,4 @@ Rules:
 ## Open questions
 
 - Multi-file models (shared libraries of assumptions)? Proposed: `imports:` later.
-- Reconciled joint paths are not yet wired into `from_forecast`; use the standalone reconciliation API (bottom-up, top-down, middle-out, OLS/WLS/MinT). Automatic cross-series dependence estimation remains future work.
+- A forecast with `hierarchy: {node, id + edges | keys (+ crossed), method, level}` reads long-format leaf data, forecasts every level and returns the reconciled joint paths of `node` to `from_forecast` (see the `shop-hierarchy-plan` template).

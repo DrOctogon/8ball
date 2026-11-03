@@ -55,6 +55,7 @@ Example models and datasets are in [`templates/`](templates/).
 8ball forecast DATA --horizon 12        backtested Predictor-style forecasting
 8ball forecast DATA --id store          many series in long format (one best method per series)
 8ball reconcile REQUEST.json            coherent hierarchy totals (bottom-up, top-down, MinT, …)
+8ball forecast-hierarchy DATA --keys a,b  forecast every level, joint paths, MinT reconciliation
 8ball classify DATA --id sku            ABC/XYZ and demand classes per item
 8ball decision-table MODEL --vars q     output statistic over a grid of decisions
 8ball sim2d MODEL --uncertain a,b       uncertainty vs variability (two-dimensional simulation)
@@ -177,7 +178,7 @@ The MCP tool is `reconcile_forecasts`. Input is leaf records, not the complete r
 
 Optional `paths[scenario][period]` must represent **aligned joint scenarios** across every leaf. Parents sum each scenario row, and intervals are empirical quantiles of those totals—not sums of marginal bounds. Dependence is not estimated, and independently sorted marginal quantiles must not be treated as joint scenarios. With points only, no aggregate intervals are invented. Point totals are sums of leaf points, not necessarily aggregate medians. Output is capped at 16 million numeric values (including paths and bounds) to prevent deep hierarchies from amplifying a small input into unbounded memory use.
 
-With a base forecast for every node (leaves and parents), set `method` to `top_down`, `middle_out` (with `level`), `ols`, `wls_struct`, `wls_var` or `mint_shrink` (the last two need in-sample `residuals`); see the [v2 guide](docs/v2.md#other-reconciliation-methods). The desktop Panel tab reconciles point forecasts. Automatic cross-series dependence and grouped hierarchies remain future work.
+With a base forecast for every node (leaves and parents), set `method` to `top_down`, `middle_out` (with `level`), `ols`, `wls_struct`, `wls_var` or `mint_shrink` (the last two need in-sample `residuals`); see the [v2 guide](docs/v2.md#other-reconciliation-methods). Grouped totals (a leaf under several aggregates) use `aggregates` instead of edges. `8ball forecast-hierarchy` (MCP `forecast_hierarchy`, Python `forecast_hierarchy()`) builds every level from leaf data, simulates joint paths that share historical dates across series, and reconciles them; a model forecast can use one node through `hierarchy:`. The desktop Panel tab does both.
 
 ## Monitoring metrics (unreleased v2)
 

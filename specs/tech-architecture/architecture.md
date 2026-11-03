@@ -89,7 +89,9 @@ Parent points are sums of child points. Optional scenario row k must already des
 
 Output is capped at 16 million numeric values, including point forecasts, paths and bounds.
 
-Other methods (`reconcile::reconcile`, selected by `method`) take a base forecast for every node. `top_down` and `middle_out` split anchor forecasts by forecast proportions. `ols`, `wls_struct`, `wls_var` and `mint_shrink` compute leaves = (SᵀW⁻¹S)⁻¹SᵀW⁻¹ŷ with a dependency-free Cholesky solver; S is used sparsely for diagonal W, and MinT shrinkage follows `hts::shrink.estim`. Every method then sums leaves upward, so all levels are coherent; scenario rows pass through the same map. Projection methods are capped at 500 leaves / 2,000 nodes (MinT shrink 1,000). A numpy reference fixture checks every method. Dependence estimation, grouped/overlapping hierarchies and automatic panel/model-assumption wiring remain unimplemented. See the [v2 guide](../../docs/v2.md).
+Other methods (`reconcile::reconcile`, selected by `method`) take a base forecast for every node. `top_down` and `middle_out` split anchor forecasts by forecast proportions. `ols`, `wls_struct`, `wls_var` and `mint_shrink` compute leaves = (SᵀW⁻¹S)⁻¹SᵀW⁻¹ŷ with a dependency-free Cholesky solver; S is used sparsely for diagonal W, and MinT shrinkage follows `hts::shrink.estim`. Every method then sums leaves upward, so all levels are coherent; scenario rows pass through the same map. Projection methods are capped at 500 leaves / 2,000 nodes (MinT shrink 1,000). A numpy reference fixture checks every method. Grouped structures pass `aggregates` (leaf sets) instead of edges and reuse the same projection and summation code.
+
+`hierarchy::forecast` is the end-to-end workflow: aggregate histories from leaves, forecast every node through `forecast_panel`, block-bootstrap one-step residuals at shared dates through each node's model (`methods::paths_with`, `arima::paths_with`), then reconcile. `eightball-sim` calls it for model forecasts with a `hierarchy` block. See the [v2 guide](../../docs/v2.md).
 
 ### Forecast trust and intermittent demand
 

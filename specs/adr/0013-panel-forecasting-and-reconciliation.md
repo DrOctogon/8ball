@@ -1,6 +1,6 @@
 # ADR-0013 — Panel (many-series) forecasting and hierarchical reconciliation
 
-- **Status:** accepted for trees/forests; implemented on `v2` (2026-11-02). Joint panel paths, model wiring and grouped hierarchies remain open
+- **Status:** accepted; implemented on `v2` (2026-11-02), including grouped structures, joint paths and model integration
 - **Date:** 2026-10-28
 
 ## Context
@@ -38,4 +38,12 @@ Point forecasts are summed directly. Optional scenario row k must be the same jo
 - Linear algebra is a small dependency-free Cholesky solver, not nalgebra. The structural matrix is used sparsely for diagonal weights. Limits: 500 leaves / 2,000 nodes for projections, 1,000 nodes for MinT shrink.
 - Reference: `oracles/gen_reconcile.py` computes every method with dense numpy formulas (shrinkage as R `hts::shrink.estim`); the Rust results match at 1e-9 at every node, for points and scenario rows.
 - Results are JSON/CSV, not Parquet; MCP/Python return compact panel summaries by default.
-- Still open: automatic joint cross-series paths for panels (needs a dependence model choice), feeding reconciled hierarchies into model `from_forecast`, and grouped/overlapping hierarchies (needs an aggregation-matrix input).
+- Grouped structures: `aggregates` (each the sum of a leaf set) instead of edges; bottom-up and projections only.
+
+## Hierarchical forecasting from data (2026-11-02)
+
+- Decision: aggregates are always built by summing leaf histories (tree edges, nested keys or crossed keys); data rows for a tree's internal nodes are ignored with a note. Every node is forecast with the same options; regressors, events and TSFMs are not supported here.
+- Joint paths: a block bootstrap of one-step in-sample residuals (history − fitted) at shared dates for every node, over the longest common run of dates where all nodes have residuals; block length = min(horizon, dates). Each node's own model is simulated with those shocks (ARIMA from the filtered state without extra state jitter; learned ensembles as weighted member paths). This follows the joint residual bootstrap of Panagiotelis et al. (2023) and needs no dependence model.
+- Reconciliation defaults to MinT shrinkage using the same time-aligned residuals; intervals are quantiles of the reconciled joint paths, so every level is coherent in every scenario.
+- Model integration: `forecasts.<name>.hierarchy {node, id + edges | keys (+ crossed), method, level}` returns that node's reconciled paths to `from_forecast`.
+- Limits: in-sample residuals can understate uncertainty where models overfit (calibrated conformal intervals stay per series); no non-negative reconciliation; every leaf needs the same periods.

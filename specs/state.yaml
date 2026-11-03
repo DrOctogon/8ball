@@ -65,10 +65,11 @@ m1_done:
   - "53 spreadsheet functions (added trig)"
 performance_measured:
   machine: "10-core Apple Silicon (hw.ncpu=10), 24 GB; release build; scripts/bench.py (2026-11-02)"
-  bench_100a_500f_100k_lhs: "0.40 s, 365 MB (target < 2 s) ✅"
-  bench_100a_500f_1M_lhs: "3.1 s, 1.21 GB peak RSS (target < 15 s) ✅"
-  panel_1000x120_in_sample_all_methods: "92 s, 182 MB (SCOPE target < 30 s) ❌ — automatic ARIMA order search dominates"
-  panel_1000x60_backtest12_stride3_plus_bottom_up: "266 s forecast/backtest + 0.02 s reconcile, 1.08 GB (v2 exit target < 5 min on 8 cores) ⚠ — met on 10 cores, likely ~5.5 min on 8"
+  bench_100a_500f_100k_lhs: "0.35 s, 338 MB (target < 2 s) ✅"
+  bench_100a_500f_1M_lhs: "2.6 s, 1.37 GB peak RSS (target < 15 s) ✅"
+  panel_1000x120_in_sample_all_methods: "45 s, 180 MB after the Kalman optimisation (was 92 s; SCOPE target < 30 s) ❌ — exact ARIMA likelihood refits dominate"
+  panel_1000x60_backtest12_stride3_plus_bottom_up: "155 s + 0.02 s reconcile, 1.10 GB (was 266 s; v2 exit target < 5 min on 8 cores) ✅ — about 3.2 min scaled to 8 cores"
+  machine_note: "Apple M4: 4 performance + 6 efficiency cores; other apps loaded the machine (load average 5–20), so timings vary ±30%"
   not_measured: "Model edit → preview latency, first-chart latency, app cold start, installer size"
   freshness: "Rerun scripts/bench.py before any release; numbers are machine-specific"
 known_issues:
@@ -164,10 +165,13 @@ v11_done:
   - "Decision table (1–2 decisions, common random numbers) and two-dimensional simulation (uncertainty vs variability): CLI decision-table / sim2d, MCP, Python"
   - "Clayton copula (exchangeable; θ from Spearman's ρ by numeric inversion, Marshall–Olkin sampling)"
   - "HTML report print stylesheet for browser Save-as-PDF (no PDF writer dependency)"
-v2_remaining_needs_decision:
-  - "Automatic joint cross-series paths for panels (which dependence model: aligned residual-date bootstrap, Gaussian copula on residuals, or caller-supplied only) and wiring reconciled hierarchies into model `from_forecast`"
-  - "Grouped/overlapping hierarchies (needs an aggregation-matrix input rather than parent/child edges)"
-  - "Performance: 1,000 × 120 in-sample all-methods target (< 30 s) is missed at 92 s; options are faster auto-ARIMA search or a cheaper default method set for panels"
+  - "Hierarchical forecasting from data (decided 2026-11-02, best practice per Panagiotelis et al. 2023 / fable): aggregates from summed leaf histories (edges, nested or crossed keys), every node forecast, joint paths by block bootstrap of one-step residuals at shared dates, MinT shrinkage default with time-aligned residuals; CLI forecast-hierarchy, MCP forecast_hierarchy, Python forecast_hierarchy(), desktop Panel 'from the data'; joint-dependence test matches theory (spread ratio 1.83 vs 1.84)"
+  - "Grouped reconciliation via leaf-set `aggregates` (bottom-up and projections; numpy oracle)"
+  - "Model integration: forecasts.*.hierarchy {id+edges | keys, crossed, node, method} backs from_forecast with reconciled node paths; template shop-hierarchy-plan"
+  - "Performance: allocation-free single-pass Kalman covariance step (ARIMA-only panel 46.6 s → 27.3 s single-threaded)"
+v2_remaining:
+  - "Panel in-sample all-methods target (< 30 s for 1,000 × 120) still missed at 45 s. Further gains need fewer exact ARIMA refits (e.g. R's approximation: refit only the CSS-best candidate), which changes model selection; not done without a decision"
+  - "Non-negative reconciliation (reconciled paths can go below zero for near-zero series)"
 deferred_beyond_v2:
   - "Covariate-aware and additional TSFMs (TimesFM, Granite TTM, Chronos-2; Kronos for OHLCV market data) — each needs the ADR-0014 license gate, an ONNX export and a numerical oracle"
   - "LAN P2P collaboration, R package, Excel add-in, SPSS-style inferential statistics, file encryption"
@@ -185,5 +189,5 @@ open_questions:
   - Signing credentials and public-release repository approval
   - Acceptance of proposed v1.1/v2 numerical and performance thresholds
 roadmap: "See specs/release-plan.md and docs/v2.md; implemented slices are distinct from proposed ADR-0011..0015 work"
-next_step: "Review and commit the v1.1/v2 work when requested; decide the joint-dependence model for panel paths and the panel-performance option; release gates (repository, signing) need approval"
+next_step: "v1.1/v2 spec'ed engine work is committed on v2; release gates (repository, signing, hosted CI) need approval"
 

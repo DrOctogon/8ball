@@ -1,11 +1,23 @@
 # Changelog
 
-All notable changes are documented here. This project uses Semantic Versioning; prerelease versions are testing candidates.
+All notable changes are documented here. This project uses Semantic Versioning; prerelease versions are testing candidates. A version heading records prepared source, not proof of publication. The `v2` work below is unreleased and includes current working-tree reconciliation changes.
 
 ## [Unreleased]
 
 ### Added
 
+- Calibrated intervals (ADR-0011): with `--backtest-length`, split-conformal per-lead intervals when there are enough errors, plus out-of-sample 80%/95% coverage of model and conformal intervals per series and pooled per panel.
+- Intermittent demand (ADR-0012): Syntetos–Boylan classes and Croston, SBA and TSB methods with zero-keeping simulated paths, tried automatically for intermittent/lumpy series. ABC/XYZ classification via `8ball classify`, MCP `classify_items`, Python `classify()`.
+- Learned ensembles (ADR-0015): per-lead weights fit on earlier backtest folds, kept only when they beat the best single method and equal weights on later folds.
+- Pre-fit data-quality findings for every forecast; panels skip unforecastable series with reasons. sMAPE as an error/ranking measure and pooled panel metric.
+- Reconciliation methods `top_down`, `middle_out`, `ols`, `wls_struct`, `wls_var`, `mint_shrink` (`--method`, MCP/Python `method`), checked against a numpy reference fixture.
+- Decision table (`8ball decision-table`) and two-dimensional simulation (`8ball sim2d`), also through MCP and Python.
+- Clayton copula (exchangeable).
+- Templates: `reorder-point`, `sq-policy`, `spare-parts`, `segment-pricing`, `seat-protection`, `competitive-pricing`; data `spare-parts.csv`, `store-sales.csv`.
+- Desktop Panel tab: panel backtests, coverage, quality findings and point reconciliation.
+- MCP prompts `forecast_pipeline`, `inventory_plan`, `decision_under_uncertainty`; agent skill `integrations/skills/8ball/SKILL.md`.
+- Report print stylesheet for browser "Save as PDF"; `scripts/offline-check.sh` (CI job `offline`) and `scripts/bench.py`.
+- Bottom-up tree/forest reconciliation via `8ball reconcile`, MCP `reconcile_forecasts` and Python `reconcile()`. Validates complete leaf membership and aligned axes; sums points and supplied joint scenario paths; computes aggregate intervals from summed paths only. Includes an exact-answer shop/region example and deep-hierarchy tests; no inferred cross-series dependence or MinT yet.
 - Panel forecasting: `8ball forecast DATA --id COLUMN` splits long-format data into one series per id, forecasts them in parallel with per-series method selection, and reports pooled WAPE and best-method counts. `--out` writes `id,time,forecast,lower,upper`.
 - Panel access through MCP `forecast_data(file=..., id=...)` and Python `forecast(file, id=...)`, with compact per-series forecasts/intervals or errors and a shared summary. Existing single-series responses are unchanged.
 - Expanding-window backtests: `--backtest-length N --stride K` (or matching MCP/Python arguments), fold-local refits, pooled/per-horizon errors, explicit truncated final windows and observed-only targets. Current support is classical/ARIMA without events or regressors.
@@ -24,7 +36,7 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ## [1.0.0-rc.1] - 2026-10-28
 
-First public testing release candidate.
+Prepared first testing candidate; not yet tagged or published from this checkout.
 
 ### Added
 

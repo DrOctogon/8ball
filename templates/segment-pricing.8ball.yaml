@@ -1,0 +1,52 @@
+# Customized segment pricing (after Wittman & Belobaba, 2017): each segment has its own
+# willingness-to-pay range and gets its own price. Demand = arrivals × P(WTP ≥ price).
+# Oracle: with WTP uniform on [a, b] and unit cost c, expected profit (p − c)(b − p)/(b − a) is
+# maximized at p* = (b + c)/2 — here 190 for business and 115 for leisure.
+schema: 8ball/v0
+name: Segment pricing
+description: One price per customer segment, chosen to maximize expected profit under uncertain arrivals.
+units:
+  currency: USD
+
+settings:
+  trials: 3000
+  seed: 17
+
+inputs:
+  unit_cost: 60
+  business_wtp_min: 120
+  business_wtp_max: 320
+  leisure_wtp_min: 70
+  leisure_wtp_max: 170
+
+assumptions:
+  business_arrivals:
+    label: Business customers who look at the offer
+    dist: { type: lognormal, mean: 400, sd: 90 }
+  leisure_arrivals:
+    label: Leisure customers who look at the offer
+    dist: { type: lognormal, mean: 1500, sd: 300 }
+
+decisions:
+  business_price: { type: continuous, min: 60, max: 320 }
+  leisure_price: { type: continuous, min: 60, max: 170 }
+
+formulas:
+  business_share: MAX(0, MIN(1, (business_wtp_max - business_price) / (business_wtp_max - business_wtp_min)))
+  leisure_share: MAX(0, MIN(1, (leisure_wtp_max - leisure_price) / (leisure_wtp_max - leisure_wtp_min)))
+  business_sales: business_arrivals * business_share
+  leisure_sales: leisure_arrivals * leisure_share
+  profit: (business_price - unit_cost) * business_sales + (leisure_price - unit_cost) * leisure_sales
+
+outputs:
+  profit:
+    label: Expected contribution
+    format: currency
+
+optimize:
+  objectives:
+    - maximize: { output: profit, stat: mean }
+
+meta:
+  created_by: human
+  tags: [template, optimization, pricing]

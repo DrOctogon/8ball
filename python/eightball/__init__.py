@@ -24,7 +24,7 @@ __version__ = _native.__version__
 
 __all__ = [
     "Model", "Result", "OutputStats", "ModelError", "call", "tools", "templates",
-    "forecast", "fit", "fetch", "schema",
+    "forecast", "reconcile", "classify", "fit", "fetch", "schema",
 ]
 
 
@@ -235,6 +235,20 @@ class Model:
         return call("bootstrap", **self._args(output=output, method=method, samples=samples,
                                                confidence=confidence, trials=trials, seed=seed))
 
+    def decision_table(self, variables: Sequence[str], output: str, stat: str = "mean", points: int = 5,
+                       minimize: bool = False, p: Optional[float] = None, threshold: Optional[float] = None,
+                       trials: Optional[int] = None, seed: Optional[int] = None) -> dict:
+        """An output statistic over a grid of one or two decision variables (common random numbers)."""
+        return call("decision_table", **self._args(variables=list(variables), output=output, stat=stat,
+                                                    points=points, minimize=minimize, p=p, threshold=threshold,
+                                                    trials=trials, seed=seed))
+
+    def simulate_2d(self, uncertain: Sequence[str], outer: int = 50, inner: int = 1000,
+                    seed: Optional[int] = None, include_samples: bool = False) -> dict:
+        """Two-dimensional simulation: fix ``uncertain`` assumptions per outer draw, simulate the rest."""
+        return call("two_dimensional_simulation", **self._args(uncertain=list(uncertain), outer=outer, inner=inner,
+                                                                seed=seed, include_samples=include_samples))
+
     def value_of_information(self, output: str, minimize: bool = False, levels: Optional[int] = None,
                              trials: Optional[int] = None, seed: Optional[int] = None) -> dict:
         """EVPI and per-assumption EVPPI for choosing among the model's decision alternatives."""
@@ -278,7 +292,14 @@ def forecast(
     N periods and scores each lead up to ``horizon`` (final windows truncate). Mutually
     exclusive with ``holdout``. ``backtest`` returns fold metadata and pooled/per-horizon
     errors, not all historical predictions. Events, regressors and TSFMs are unsupported
-    with expanding windows.
+    with expanding windows. With enough windows (10 per lead) intervals become
+    split-conformal; ``calibration`` reports out-of-sample 80%/95% coverage of model and
+    conformal intervals, and ``learned_ensemble`` reports per-lead weights and whether the
+    ensemble beat the best single method and equal weights on later folds.
+
+    ``measure`` is one of rmse, mad, mape, mase, crps, wape, smape. Non-negative
+    intermittent/lumpy series also try Croston, SBA and TSB (see ``demand``).
+    ``quality`` lists pre-fit data findings.
     """
     if id is not None and not isinstance(data, (str, os.PathLike)):
         raise ValueError("panel forecasting requires a data file path")
@@ -302,6 +323,49 @@ def forecast(
         regressors=list(regressors) if regressors else None,
         events=list(events) if events else None,
     )
+
+
+def reconcile(
+    series: Iterable[dict],
+    hierarchy: Iterable[dict],
+    interval: float = 0.95,
+    method: str = "bottom_up",
+    level: Optional[int] = None,
+) -> dict:
+    """Coherent forecasts from records ``{id, labels, forecast, paths?, residuals?}`` and
+    parent/child edges ``{parent, child}``. ``bottom_up`` needs every leaf exactly once and
+    no parents; ``top_down``, ``middle_out`` (with ``level``), ``ols``, ``wls_struct``,
+    ``wls_var`` and ``mint_shrink`` need a base forecast for every node (the last two also
+    need in-sample ``residuals``). Future labels must match exactly.
+
+    Optional ``paths`` are joint scenario rows aligned across all leaves: row k must
+    represent the same scenario everywhere. This function does not infer dependence or
+    pair marginal quantiles. With no paths it returns point totals only, no intervals.
+    """
+    return call(
+        "reconcile_forecasts",
+        series=list(series),
+        hierarchy=list(hierarchy),
+        interval=interval,
+        method=method,
+        level=level,
+    )
+
+
+def classify(
+    file: Union[str, os.PathLike],
+    id: str,
+    *,
+    value: Optional[str] = None,
+    time: Optional[str] = None,
+    sheet: Optional[str] = None,
+    a: float = 0.8,
+    b: float = 0.95,
+    x: float = 0.5,
+    y: float = 1.0,
+) -> List[dict]:
+    """ABC/XYZ classes (and Syntetos–Boylan demand class) for items in a long-format file."""
+    return call("classify_items", file=file, id=id, value=value, time=time, sheet=sheet, a=a, b=b, x=x, y=y)
 
 
 def fetch(source: str, output: Union[str, os.PathLike], **request: Any) -> dict:

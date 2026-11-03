@@ -1,0 +1,55 @@
+# Competitive pricing over a year (inspired by the van de Geer, den Boer et al. 2018 pricing
+# challenge; ideas only). Each month the rival matches the lowest price seen last month, and we
+# price a chosen margin under the rival, never below our floor. Market size is redrawn monthly.
+# The optimizer tunes the undercut across many simulated markets. With these inputs it settles on
+# matching the rival (undercut ≈ 0): undercutting starts a price war, a premium loses share.
+schema: 8ball/v0
+name: Competitive pricing
+description: Monthly undercut versus a rival that follows the lowest price.
+units:
+  currency: USD
+
+settings:
+  trials: 2000
+  seed: 41
+
+timeline: { periods: 12, start: 1 }
+
+inputs:
+  start_price: 100
+  unit_cost: 55
+  price_floor: 60
+  rival_floor: 58
+  sensitivity: 0.15
+
+assumptions:
+  market:
+    label: Monthly market size (units)
+    dist: { type: lognormal, mean: 1000, sd: 200 }
+    per_period: true
+
+decisions:
+  # Negative values price above the rival (a premium).
+  undercut: { type: continuous, min: -20, max: 20 }
+
+formulas:
+  # Per-period formulas use IF for element-wise min/max (MIN/MAX would aggregate whole rows).
+  lowest_last_month: IF(PREV(our_price, start_price) < PREV(rival_price, start_price), PREV(our_price, start_price), PREV(rival_price, start_price))
+  rival_price: IF(lowest_last_month < rival_floor, rival_floor, lowest_last_month)
+  our_price: IF(rival_price - undercut < price_floor, price_floor, rival_price - undercut)
+  our_share: 1 / (1 + EXP(sensitivity * (our_price - rival_price)))
+  monthly_profit: (our_price - unit_cost) * market * our_share
+  annual_profit: SUM(monthly_profit)
+
+outputs:
+  annual_profit:
+    label: Profit over 12 months
+    format: currency
+
+optimize:
+  objectives:
+    - maximize: { output: annual_profit, stat: mean }
+
+meta:
+  created_by: human
+  tags: [template, optimization, pricing, timeline]

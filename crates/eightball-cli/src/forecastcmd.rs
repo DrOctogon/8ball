@@ -101,6 +101,7 @@ enum MeasureArg {
     Mase,
     Crps,
     Wape,
+    Smape,
 }
 
 fn parse_event(s: &str) -> Result<eightball_model::EventSpec, String> {
@@ -305,6 +306,7 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
             MeasureArg::Mase => ErrorMeasure::Mase,
             MeasureArg::Crps => ErrorMeasure::Crps,
             MeasureArg::Wape => ErrorMeasure::Wape,
+            MeasureArg::Smape => ErrorMeasure::Smape,
         },
         validation,
         period: a.period,
@@ -368,14 +370,26 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         );
     }
     println!(
-        "\n  {:<34}{:>12}{:>12}{:>10}{:>9}{:>9}{:>12}{:>9}",
-        "method", "RMSE", "MAD", "MAPE %", "MASE", "Theil U", "CRPS", "WAPE %"
+        "\n  {:<34}{:>12}{:>12}{:>10}{:>9}{:>9}{:>12}{:>9}{:>9}",
+        "method", "RMSE", "MAD", "MAPE %", "MASE", "Theil U", "CRPS", "WAPE %", "sMAPE %"
     );
     for r in &f.ranking {
         let v = &r.validation;
         println!(
-            "  {:<34}{:>12.4}{:>12.4}{:>10.2}{:>9.3}{:>9.3}{:>12.4}{:>9.2}",
-            r.label, v.rmse, v.mad, v.mape, v.mase, v.theils_u, v.crps, v.wape
+            "  {:<34}{:>12.4}{:>12.4}{:>10.2}{:>9.3}{:>9.3}{:>12.4}{:>9.2}{:>9.2}",
+            r.label, v.rmse, v.mad, v.mape, v.mase, v.theils_u, v.crps, v.wape, v.smape
+        );
+    }
+    for q in &f.quality {
+        println!("  data {:?}: {}", q.severity, q.message);
+    }
+    if let Some(d) = &f.demand {
+        println!(
+            "  demand class {:?} · ADI {:.2} · CV² {:.2} · zero share {:.0}%",
+            d.class,
+            d.adi,
+            d.cv2,
+            100.0 * d.zero_share
         );
     }
     if let Some(bt) = &f.backtest {
@@ -398,6 +412,42 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
                     lead.horizon, m.n, m.rmse, m.mad, m.wape
                 );
             }
+        }
+    }
+    if let Some(c) = &f.calibration {
+        println!(
+            "\ninterval source: {} (fewest backtest errors per lead: {})",
+            c.interval_method, c.min_windows
+        );
+        for cov in &c.coverage {
+            let pct =
+                |v: Option<f64>| v.map_or("n/a".to_string(), |v| format!("{:.1}%", 100.0 * v));
+            println!(
+                "  backtest coverage of {:.0}% intervals · model {} (n {}) · conformal {} (n {})",
+                100.0 * cov.level,
+                pct(cov.model),
+                cov.model_n,
+                pct(cov.conformal),
+                cov.conformal_n
+            );
+        }
+        if let Some(n) = &c.note {
+            println!("  {n}");
+        }
+    }
+    if let Some(l) = &f.ensemble {
+        let names: Vec<&str> = l.members.iter().map(|m| m.label()).collect();
+        println!(
+            "\nlearned ensemble ({} fit / {} test folds): {} · score {:.4} vs best single {:.4}, equal weights {:.4}",
+            l.fit_folds, l.test_folds, l.reason, l.score, l.best_single_score, l.equal_weight_score
+        );
+        for (k, w) in l.weights.iter().enumerate() {
+            let parts: Vec<String> = names
+                .iter()
+                .zip(w)
+                .map(|(n, w)| format!("{n} {w:.3}"))
+                .collect();
+            println!("  lead {} weights: {}", k + 1, parts.join(", "));
         }
     }
     let params = match &f.best.spec.params.arima {
@@ -663,7 +713,7 @@ fn panel_cmd(
             .iter()
             .zip(series)
             .zip(&labels)
-            .map(|((e, s), l)| json!({ "id": e.id, "frequency": s.frequency, "labels": l, "forecast": e.forecast, "error": e.error }))
+            .map(|((e, s), l)| json!({ "id": e.id, "frequency": s.frequency, "labels": l, "forecast": e.forecast, "error": e.error, "quality": e.quality }))
             .collect();
         println!(
             "{}",
@@ -700,7 +750,26 @@ fn panel_cmd(
         }
         let wins: Vec<String> = s.wins.iter().map(|(m, n)| format!("{m} {n}")).collect();
         println!("\n  best method counts: {}", wins.join(" · "));
-        println!("  pooled WAPE: {:.2}%", s.wape);
+        println!(
+            "  pooled WAPE: {:.2}% · pooled sMAPE: {:.2}%",
+            s.wape, s.smape
+        );
+        if s.flagged > 0 {
+            println!(
+                "  {} series with data-quality findings (see --json)",
+                s.flagged
+            );
+        }
+        for cov in &s.coverage {
+            let pct =
+                |v: Option<f64>| v.map_or("n/a".to_string(), |v| format!("{:.1}%", 100.0 * v));
+            println!(
+                "  pooled backtest coverage of {:.0}% intervals: model {} · conformal {}",
+                100.0 * cov.level,
+                pct(cov.model),
+                pct(cov.conformal)
+            );
+        }
         if s.failed > 0 {
             println!("  {} series could not be forecast", s.failed);
         }

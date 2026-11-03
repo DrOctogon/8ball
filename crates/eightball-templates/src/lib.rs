@@ -37,6 +37,12 @@ pub const TEMPLATES: &[Template] = &[
         "loan-process-improvement",
         "Loan process improvement (multi-objective)"
     ),
+    t!("reorder-point", "Reorder point and safety stock (EOQ)"),
+    t!("sq-policy", "(s, Q) inventory policy (multi-period)"),
+    t!("spare-parts", "Spare parts (intermittent-demand forecast)"),
+    t!("segment-pricing", "Segment pricing"),
+    t!("seat-protection", "Two-fare seat protection (Littlewood)"),
+    t!("competitive-pricing", "Competitive pricing (multi-period)"),
 ];
 
 /// Data files the templates reference, by path relative to the template.
@@ -52,6 +58,10 @@ pub const DATA: &[(&str, &str)] = &[
     (
         "data/tropical-shampoo.csv",
         include_str!("../../../templates/data/tropical-shampoo.csv"),
+    ),
+    (
+        "data/spare-parts.csv",
+        include_str!("../../../templates/data/spare-parts.csv"),
     ),
 ];
 

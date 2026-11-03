@@ -1,0 +1,68 @@
+# (s, Q) continuous-review inventory policy over 52 weeks: when stock falls to s or below, order
+# Q units, which arrive the next week. Weekly demand is uncertain; unmet demand is lost.
+# The optimizer minimizes expected cost while keeping the expected fill rate at least 97%.
+schema: 8ball/v0
+name: (s, Q) inventory policy
+description: Reorder level and order quantity that minimize holding, ordering and lost-sales cost at a 97% fill rate.
+units:
+  currency: USD
+
+settings:
+  trials: 1000
+  seed: 5
+
+timeline: { periods: 52, start: 1 }
+
+inputs:
+  starting_stock: 400
+  holding_cost: 0.5
+  order_cost: 120
+  lost_sale_cost: 6
+
+assumptions:
+  demand:
+    label: Weekly demand (units)
+    dist: { type: gamma, shape: 16, scale: 12.5 }
+    per_period: true
+
+decisions:
+  reorder_level:
+    type: integer
+    min: 0
+    max: 800
+    step: 10
+    initial: 300
+  order_qty:
+    type: integer
+    min: 100
+    max: 1500
+    step: 10
+    initial: 600
+
+formulas:
+  arriving: PREV(ordered, 0) * order_qty
+  available: PREV(on_hand, starting_stock) + arriving
+  sold: IF(available < demand, available, demand)
+  on_hand: available - sold
+  ordered: IF(on_hand <= reorder_level, 1, 0)
+  weekly_cost: holding_cost * on_hand + order_cost * ordered + lost_sale_cost * (demand - sold)
+  total_cost: SUM(weekly_cost)
+  fill_rate: SUM(sold) / SUM(demand)
+
+outputs:
+  total_cost:
+    label: Cost over 52 weeks
+    format: currency
+  fill_rate:
+    label: Share of demand served
+    format: percent
+
+optimize:
+  objectives:
+    - minimize: { output: total_cost, stat: mean }
+  requirements:
+    - { output: fill_rate, stat: mean, op: ge, value: 0.97 }
+
+meta:
+  created_by: human
+  tags: [template, optimization, inventory, timeline]

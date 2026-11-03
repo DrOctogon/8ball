@@ -220,3 +220,27 @@ test("assistant builds a model through a (mock) local LLM and the user adopts it
     server.close();
   }
 });
+
+test("panel view backtests many series, reports coverage and reconciles a hierarchy", async ({ page }) => {
+  await open(page);
+  await page.getByRole("tab", { name: "Panel" }).click();
+  await page.getByLabel("Panel data file").fill(join(templates, "data/store-sales.csv"));
+  await page.getByLabel("ID column").fill("store");
+  // 24 windows give lead 6 nineteen errors, enough for a 95% conformal interval.
+  await page.getByLabel("Backtest length").fill("24");
+  await page.getByTestId("panel-run").click();
+  const summary = page.getByTestId("panel-summary");
+  await expect(summary).toContainText("Pooled sMAPE", { timeout: 60_000 });
+  await expect(page.getByTestId("panel-coverage")).toContainText("80%");
+  await expect(page.getByTestId("panel-series").locator("tbody tr")).toHaveCount(6);
+  await expect(page.getByTestId("panel-series")).toContainText("conformal");
+  await page.getByLabel("Hierarchy edges").fill("north,shop_a\nnorth,shop_b\nsouth,shop_c\nsouth,shop_d");
+  await page.getByLabel("Reconciliation method").selectOption("top_down");
+  await page.getByTestId("panel-reconcile").click();
+  const table = page.getByTestId("panel-reconciled");
+  await expect(table.locator("tbody tr")).toHaveCount(6);
+  // Top-down keeps each region's own forecast and splits it, so shops change but sum to it.
+  await expect(table).toContainText("north");
+  const results = await new AxeBuilder({ page }).include('[data-testid="panel-view"]').analyze();
+  expect(results.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? ""))).toEqual([]);
+});

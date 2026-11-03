@@ -1,0 +1,41 @@
+---
+name: 8ball
+description: Use 8ball's local MCP tools for Monte Carlo decision models, forecasting (single series, panels, backtests, intermittent demand), hierarchy reconciliation, inventory and pricing optimization. Use when the user wants a forecast with checked intervals, coherent hierarchy totals, a risk/decision model, stock levels, or prices chosen under uncertainty.
+---
+
+# 8ball
+
+8ball runs locally. Connect its MCP server once:
+
+```bash
+claude mcp add 8ball -- 8ball mcp      # or any MCP client: command `8ball mcp` over stdio
+```
+
+The server also offers guided prompts (`forecast_pipeline`, `inventory_plan`, `decision_under_uncertainty`). This skill restates them so any agent can follow them.
+
+## Rules
+
+- Report only numbers the tools return. Say which values are assumptions you chose.
+- Validate (`validate_model`) before running; repair from the diagnostics.
+- Trust forecast intervals only with evidence: use `backtest_length` and read `calibration.coverage` (out-of-sample 80%/95% coverage). Conformal coverage within about ±5 points of nominal is good.
+- Never add interval endpoints across series. Hierarchy intervals come from joint `paths` only.
+
+## Forecast pipeline (many series)
+
+1. `classify_items` (file, id): ABC/XYZ and demand classes; lumpy/intermittent items also try Croston/SBA/TSB.
+2. `forecast_data` with `file`, `id`, `horizon`, `backtest_length` (≈ 2 × horizon) and `measure` (`mase`, `wape` or `smape`). Read per-series `quality` and `error`.
+3. Evaluate `summary.wins`, pooled `wape`/`smape`, `summary.coverage`, each series' `calibration.interval_method` and `learned_ensemble` verdict.
+4. `reconcile_forecasts`: `bottom_up` for leaf-only forecasts; with every node forecast, `mint_shrink` (time-aligned residuals) or `wls_struct`.
+5. Feed results into a model (`from_forecast` or explicit distributions) and `run_simulation`, `sensitivity`.
+
+## Inventory
+
+`get_template` `reorder-point` (EOQ + safety stock), `sq-policy` (multi-period (s,Q)), `spare-parts` (intermittent forecast-backed). Set inputs from data, `optimize` with a stockout requirement, then `decision_table` for the cost/risk trade-off and `two_dimensional_simulation` when demand parameters are themselves uncertain.
+
+## Pricing
+
+`segment-pricing` (price per willingness-to-pay segment), `seat-protection` (Littlewood two-fare protection), `competitive-pricing` (rival follows the lowest price). `optimize`, then `decision_table` to show how profit moves with price.
+
+## Decision models
+
+`model_schema`, `list_templates`, `get_template` → write the model → `validate_model` → `run_simulation` → `sensitivity` / `scenario_discovery` → `optimize` / `value_of_information` → `write_report`.

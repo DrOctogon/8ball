@@ -1,118 +1,137 @@
 # Architecture
 
-## Overview
+This describes the implemented source on `v2`, including the current reconciliation work. It is not a claim that v2 or the v1 testing candidate has been published. Future features are identified separately in the [release plan](../release-plan.md).
 
-```
-┌──────────────────────── Interfaces ────────────────────────┐
-│ Desktop app (Tauri 2 + React/TS)   CLI   MCP server   Python│
-└───────────────┬──────────────────────┬──────────┬──────────┘
-                │ Tauri commands/events │ stdio    │ PyO3
-┌───────────────▼──────────────────────▼──────────▼──────────┐
-│                    eightball-api (facade)                  │
-│  open/save model · run · forecast · optimize · history · ai │
-└──┬─────────┬──────────┬──────────┬──────────┬─────────┬────┘
-   │         │          │          │          │         │
- model    formula     sim      forecast    optim      data      ai
- (schema, (parser →  (RNG,     (ETS,      (CMA-ES,   (DuckDB,  (LLM providers,
- YAML,    typed IR,  dists,    ARIMA,     NSGA-II,   import/   tools, ONNX
- Yjs doc) columnar   copulas,  MLR,       BO)        export,   TSFMs)
-          eval)      stats)    screening)            connectors)
-                         └──── store (SQLite: history, runs, receipts; Parquet results)
+## Interfaces and shared code
+
+```text
+Desktop React UI → Tauri commands/events ──┐
+CLI commands ─────────────────────────────┤
+MCP stdio → eightball_mcp::call ───────────┼→ Rust domain libraries
+Desktop Panel view → engine_call (allow-list) ┘
+Python → PyO3 → eightball_mcp::call ───────┘
+               + native trial-values access
 ```
 
-## Cargo workspace layout
+There is no `eightball-api` facade crate. Tauri and CLI handlers call the libraries directly; the desktop Panel view uses `engine_call`, which forwards only an allow-list of read-only analysis tools (`forecast_data`, `reconcile_forecasts`, `classify_items`, `decision_table`, `two_dimensional_simulation`) to the shared MCP implementations. The MCP server also serves guided workflow prompts (`prompts/list`, `prompts/get`). Python reuses the MCP tool implementations in-process; it does not launch an MCP subprocess. The browser test bridge calls the same desktop command functions, but is a feature-gated Cargo example and is not bundled in production.
 
-```
-crates/
-  eightball-model     # model types, YAML (de)serialization, JSON Schema, validation, hashing
-  eightball-formula   # Excel-compatible formula parser → typed IR → DAG → vectorized evaluator
-  eightball-stats     # distributions, RNG (Philox), LHS/Sobol, copulas, fitting, descriptive stats
-  eightball-sim       # simulation runner, streaming results, precision control, sensitivity, capability
-  eightball-forecast  # screening, seasonality, classic/ETS, ARIMA, MLR, events, validation, intervals
-  eightball-optim     # decision vars, objectives, chance constraints, CMA-ES, NSGA-II, BO
-  eightball-data      # DuckDB embedding, importers/exporters, connectors (feature-gated, opt-in)
-  eightball-store     # SQLite history/branches, run receipts, Parquet result store
-  eightball-ai        # LLM provider layer and validated assistant workflows
-  eightball-tsfm      # pinned local Chronos-Bolt Tiny ONNX runtime + model cache
-  eightball-secrets   # OS keychain boundary (env override for CI/headless)
-  eightball-api       # facade used by every interface
-  eightball-cli       # `8ball` binary
-  eightball-mcp       # MCP server (stdio)
-  eightball-py        # PyO3 bindings → `eightball` Python package (maturin)
-apps/
-  desktop/            # Tauri 2 shell + React/TypeScript UI
-oracles/              # dev-only Python scripts generating SciPy/statsmodels fixtures
-templates/            # Crystal Ball tutorial-equivalent models
-```
+## Workspace
 
-## Key design decisions (see `specs/adr/`)
+| Crate | Implemented responsibility |
+|---|---|
+| `eightball-model` | Types, YAML/JSON, generated schema, validation, model hashing |
+| `eightball-formula` | IronCalc parser front end, own DAG and block-column evaluator |
+| `eightball-stats` | Distributions, Philox RNG, LHS/Sobol sampling, fitting and summaries |
+| `eightball-sim` | Monte Carlo/timeline execution, correlations, sensitivity, capability, PRIM, bootstrap and receipts |
+| `eightball-forecast` | Screening, smoothing, ARIMA/SARIMA, regression/events, intermittent demand, validation, calibrated intervals, learned ensembles, data-quality checks, ABC/XYZ, panels, rolling backtests and hierarchical reconciliation |
+| `eightball-opt` | Grid, CMA-ES, NSGA-II, Bayesian search, constraints, VOI, decision tables and 2D simulation |
+| `eightball-data` | CSV/TSV/text, Excel/ODS, JSON, Parquet and read-only SQLite import; profiles and time-axis extraction |
+| `eightball-connectors` | Explicit HTTP data requests, including Prometheus-compatible range queries |
+| `eightball-store` | File-backed model snapshots, branches, run summaries, receipts and diffs |
+| `eightball-report` | Self-contained HTML reports |
+| `eightball-ai` | Local-first LLM providers, validated authoring/repair, explanations, review and elicitation |
+| `eightball-tsfm` | Local Chronos-Bolt Tiny ONNX inference and pinned/checksummed model cache |
+| `eightball-secrets` | OS credential-store access with environment-variable precedence |
+| `eightball-templates` | Shared embedded examples and supporting datasets |
+| `eightball-cli` | `8ball` executable |
+| `eightball-mcp` | Stdio JSON-RPC and tool dispatch |
+| `eightball-py` | PyO3 bindings for the `eightball` Python package |
 
-1. **Tauri desktop, local only** — ADR-0001.
-2. **Rust core shared by all interfaces** — ADR-0002.
-3. **Model-as-text source of truth; grid is a view** — ADR-0003; format in `model-format.md`.
-4. **Own formula engine compiled to a columnar IR** — ADR-0004. Each variable is evaluated as a vector over a block of trials (e.g. 4,096), not cell-by-cell per trial. This is the main speed win over spreadsheet-recalc simulators.
-5. **Counter-based RNG (Philox4x32-10)** keyed by (seed, assumption id, trial index) → results independent of thread count and block size → bit-identical replay — ADR-0005.
-6. **Yjs document for in-app model state** (undo/redo, future P2P collab) serialized to YAML on save — ADR-0006.
-7. **Provider-agnostic AI, local default** — ADR-0007.
-8. **MIT license; all dependencies MIT/Apache/BSD-compatible** — ADR-0008.
+The desktop app is under `apps/desktop`. Oracle fixtures/scripts are under `oracles/`; models and the JSON reconciliation example are under `templates/`.
+
+## Model and frontend state
+
+YAML/JSON models are the source of truth ([format](model-format.md), ADR-0003). The desktop uses React state, an HTML model sheet and CodeMirror. The sheet and editor update the same model text. History retains raw text snapshots, including comments; model formatting/reserialization may not preserve comments.
+
+The shipped frontend uses React, TypeScript, Vite, CodeMirror and ECharts, with project CSS and a custom command palette. It does not currently use Glide Data Grid, Yjs, Tailwind, Radix or cmdk. LAN collaboration remains proposed (ADR-0006).
 
 ## Simulation pipeline
 
-1. Parse model → validate → build DAG of assumptions, formulas, outputs; detect cycles.
-2. Compile formulas to typed IR (f64 vectors, bool masks, categorical); constant-fold.
-3. For each trial block (parallel via rayon): draw samples per assumption (MC/LHS/Sobol) → apply correlation (Iman-Conover or copula) → evaluate IR in topological order → append outputs to per-output streaming accumulators (t-digest for quantiles, Welford for moments, reservoir for scatter).
-4. Emit progress events every N ms to UI (histogram bins, stats, certainty).
-5. Precision control checks CI half-widths per block.
-6. On finish: write Parquet of sampled assumptions + outputs (optional, size-capped), receipt JSON, sensitivity (rank corr, contribution to variance, optional Sobol via Saltelli design).
+1. Parse and validate the model; compile formula dependencies and detect cycles.
+2. Construct assumptions and compile formulas into the block-column evaluator.
+3. Run trial blocks with rayon. Philox streams are derived from seed/name/trial identity; MC, LHS and Sobol draws feed Iman-Conover or Gaussian/t copulas and the evaluator.
+4. Merge results in trial order, expose progress and check precision stopping targets.
+5. Calculate finite-value summaries, certainty, percentiles, sensitivity and capability; emit a reproducibility receipt.
 
-## Forecast pipeline
+The runner retains trial values in memory for analysis/export; it is not a bounded-memory t-digest pipeline. The Clayton copula is exchangeable (one common coefficient) and sampled by Marshall–Olkin. Timeline behavior and current per-period restrictions are documented in the model-format reference.
 
-Import series → screen (outliers, missing) → detect seasonality (ACF, Ljung-Box) → fit candidate methods in parallel → validate (holdout/lead/rolling origin) → rank by chosen error measure → intervals → optional ensemble → store; can be referenced from model as `forecast:` assumption producing stochastic paths.
+## Forecasting and validation
 
-## Optimization pipeline
+The single-series engine supports classical smoothing, ARIMA/SARIMA, regression, events and opt-in Chronos-Bolt. Forecast paths can feed model `from_forecast` assumptions.
 
-Decision variables + objective (statistic of output) + constraints + chance constraints → optimizer proposes candidates → each candidate evaluated with **common random numbers** (same seeds) and adaptive trial counts → streaming solution log → Pareto frontier for multi-objective.
+Validation modes are not interchangeable:
 
-## Frontend
+| Mode | Behavior |
+|---|---|
+| In-sample | Rank using fitted one-step errors |
+| Holdout | Fit preprocessing, seasonality, parameters and regression/event preparation on a raw prefix; score original observed tail values |
+| Simple/weighted lead | In-sample lead diagnostics; not expanding-window refits |
+| Legacy `RollingOrigin` / CLI `rolling:N` | Fit parameters once, update one-step states over the tail; retains legacy preprocessing limitations |
+| `RollingWindows` | Refit on each raw prefix over a tail span using a horizon and stride; expose fold metadata, predictions and per-lead metrics |
 
-| Concern | Choice | License |
-|---|---|---|
-| Framework | React + TypeScript + Vite | MIT |
-| Grid | Glide Data Grid (canvas) | MIT |
-| Code editor | CodeMirror 6 with YAML + JSON Schema completion | MIT |
-| Charts | Apache ECharts (canvas/WebGL) | Apache-2.0 |
-| State/collab doc | Yjs | MIT |
-| Styling | Tailwind + Radix primitives | MIT |
-| Command palette | cmdk | MIT |
+Expanding-window validation scores finite observed targets only. Its first origin defines candidate eligibility, and unavailable methods cannot win. It currently rejects regressors, events, regression, Chronos and ensembles. Failed ARIMA fits are excluded rather than mislabeled as naive fallbacks. No finite validation score means no selected winner.
 
-## Backend dependencies (candidates)
+Error measures include RMSE, MAD, MAPE, MASE, Gaussian CRPS and WAPE. WAPE pools absolute-error/actual totals; it is undefined for an all-zero denominator. Fold MASE uses training-only scales. Weighted-lead ranking averages remain distinct from the accumulated totals used for panel WAPE.
 
-| Concern | Crate | License |
-|---|---|---|
-| Parallelism | rayon | MIT/Apache |
-| Arrays / linear algebra | ndarray, faer | MIT/Apache |
-| Special functions / dists | statrs (+ own impls where precision insufficient) | MIT |
-| Arrow / Parquet | arrow-rs, parquet | Apache-2.0 |
-| SQL engine / import | duckdb-rs | MIT |
-| Excel/ODS read | calamine | MIT |
-| History store | rusqlite | MIT |
-| ONNX runtime | ort | MIT/Apache |
-| HTTP (opt-in features) | reqwest | MIT/Apache |
-| Python bindings | pyo3 + maturin | MIT/Apache |
-| YAML | serde_yaml successor (e.g. serde_yml / yaml-rust2) — evaluate | MIT/Apache |
-| JSON Schema | schemars | MIT |
+### Panels
 
-## Testing strategy
+`eightball_data::panel` extracts long-format series in first-seen ID order, sorts date/numeric axes and checks duplicates and supported regular grids. It does not resample missing periods. Exact large integer IDs are preserved as text by integer-aware readers. Numeric time extrapolation uses the observed cadence with floating-point tolerance.
 
-- **Oracle tests**: `oracles/` Python scripts (SciPy, statsmodels, statsforecast) generate JSON fixtures committed to repo; Rust tests compare within tolerances.
-- **Statistical tests**: KS/AD goodness-of-fit on sampler output with fixed seeds.
-- **Template parity tests**: Crystal Ball tutorial models vs documented results.
-- **Determinism tests**: same receipt → identical bytes across thread counts.
-- **Interface parity test**: enumerate API facade operations; assert each is exposed in CLI, MCP, Python, and UI command registry.
-- **Property tests**: proptest on formula parser and evaluator.
+`forecast_panel` runs independent per-series fitting/selection in parallel and preserves input order. Fitting errors are isolated; structural input errors fail extraction. Results summarize chosen-method counts and pooled WAPE. The CLI clears shared seasonal hints so a series cannot inherit the first series' frequency.
 
-## Security & privacy
+Panels do not establish a joint cross-series predictive distribution. Their marginal paths must not automatically be treated as statistically aligned joint scenarios.
 
-- No telemetry. No network unless a user enables a connector or cloud LLM; UI shows a network indicator.
-- API keys stored in OS keychain (Tauri stronghold/keyring).
-- LLM tool calls are restricted to the facade's declared operations; destructive actions require confirmation.
+### Bottom-up reconciliation
+
+`reconcile::bottom_up` accepts a JSON membership edge list and exactly one forecast per leaf. It validates a closed tree/forest, aligned labels and dimensions, finite values and bounded output before summing. Traversal is iterative, so deep valid hierarchies do not require recursive calls.
+
+Parent points are sums of child points. Optional scenario row k must already describe the same joint scenario for every leaf. Parent paths sum those rows, and aggregate interval endpoints come from empirical quantiles of the summed paths—not sums of marginal bounds. Point-only inputs get no invented aggregate intervals.
+
+Output is capped at 16 million numeric values, including point forecasts, paths and bounds.
+
+Other methods (`reconcile::reconcile`, selected by `method`) take a base forecast for every node. `top_down` and `middle_out` split anchor forecasts by forecast proportions. `ols`, `wls_struct`, `wls_var` and `mint_shrink` compute leaves = (SᵀW⁻¹S)⁻¹SᵀW⁻¹ŷ with a dependency-free Cholesky solver; S is used sparsely for diagonal W, and MinT shrinkage follows `hts::shrink.estim`. Every method then sums leaves upward, so all levels are coherent; scenario rows pass through the same map. Projection methods are capped at 500 leaves / 2,000 nodes (MinT shrink 1,000). A numpy reference fixture checks every method. Dependence estimation, grouped/overlapping hierarchies and automatic panel/model-assumption wiring remain unimplemented. See the [v2 guide](../../docs/v2.md).
+
+### Forecast trust and intermittent demand
+
+- `quality::check` reports per-series findings before fitting; panels skip series with blocking findings.
+- `intermittent` classifies demand (Syntetos–Boylan) and implements Croston/SBA/TSB with zero-keeping paths; `classify::abc_xyz` adds ABC/XYZ classes.
+- `calibrate` turns rolling-window errors into split-conformal intervals and reports out-of-sample coverage of model and online-conformal intervals.
+- `ensemble` fits per-lead simplex weights on earlier folds and keeps them only if they win on later folds.
+
+### Decision table and 2D simulation
+
+`eightball_opt::tools` re-runs the simulator with the same seed: across a grid of one or two decisions (decision table), or with uncertainty assumptions fixed as inputs per outer draw while the remaining assumptions vary (two-dimensional simulation).
+
+## Optimization
+
+Algorithms propose decision values; the simulator evaluates objective statistics, deterministic constraints and chance requirements. Common random numbers make candidates comparable. Adaptive trial counts refine leading solutions. Single-objective search returns a best solution; multi-objective search returns a Pareto front and solution log.
+
+## Data, storage and network boundaries
+
+- Data readers use `csv`, `calamine`, `parquet` and `rusqlite`; there is no embedded DuckDB or Arrow IPC reader (ADR-0009).
+- SQLite is an input reader, not the model-history database. History uses content-addressed YAML objects, `log.jsonl`, branch refs and related files next to the model.
+- CLI run export writes `receipt.json`, `results.json` and `trials.csv` to the chosen directory. Parquet import does not imply a Parquet result writer.
+- Reports are local HTML; Python can optionally convert trial values to pandas. There is no implemented Arrow result transport.
+- AI, connector and model-download HTTP clients use `ureq`. Requests are explicit; local inference works offline after weights are installed.
+- Chronos model/export revisions, SHA-256 and cache details are pinned separately from Cargo dependency licensing.
+- Prometheus-compatible imports validate endpoints, preserve label IDs/timestamps, bound compressed/decoded input and CSV amplification, and fail closed on partial results. Authenticated remote requests require HTTPS; literal-loopback HTTP bypasses proxies. See [SECURITY.md](../../SECURITY.md).
+
+## Dependency choices
+
+The manifests and lockfiles are authoritative. Important current choices are rayon, statrs, serde/serde-saphyr, schemars, calamine, parquet, rusqlite, ureq, ort, keyring and PyO3/maturin. Bottom-up reconciliation needs no matrix library; linear-algebra choices for future MinT are not yet an implementation commitment.
+
+The project is MIT licensed. `deny.toml` defines the explicit dependency-license/source/advisory policy; model-weight licensing is a separate gate. Documented advisory waivers are not proof that every API in those dependencies is safe to expose to untrusted data.
+
+## Verification and limits
+
+- SciPy/statsmodels fixtures check distribution, smoothing, ARIMA and regression numerics.
+- Determinism, invalid-input and statistical tests exercise simulation, fitting and replay.
+- Backtest tests check origins, training-only preparation, observed-target scoring and pooled/per-horizon metrics.
+- Reconciliation fixtures check exact multilevel totals, anticorrelated joint paths, validation errors, deep-tree output bounds and every method against a numpy reference.
+- Calibration, intermittent-demand, learned-ensemble and quality-gate tests use hand-computed values and synthetic series with known coverage; inventory and pricing templates are checked against closed-form optima.
+- `scripts/offline-check.sh` runs local engine operations with networking disabled; `scripts/bench.py` is the performance pass.
+- Scripted HTTP tests exercise metrics encoding, credentials, proxy behavior, gzip limits and partial-result failures.
+- MCP stdio tests and Python tool-enumeration tests check shared operation coverage; this is not a claim of complete desktop parity.
+- Playwright DOM/accessibility checks cover the browser bridge, not native dialogs, installer behavior or a full screen-reader audit.
+
+Latest implementation evidence is recorded in [state.yaml](../state.yaml). CI is configured for multiple OSes, but local macOS tests are not evidence of a successful remote Windows/Linux installer run. Exact proprietary tutorial parity still requires the missing source workbooks.

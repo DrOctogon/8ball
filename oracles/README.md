@@ -6,6 +6,7 @@ JSON in `fixtures/`; Python is only needed to regenerate them.
 | Script | Library | Fixture | Used by |
 |---|---|---|---|
 | `gen_distributions.py` | SciPy | `fixtures/distributions.json` | `eightball-model` (syntax/coverage), `eightball-stats` (M1: pdf/cdf/ppf/moments) |
+| `gen_reconcile.py` | numpy (dense formulas; shrinkage as R `hts::shrink.estim`) | `fixtures/reconcile.json` | `eightball-forecast` reconciliation methods |
 
 Regenerate:
 

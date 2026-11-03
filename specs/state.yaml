@@ -1,6 +1,6 @@
 project: 8ball
-phase: M5 complete; M6 release candidate hardening in progress
-updated: 2026-10-28
+phase: v2 development on v2 branch (v1.1 and v2 spec'ed engine work implemented, uncommitted); v1 testing-candidate publication pending
+updated: 2026-11-02
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
   - docs/reference/MonteCarloSimulationinCrystal_Ball_7.3_UK.pdf
@@ -28,21 +28,21 @@ decisions:
   - id: D9
     what: Rust core (ADR-0002)
   - id: D10
-    what: Collaboration option (a) in v1, (b) LAN P2P in v2
+    what: Single-user local editing in v1; LAN P2P collaboration remains proposed (ADR-0006), not implemented Yjs state
   - id: D11
     what: Data connectors in v1 (FRED, World Bank, SEC EDGAR, market APIs BYO key)
   - id: D12
     what: v1 interfaces = desktop app, CLI, MCP server, Python package; R and Excel later
-assumptions_to_confirm:
-  - "Q2 answer 'a' interpreted as: Ollama/local LLM default with cloud BYO-key opt-in, AND time-series foundation models in v1 (M5)"
-  - Performance targets in SCOPE_v1.md (user said 'use your best judgement')
-  - Working name '8ball' (Rust crates use 'eightball-*')
   - id: D13
     what: YAML via serde-saphyr (SPIKE-yaml-crate)
   - id: D14
     what: ironcalc_base parser front end + own columnar evaluator (ADR-0004 accepted, SPIKE-ironcalc)
   - id: D15
     what: "Distribution conventions pinned by oracles: lognormal by arithmetic mean/sd; geometric = trials to 1st success; negative_binomial = trials to r-th success (verify vs CB reference)"
+assumptions_to_confirm:
+  - Performance targets in SCOPE_v1.md (user said 'use your best judgement'); new multi-window performance remains unmeasured
+  - Additional TSFM licenses/artifacts must pass ADR-0010/0014 gates; their inclusion is not promised
+  - Proposed v1.1/v2 ADRs are not all accepted or implemented
 m0_done:
   - Cargo workspace (crates/*, apps/desktop/src-tauri), lints, release profile
   - eightball-model (types, YAML/JSON io, JSON Schema, validation E001-E013/W001-W007, content hash)
@@ -64,14 +64,20 @@ m1_done:
   - "Timeline: periods, per_period assumptions, PREV/PERIOD, whole-row aggregates, per-period fan stats; SaaS DCF template"
   - "53 spreadsheet functions (added trig)"
 performance_measured:
-  machine: "10-core Apple Silicon (hw.ncpu=10)"
-  bench_100a_500f_100k_lhs: "~1 s (target < 2 s) ✅"
-  bench_100a_500f_1M_lhs: "7.2 s (target < 15 s) ✅; peak RSS 1.74 GB (was 2.2 GB) ⚠"
+  machine: "10-core Apple Silicon (hw.ncpu=10), 24 GB; release build; scripts/bench.py (2026-11-02)"
+  bench_100a_500f_100k_lhs: "0.40 s, 365 MB (target < 2 s) ✅"
+  bench_100a_500f_1M_lhs: "3.1 s, 1.21 GB peak RSS (target < 15 s) ✅"
+  panel_1000x120_in_sample_all_methods: "92 s, 182 MB (SCOPE target < 30 s) ❌ — automatic ARIMA order search dominates"
+  panel_1000x60_backtest12_stride3_plus_bottom_up: "266 s forecast/backtest + 0.02 s reconcile, 1.08 GB (v2 exit target < 5 min on 8 cores) ⚠ — met on 10 cores, likely ~5.5 min on 8"
+  not_measured: "Model edit → preview latency, first-chart latency, app cold start, installer size"
+  freshness: "Rerun scripts/bench.py before any release; numbers are machine-specific"
 known_issues:
-  - "Memory at 1M trials: per-trial assumption values are kept for CSV export (~0.8 GB for 100 assumptions). Options: f32 storage, streaming summaries, opt-in trial export"
-  - "clayton_copula not implemented (clear error)"
-  - "from_forecast assumptions need M3"
-  - "Disk on dev machine near full; profile.dev now strips dependency debug info; build with CARGO_INCREMENTAL=0"
+  - "Memory at 1M trials: per-trial values remain in memory; no bounded-memory t-digest result pipeline"
+  - "clayton_copula is exchangeable only: one common positive coefficient for every member pair (clear error otherwise)"
+  - "Online conformal coverage can over-cover when early folds have much less training history (e.g. store-sales, 24-period backtest: 92.5% at 80%)"
+  - "Panel extraction rejects detected irregular date/numeric grids; no automatic resampling and no guarantee of detecting uniformly missing periods"
+  - "European decimal commas may parse as thousands separators"
+  - "Legacy rolling_origin is fixed-parameter validation, not the new expanding-window refit mode"
 m1_remaining:
   - "Packaging Pump (Tutorial 4) template: flow formula, nominal values, tolerances and cost coefficients are only in the workbook figures (Packaging Pump.xls); needs those values to reconstruct honestly. Also the M4 optimization parity test."
 m2_done:
@@ -88,7 +94,7 @@ m2_done:
   - "Fixed: custom distribution quantiles now monotone in value order (affected LHS, correlation, sweeps for out-of-order entries)"
   - "Linter v1 (W101 unused input/assumption, W102 dead formula, W103 forecast without uncertainty, W104 positive quantity that can go negative, W105 infinite variance, W106 near-perfect correlation) in CLI validate and the app"
   - "Overlay & scatter view (shared-range overlays, strided scatter with rank/linear correlation)"
-  - "Playwright UI tests (5) against the dev bridge, CI job `ui`"
+  - "11 Playwright DOM tests against the dev bridge, including serious/critical axe checks on the main authoring view; CI job `ui`; not a native screen-reader/installer audit"
 m3_done:
   - "ADR-0009: pure-Rust data readers (user did not object to the recommended default); eightball-data reads CSV/TSV (delimiter sniffing), XLSX/XLS/ODS (calamine), JSON records; numeric parsing ($, %, (neg), thousands); series extraction with date/frequency inference and future labels"
   - "eightball-forecast: missing fill, robust outlier screening (Theil–Sen local line + MAD/IQD/SD rules), ACF seasonality detection, Ljung–Box; SMA, DMA, SES, Brown DES, damped trend, seasonal add/mul, Holt-Winters add/mul, damped trend add/mul"
@@ -127,9 +133,57 @@ m5_done:
   - "OS keychain credentials shared by cloud LLM and market-data connectors; environment variables override for CI/headless use; `8ball credentials` manages entries"
   - "Chronos-Bolt Tiny local ONNX TSFM: pinned/checksummed ~35 MB on-demand model, numerical oracle, CLI/desktop/MCP/Python/from_forecast support, and holdout-tested equal-weight classical ensemble. ADR-0010 moves TimesFM/Granite to v1.1 because available local exports are too large, unofficial, or license-unclear."
 m5_remaining: []
+release_status:
+  target: 1.0.0-rc.1 testing candidate; not published
+  master_checkpoint: b634b38 (isolated undefined-validation ranking fix)
+  v2_checkpoint: 4c77414 (verified backtesting/metrics pipeline)
+  working_tree: Bottom-up reconciliation and documentation changes after the checkpoint are uncommitted
+  local_packaging: "Local Apple Silicon test DMG of master b634b38 delivered to ~/Downloads/8ball-v1.0.0-rc.1-test-b634b38 (ad-hoc signed, not notarized, sha256 a4345190…c1c4); it predates all v2 work and v2 correctness fixes"
+  automated_gates_added: "scripts/offline-check.sh (sandbox-exec / network namespace) runs 10 local operations with networking disabled and proves a fetch fails; CI job `offline` on macOS. scripts/bench.py performance pass"
+  pending:
+    - GitHub repository/remote, first hosted CI run, tag and release publication (needs approval)
+    - Signing/notarization and cross-platform installer smoke checks (needs Developer ID credentials)
+    - Missing proprietary workbooks required for exact tutorial parity
+v2_done:
+  - "Long-format panel forecasting: CLI --id, MCP/Python id argument, per-series selection/failures, pooled WAPE and method counts"
+  - "Expanding-window raw-prefix refits with horizon/backtest_length/stride, observed-only scoring and pooled/per-horizon errors; CLI/MCP/Python"
+  - "Holdout preparation no longer reads held-out targets; lead-prefix panic, undefined/failed ARIMA ranking, WAPE pooling, exact integer IDs, explicit time grids, mixed-frequency hints and panel CSV regressions covered"
+  - "Prometheus-compatible range-query connector: bounded compressed/decoded responses, canonical labels, fractional Unix timestamps, partial-result rejection and credential/proxy safety; scripted HTTP tests"
+  - "Bottom-up strict trees/forests: CLI reconcile, MCP reconcile_forecasts, Python reconcile; point totals and caller-supplied joint-path sums; no fabricated marginal-bound sums"
+  - "Reconciliation methods top_down (forecast proportions), middle_out, ols, wls_struct, wls_var, mint_shrink (hts::shrink.estim); joint paths go through the same map; numpy oracle fixture (oracles/gen_reconcile.py) matches at 1e-9"
+  - "sMAPE error measure and pooled panel sMAPE; pooled panel interval coverage"
+  - "Learned ensembles (ADR-0015): per-lead simplex least squares on earlier folds, kept only if better than best single and equal weights on later folds; weights and verdict reported"
+  - "Desktop Panel view: long-format file, backtest/stride/measure, summary with pooled coverage, per-series method/interval/demand/quality, point reconciliation (bottom-up/top-down/middle-out/OLS/WLS); backed by an allow-listed engine_call to the shared MCP tools; Playwright + axe test"
+  - "Guided agent workflow: MCP prompts forecast_pipeline, inventory_plan, decision_under_uncertainty (prompts/list, prompts/get) and integrations/skills/8ball/SKILL.md, using existing tools only"
+v11_done:
+  - "Calibrated intervals (ADR-0011): split-conformal per-lead intervals from rolling-window errors when every lead has ≥ 10 errors and enough for the nominal level; out-of-sample 80%/95% coverage for model and online-conformal intervals in CLI/MCP/Python/desktop; conformal paths keep whole-fold error vectors; non-negative histories clamp at 0"
+  - "Intermittent demand (ADR-0012): Syntetos–Boylan classes; Croston, SBA, TSB with zero-preserving paths; added to default candidates for intermittent/lumpy series; hand-computed recursions; shipped spare-parts data where an intermittent method beats SES on rolling MASE (0.679 vs 0.691)"
+  - "Data quality gate: per-series findings (too short, backtest/holdout too long, missing, missing last, negative, constant, short history, few cycles, regressor gaps/length); panels skip series with blocking findings"
+  - "Templates: reorder-point (EOQ + safety stock = z·σ oracle), sq-policy (52-week (s,Q)), spare-parts (forecast-backed lumpy demand), segment-pricing ((b+c)/2 oracle), seat-protection (Littlewood oracle), competitive-pricing (rival follows lowest price)"
+  - "ABC/XYZ classification with demand class: CLI classify, MCP classify_items, Python classify()"
+  - "Decision table (1–2 decisions, common random numbers) and two-dimensional simulation (uncertainty vs variability): CLI decision-table / sim2d, MCP, Python"
+  - "Clayton copula (exchangeable; θ from Spearman's ρ by numeric inversion, Marshall–Olkin sampling)"
+  - "HTML report print stylesheet for browser Save-as-PDF (no PDF writer dependency)"
+v2_remaining_needs_decision:
+  - "Automatic joint cross-series paths for panels (which dependence model: aligned residual-date bootstrap, Gaussian copula on residuals, or caller-supplied only) and wiring reconciled hierarchies into model `from_forecast`"
+  - "Grouped/overlapping hierarchies (needs an aggregation-matrix input rather than parent/child edges)"
+  - "Performance: 1,000 × 120 in-sample all-methods target (< 30 s) is missed at 92 s; options are faster auto-ARIMA search or a cheaper default method set for panels"
+deferred_beyond_v2:
+  - "Covariate-aware and additional TSFMs (TimesFM, Granite TTM, Chronos-2; Kronos for OHLCV market data) — each needs the ADR-0014 license gate, an ONNX export and a numerical oracle"
+  - "LAN P2P collaboration, R package, Excel add-in, SPSS-style inferential statistics, file encryption"
+  - "Efficient-frontier sweeps and parallel CMA-ES islands (post-v1 unless asked)"
+verification:
+  date: 2026-11-02
+  source: v2 working tree (checkpoint 4c77414 plus uncommitted v1.1/v2 work)
+  rust: "238 passing test executions (workspace incl. desktop); 1 optional model-reference test ignored"
+  python: "12 tests passed, including MCP/Python tool parity"
+  browser: "12 Playwright DOM tests via the dev bridge, including the Panel view with an axe check"
+  gates: "fmt, workspace clippy -D warnings, Rust 1.89 check, strict YAML templates, cargo-deny, npm build, actionlint 1.7.12, scripts/offline-check.sh"
+  not_checked: "Fresh cross-platform installers, native dialogs, live metrics-server certification, hosted CI, optional Chronos model-reference rerun"
 open_questions:
-  - "timeline: axis (SPIKE-periods-axis) — implement in M1 second half"
-  - uv cannot reach PyPI on this machine (IPv6 route); oracles regenerated with pyenv python3.12 + scipy 1.17.1
-roadmap: "v1.1/v2 planned in specs/release-plan.md (Post-v1) with proposed ADR-0011..0015: calibrated intervals, intermittent demand, panel forecasting + reconciliation, TSFM license gate + covariates, learned ensembles"
-next_step: "M6: version, docs, accessibility/offline/package gates, release workflow, v1.0.0-rc.1 testing release"
+  - Availability of Packaging Pump, Toledo Gas and Shampoo Sales source workbooks
+  - Signing credentials and public-release repository approval
+  - Acceptance of proposed v1.1/v2 numerical and performance thresholds
+roadmap: "See specs/release-plan.md and docs/v2.md; implemented slices are distinct from proposed ADR-0011..0015 work"
+next_step: "Review and commit the v1.1/v2 work when requested; decide the joint-dependence model for panel paths and the panel-performance option; release gates (repository, signing) need approval"
 

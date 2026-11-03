@@ -16,6 +16,7 @@ use serde_json::json;
 
 mod aicmd;
 mod analysiscmd;
+mod classifycmd;
 mod credentialscmd;
 mod fetchcmd;
 mod fitcmd;
@@ -23,6 +24,7 @@ mod forecastcmd;
 mod history;
 mod modelscmd;
 mod optcmd;
+mod reconcilecmd;
 mod run;
 
 /// Diagnostics printed in human-readable mode before truncating.
@@ -134,6 +136,11 @@ enum Command {
     },
     /// Forecast a time series from a data file (Predictor): ranks methods, prints the forecast.
     Forecast(forecastcmd::Args),
+    /// Make hierarchical forecasts coherent (bottom-up, top-down, middle-out, OLS/WLS/MinT);
+    /// aggregate intervals require joint scenario paths.
+    Reconcile(reconcilecmd::Args),
+    /// ABC/XYZ classes and demand patterns for items in a long-format file.
+    Classify(classifycmd::Args),
     /// Optimize decision variables under uncertainty (OptQuest): objectives, constraints,
     /// chance constraints; CMA-ES, NSGA-II, Bayesian optimization.
     Optimize(optcmd::Args),
@@ -154,6 +161,10 @@ enum Command {
     Discover(analysiscmd::DiscoverArgs),
     /// Bootstrap: standard errors and confidence intervals for an output's statistics.
     Bootstrap(analysiscmd::BootstrapArgs),
+    /// Decision table: an output statistic over a grid of one or two decision variables.
+    DecisionTable(analysiscmd::TableArgs),
+    /// Two-dimensional simulation: uncertainty (outer draws) separated from variability.
+    Sim2d(analysiscmd::TwoDArgs),
     /// Value of information: EVPI and per-assumption EVPPI for the model's decision alternatives.
     Voi(analysiscmd::VoiArgs),
     /// Build or revise a model from a description with an LLM (local by default).
@@ -272,12 +283,16 @@ fn main() -> ExitCode {
         } => run::cmd_report(&file, &output, trials, seed),
         Command::History { action } => history::cmd(action, cli.json),
         Command::Forecast(args) => forecastcmd::cmd(args, cli.json),
+        Command::Reconcile(args) => reconcilecmd::cmd(args, cli.json),
+        Command::Classify(args) => classifycmd::cmd(args, cli.json),
         Command::Optimize(args) => optcmd::cmd(args, cli.json),
         Command::Fetch(args) => fetchcmd::cmd(args, cli.json),
         Command::Credentials { action } => credentialscmd::cmd(action, cli.json),
         Command::Models { action } => modelscmd::cmd(action, cli.json),
         Command::Discover(args) => analysiscmd::discover(args, cli.json),
         Command::Bootstrap(args) => analysiscmd::bootstrap(args, cli.json),
+        Command::DecisionTable(args) => analysiscmd::table(args, cli.json),
+        Command::Sim2d(args) => analysiscmd::two_d(args, cli.json),
         Command::Voi(args) => analysiscmd::voi(args, cli.json),
         Command::Ask(args) => aicmd::ask(args, cli.json),
         Command::Explain(args) => aicmd::explain(args),

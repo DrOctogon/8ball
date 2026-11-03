@@ -2,20 +2,20 @@
 
 ## Supported version
 
-Security fixes are currently provided for the latest v1 release candidate only.
+This checkout contains a prepared, unpublished v1 testing candidate and unreleased v2 work. There is no stable-release support guarantee. Report the exact source commit and any working-tree changes when describing a defect.
 
 ## Report a vulnerability
 
-Do not open a public issue for an unpatched vulnerability. Use GitHub's private vulnerability reporting for this repository. Include affected versions, reproduction steps, impact, and any proposed mitigation.
+Do not open a public issue for an unpatched vulnerability. Once the repository is published and private vulnerability reporting is enabled, use that channel. Until then, ask the maintainer for a private reporting channel before sending exploit details or sensitive data; no public repository/contact endpoint is configured in this checkout. Include the affected source revision, reproduction steps, impact and proposed mitigation.
 
 ## Trust boundary
 
-8ball is local-first and has no telemetry. Local model files, imported datasets, simulation results, reports, and prompts sent to local LLM endpoints remain on the machine.
+8ball is local-first and has no telemetry. Local model files, imported datasets, simulation results and reports are processed locally by default. AI requests send the operation's content to the configured endpoint: loopback endpoints stay on the device, while LAN or cloud endpoints may leave it. Selecting an OpenAI-compatible URL does not make that server local.
 
 Network access is explicit and limited to:
 
 - model installation from the pinned Chronos-Bolt source;
-- a cloud LLM selected by the user;
+- the configured local/LAN/cloud LLM endpoint selected by the user;
 - a live data connector invoked by the user; and
 - normal package/release downloads outside the application.
 
@@ -33,7 +33,7 @@ The Prometheus-compatible connector only reads caller-selected range queries. It
 
 ## Model downloads
 
-Chronos-Bolt uses a pinned upstream revision and SHA-256 verification. A mismatched download is rejected and not installed. Release binaries and desktop installers should be downloaded only from this repository's GitHub releases.
+Chronos-Bolt uses a pinned upstream revision and SHA-256 verification. A mismatched download is rejected and not installed. No release download is currently configured; once publication is approved, use the project's verified release location rather than an unrelated package or mirror.
 
 ## Dependency advisories
 
@@ -41,4 +41,4 @@ CI checks RustSec advisories with `cargo deny`. `deny.toml` records narrow, reas
 
 ## Release-candidate warning
 
-v1.0.0-rc.1 desktop artifacts are unsigned unless the release notes explicitly state otherwise. Verify the source and checksums before bypassing operating-system warnings.
+The prepared v1.0.0-rc.1 candidate is not published. Any future unsigned testing artifact must be labeled as such. Verify its source and checksums before approving operating-system warnings; a successful source test suite does not verify installer safety.

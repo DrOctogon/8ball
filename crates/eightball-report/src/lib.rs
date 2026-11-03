@@ -181,6 +181,17 @@ svg .axis { stroke: #c8cdd5; } svg text { font: 11px system-ui, sans-serif; fill
 .pos { background: var(--assumption); } .neg { background: var(--bad); }
 .receipt { font-size: 12px; color: var(--muted); }
 .warn { color: #a15c00; }
+/* Print / "Save as PDF": A4 or Letter, keep charts and tables whole, show link targets. */
+@page { margin: 16mm 14mm; }
+@media print {
+  body { max-width: none; margin: 0; padding: 0; font-size: 11pt; }
+  h2 { break-after: avoid; page-break-after: avoid; }
+  h2:not(:first-of-type) { break-before: auto; }
+  table, svg, figure, .receipt { break-inside: avoid; page-break-inside: avoid; }
+  tr { break-inside: avoid; }
+  thead { display: table-header-group; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
 "#;
 
 fn sampling_label(s: eightball_model::Sampling) -> &'static str {

@@ -1,21 +1,54 @@
-# UI checks in a browser
+# Browser UI checks
 
-The desktop UI talks to Rust through Tauri commands. For browser-based checks (screenshots,
-automated UI tests), a dev-only HTTP bridge serves the same command functions on 127.0.0.1.
+The desktop UI normally calls Rust through Tauri commands. Browser tests use a dev-only HTTP bridge on `127.0.0.1:1430` that invokes the same command functions. It is a feature-gated Cargo **example**, not a production binary or bundled server.
 
-```bash
-# terminal 1: the bridge (never shipped; behind the `dev-bridge` feature)
-cargo run -p eightball-desktop --features dev-bridge --bin dev-bridge
-# terminal 2: the UI with /invoke proxied to the bridge
-cd apps/desktop && VITE_BRIDGE=1 npx vite --port 1420
-# open http://localhost:1420
+## Automated checks
+
+From the source root:
+
+```sh
+export PATH="$HOME/.cargo/bin:$PATH" CARGO_INCREMENTAL=0
+cd apps/desktop
+npm ci
+npx playwright install chromium
+npm run test:e2e
 ```
 
-Automated: `npm run test:e2e` (Playwright; starts the bridge and Vite itself; also runs in CI).
+Playwright starts the bridge and Vite itself. Browser installation is setup work, not needed on every run. CI also installs the required browser/system packages.
 
-Not covered by the bridge: native file dialogs (Open/Save) and live progress streaming
-(Tauri events). Those must be checked in `npm run tauri dev`.
+## Manual browser session
 
-Checked on 2026-10-22 (light theme, 1200×916): Futura run and certainty; distribution gallery
-with parameters seeded from the current distribution; SaaS DCF fan chart; YAML inline
-diagnostics (E005 and E021 together); Run disabled while the model has errors.
+In terminal 1, from the repository root:
+
+```sh
+export PATH="$HOME/.cargo/bin:$PATH" CARGO_INCREMENTAL=0
+cargo run -p eightball-desktop --features dev-bridge --example dev-bridge
+```
+
+In terminal 2, from the repository root:
+
+```sh
+cd apps/desktop
+VITE_BRIDGE=1 npx vite --port 1420 --strictPort
+```
+
+Open `http://localhost:1420`. Reuse an existing test server only when it serves this checkout; otherwise a stale bridge can hide backend changes.
+
+## Current coverage
+
+The 12 Playwright tests cover:
+
+- no serious/critical axe findings in the main authoring view;
+- Futura simulation/certainty, distribution editing and blocking YAML diagnostics;
+- tornado, overlay/scatter views and history/result differences;
+- single-series forecasting, data profiles, events and forecast-backed assumptions;
+- regression coefficients/driver selection (regression is pinned explicitly; unbiased holdout may select ARIMA instead);
+- single/multi-objective optimization and applying a solution;
+- assistant authoring/explanation through a scripted local-compatible endpoint;
+- the Panel view: long-format backtests, pooled coverage, per-series results and top-down reconciliation, with an axe check.
+
+Proof is browser DOM assertions and axe checks, not just screenshots. All 12 passed on 2026-11-02. The Panel view calls an allow-listed `engine_call` command, which the bridge serves the same way.
+
+## Native-only gaps
+
+The bridge does not verify native Open/Save dialogs, Tauri event-stream behavior, OS-keychain integration, installer permissions, signing/notarization or full screen-reader behavior. Check those in a native app/build before claiming desktop release readiness. Run `npm run tauri dev` from `apps/desktop` for manual native work.

@@ -1,0 +1,47 @@
+# Two-fare seat protection (Littlewood's rule, the EMSR-b base case). Low-fare demand books
+# first; seats protected for the high fare are not sold low. Oracle: protect
+# y* = F_H⁻¹(1 − p_L/p_H) = 60 + 15·Φ⁻¹(0.6) ≈ 63.8 seats when high-fare demand is N(60, 15).
+schema: 8ball/v0
+name: Two-fare seat protection
+description: Seats to protect for late high-fare demand on a 150-seat flight.
+units:
+  currency: USD
+
+settings:
+  trials: 6000
+  seed: 3
+
+inputs:
+  capacity: 150
+  high_fare: 500
+  low_fare: 200
+
+assumptions:
+  high_demand:
+    label: High-fare demand (arrives late)
+    dist: { type: normal, mean: 60, sd: 15 }
+  low_demand:
+    label: Low-fare demand (arrives first)
+    dist: { type: normal, mean: 200, sd: 30 }
+
+decisions:
+  protect: { type: continuous, min: 0, max: 150 }
+
+formulas:
+  low_sold: MAX(0, MIN(low_demand, capacity - protect))
+  high_sold: MAX(0, MIN(high_demand, capacity - low_sold))
+  revenue: low_fare * low_sold + high_fare * high_sold
+
+outputs:
+  revenue:
+    label: Flight revenue
+    format: currency
+
+optimize:
+  objectives:
+    - maximize: { output: revenue, stat: mean }
+  trials_per_candidate: 6000
+
+meta:
+  created_by: human
+  tags: [template, optimization, pricing, revenue-management]

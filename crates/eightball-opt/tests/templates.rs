@@ -1,0 +1,95 @@
+//! Shipped inventory and pricing templates against analytic optima (v1.1 templates).
+
+use std::collections::BTreeMap;
+
+use eightball_model::io;
+use eightball_opt::{OptOptions, optimize};
+
+fn template(name: &str) -> eightball_model::Model {
+    let path = format!(
+        "{}/../../templates/{name}.8ball.yaml",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    io::from_yaml_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+fn best(name: &str) -> (BTreeMap<String, f64>, f64, Vec<f64>) {
+    let r = optimize(&template(name), &OptOptions::default()).unwrap();
+    let c = r.best_candidate().unwrap();
+    assert!(c.feasible, "{name} infeasible");
+    (c.decisions.clone(), c.objectives[0], c.requirements.clone())
+}
+
+/// Standard normal quantiles Φ⁻¹(0.95) and Φ⁻¹(0.6).
+const Z_95: f64 = 1.644_853_6;
+const Z_60: f64 = 0.253_347_1;
+
+#[test]
+fn reorder_point_finds_the_normal_quantile_safety_stock() {
+    let (d, _, req) = best("reorder-point");
+    let ss = d["safety_stock"];
+    // z₀.₉₅ σ = 131.6; grid step 2 and 4,000 common draws.
+    assert!((ss - Z_95 * 80.0).abs() <= 6.0, "safety stock {ss}");
+    assert!(req[0] <= 0.05);
+}
+
+#[test]
+fn segment_prices_match_the_uniform_wtp_optimum() {
+    let (d, _, _) = best("segment-pricing");
+    // p* = (b + c) / 2 for each segment.
+    assert!((d["business_price"] - 190.0).abs() < 1.0, "{d:?}");
+    assert!((d["leisure_price"] - 115.0).abs() < 1.0, "{d:?}");
+}
+
+#[test]
+fn seat_protection_matches_littlewoods_rule() {
+    let (d, _, _) = best("seat-protection");
+    // y* = μ_H + σ_H Φ⁻¹(1 − p_L/p_H) = 60 + 15 Φ⁻¹(0.6).
+    let want = 60.0 + 15.0 * Z_60;
+    assert!(
+        (d["protect"] - want).abs() < 2.0,
+        "protect {} vs {want}",
+        d["protect"]
+    );
+}
+
+#[test]
+fn sq_policy_meets_the_fill_rate_and_beats_a_no_reorder_policy() {
+    let m = template("sq-policy");
+    let run = |s: f64, q: f64| {
+        let decisions = BTreeMap::from([
+            ("reorder_level".to_string(), s),
+            ("order_qty".to_string(), q),
+        ]);
+        let r = eightball_sim::run(
+            &m,
+            &eightball_sim::RunOptions {
+                decisions,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let mean = |n: &str| {
+            r.outputs
+                .iter()
+                .find(|o| o.name == n)
+                .unwrap()
+                .summary
+                .as_ref()
+                .unwrap()
+                .mean
+        };
+        (mean("total_cost"), mean("fill_rate"))
+    };
+    // Orders fire whenever stock is at or below s; an s of 0 almost never reorders in time.
+    let (cost_good, fill_good) = run(200.0, 400.0);
+    let (cost_bad, fill_bad) = run(0.0, 400.0);
+    assert!(fill_good > 0.97 && fill_bad < 0.8, "{fill_good} {fill_bad}");
+    assert!(cost_good < cost_bad);
+}
+
+#[test]
+fn competitive_pricing_settles_on_matching_the_rival() {
+    let (d, _, _) = best("competitive-pricing");
+    assert!(d["undercut"].abs() < 2.0, "{d:?}");
+}

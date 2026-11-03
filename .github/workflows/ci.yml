@@ -54,6 +54,16 @@ jobs:
         shell: bash
         run: cargo run -q -p eightball-cli -- validate --strict templates/*.8ball.yaml
 
+  offline:
+    # Release gate: local operations work with networking disabled (sandbox-exec deny network*).
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release -p eightball-cli
+      - run: scripts/offline-check.sh target/release/8ball
+
   python:
     # The `eightball` Python package (PyO3/maturin) and its API tests.
     strategy:

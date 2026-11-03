@@ -1,6 +1,6 @@
-# Release Plan — v1
+# Release plan — v1 candidate and unreleased v2
 
-Milestones are vertical slices; each ends with something runnable and tested. Effort is relative.
+Milestones are vertical slices with runnable checks. Source is versioned `1.0.0-rc.1`; no release/tag/remote is configured. v2 development continues before publication. This document separates implemented source from release gates and future proposals; use [docs/v2.md](../docs/v2.md) for current API workflows.
 
 ## M0 — Foundations ✅ (2026-10-22)
 - Cargo workspace + `apps/desktop` Tauri 2 shell; CI (fmt, clippy, test, cargo-deny, JS lint) on macOS/Windows/Linux.
@@ -12,14 +12,14 @@ Milestones are vertical slices; each ends with something runnable and tested. Ef
 ## M1 — Simulation engine + CLI ✅ (2026-10-22; Packaging Pump template pending source values)
 - Formula parser → IR → vectorized evaluator; DAG, cycle detection.
 - Philox RNG; MC/LHS/Sobol; 22 Crystal Ball distributions + truncation + Metalog; fitting (MLE, AD/KS/χ², AIC/BIC).
-- Correlation: Iman-Conover, Gaussian/t/Clayton copulas, PSD repair.
+- Correlation: Iman-Conover, Gaussian/t/Clayton copulas, PSD repair. (Clayton added 2026-11-02 on `v2`; exchangeable only.)
 - Streaming accumulators, certainty, percentiles, process capability, precision control.
 - Sensitivity: rank correlation, contribution to variance, Sobol (Saltelli).
-- Receipts; Parquet results; `8ball run` / `8ball replay`.
+- Receipts and CSV/JSON run export; `8ball run` / `8ball replay`. Parquet result writing is not implemented.
 - **Exit:** Futura Apartments & Vision Research run via CLI; determinism + oracle tests green; perf targets measured.
 
 ## M2 — Desktop UI (simulation) ✅ (2026-10-22)
-- Grid (Glide) ↔ code (CodeMirror) split view synced through Yjs doc.
+- HTML model sheet ↔ CodeMirror split view, both editing model text through React state. Glide/Yjs are not installed; collaboration remains future work.
 - Distribution gallery (live preview, search, fit-from-data); define assumption/output/decision from grid.
 - Run controls with streaming charts: forecast histogram with certainty grabbers, stats, percentiles, sensitivity, tornado/spider, overlay/trend/scatter; linked brushing.
 - Version history, branches, result diffs; model linter v1; command palette; dark/light.
@@ -27,7 +27,7 @@ Milestones are vertical slices; each ends with something runnable and tested. Ef
 - **Exit:** analyst can build Futura Apartments from scratch in the grid in < 10 min.
 
 ## M3 — Forecasting + data
-- DuckDB embedding; importers (CSV/TSV/XLSX/ODS/JSON/Parquet/Arrow/SQLite/DuckDB); data view with types/labels; profile panel.
+- Rust readers for CSV/TSV/text, Excel/ODS, JSON, Parquet and read-only SQLite; data profile and row preview. DuckDB/Arrow IPC deferred (ADR-0009).
 - Screening, seasonality (ACF/Ljung-Box), events.
 - Methods: SMA, DMA, SES, DES, seasonal additive/multiplicative, Holt-Winters add/mult, damped; auto/custom ARIMA/SARIMA; MLR standard/stepwise with lags.
 - Validation: holdout, simple/weighted lead, rolling origin; RMSE/MAD/MAPE/Theil's U/DW/CRPS/MASE; prediction intervals.
@@ -42,7 +42,7 @@ Milestones are vertical slices; each ends with something runnable and tested. Ef
 - **Status (2026-10-23):** done except the Packaging Pump reproduction (its formulas exist only in workbook screenshots). Correctness is tested on the newsvendor problem against its analytic optimum.
 
 ## M5 — AI, agents, connectors
-- `eightball-mcp` server and `eightball` Python package (PyO3/maturin, Arrow results); interface-parity test.
+- `eightball-mcp` server and `eightball` Python package (PyO3/maturin, JSON-backed results and optional pandas conversion); MCP/Python interface-parity test. No Arrow result transport.
 - LLM layer (Ollama default; cloud opt-in, keychain); assistant panel: NL model builder, explain results, AI review/lint, expert elicitation (Metalog).
 - Scenario discovery (PRIM), value of information, bootstrap tool.
 - Local TSFM via ONNX: pinned/checksummed Chronos-Bolt Tiny, downloaded on demand and holdout-ensembled with classical methods. TimesFM/Granite deferred to v1.1 by ADR-0010.
@@ -50,9 +50,14 @@ Milestones are vertical slices; each ends with something runnable and tested. Ef
 - **Exit:** an agent builds, runs, and reports a model end-to-end via MCP only.
 - **Status (2026-10-28):** complete. MCP/Python/assistant/connectors/PRIM/VOI/bootstrap, OS-keychain credentials, and local Chronos-Bolt with numerical oracle are implemented. Real Ollama qwen2.5:3b build-repair/explain/review smoke passed.
 
-## M6 — Hardening & v1.0 release
-- Four Crystal Ball tutorial templates + Process Quality; docs site; signed installers; offline test pass; performance pass; accessibility pass.
-- **Exit:** v1.0.0 tagged.
+## M6 — Hardening and testing-candidate release
+- Qualified tutorial evidence, documentation, installer verification, offline/performance gates and accessibility checks. Exact workbook parity remains blocked where source material is missing.
+- Signing/notarization depends on credentials; any unsigned testing artifact must be labeled explicitly.
+- **Local evidence (2026-10-29):** v2 working-tree checks recorded 208 Rust executions (including subprocess checks; one optional model test ignored) and 11 Python tests, plus fmt/clippy/MSRV/template/dependency gates. An earlier v2 checkpoint passed 11 browser DOM tests; a historical macOS bundle was built and launched. These are not current cross-platform installer or full accessibility certifications.
+- **Automated gates added (2026-11-02, `v2`):** `scripts/offline-check.sh` runs ten local operations with networking disabled and proves a fetch fails (CI job `offline`); `scripts/bench.py` is the repeatable performance pass (results in [state](state.yaml)).
+- **Local test delivery (2026-10-29):** an ad-hoc-signed Apple Silicon DMG of `master` `b634b38` for user testing; not notarized, not published, and without any `v2` fixes.
+- **Pending:** configure repository/remote, first hosted CI/release workflow run, signing decisions and new installer smoke tests. These need approval or credentials.
+- **Exit:** approved `v1.0.0-rc.1` testing tag with inspected artifacts and honest release notes. Stable `v1.0.0` is a separate approval; neither is published yet.
 
 ## Post-v1
 
@@ -68,20 +73,35 @@ Prior art reviewed 2026-10-28: databricks-industry-solutions/many-model-forecast
   - two-fare seat protection (Littlewood's rule, the EMSR-b base case): protection level as a decision, analytic oracle;
   - competitive pricing over time: rival follows the lowest price, demand redrawn per period, undercut margin tuned by the optimizer and judged across many simulated markets.
   No engine change; sequential learning policies (bandits, online demand re-estimation) are out of scope.
-- **TSFMs:** TimesFM/Granite TTM per ADR-0010, subject to the license gate in ADR-0014.
+- **TSFMs:** TimesFM/Granite TTM per ADR-0010, subject to the license gate in ADR-0014. **Deferred** (see below).
 - Carried over: decision table, 2D simulation, PDF report polish.
 - **Exit:** a shipped intermittent-demand template beats SES on MASE in an oracle test; interval coverage on held-out data is within ±5 points of nominal on the oracle suite.
+- **Status (2026-11-02, branch `v2`, uncommitted): implemented except TSFMs.**
+  - Calibrated intervals: split-conformal per lead from rolling-window errors (≥ 10 errors per lead and enough for the nominal level, else model intervals with the reason). Out-of-sample 80%/95% coverage of model and online-conformal intervals is reported per series and pooled per panel in CLI, desktop, MCP and Python. The HTML simulation report does not show forecast coverage yet. On the white-noise oracle, conformal coverage is 79.9% / 94.4% (model intervals 83.5% / 98.7%).
+  - Intermittent demand: classes, Croston/SBA/TSB with zero-keeping paths, automatic candidates for intermittent/lumpy series. Hand-computed recursions are the oracle (no R/statsforecast fixture; initialization conventions differ between packages). On the shipped `data/spare-parts.csv`, the best intermittent method beats SES on rolling MASE: 0.679 vs 0.691.
+  - Data quality gate: per-series findings before fitting; panels skip series with blocking findings and say why.
+  - Inventory: `reorder-point` (EOQ; safety stock ≈ z·σ oracle), `sq-policy`, `spare-parts`; newsvendor remains `inventory-order`; ABC/XYZ via `8ball classify`, MCP `classify_items`, Python `classify()`.
+  - Pricing: `segment-pricing` (p* = (b + c)/2 oracle, found exactly), `seat-protection` (Littlewood, 63.8 seats), `competitive-pricing` (optimizer settles on matching the rival).
+  - Decision table and 2D simulation (CLI `decision-table`, `sim2d`; MCP; Python). PDF: a print stylesheet for browser "Save as PDF" instead of a PDF writer.
 
 ### v2 — many series and hierarchies
 - **Panel forecasting (ADR-0013):** long-format `id, time, value` input; per-series best-model selection; parallel rolling backtests with `backtest_length`/`stride`; WAPE, sMAPE, and per-horizon error tables; summary of which methods win where.
-  - **Status (2026-10-28, branch `v2`):** core done. `8ball forecast DATA --id COL` reads long-format data, forecasts each series in parallel with its own best method, and reports a pooled WAPE (also a new ranking measure everywhere). 1,000 × 60 monthly series, all methods, holdout 12: 137 s, 166 MB on a 10-core laptop. MCP/Python access is also implemented via `forecast_data(file=..., id=...)` / `forecast(file, id=...)`. Expanding-window `backtest_length`/`stride` refits, per-horizon errors, training-only holdout preparation and finite-ranking guards are implemented on `v2`; rolling windows reject events/regressors/TSFMs explicitly. The benchmark above predates those correctness fixes and is not evidence for multi-window runtime. Still to do: desktop panel/backtest access, sMAPE, hierarchy/reconciliation and a new performance pass. The earlier undefined-validation ranking fix is separately backported to `master` (`b634b38`); all other new work remains on `v2`.
+  - **Status (2026-11-02):** done, including desktop Panel view, sMAPE (also pooled), per-series quality findings and pooled interval coverage. Fresh performance (10 cores): 1,000 × 60 with a 12-period backtest (stride 3, 4 origins) plus bottom-up reconciliation took 266 s; 1,000 × 120 in-sample with all methods took 92 s, missing the 30 s scope target because of automatic ARIMA.
+  - **Earlier status (2026-10-29):** core done. `8ball forecast DATA --id COL` reads long-format data, forecasts each series in parallel with its own best method, and reports a pooled WAPE (also a new ranking measure everywhere). 1,000 × 60 monthly series, all methods, holdout 12: 137 s, 166 MB on a 10-core laptop. MCP/Python access is also implemented via `forecast_data(file=..., id=...)` / `forecast(file, id=...)`. Expanding-window `backtest_length`/`stride` refits, per-horizon errors, training-only holdout preparation and finite-ranking guards are implemented on `v2`; rolling windows reject events/regressors/TSFMs explicitly. The benchmark above predates those correctness fixes and is not evidence for multi-window runtime. Still to do: desktop panel/backtest access, sMAPE, remaining reconciliation methods and a new performance pass. The earlier undefined-validation ranking fix is separately backported to `master` (`b634b38`); all other new work remains on `v2`.
 - **Metrics/TSDB connector (implemented on `v2`):** Prometheus-compatible `/api/v1/query_range`, usable with VictoriaMetrics, Prometheus and compatible Thanos/Mimir deployments. CLI/MCP/Python export canonical label IDs and fractional Unix-second timestamps to long CSV; bounds, TLS/auth, gzip/partial-result and proxy-safety tests use scripted HTTP, not live-server certification. Regular numeric time grids forecast end-to-end; absent periods are rejected until resampled. No database is embedded or started.
 - **Hierarchical reconciliation (ADR-0013):** bottom-up, top-down (forecast proportions), middle-out, MinT (shrinkage, WLS structural/variance); membership table input; coherent paths usable as simulation assumptions.
-- **Covariate-aware TSFMs (ADR-0014):** known-future covariates (price, promotions, events) for models that support them, admitted only through the per-model license gate.
-- **Learned ensembles (ADR-0015):** non-negative weights fit on out-of-fold backtest predictions; kept only when they beat the best single method on holdout.
-- **Guided agent workflow:** MCP prompts and a Claude Code skill pack for prepare → profile → forecast → evaluate → reconcile → simulate, built only on existing MCP tools.
-- Carried over: LAN P2P collaboration (y-webrtc), R package, Excel add-in, SPSS-style inferential stats, encryption.
-- **Exit:** 1,000 monthly series forecast, backtested, and reconciled with classical methods in under 5 minutes on an 8-core laptop (target to confirm); reconciliation matches a reference implementation on an oracle fixture.
+  - **Status (2026-11-02):** all listed methods implemented for strict trees/forests (`method`, `level`, per-node `residuals`); joint scenario rows pass through the same linear map. A numpy reference fixture (`oracles/gen_reconcile.py`, shrinkage as `hts::shrink.estim`) matches every method at every node to 1e-9. Projection methods are capped at 500 leaves / 2,000 nodes (MinT shrink 1,000 nodes). **Not done, needs a decision:** automatic joint cross-series paths for panels, wiring reconciled hierarchies into model `from_forecast`, and grouped/overlapping hierarchies.
+  - **Bottom-up first slice implemented on `v2`:** strict tree/forest validation, JSON parent/child membership and complete leaf forecasts with common future labels; point sums and row-wise sums of caller-supplied joint paths, with empirical aggregate intervals. CLI `reconcile`, MCP `reconcile_forecasts`, Python `reconcile()`; exact-answer fixtures include anticorrelated paths (marginal quantiles must not be summed), invalid inputs and a 1,000-level hierarchy. No inferred dependence, automatic panel/path construction, model-assumption wiring, MinT or desktop controls yet. The verified pre-reconciliation checkpoint is `4c77414`.
+- **Covariate-aware TSFMs (ADR-0014):** known-future covariates (price, promotions, events) for models that support them, admitted only through the per-model license gate. **Deferred** (see below).
+- **Learned ensembles (ADR-0015):** non-negative weights fit on out-of-fold backtest predictions; kept only when they beat the best single method on holdout. **Implemented:** per-lead simplex least squares on earlier folds, judged on later folds against the best single method and equal weights; weights and the keep/drop reason are reported.
+- **Guided agent workflow:** MCP prompts and a Claude Code skill pack for prepare → profile → forecast → evaluate → reconcile → simulate, built only on existing MCP tools. **Implemented:** prompts `forecast_pipeline`, `inventory_plan`, `decision_under_uncertainty`; `integrations/skills/8ball/SKILL.md`.
+- Carried over: LAN P2P collaboration (y-webrtc), R package, Excel add-in, SPSS-style inferential stats, encryption. **Moved beyond v2** (see below).
+- **Exit:** 1,000 monthly series forecast, backtested, and reconciled with classical methods in under 5 minutes on an 8-core laptop (target to confirm); reconciliation matches a reference implementation on an oracle fixture. **Status:** the reconciliation oracle passes; the runtime target is met on 10 cores (4.4 min) but not yet shown on 8 cores.
+
+### Deferred beyond v2 (adjusted 2026-11-02)
+- **More TSFMs** (TimesFM, Granite TTM, Chronos-2 covariates, and Kronos for OHLCV market data as a candidate): each needs the ADR-0014 license gate, a compact ONNX export and a numerical oracle before it can be listed. None has passed yet.
+- **LAN collaboration, R package, Excel add-in, SPSS-style inferential statistics, file encryption:** each is a separate product surface; none blocks forecasting or simulation users.
+- **Efficient-frontier sweeps and parallel CMA-ES islands:** post-v1 unless asked.
 
 ### Explicitly out of scope
 Spark/distributed clusters, MLflow/Unity Catalog integration, and GPU-trained global deep-learning models (neuralforecast, Transformer/PatchTST training). They conflict with local-first, lightweight operation.

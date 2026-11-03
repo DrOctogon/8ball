@@ -36,6 +36,15 @@ pub(crate) fn validation(
         if !opts.regressors.is_empty() {
             methods.push(Method::Regression);
         }
+        // Eligibility from the training prefix only.
+        let train: Vec<f64> = values[..values.len().saturating_sub(size)]
+            .iter()
+            .flatten()
+            .copied()
+            .collect();
+        if crate::intermittent::is_intermittent(&train) {
+            methods.extend(Method::INTERMITTENT);
+        }
         methods
     });
     let split = values.len().saturating_sub(size);
@@ -44,7 +53,7 @@ pub(crate) fn validation(
     for method in candidates
         .iter()
         .copied()
-        .filter(|m| *m != Method::Ensemble)
+        .filter(|m| !matches!(m, Method::Ensemble | Method::LearnedEnsemble))
     {
         if size == 0 || split < 4 {
             results.push((method, Metrics::undefined()));

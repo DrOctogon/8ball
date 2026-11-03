@@ -1,6 +1,8 @@
-# Model Format (`.8ball.yaml`) — Draft v0
+# Model format (`.8ball.yaml`, schema `8ball/v0`)
 
-Source of truth for every model. Human-readable, git-diffable, agent-writable, validated by a JSON Schema generated from Rust types (`eightball-model`, via `schemars`).
+Models are human-readable YAML or JSON. Rust types in `eightball-model` generate the authoritative [JSON Schema](../../schema/8ball-v0.schema.json), also printed by `8ball schema`. Examples below are complete models; forecasting examples still require the referenced data file.
+
+Panel grouping, expanding-window options and reconciliation requests belong to the standalone CLI/MCP/Python APIs, not new fields in this model schema. See the [v2 guide](../../docs/v2.md).
 
 ## Example (Futura Apartments-style)
 
@@ -26,15 +28,15 @@ inputs:                       # deterministic constants
 
 assumptions:                  # uncertain inputs
   units_rented:
-    dist: { type: uniform_discrete, min: 20, max: 30 }
+    dist: { type: uniform_discrete, min: 20, max: units }
   rent_per_unit_actual:
-    dist: { type: triangular, min: 450, mode: 500, max: 550 }
+    dist: { type: triangular, min: rent_per_unit - 50, mode: rent_per_unit, max: rent_per_unit + 50 }
   operating_cost_actual:
-    dist: { type: normal, mean: 15000, sd: 1500 }
+    dist: { type: normal, mean: operating_cost, sd: 1500 }
     truncate: { min: 0 }
 
 correlations:
-  method: iman_conover        # iman_conover | gaussian_copula | t_copula | clayton_copula
+  method: iman_conover        # implemented: iman_conover | gaussian_copula | t_copula
   pairs:
     - [units_rented, rent_per_unit_actual, -0.6]
 
@@ -64,53 +66,80 @@ meta:
   tags: [real-estate, template]
 ```
 
-## Optimization block
+`clayton_copula` is an exchangeable copula: every pair among its assumptions must have the same coefficient, strictly between 0 and 1 (read as Spearman's ρ, like the other methods). It has lower-tail dependence (joint bad outcomes); use `gaussian_copula` or `t_copula` for other patterns.
+
+## Optimization example
 
 ```yaml
+schema: 8ball/v0
+name: Price and marketing
+inputs:
+  unit_cost: 20
+assumptions:
+  base_demand:
+    dist: { type: triangular, min: 800, mode: 1200, max: 2000 }
 decisions:
-  price:      { type: continuous, min: 400, max: 700, step: 5 }
-  marketing:  { type: integer, min: 0, max: 10 }
+  price: { type: continuous, min: 25, max: 50, step: 5 }
+  marketing: { type: integer, min: 0, max: 10 }
+formulas:
+  units_sold: base_demand + 50 * marketing - 10 * (price - 25)
+  profit: (price - unit_cost) * units_sold - 1000 * marketing
+outputs:
+  profit: { format: currency, certainty: { min: 0 } }
 optimize:
   objectives:
     - { maximize: { output: profit, stat: mean } }
-    - { minimize: { output: profit, stat: std } }      # >1 objective → Pareto (NSGA-II)
+    - { minimize: { output: profit, stat: std } }
   constraints:
     - "marketing * 1000 <= 8000"
-  requirements:                                         # chance constraints on outputs
+  requirements:
     - { output: profit, stat: percentile, p: 0.05, op: ge, value: 0 }
   algorithm: auto            # auto | cma_es | nsga2 | bayes
-  trials_per_candidate: auto
+  trials_per_candidate: null # null/omitted = adaptive; otherwise an integer
 ```
+
+Several objectives produce a Pareto result; a single objective produces a best solution. The demand equation above is illustrative, not an estimated price-response relationship.
 
 ## Forecast-backed assumption
 
 ```yaml
+schema: 8ball/v0
+name: Forecast-backed annual sales
 data:
   sales_history: { source: data/sales.parquet, time: month, value: units }
 forecasts:
   sales_fc:
     series: sales_history
     horizon: 12
-    methods: auto            # or explicit list: [holt_winters_mult, sarima, chronos_bolt]
+    methods: auto            # or [holt_winters_multiplicative, sarima, chronos_bolt]
     validation: { kind: holdout, size: 12 }
     metric: rmse
 assumptions:
   next_year_sales:
     from_forecast: { forecast: sales_fc, aggregate: sum }   # stochastic paths → MC samples
+outputs:
+  next_year_sales: {}
 ```
+
+Model validation checks references and configuration; running this example also needs `data/sales.parquet` with `month`/`units` columns. `chronos_bolt` is opt-in and requires installed weights. Metrics are `rmse`, `mad`, `mape`, `mase`, `crps` and, on `v2`, `wape` and `smape`. Methods also include `croston`, `sba` and `tsb` for intermittent demand (see the `spare-parts` template). Model validation kinds remain `holdout`, `simple_lead`, `weighted_lead`, and legacy `rolling_origin`; the new expanding-window API is separate.
 
 ## Timeline (multi-period models)
 
 ```yaml
-timeline: { periods: 5, start: 2027 }      # or labels: [Q1, Q2, Q3, Q4]
+schema: 8ball/v0
+name: Five-period cash flow
+timeline: { periods: 5, start: 2027 }      # alternatively supply five explicit labels
 assumptions:
   growth: { dist: { type: normal, mean: 0.3, sd: 0.08 }, per_period: true }   # fresh draw each period
   churn:  { dist: { type: beta_pert, min: 0.05, mode: 0.08, max: 0.15 } }       # one draw per trial
 formulas:
   arr: PREV(arr, 10) * (1 + growth - churn)   # PREV(name, initial): previous period's value
-  margin: MIN(0.35, -0.1 + 0.06 * PERIOD())   # PERIOD(): 1-based period number
+  margin: IF(PERIOD() >= 8, 0.35, -0.1 + 0.06 * PERIOD()) # PERIOD(): 1-based
   fcf: arr * margin
   ev: NPV(0.10, fcf)                          # inside aggregates a per-period name is the whole row
+outputs:
+  fcf: {}
+  ev: { format: currency }
 ```
 
 Rules:
@@ -122,31 +151,41 @@ Rules:
 
 ## Formula language
 
-- Excel-compatible syntax and function names (SUM, IF, MAX, MIN, NPV, IRR, PMT, ROUND, LN, EXP, ABS, AND/OR, INDEX/lookup subset, etc.), plus vectors for time-indexed rows (`cashflow[t]`).
+- Excel-like syntax and supported function names include SUM, IF, MAX, MIN, NPV, IRR, PMT, ROUND, LN, EXP, ABS, AND/OR, INDEX and CHOOSE. Timeline rows use `PREV`, `PERIOD` and whole-row aggregation as above; arbitrary `cashflow[t]` indexing is not documented as supported syntax.
 - Write formulas in YAML block style (`name: expr` on its own line). Inside a flow mapping `{ a: IF(x, 1, 0) }` the commas split the value, so quote it: `{ a: "IF(x, 1, 0)" }`.
 - Names, not cell addresses, are canonical; the grid maps cells ↔ names.
 - Statically typed (number, bool, text, vector); errors surfaced by the linter.
 
-## Run receipt (`runs/<run-id>/receipt.json`)
+## Run receipt
+
+`8ball run MODEL --out DIRECTORY` writes `receipt.json`, `results.json` and `trials.csv`. JSON run responses also include `receipt`; no default `runs/<id>` directory is implied. The following fields come from a 16-trial seeded Futura run; IDs, hashes, times and platform details vary by run:
 
 ```json
 {
-  "run_id": "01J…",
-  "model_sha256": "…",
+  "run_id": "b598406a64c7087b",
+  "model_sha256": "ab3bfa86685801ec3b3fab9e2d8c6391463e1edefc265a69c4cff801a28e0e6c",
+  "engine": "8ball",
   "engine_version": "1.0.0-rc.1",
-  "platform": "aarch64-apple-darwin",
+  "platform": "aarch64-macos",
   "rng": "philox4x32-10",
-  "seed": 999,
-  "trials": 10000,
-  "sampling": "latin_hypercube",
+  "seed": 1,
+  "sampling": "monte_carlo",
+  "lhs_block": 1000,
   "block_size": 4096,
-  "started_at": "…",
-  "duration_ms": 412,
-  "outputs_sha256": { "profit": "…" }
+  "sensitivity_trials": 16,
+  "trials_requested": 16,
+  "trials_run": 16,
+  "stop_reason": "trials_reached",
+  "decisions": {},
+  "started_at_unix_ms": 1793331223531,
+  "duration_ms": 13,
+  "outputs_sha256": {
+    "profit": "1b61c7ce5331729e4ad0b6ed57d2b7e0ca66c698e7338c999a0ae79c1744bcc8"
+  }
 }
 ```
 
 ## Open questions
 
 - Multi-file models (shared libraries of assumptions)? Proposed: `imports:` later.
-- Time-indexed models: see `specs/archive/spikes/SPIKE-periods-axis.md` (`timeline:` proposal).
+- Reconciled joint paths are not yet wired into `from_forecast`; use the standalone reconciliation API (bottom-up, top-down, middle-out, OLS/WLS/MinT). Automatic cross-series dependence estimation remains future work.

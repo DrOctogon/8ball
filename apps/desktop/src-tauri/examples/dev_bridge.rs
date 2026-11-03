@@ -46,6 +46,7 @@ fn main() {
                         .map(|v| json!(v))
                         .map_err(|e| json!(e))
                 }),
+            "engine_call" => app::engine_call(&s("tool"), &args["args"]).map_err(|e| json!(e)),
             "dist_preview" => app::dist_preview(args["dist"].clone(), arg(&args, "truncate"))
                 .map(|v| json!(v))
                 .map_err(|e| json!(e)),

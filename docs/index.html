@@ -10,11 +10,11 @@
   </style>
 </head>
 <body>
-<header><nav class="wrap" aria-label="Documentation"><a class="brand" href="#top"><b>●</b> 8ball</a><a href="#quickstart">Quickstart</a><a href="#interfaces">Interfaces</a><a href="#privacy">Privacy</a><a href="#limits">Limits</a></nav></header>
+<header><nav class="wrap" aria-label="Documentation"><a class="brand" href="#top"><b>●</b> 8ball</a><a href="#quickstart">Quickstart</a><a href="#interfaces">Interfaces</a><a href="#v2">v2</a><a href="#privacy">Privacy</a><a href="#limits">Limits</a></nav></header>
 <main id="top" class="wrap">
-  <section class="hero"><div class="eyebrow">v1.0.0-rc.1 · public testing candidate</div><h1>Make uncertainty inspectable.</h1><p class="lead">Local-first Monte Carlo simulation, forecasting, and optimization for analysts, developers, and AI agents. One readable model format across desktop, CLI, Python, and MCP.</p><div class="notice"><strong>Testing release:</strong> verify results before making consequential decisions. Exact proprietary-product parity is not claimed where source workbooks were unavailable.</div></section>
+  <section class="hero"><div class="eyebrow">Prepared v1 testing candidate · unreleased v2 development</div><h1>Make uncertainty inspectable.</h1><p class="lead">Local-first Monte Carlo simulation, forecasting, and optimization for analysts, developers, and AI agents. One readable model format across desktop, CLI, Python, and MCP.</p><div class="notice"><strong>Not yet published:</strong> source packages remain versioned 1.0.0-rc.1 while v2 development continues. Build from the checkout; no downloadable release is configured. Verify results before consequential use. Exact proprietary-workbook parity is not claimed.</div></section>
 
-  <section aria-labelledby="what"><h2 id="what">What ships</h2><div class="grid"><article class="card"><h3>Simulation</h3><p>Correlated assumptions, timelines, reproducible sampling, sensitivity, PRIM, VOI, and bootstrap.</p></article><article class="card"><h3>Forecasting</h3><p>Classical methods, ARIMA/SARIMA, regression, events, intervals, and local Chronos-Bolt.</p></article><article class="card"><h3>Optimization</h3><p>Discrete search, CMA-ES, NSGA-II, Bayesian optimization, constraints, and Pareto fronts.</p></article><article class="card"><h3>Desktop</h3><p>Model sheet, YAML, charts, history, reports, forecasting, optimization, and AI assistant.</p></article><article class="card"><h3>Automation</h3><p>Machine-readable CLI, Python bindings, and an MCP server with end-to-end analysis tools.</p></article><article class="card"><h3>Local first</h3><p>No telemetry. Offline core. Explicit model downloads and cloud-provider selection.</p></article></div></section>
+  <section aria-labelledby="what"><h2 id="what">Core workflows</h2><div class="grid"><article class="card"><h3>Simulation</h3><p>Correlated assumptions, timelines, reproducible sampling, sensitivity, PRIM, VOI, and bootstrap.</p></article><article class="card"><h3>Forecasting</h3><p>Classical methods, ARIMA/SARIMA, regression, events, intervals, and local Chronos-Bolt.</p></article><article class="card"><h3>Optimization</h3><p>Discrete search, CMA-ES, NSGA-II, Bayesian optimization, constraints, and Pareto fronts.</p></article><article class="card"><h3>Desktop</h3><p>Model sheet, YAML, charts, history, reports, forecasting, optimization, and AI assistant.</p></article><article class="card"><h3>Automation</h3><p>Machine-readable CLI, Python bindings, and an MCP server with end-to-end analysis tools.</p></article><article class="card"><h3>Local first</h3><p>No telemetry. Offline core. Explicit model downloads and cloud-provider selection.</p></article></div></section>
 
   <section id="quickstart" aria-labelledby="quick"><h2 id="quick">Quickstart</h2><div class="steps"><div class="step"><div><h3>Create a model</h3><pre><code>schema: 8ball/v0
 name: Product launch
@@ -26,8 +26,8 @@ formulas:
   profit: units_sold * price - fixed_cost
 outputs:
   profit: { format: currency, certainty: { min: 0 } }</code></pre></div></div><div class="step"><div><h3>Validate and simulate</h3><pre><code>8ball validate launch.8ball.yaml
-8ball run launch.8ball.yaml --seed 1</code></pre></div></div><div class="step"><div><h3>Forecast, optimize, or report</h3><pre><code>8ball forecast observations.csv --horizon 12
-8ball optimize launch.8ball.yaml
+8ball run launch.8ball.yaml --seed 1</code></pre></div></div><div class="step"><div><h3>Forecast, optimize, or report</h3><pre><code>8ball forecast templates/data/airline-passengers.csv --horizon 12
+8ball optimize templates/inventory-order.8ball.yaml
 8ball report launch.8ball.yaml -o report.html</code></pre></div></div></div></section>
 
   <section id="interfaces" aria-labelledby="faces"><h2 id="faces">Four interfaces, one engine</h2><div class="two"><div><h3>CLI and desktop</h3><p>The CLI is scriptable and emits JSON where automation needs it. The Tauri desktop app adds model authoring, diagnostics, interactive charts, history, and guided analysis.</p><pre><code>8ball --help
@@ -35,20 +35,24 @@ outputs:
 8ball models status
 8ball credentials status</code></pre></div><div><h3>Python and MCP</h3><pre><code>from eightball import Model
 
-model = Model.from_file("launch.8ball.yaml")
+model = Model.load("launch.8ball.yaml")
 result = model.run(seed=1)
-print(result.summary())</code></pre><pre><code>{ "mcpServers": {
+print(result["profit"].summary)</code></pre><pre><code>{ "mcpServers": {
   "8ball": { "command": "8ball", "args": ["mcp"] }
 }}</code></pre></div></div></section>
 
   <section aria-labelledby="chronos"><h2 id="chronos">Local models</h2><div class="two"><div><h3>Chronos-Bolt Tiny</h3><p>Classical forecasting is offline with no setup. Chronos is a deliberate ~35 MB download whose pinned SHA-256 is checked before installation.</p><pre><code>8ball models install chronos-bolt
-8ball forecast data.csv --method chronos_bolt --horizon 12</code></pre></div><div><h3>Local assistant</h3><p>Ollama, LM Studio, and llama.cpp are first-class. A 3B-or-larger instruct model is recommended for reliable model repair.</p><pre><code>ollama pull qwen2.5:3b
+8ball forecast templates/data/airline-passengers.csv --methods chronos_bolt --horizon 12</code></pre></div><div><h3>Local assistant</h3><p>Ollama, LM Studio, and llama.cpp are first-class. A 3B-or-larger instruct model is recommended for reliable model repair.</p><pre><code>ollama pull qwen2.5:3b
 8ball ask "Build a launch model" \
   --llm ollama:qwen2.5:3b -o launch.8ball.yaml</code></pre></div></div></section>
 
-  <section id="privacy" aria-labelledby="private"><h2 id="private">Privacy and network behavior</h2><table><thead><tr><th>Operation</th><th>Network</th><th>Data destination</th></tr></thead><tbody><tr><td>Simulation, optimization, classical forecast, report</td><td>None</td><td>Local machine</td></tr><tr><td>Chronos forecast after install</td><td>None</td><td>Local machine</td></tr><tr><td>Install Chronos</td><td>Explicit download</td><td>Pinned model host → local cache</td></tr><tr><td>Local LLM</td><td>Loopback/local server</td><td>Configured local endpoint</td></tr><tr><td>Cloud LLM or data connector</td><td>Explicit request</td><td>Selected provider</td></tr></tbody></table><p>Credentials can be held by the native OS credential store. Environment variables override it for CI and headless systems.</p></section>
+  <section id="v2" aria-labelledby="v2-title"><h2 id="v2-title">Unreleased v2 workflows</h2><p>Available in the CLI, MCP and Python working tree, and in the desktop Panel tab (panels, backtests, coverage and point reconciliation). See the <a href="v2.md">detailed v2 guide (Markdown)</a> for runnable data, input/output contracts and remaining limits.</p><div class="two"><div><h3>Panels and rolling backtests</h3><p>Group long-format data by identifier, select a method per series, and refit on raw history at each rolling origin. Report pooled WAPE and per-horizon errors.</p><pre><code>8ball forecast stores.csv --id store \
+  --time month --value sales --horizon 3 \
+  --backtest-length 4 --stride 2 --json</code></pre><p>Detected irregular grids are rejected, not silently compressed. Expanding windows currently reject events, regressors and TSFMs; legacy rolling validation is a different mode.</p></div><div><h3>Hierarchy reconciliation</h3><pre><code>8ball --json reconcile templates/reconcile-shops.json</code></pre><p>The source example sums shops into regions and total points of 16 and 28. With base forecasts for every node, <code>--method</code> selects top-down, middle-out, OLS, WLS or MinT shrinkage. Optional aligned joint scenarios produce aggregate intervals; point-only input never invents them. Automatic dependence estimation remains future work.</p></div></div><h3>Monitoring imports</h3><p>Read Prometheus/VictoriaMetrics-compatible range queries into long CSV without bundling a database. Queries are explicit, bounded, and fail closed on partial results. Bearer credentials require remote HTTPS; authenticated loopback HTTP connects directly without inherited proxies.</p></section>
 
-  <section id="limits" aria-labelledby="limitations"><h2 id="limitations">Release-candidate limits</h2><ul><li>Not a certified replacement for Oracle Crystal Ball, Predictor, or OptQuest.</li><li>Exact tutorial parity remains unverified where original workbooks or formulas were unavailable.</li><li>TimesFM and Granite TTM are deferred to v1.1.</li><li>DuckDB and arbitrary SQL transforms are post-v1.</li><li>Installers are unsigned unless the release explicitly states otherwise.</li></ul></section>
+  <section id="privacy" aria-labelledby="private"><h2 id="private">Privacy and network behavior</h2><table><thead><tr><th>Operation</th><th>Network</th><th>Data destination</th></tr></thead><tbody><tr><td>Simulation, optimization, classical forecast, reconciliation, report</td><td>None</td><td>Local machine</td></tr><tr><td>Chronos forecast after install</td><td>None</td><td>Local machine</td></tr><tr><td>Install Chronos</td><td>Explicit download</td><td>Pinned model host → local cache</td></tr><tr><td>Local LLM</td><td>Loopback/local server</td><td>Configured local endpoint</td></tr><tr><td>Cloud LLM or data connector</td><td>Explicit request</td><td>Selected provider</td></tr></tbody></table><p>Credentials can be held by the native OS credential store. Environment variables override it for CI and headless systems.</p></section>
+
+  <section id="limits" aria-labelledby="limitations"><h2 id="limitations">Release and implementation limits</h2><ul><li>Not a certified replacement for Oracle Crystal Ball, Predictor, or OptQuest.</li><li>Exact tutorial parity remains unverified where original workbooks or formulas were unavailable.</li><li>TimesFM and Granite TTM are deferred to v1.1.</li><li>DuckDB and arbitrary SQL transforms are post-v1.</li><li>Installers are unsigned unless the release explicitly states otherwise.</li></ul></section>
 </main>
 <footer><div class="wrap">8ball is MIT licensed. Source, full installation guide, changelog, and security policy are distributed with the repository.</div></footer>
 </body>

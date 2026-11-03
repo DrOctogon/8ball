@@ -1,0 +1,62 @@
+# Spare-parts stocking from lumpy monthly demand (8 years, 72% zero months). The forecast compares
+# Croston, SBA and TSB with simple exponential smoothing on MASE; simulated paths keep zero months,
+# so the six-month demand distribution keeps its lumps. Choose the stock level that meets a 90%
+# chance of covering six months at the lowest expected holding + shortage cost.
+schema: 8ball/v0
+name: Spare parts stock
+description: Six-month spare-part stock from an intermittent-demand forecast.
+units:
+  currency: USD
+
+settings:
+  trials: 4000
+  seed: 12
+
+data:
+  parts:
+    source: data/spare-parts.csv
+    time: month
+    value: demand
+
+forecasts:
+  parts_fc:
+    series: parts
+    horizon: 6
+    methods: [sba, croston, tsb, single_exponential_smoothing]
+    validation: { kind: holdout, size: 12 }
+    metric: mase
+
+inputs:
+  holding_cost: 9
+  shortage_cost: 120
+
+assumptions:
+  demand_6m:
+    label: Demand over the next six months (units)
+    from_forecast: { forecast: parts_fc, aggregate: sum }
+
+decisions:
+  stock: { type: integer, min: 0, max: 150, step: 1, initial: 40 }
+
+formulas:
+  short: MAX(demand_6m - stock, 0)
+  stockout: IF(short > 0, 1, 0)
+  cost: holding_cost * MAX(stock - demand_6m, 0) + shortage_cost * short
+
+outputs:
+  cost:
+    label: Holding + shortage cost over six months
+    format: currency
+  stockout:
+    label: Six-month stockout (1 = yes)
+
+optimize:
+  objectives:
+    - minimize: { output: cost, stat: mean }
+  requirements:
+    - { output: stockout, stat: mean, op: le, value: 0.1 }
+  trials_per_candidate: 4000
+
+meta:
+  created_by: human
+  tags: [template, forecasting, intermittent-demand, inventory]

@@ -159,6 +159,45 @@ def test_prometheus_fetch_then_panel_forecast(tmp_path):
     assert all(s["forecast"][0]["period"] == str(start + 8 * 60) for s in p["series"])
 
 
+def test_bottom_up_reconciliation():
+    edges = [{"parent": "total", "child": name} for name in ["a", "b"]]
+    leaves = [
+        {"id": "a", "labels": ["next"], "forecast": [5], "paths": [[0], [10]]},
+        {"id": "b", "labels": ["next"], "forecast": [5], "paths": [[10], [0]]},
+    ]
+    r = eb.reconcile(leaves, edges, interval=0.8)
+    total = next(s for s in r["series"] if s["id"] == "total")
+    assert total["forecast"] == [10]
+    assert total["paths"] == [[10], [10]]
+    assert total["lower"] == total["upper"] == [10]
+    assert r == eb.call("reconcile_forecasts", series=leaves, hierarchy=edges, interval=0.8)
+    for leaf in leaves:
+        leaf.pop("paths")
+    r = eb.reconcile(leaves, edges)
+    assert r["interval"] is None
+    assert all("lower" not in s and "paths" not in s for s in r["series"])
+    with pytest.raises(eb.ModelError, match="missing leaf"):
+        eb.reconcile(leaves[:1], edges)
+    leaves[1]["labels"] = ["wrong period"]
+    with pytest.raises(eb.ModelError, match="unaligned"):
+        eb.reconcile(leaves, edges)
+
+
+def test_projection_reconciliation():
+    edges = [{"parent": "total", "child": name} for name in ["a", "b"]]
+    nodes = [
+        {"id": "total", "labels": ["next"], "forecast": [10]},
+        {"id": "a", "labels": ["next"], "forecast": [4]},
+        {"id": "b", "labels": ["next"], "forecast": [5]},
+    ]
+    r = eb.reconcile(nodes, edges, method="wls_struct")
+    got = {s["id"]: s["forecast"][0] for s in r["series"]}
+    assert abs(got["total"] - 9.5) < 1e-12 and abs(got["a"] - 4.25) < 1e-12
+    assert next(s for s in r["series"] if s["id"] == "total")["base"] == [10]
+    with pytest.raises(eb.ModelError, match="level"):
+        eb.reconcile(nodes, edges, method="middle_out")
+
+
 def test_fit():
     fits = eb.fit([2.1, 2.5, 1.9, 3.2, 2.8, 2.2, 2.6, 2.4, 3.0, 2.7])
     assert fits[0]["dist"]["type"]
@@ -170,6 +209,8 @@ def test_interface_parity_with_mcp():
         "model_schema": eb.schema, "list_templates": eb.templates, "get_template": eb.Model.from_template,
         "validate_model": eb.Model.validate, "run_simulation": eb.Model.run, "sensitivity": eb.Model.tornado,
         "optimize": eb.Model.optimize, "forecast_data": eb.forecast, "fit_distribution": eb.fit,
+        "reconcile_forecasts": eb.reconcile, "classify_items": eb.classify,
+        "decision_table": eb.Model.decision_table, "two_dimensional_simulation": eb.Model.simulate_2d,
         "write_report": eb.Model.report, "scenario_discovery": eb.Model.discover,
         "value_of_information": eb.Model.value_of_information, "fetch_data": eb.fetch,
         "bootstrap": eb.Model.bootstrap,

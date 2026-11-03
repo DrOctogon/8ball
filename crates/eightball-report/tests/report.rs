@@ -24,6 +24,8 @@ fn futura_report_is_self_contained_and_says_the_answer() {
         "certainty sentence"
     );
     assert!(html.contains("<svg") && html.contains(r#"class="in""#));
+    // Printable as a PDF from any browser without page-split charts or tables.
+    assert!(html.contains("@media print") && html.contains("break-inside: avoid"));
     assert!(html.contains("units_rented") && html.contains("uniform discrete(min 30, max 40)"));
     // No scripts or external resources.
     for bad in ["<script", "http://", "https://", "src="] {

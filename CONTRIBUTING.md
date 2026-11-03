@@ -16,15 +16,15 @@ Use private vulnerability reporting for security issues; see [SECURITY.md](SECUR
 
 ```sh
 export PATH="$HOME/.cargo/bin:$PATH" CARGO_INCREMENTAL=0
+(cd apps/desktop && npm ci && npm run build)
 cargo test --workspace
-cd apps/desktop
-npm ci
-npm run build
 ```
 
 Rust 1.89 is the minimum supported compiler. Node 22 is used in CI.
 
 ## Required checks
+
+Run these from the repository root. Install the Playwright browser once as described in [the UI test guide](apps/desktop/e2e/README.md).
 
 ```sh
 cargo fmt --all --check
@@ -32,7 +32,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo run -q -p eightball-cli -- validate --strict templates/*.8ball.yaml
 cargo deny check advisories licenses bans sources
-cd apps/desktop && npm run build && npx playwright test
+(cd apps/desktop && npm run build && npx playwright test)
 ```
 
 Python:
@@ -45,6 +45,16 @@ cd python
 maturin develop
 pytest -q tests
 ```
+
+For isolated Git worktrees, use a separate `CARGO_TARGET_DIR` per worktree when building concurrently. Sharing artifacts between changing source trees can produce stale/racing crate results. Keep `CARGO_INCREMENTAL=0` when disk use matters.
+
+## Documentation checks
+
+- [docs/v2.md](docs/v2.md) describes implemented standalone workflows; [architecture](specs/tech-architecture/architecture.md) describes actual code, not proposed crates.
+- Keep historical ADR proposals separate from implementation notes.
+- Test copied CLI/Python examples against the current API. `Model.load()` and `result["output"].summary` are the existing Python interfaces.
+- Mark unreleased features, missing UI controls and unverified installer/workbook parity explicitly. A version string or changelog heading does not establish publication.
+- Do not redistribute local reference PDFs, credentials, weights or test/build output.
 
 ## Dependency policy
 

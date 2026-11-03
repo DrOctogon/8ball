@@ -1,0 +1,58 @@
+# Reorder point, safety stock and economic order quantity. Lead-time demand is uncertain; the
+# optimizer chooses the smallest safety stock whose simulated cycle service level is at least 95%.
+# Oracle: with normal lead-time demand the answer is z₀.₉₅ · σ ≈ 1.645 · 80 ≈ 132 units, and the
+# EOQ is √(2DS/H) ≈ 949 units.
+schema: 8ball/v0
+name: Reorder point and safety stock
+description: EOQ plus the smallest safety stock with at most a 5% chance of a stockout per replenishment cycle.
+units:
+  currency: USD
+
+settings:
+  trials: 4000
+  seed: 21
+
+inputs:
+  annual_demand: 12000
+  order_cost: 150
+  holding_cost: 4
+  lead_time_demand_mean: 500
+
+assumptions:
+  lead_time_demand:
+    label: Demand during the replenishment lead time (units)
+    dist: { type: normal, mean: 500, sd: 80 }
+
+decisions:
+  safety_stock:
+    type: integer
+    min: 0
+    max: 400
+    step: 2
+    initial: 100
+
+formulas:
+  eoq: SQRT(2 * annual_demand * order_cost / holding_cost)
+  reorder_point: lead_time_demand_mean + safety_stock
+  stockout: IF(lead_time_demand > reorder_point, 1, 0)
+  # Holding cost on cycle stock plus whatever is left when the replenishment arrives.
+  annual_cost: annual_demand / eoq * order_cost + holding_cost * (eoq / 2 + MAX(reorder_point - lead_time_demand, 0))
+
+outputs:
+  stockout:
+    label: Stockout in a cycle (1 = yes); mean = stockout probability
+  annual_cost:
+    label: Ordering + holding cost per year
+    format: currency
+
+optimize:
+  objectives:
+    - minimize: { output: annual_cost, stat: mean }
+  requirements:
+    - { output: stockout, stat: mean, op: le, value: 0.05 }
+  # 201 candidates fit the budget, so every safety stock is simulated with the same 4,000 draws.
+  trials_per_candidate: 4000
+
+meta:
+  created_by: human
+  tags: [template, optimization, inventory]

@@ -31,6 +31,14 @@ pub enum Method {
     ChronosBolt,
     /// Equal-weight Chronos/classical ensemble, added automatically when both are requested.
     Ensemble,
+    /// Croston's method for intermittent demand (size / interval smoothing).
+    Croston,
+    /// Syntetos–Boylan approximation: Croston with the (1 − α/2) bias correction.
+    Sba,
+    /// Teunter–Syntetos–Babai: demand probability smoothed every period.
+    Tsb,
+    /// Per-lead simplex weights fit on earlier rolling-window folds (ADR-0015).
+    LearnedEnsemble,
 }
 
 impl Method {
@@ -49,6 +57,12 @@ impl Method {
         Method::DampedTrendAdditive,
         Method::DampedTrendMultiplicative,
     ];
+
+    pub const INTERMITTENT: [Method; 3] = [Method::Croston, Method::Sba, Method::Tsb];
+
+    pub fn is_intermittent(self) -> bool {
+        Method::INTERMITTENT.contains(&self)
+    }
 
     pub fn is_seasonal(self) -> bool {
         Method::SEASONAL.contains(&self)
@@ -81,6 +95,10 @@ impl Method {
             Regression => "Multiple linear regression",
             ChronosBolt => "Chronos-Bolt Tiny",
             Ensemble => "Chronos + classical ensemble",
+            Croston => "Croston",
+            Sba => "Syntetos-Boylan approximation",
+            Tsb => "Teunter-Syntetos-Babai",
+            LearnedEnsemble => "Learned ensemble",
         }
     }
 
@@ -93,7 +111,8 @@ impl Method {
             DoubleExponentialSmoothing | DampedTrend => 4,
             SeasonalAdditive | SeasonalMultiplicative => m + 2,
             Arima | Regression => 10,
-            ChronosBolt | Ensemble => 8,
+            ChronosBolt | Ensemble | LearnedEnsemble => 8,
+            Croston | Sba | Tsb => 6,
             _ => 2 * m + 2,
         }
     }
@@ -420,8 +439,11 @@ pub fn run(spec: &Spec, y: &[f64], h: usize) -> (Vec<f64>, Vec<f64>) {
             let (level, trend) = (2.0 * s1 - s2, a / (1.0 - a) * (s1 - s2));
             (fitted, (1..=h).map(|j| level + trend * j as f64).collect())
         }
-        // Regression and TSFMs are evaluated in `crate::forecast`.
-        Regression | ChronosBolt | Ensemble => (vec![f64::NAN; n], vec![f64::NAN; h]),
+        // Regression, TSFMs and ensembles are evaluated in `crate::forecast`.
+        Regression | ChronosBolt | Ensemble | LearnedEnsemble => {
+            (vec![f64::NAN; n], vec![f64::NAN; h])
+        }
+        Croston | Sba | Tsb => crate::intermittent::run(spec, y, h),
         Arima => match &spec.params.arima {
             Some(a) => {
                 let f = crate::arima::forecast(a, y, h);
@@ -542,7 +564,7 @@ pub fn fit_with(
         period,
     };
     match method {
-        Regression | ChronosBolt | Ensemble => base,
+        Regression | ChronosBolt | Ensemble | LearnedEnsemble => base,
         Arima => {
             let a = match order {
                 Some(o) => crate::arima::fit(o, y),
@@ -576,7 +598,10 @@ pub fn fit_with(
         }
         _ => {
             let names: &[&str] = match method {
-                SingleExponentialSmoothing | DoubleExponentialSmoothing => &["alpha"],
+                SingleExponentialSmoothing | DoubleExponentialSmoothing | Croston | Sba => {
+                    &["alpha"]
+                }
+                Tsb => &["alpha", "beta"],
                 DampedTrend => &["alpha", "beta", "phi"],
                 SeasonalAdditive | SeasonalMultiplicative => &["alpha", "gamma"],
                 HoltWintersAdditive | HoltWintersMultiplicative => &["alpha", "beta", "gamma"],
@@ -635,6 +660,9 @@ pub struct Metrics {
     pub crps: f64,
     /// Weighted absolute percentage error: Σ|error| / Σ|actual|, in percent.
     pub wape: f64,
+    /// Symmetric MAPE: mean of 200·|error| / (|actual| + |forecast|), in percent (0–200);
+    /// pairs where both are zero are skipped.
+    pub smape: f64,
     pub n: usize,
     /// Σ|actual| over the scored pairs, so WAPE can be pooled across series.
     #[serde(skip)]
@@ -642,6 +670,11 @@ pub struct Metrics {
     /// Σ|error| over scored pairs, retained even when ranking metrics are lead averages.
     #[serde(skip)]
     pub abs_error: f64,
+    /// Sum and count of sMAPE terms, so sMAPE can be pooled across series.
+    #[serde(skip)]
+    pub smape_sum: f64,
+    #[serde(skip)]
+    pub smape_n: usize,
 }
 
 impl Metrics {
@@ -658,6 +691,7 @@ pub fn metrics(actual: &[f64], predicted: &[f64], prev: &[f64]) -> Metrics {
     let (mut ape, mut nape) = (0.0, 0usize);
     let (mut un, mut ud) = (0.0, 0.0);
     let mut abs_actual = 0.0;
+    let (mut smape_sum, mut smape_n) = (0.0, 0usize);
     for i in 0..actual.len() {
         let (a, p) = (actual[i], predicted[i]);
         if !p.is_finite() {
@@ -665,6 +699,10 @@ pub fn metrics(actual: &[f64], predicted: &[f64], prev: &[f64]) -> Metrics {
         }
         e.push(a - p);
         abs_actual += a.abs();
+        if a.abs() + p.abs() > 0.0 {
+            smape_sum += 200.0 * (a - p).abs() / (a.abs() + p.abs());
+            smape_n += 1;
+        }
         if a != 0.0 {
             ape += ((a - p) / a).abs();
             nape += 1;
@@ -686,9 +724,12 @@ pub fn metrics(actual: &[f64], predicted: &[f64], prev: &[f64]) -> Metrics {
             mase: f64::NAN,
             crps: f64::NAN,
             wape: f64::NAN,
+            smape: f64::NAN,
             n,
             abs_actual,
             abs_error: 0.0,
+            smape_sum,
+            smape_n,
         };
     }
     let ss: f64 = e.iter().map(|x| x * x).sum();
@@ -723,6 +764,13 @@ pub fn metrics(actual: &[f64], predicted: &[f64], prev: &[f64]) -> Metrics {
         } else {
             f64::NAN
         },
+        smape: if smape_n > 0 {
+            smape_sum / smape_n as f64
+        } else {
+            f64::NAN
+        },
+        smape_sum,
+        smape_n,
         abs_actual,
         abs_error,
         mad: abs_error / n as f64,
@@ -749,6 +797,9 @@ pub fn fit_metrics(spec: &Spec, y: &[f64]) -> (Metrics, Vec<f64>) {
 /// Simulated future paths: each step adds a bootstrapped one-step residual to the method's
 /// forecast and feeds it back as an observation. Deterministic for a given `seed`.
 pub fn paths(spec: &Spec, y: &[f64], h: usize, n_paths: usize, seed: u64) -> Vec<Vec<f64>> {
+    if spec.method.is_intermittent() {
+        return crate::intermittent::paths(spec, y, h, n_paths, seed);
+    }
     if let Some(a) = &spec.params.arima {
         return crate::arima::paths(a, y, h, n_paths, seed);
     }

@@ -22,3 +22,8 @@ TimesFM and Granite TTM move to v1.1.
 - First use requires network access; later inference is offline.
 - The pinned model revision, export revision, checksum, source, license, and cache path are reported by `8ball models status`.
 - TimesFM and Granite TTM remain roadmap items, gated on compact, permissively licensed, reproducible local artifacts.
+
+## Candidate review (2026-11-02)
+
+- **Kronos** (shiyu-coder/Kronos, NeoQuasar weights): MIT code and weights; Kronos-mini about 16 MB plus a 16 MB tokenizer. It forecasts financial candlesticks (OHLCV with calendar features), so it fits only market-data inputs, not general series. It ships PyTorch only (no ONNX export), and its predictor averages sample paths internally, so 8ball would need its own export and sampling loop that keeps paths. Its published accuracy may include data seen in pretraining. Status: candidate. It needs an ONNX export matched to the repository's regression fixtures, and a post-training-cutoff rolling backtest beating a random walk on MASE, before it can be listed.
+- TimesFM, Granite TTM and Chronos-2 remain gated as above and by ADR-0014. None has been added.

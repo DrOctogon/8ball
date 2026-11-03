@@ -1,6 +1,6 @@
 # ADR-0014 — Covariate-aware TSFMs behind a per-model license gate
 
-- **Status:** proposed (v1.1 license gate; v2 covariates)
+- **Status:** proposed; deferred beyond v2 (2026-11-02). No candidate has passed the gate yet
 - **Date:** 2026-10-28
 
 ## Context

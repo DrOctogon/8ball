@@ -130,6 +130,51 @@ fn correlation_methods_hit_the_target_rank_correlation() {
 }
 
 #[test]
+fn clayton_copula_hits_the_rank_target_and_has_lower_tail_dependence() {
+    // Bivariate Clayton θ = 2: Kendall τ = 0.5 and closed-form lower-tail λ = 2^(−1/θ).
+    let rho = eightball_sim::correlate::clayton_spearman(2.0);
+    assert!((rho - 0.6822).abs() < 2e-3, "spearman(θ=2) {rho}");
+    let yaml = |method: &str| {
+        format!(
+            "schema: 8ball/v0\nname: t\nassumptions:\n  a: {{ dist: {{ type: uniform, min: 0, max: 1 }} }}\n  b: {{ dist: {{ type: uniform, min: 0, max: 1 }} }}\n  c: {{ dist: {{ type: normal, mean: 0, sd: 1 }} }}\ncorrelations:\n  method: {method}\n  pairs: [[a, b, 0.6], [a, c, 0.6], [b, c, 0.6]]\nformulas:\n  s: a + b + c\noutputs: {{ s: {{}} }}\n"
+        )
+    };
+    let tail = |method: &str| {
+        let r = run(&model(&yaml(method)), &opts(60_000, 9)).unwrap();
+        let v = |n: &str| {
+            r.assumptions
+                .iter()
+                .find(|a| a.name == n)
+                .unwrap()
+                .values
+                .clone()
+        };
+        let (a, b) = (v("a"), v("b"));
+        assert!((spearman(&a, &b) - 0.6).abs() < 0.03, "{method} ab");
+        assert!((spearman(&a, &v("c")) - 0.6).abs() < 0.03, "{method} ac");
+        assert!((a.iter().sum::<f64>() / a.len() as f64 - 0.5).abs() < 0.01);
+        a.iter()
+            .zip(&b)
+            .filter(|(x, y)| **x < 0.02 && **y < 0.02)
+            .count() as f64
+            / a.iter().filter(|x| **x < 0.02).count() as f64
+    };
+    // P(B < q | A < q) at q = 2%: Clayton keeps lower-tail dependence, the Gaussian copula fades.
+    let (clayton, gaussian) = (tail("clayton_copula"), tail("gaussian_copula"));
+    assert!(
+        clayton > 0.3 && clayton > 2.0 * gaussian,
+        "clayton {clayton} gaussian {gaussian}"
+    );
+    let bad = model(&yaml("clayton_copula").replace("[b, c, 0.6]", "[b, c, 0.3]"));
+    assert!(
+        run(&bad, &opts(100, 1))
+            .unwrap_err()
+            .to_string()
+            .contains("exchangeable")
+    );
+}
+
+#[test]
 fn inconsistent_correlations_are_repaired_with_a_warning() {
     let m = model(
         "schema: 8ball/v0\nname: t\nassumptions:\n  a: { dist: { type: normal, mean: 0, sd: 1 } }\n  b: { dist: { type: normal, mean: 0, sd: 1 } }\n  c: { dist: { type: normal, mean: 0, sd: 1 } }\ncorrelations:\n  pairs: [[a, b, 0.9], [b, c, 0.9], [a, c, -0.9]]\noutputs: { a: {} }\n",

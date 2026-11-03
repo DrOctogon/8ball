@@ -1031,6 +1031,23 @@ pub fn history_diff(
     Ok(eightball_store::model_diff(&old, &parse(text)?))
 }
 
+/// Analysis tools the UI may call through the shared MCP implementations. Read-only by design:
+/// no tool here writes files or makes network requests.
+pub const ENGINE_TOOLS: &[&str] = &[
+    "forecast_data",
+    "reconcile_forecasts",
+    "classify_items",
+    "decision_table",
+    "two_dimensional_simulation",
+];
+
+pub fn engine_call(tool: &str, args: &serde_json::Value) -> Result<serde_json::Value, UiError> {
+    if !ENGINE_TOOLS.contains(&tool) {
+        return Err(err(format!("'{tool}' is not available in the app")));
+    }
+    eightball_mcp::call(tool, args).map_err(err)
+}
+
 /// Tauri entry points for the plain functions above (kept in a module: the command macro
 /// cannot wrap `pub` functions at the crate root).
 mod commands {
@@ -1064,6 +1081,15 @@ mod commands {
         req: super::SeriesRequest,
     ) -> Result<super::SeriesAnalysis, UiError> {
         tauri::async_runtime::spawn_blocking(move || super::analyze_series(&req))
+            .await
+            .map_err(err)?
+    }
+    #[tauri::command]
+    pub async fn engine_call(
+        tool: String,
+        args: serde_json::Value,
+    ) -> Result<serde_json::Value, UiError> {
+        tauri::async_runtime::spawn_blocking(move || super::engine_call(&tool, &args))
             .await
             .map_err(err)?
     }
@@ -1260,6 +1286,7 @@ pub fn run() {
             commands::summarize,
             commands::model_schema,
             commands::analyze_series,
+            commands::engine_call,
             commands::apply_solution,
             commands::ai_status,
             commands::ai_build,

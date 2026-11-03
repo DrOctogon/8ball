@@ -77,7 +77,7 @@ pub fn handle(msg: &Value) -> Option<Value> {
                 .unwrap_or(PROTOCOLS[1]);
             Ok(json!({
                 "protocolVersion": version,
-                "capabilities": { "tools": { "listChanged": false } },
+                "capabilities": { "tools": { "listChanged": false }, "prompts": { "listChanged": false } },
                 "serverInfo": { "name": SERVER_NAME, "title": "8ball simulation, forecasting and optimization", "version": env!("CARGO_PKG_VERSION") },
                 "instructions": INSTRUCTIONS,
             }))
@@ -107,13 +107,116 @@ pub fn handle(msg: &Value) -> Option<Value> {
             }
         }
         "resources/list" => Ok(json!({ "resources": [] })),
-        "prompts/list" => Ok(json!({ "prompts": [] })),
+        "prompts/list" => Ok(json!({ "prompts": PROMPTS.iter().map(|p| json!({
+            "name": p.name, "title": p.title, "description": p.description,
+            "arguments": p.arguments.iter().map(|(n, d, r)| json!({ "name": n, "description": d, "required": r })).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>() })),
+        "prompts/get" => get_prompt(&params),
         other => Err((-32601, format!("method not found: {other}"))),
     };
     Some(match result {
         Ok(r) => json!({ "jsonrpc": "2.0", "id": id, "result": r }),
         Err((code, m)) => error_response(id, code, &m),
     })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Guided workflows (MCP prompts): step-by-step instructions that use only the tools below.
+
+pub struct Prompt {
+    pub name: &'static str,
+    pub title: &'static str,
+    pub description: &'static str,
+    /// (name, description, required)
+    pub arguments: &'static [(&'static str, &'static str, bool)],
+    /// `{argument}` placeholders are filled in by `prompts/get`.
+    pub text: &'static str,
+}
+
+pub const PROMPTS: &[Prompt] = &[
+    Prompt {
+        name: "forecast_pipeline",
+        title: "Prepare → profile → forecast → evaluate → reconcile → simulate",
+        description: "Forecast many series from a long-format file with honest backtests, coherent hierarchy totals and a simulation that uses them.",
+        arguments: &[
+            ("file", "Long-format data file (id, time, value)", true),
+            ("id", "Series identifier column", true),
+            ("horizon", "Periods to forecast", false),
+            (
+                "hierarchy",
+                "Optional JSON file or description of parent/child edges",
+                false,
+            ),
+        ],
+        text: "Forecast the panel in {file} (id column `{id}`, horizon {horizon}). Use only 8ball tools and report numbers they return, never invented ones.\n\
+1. Profile: call `classify_items` (file, id) to see ABC/XYZ and demand classes. Lumpy or intermittent items will also try Croston/SBA/TSB.\n\
+2. Forecast with honest validation: call `forecast_data` with file, id, horizon and `backtest_length` (about 2 × horizon, leaving at least 4 training periods) and `measure` (`mase` or `wape` for panels; `smape` if scale differs a lot). Read each series' `quality` findings and any `error` entries before trusting results.\n\
+3. Evaluate: summarise `summary.wins`, pooled `wape`/`smape`, and `summary.coverage` (out-of-sample coverage of 80%/95% intervals; `conformal` should be within about ±5 points of nominal). Say which interval source each series uses (`calibration.interval_method`) and whether a `learned_ensemble` was kept or dropped and why.\n\
+4. Reconcile (if there is a hierarchy {hierarchy}): build `series` records from the forecasts and call `reconcile_forecasts`. Use `bottom_up` when only leaves are forecast; with forecasts for every node prefer `mint_shrink` (needs time-aligned in-sample residuals) or `wls_struct`. Only pass `paths` that are joint scenario rows; never sum interval endpoints.\n\
+5. Simulate: put the chosen totals into a model (`get_template`/`validate_model`, e.g. a `from_forecast` assumption or explicit distributions) and call `run_simulation`, then `sensitivity`. Validate before running; repair from diagnostics.\n\
+6. Report what is measured versus assumed, interval coverage, and any series that failed quality checks.",
+    },
+    Prompt {
+        name: "inventory_plan",
+        title: "Stock levels from demand history",
+        description: "Classify items, forecast demand with intermittent-aware methods, and choose stock levels by simulation.",
+        arguments: &[
+            ("file", "Long-format demand file", true),
+            ("id", "Item column", true),
+            (
+                "service_level",
+                "Target chance of not running out, e.g. 0.95",
+                false,
+            ),
+        ],
+        text: "Plan stock for the items in {file} (item column `{id}`) at a {service_level} service level, using only 8ball tools.\n\
+1. Call `classify_items`. Focus first on A items; report the X/Y/Z and demand classes.\n\
+2. For focus items call `forecast_data` with `backtest_length` and `measure: mase`; check `demand.class` and whether Croston/SBA/TSB won.\n\
+3. Start from `get_template` `reorder-point` (normal lead-time demand) or `spare-parts` (forecast-backed, lumpy). Replace inputs with the item's numbers, `validate_model`, then `optimize` with a requirement on stockout probability ≤ 1 − service level.\n\
+4. Use `decision_table` to show cost and stockout risk across stock levels, and `two_dimensional_simulation` if demand parameters themselves are uncertain.\n\
+5. Report chosen levels, expected cost, achieved stockout probability and its interval-coverage evidence.",
+    },
+    Prompt {
+        name: "decision_under_uncertainty",
+        title: "Build, check and optimize a decision model",
+        description: "Turn a business question into a validated 8ball model, run it, explain the drivers and choose decisions.",
+        arguments: &[("question", "The decision to analyse", true)],
+        text: "Analyse this decision with 8ball tools: {question}\n\
+1. Call `model_schema` and `list_templates`; start from the closest template with `get_template`.\n\
+2. Write the model; call `validate_model` and fix every error from its diagnostics.\n\
+3. `run_simulation`, then `sensitivity` (tornado) to find the drivers; `scenario_discovery` for when outcomes are bad.\n\
+4. If there are decisions: `optimize` (requirements for risk limits), `decision_table` to show the trade-off, `value_of_information` to see what is worth learning first.\n\
+5. `write_report`. State the assumptions you made and which numbers came from data.",
+    },
+];
+
+fn get_prompt(params: &Value) -> Result<Value, (i64, String)> {
+    let name = params
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let p = PROMPTS
+        .iter()
+        .find(|p| p.name == name)
+        .ok_or((-32602, format!("unknown prompt '{name}'")))?;
+    let args = params.get("arguments").cloned().unwrap_or(json!({}));
+    let mut text = p.text.to_string();
+    for (arg, _, required) in p.arguments {
+        let value = args.get(*arg).and_then(Value::as_str);
+        if *required && value.is_none() {
+            return Err((-32602, format!("prompt '{name}' needs argument '{arg}'")));
+        }
+        let fallback = match *arg {
+            "horizon" => "12",
+            "service_level" => "95%",
+            _ => "(none given)",
+        };
+        text = text.replace(&format!("{{{arg}}}"), value.unwrap_or(fallback));
+    }
+    Ok(json!({
+        "description": p.description,
+        "messages": [{ "role": "user", "content": { "type": "text", "text": text } }],
+    }))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -220,7 +323,7 @@ pub fn tools() -> Vec<Value> {
                 "time": { "type": "string", "description": "Time column (default: first date column)." },
                 "sheet": { "type": "string", "description": "Worksheet, or SQLite table / SELECT query." },
                 "horizon": { "type": "integer", "minimum": 1, "default": 12 },
-                "measure": { "type": "string", "enum": ["rmse", "mad", "mape", "mase", "crps", "wape"] },
+                "measure": { "type": "string", "enum": ["rmse", "mad", "mape", "mase", "crps", "wape", "smape"] },
                 "methods": { "type": "array", "items": { "type": "string" }, "description": "Methods to compare; include `chronos_bolt` to run the local ONNX model and automatically test an ensemble with requested classical methods." },
                 "holdout": { "type": "integer", "minimum": 1, "description": "Rank methods on forecasts of the last N points; mutually exclusive with backtest_length." },
                 "backtest_length": { "type": "integer", "minimum": 1, "description": "Tail periods for expanding-window refits; uses horizon and optional stride. Results include fold metadata and pooled/per-horizon errors, not each fold's predictions. Not supported with events, regressors, Chronos or ensembles." },
@@ -228,6 +331,77 @@ pub fn tools() -> Vec<Value> {
                 "regressors": { "type": "array", "items": { "type": "object", "properties": { "column": { "type": "string" }, "lag": { "type": "integer", "minimum": 0 } }, "required": ["column"] } },
                 "events": { "type": "array", "description": "Known events: { name, start (date label or 1-based period), duration, every }.", "items": { "type": "object" } }
             } },
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "reconcile_forecasts",
+            "title": "Hierarchy reconciliation",
+            "description": "Make forecasts coherent over a strict tree/forest. `bottom_up` (default) needs exactly one input per leaf; `top_down` (forecast proportions), `middle_out` (with `level`), `ols`, `wls_struct`, `wls_var` and `mint_shrink` need a base forecast for every node; `wls_var`/`mint_shrink` also need in-sample `residuals` (time-aligned across nodes for MinT). Projection methods support up to 500 leaves / 2,000 nodes (MinT shrink: 1,000 nodes). Labels must match. Optional paths must be aligned joint scenario rows; they pass through the same reconciliation, and dependence is not inferred. Aggregate intervals come from reconciled paths, never sums of marginal interval endpoints; with points only, no intervals are fabricated. Returns every node (with `base` for non-bottom-up methods); rejects output above 16 million numeric values.",
+            "inputSchema": { "type": "object", "properties": {
+                "hierarchy": { "type": "array", "minItems": 1, "items": {
+                    "type": "object", "properties": { "parent": { "type": "string", "minLength": 1 }, "child": { "type": "string", "minLength": 1 } },
+                    "required": ["parent", "child"], "additionalProperties": false
+                } },
+                "series": { "type": "array", "minItems": 1, "items": {
+                    "type": "object", "properties": {
+                        "id": { "type": "string", "minLength": 1 },
+                        "labels": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+                        "forecast": { "type": "array", "minItems": 1, "items": { "type": "number" } },
+                        "paths": { "type": "array", "description": "Optional joint scenario rows; same row count across every series, each row matching labels.", "items": { "type": "array", "items": { "type": "number" } } },
+                        "residuals": { "type": "array", "description": "In-sample one-step residuals (wls_var, mint_shrink).", "items": { "type": "number" } }
+                    }, "required": ["id", "labels", "forecast"], "additionalProperties": false
+                } },
+                "interval": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1, "default": 0.95 },
+                "method": { "type": "string", "enum": ["bottom_up", "top_down", "middle_out", "ols", "wls_struct", "wls_var", "mint_shrink"], "default": "bottom_up" },
+                "level": { "type": "integer", "minimum": 0, "description": "Middle-out anchor depth (0 = roots)." }
+            }, "required": ["hierarchy", "series"], "additionalProperties": false },
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "decision_table",
+            "title": "Decision table",
+            "description": "Sweep one or two decision variables over evenly spaced values (every allowed value when there are few) and report an output statistic in each cell, all with the same seed (common random numbers). Categorical decisions use 1-based indices. At most 400 cells.",
+            "inputSchema": { "type": "object", "properties": {
+                "model": { "type": "string" }, "path": { "type": "string" }, "base_dir": { "type": "string" },
+                "variables": { "type": "array", "minItems": 1, "maxItems": 2, "items": { "type": "string" } },
+                "output": { "type": "string" },
+                "stat": { "type": "string", "enum": ["mean", "median", "std", "variance", "min", "max", "percentile", "prob_above", "prob_below", "cpk", "z_total", "defects_ppm"], "default": "mean" },
+                "p": { "type": "number" }, "threshold": { "type": "number" },
+                "points": { "type": "integer", "minimum": 2, "default": 5 },
+                "minimize": { "type": "boolean", "default": false },
+                "trials": { "type": "integer", "minimum": 1 }, "seed": { "type": "integer", "minimum": 0 }
+            }, "required": ["variables", "output"] },
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "two_dimensional_simulation",
+            "title": "Two-dimensional simulation",
+            "description": "Separate uncertainty (what we do not know) from variability (what varies trial to trial). Draws the named `uncertain` assumptions `outer` times; for each draw they are fixed and the rest of the model is simulated for `inner` trials with the same seed. Returns, per output, P5/P50/P95 across outer draws of the inner mean, P5 and P95. Correlations involving uncertainty assumptions are dropped. Set `include_samples` for every outer row.",
+            "inputSchema": { "type": "object", "properties": {
+                "model": { "type": "string" }, "path": { "type": "string" }, "base_dir": { "type": "string" },
+                "uncertain": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+                "outer": { "type": "integer", "minimum": 2, "default": 50 },
+                "inner": { "type": "integer", "minimum": 2, "default": 1000 },
+                "seed": { "type": "integer", "minimum": 0 },
+                "include_samples": { "type": "boolean", "default": false }
+            }, "required": ["uncertain"] },
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "classify_items",
+            "title": "ABC/XYZ item classification",
+            "description": "Classify items in a long-format file (one row per item and period): ABC by share of the summed value column (A while the cumulative share before the item is below `a`, B below `b`), XYZ by coefficient of variation (X ≤ `x`, Y ≤ `y`), plus the Syntetos–Boylan demand class (smooth/erratic/intermittent/lumpy) where defined. Sorted largest first.",
+            "inputSchema": { "type": "object", "properties": {
+                "file": { "type": "string" },
+                "id": { "type": "string", "minLength": 1 },
+                "value": { "type": "string" },
+                "time": { "type": "string" },
+                "sheet": { "type": "string" },
+                "a": { "type": "number", "default": 0.8 },
+                "b": { "type": "number", "default": 0.95 },
+                "x": { "type": "number", "default": 0.5 },
+                "y": { "type": "number", "default": 1.0 }
+            }, "required": ["file", "id"], "additionalProperties": false },
             "annotations": ro(),
         }),
         json!({
@@ -510,6 +684,100 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
             Ok(out)
         }
         "forecast_data" => forecast_data(a),
+        "reconcile_forecasts" => {
+            let request: eightball_forecast::reconcile::ReconcileRequest =
+                serde_json::from_value(a.clone()).map_err(|e| format!("reconciliation: {e}"))?;
+            let result = eightball_forecast::reconcile::reconcile(&request)?;
+            serde_json::to_value(result).map_err(|e| e.to_string())
+        }
+        "decision_table" => {
+            let (m, base) = load_model(a)?;
+            let names = |k: &str| -> Vec<String> {
+                a.get(k)
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|v| v.as_str().map(String::from))
+                    .collect()
+            };
+            let stat: eightball_model::StatKind =
+                serde_json::from_value(json!(s(a, "stat").unwrap_or("mean")))
+                    .map_err(|_| "unknown `stat`".to_string())?;
+            let sref = eightball_model::StatRef {
+                output: s(a, "output").ok_or("`output` is required")?.into(),
+                stat,
+                p: a.get("p").and_then(Value::as_f64),
+                threshold: a.get("threshold").and_then(Value::as_f64),
+            };
+            let o = eightball_sim::RunOptions {
+                trials: u(a, "trials"),
+                seed: u(a, "seed"),
+                base_dir: base,
+                ..Default::default()
+            };
+            let minimize = a.get("minimize").and_then(Value::as_bool).unwrap_or(false);
+            let t = eightball_opt::tools::decision_table(
+                &m,
+                &names("variables"),
+                &sref,
+                u(a, "points").unwrap_or(5) as usize,
+                !minimize,
+                &o,
+            )?;
+            serde_json::to_value(t).map_err(|e| e.to_string())
+        }
+        "two_dimensional_simulation" => {
+            let (m, base) = load_model(a)?;
+            let uncertain: Vec<String> = a
+                .get("uncertain")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect();
+            let o = eightball_sim::RunOptions {
+                seed: u(a, "seed"),
+                base_dir: base,
+                ..Default::default()
+            };
+            let r = eightball_opt::tools::two_dimensional(
+                &m,
+                &uncertain,
+                u(a, "outer").unwrap_or(50) as usize,
+                u(a, "inner").unwrap_or(1000),
+                &o,
+            )?;
+            let mut v = serde_json::to_value(r).map_err(|e| e.to_string())?;
+            if !a
+                .get("include_samples")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+            {
+                for out in v["outputs"].as_array_mut().into_iter().flatten() {
+                    out.as_object_mut().map(|o| o.remove("samples"));
+                }
+            }
+            Ok(v)
+        }
+        "classify_items" => {
+            let file = s(a, "file").ok_or("classify_items needs `file`")?;
+            let id = s(a, "id").ok_or("classify_items needs `id`")?;
+            let table =
+                eightball_data::load(Path::new(file), s(a, "sheet")).map_err(|e| e.to_string())?;
+            let panel = eightball_data::panel(&table, id, s(a, "time"), s(a, "value"))
+                .map_err(|e| e.to_string())?;
+            let items: Vec<(String, Vec<Option<f64>>)> =
+                panel.into_iter().map(|s| (s.name, s.values)).collect();
+            let d = eightball_forecast::classify::Cutoffs::default();
+            let f = |k: &str, v: f64| a.get(k).and_then(Value::as_f64).unwrap_or(v);
+            let cut = eightball_forecast::classify::Cutoffs {
+                a: f("a", d.a),
+                b: f("b", d.b),
+                x: f("x", d.x),
+                y: f("y", d.y),
+            };
+            Ok(json!(eightball_forecast::classify::abc_xyz(&items, cut)?))
+        }
         "fit_distribution" => {
             let values: Vec<f64> = match (a.get("values").and_then(Value::as_array), s(a, "file")) {
                 (Some(v), _) => v.iter().filter_map(Value::as_f64).collect(),
@@ -752,6 +1020,7 @@ fn forecast_data(a: &Value) -> Result<Value, String> {
         "mase" => ErrorMeasure::Mase,
         "crps" => ErrorMeasure::Crps,
         "wape" => ErrorMeasure::Wape,
+        "smape" => ErrorMeasure::Smape,
         other => return Err(format!("unknown measure '{other}'")),
     };
     let methods = a
@@ -824,6 +1093,9 @@ fn forecast_data(a: &Value) -> Result<Value, String> {
                     Some(f) => forecast_result(series, f),
                     None => json!({ "error": entry.error }),
                 };
+                if !entry.quality.is_empty() {
+                    result["quality"] = json!(entry.quality);
+                }
                 result["id"] = json!(entry.id);
                 result
             })
@@ -842,12 +1114,16 @@ fn forecast_result(series: &eightball_data::Series, f: &eightball_forecast::Fore
         "observations": f.history.len(),
         "seasonal_period": f.period,
         "best": { "method": f.best.label, "fit": f.best.fit, "validation": f.best.validation },
-        "ranking": f.ranking.iter().map(|r| json!({ "method": r.label, "score": r.score, "rmse": r.validation.rmse, "mape": r.validation.mape, "wape": r.validation.wape })).collect::<Vec<_>>(),
+        "ranking": f.ranking.iter().map(|r| json!({ "method": r.label, "score": r.score, "rmse": r.validation.rmse, "mape": r.validation.mape, "wape": r.validation.wape, "smape": r.validation.smape })).collect::<Vec<_>>(),
         "forecast": labels.iter().enumerate().map(|(k, l)| json!({ "period": l, "forecast": f.forecast[k], "lower": f.lower[k], "upper": f.upper[k] })).collect::<Vec<_>>(),
         "interval": f.interval,
         "regression": f.regression,
         "events": f.events,
         "notes": f.notes,
+        "demand": f.demand,
+        "calibration": f.calibration,
+        "learned_ensemble": f.ensemble,
+        "quality": f.quality,
     });
     if let Some(bt) = &f.backtest {
         result["backtest"] = json!({
@@ -888,4 +1164,59 @@ pub fn trial_values(a: &Value) -> Result<Value, String> {
         out.entry(x.name.clone()).or_insert(json!(x.values));
     }
     Ok(Value::Object(out))
+}
+
+#[cfg(test)]
+mod prompt_tests {
+    use super::*;
+
+    /// Prompts may only direct agents to tools that exist, and every placeholder is filled.
+    #[test]
+    fn prompts_reference_only_existing_tools_and_fill_arguments() {
+        let names: Vec<String> = tools()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap().to_string())
+            .collect();
+        for p in PROMPTS {
+            // Every "call `x`" and every backticked tool the steps name must exist.
+            for chunk in p.text.split("call `").skip(1) {
+                let tool = chunk.split('`').next().unwrap();
+                assert!(
+                    names.iter().any(|n| n == tool),
+                    "prompt {} calls unknown tool {tool}",
+                    p.name
+                );
+            }
+            for tool in [
+                "get_template",
+                "validate_model",
+                "optimize",
+                "decision_table",
+                "two_dimensional_simulation",
+                "run_simulation",
+                "sensitivity",
+                "write_report",
+            ] {
+                if p.text.contains(&format!("`{tool}`")) {
+                    assert!(names.iter().any(|n| n == tool), "{tool}");
+                }
+            }
+            let args: serde_json::Map<String, Value> = p
+                .arguments
+                .iter()
+                .map(|(n, _, _)| (n.to_string(), json!("ARG")))
+                .collect();
+            let got = get_prompt(&json!({ "name": p.name, "arguments": args })).unwrap();
+            let text = got["messages"][0]["content"]["text"].as_str().unwrap();
+            for (n, _, _) in p.arguments {
+                assert!(
+                    !text.contains(&format!("{{{n}}}")),
+                    "unfilled {{{n}}} in {}",
+                    p.name
+                );
+            }
+        }
+        assert!(get_prompt(&json!({ "name": "forecast_pipeline", "arguments": {} })).is_err());
+        assert!(get_prompt(&json!({ "name": "nope" })).is_err());
+    }
 }

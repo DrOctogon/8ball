@@ -1,0 +1,14 @@
+{
+  "hierarchy": [
+    {"parent": "total", "child": "north"},
+    {"parent": "total", "child": "south"},
+    {"parent": "north", "child": "shop_a"},
+    {"parent": "north", "child": "shop_b"},
+    {"parent": "south", "child": "shop_c"}
+  ],
+  "series": [
+    {"id": "shop_a", "labels": ["2027-01", "2027-02"], "forecast": [10, 20]},
+    {"id": "shop_b", "labels": ["2027-01", "2027-02"], "forecast": [5, 6]},
+    {"id": "shop_c", "labels": ["2027-01", "2027-02"], "forecast": [1, 2]}
+  ]
+}

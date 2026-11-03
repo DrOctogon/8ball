@@ -122,14 +122,14 @@ export type ArimaFit = {
 export type FcValidation = { kind: "in_sample" } | { kind: "holdout" | "simple_lead" | "weighted_lead" | "rolling_origin"; size: number };
 export type SeriesRequest = {
   file: string; model_path?: string; sheet?: string; time?: string; value?: string; horizon?: number;
-  methods?: FcMethod[]; measure?: "rmse" | "mad" | "mape" | "mase" | "crps" | "wape"; validation?: FcValidation; period?: number;
+  methods?: FcMethod[]; measure?: "rmse" | "mad" | "mape" | "mase" | "crps" | "wape" | "smape"; validation?: FcValidation; period?: number;
   screen?: number; interval?: number;
   regressors?: { column: string; lag: number }[];
   regression?: { selection: RegSelection; constant: boolean };
   events?: EventSpec[];
 };
 export type EventSpec = { name: string; start: string | number; duration?: number; every?: number; dates?: (string | number)[] };
-export type FcMetrics = { rmse: number; mad: number; mape: number; theils_u: number; durbin_watson: number; mase: number; crps: number; wape: number; n: number };
+export type FcMetrics = { rmse: number; mad: number; mape: number; theils_u: number; durbin_watson: number; mase: number; crps: number; wape: number; smape: number; n: number };
 export type FcMethodResult = {
   method: FcMethod; label: string; fit: FcMetrics; validation: FcMetrics; score: number;
   spec: { method: FcMethod; params: { alpha?: number; beta?: number; gamma?: number; phi?: number; window?: number; arima?: ArimaFit }; period: number | null };
@@ -209,6 +209,8 @@ export const api = {
   sensitivity: (text: string, samples: number, path?: string | null) =>
     invoke<SobolResult>("sensitivity", { text, samples, path: path ?? undefined }),
   analyzeSeries: (req: SeriesRequest) => invoke<SeriesAnalysis>("analyze_series", { req }),
+  /** Read-only analysis tools shared with the CLI/MCP/Python (allow-listed in the backend). */
+  engineCall: <T,>(tool: string, args: Record<string, unknown>) => invoke<T>("engine_call", { tool, args }),
   optimize: (text: string, path?: string | null, maxCandidates?: number, trials?: number) =>
     invoke<OptimizeView>("optimize", { text, path: path ?? undefined, maxCandidates, trials }),
   applySolution: (text: string, decisions: Record<string, number>) => invoke<string>("apply_solution", { text, decisions }),

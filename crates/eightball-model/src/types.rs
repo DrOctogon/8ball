@@ -625,6 +625,9 @@ pub enum ForecastMethod {
     Sarima,
     MultipleLinearRegression,
     ChronosBolt,
+    Croston,
+    Sba,
+    Tsb,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -653,6 +656,7 @@ pub enum ErrorMetric {
     Mase,
     Crps,
     Wape,
+    Smape,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

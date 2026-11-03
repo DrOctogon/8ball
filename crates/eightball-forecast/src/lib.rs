@@ -7,11 +7,17 @@
 
 pub mod arima;
 pub mod backtest;
+pub mod calibrate;
+pub mod classify;
+pub mod ensemble;
 pub mod events;
 mod holdout;
+pub mod intermittent;
 pub mod methods;
 pub mod panel;
 pub mod prep;
+pub mod quality;
+pub mod reconcile;
 pub mod regression;
 
 use serde::Serialize;
@@ -29,6 +35,7 @@ pub enum ErrorMeasure {
     Mase,
     Crps,
     Wape,
+    Smape,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize, Default)]
@@ -164,6 +171,18 @@ pub struct Forecast {
     /// Informational messages (e.g. a large share of periods marked as events).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
+    /// Syntetos–Boylan demand class for non-negative series.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub demand: Option<intermittent::DemandProfile>,
+    /// Backtest interval coverage and the interval source (rolling windows only).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calibration: Option<calibrate::Calibration>,
+    /// Learned-ensemble attempt (kept or dropped, with weights and scores).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ensemble: Option<ensemble::LearnedEnsemble>,
+    /// Pre-fit data-quality findings.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub quality: Vec<quality::Issue>,
     /// Simulated future paths of the best method (`opts.paths` of them).
     #[serde(skip)]
     pub paths: Vec<Vec<f64>>,
@@ -211,6 +230,7 @@ fn score(m: &Metrics, measure: ErrorMeasure) -> f64 {
         ErrorMeasure::Mase => m.mase,
         ErrorMeasure::Crps => m.crps,
         ErrorMeasure::Wape => m.wape,
+        ErrorMeasure::Smape => m.smape,
     };
     if v.is_finite() { v } else { f64::INFINITY }
 }
@@ -273,9 +293,12 @@ fn validate(
                 mase: avg(|m| m.mase),
                 crps: avg(|m| m.crps),
                 wape: avg(|m| m.wape),
+                smape: avg(|m| m.smape),
                 n: all.iter().map(|m| m.n).sum(),
                 abs_actual: all.iter().map(|m| m.abs_actual).sum(),
                 abs_error: all.iter().map(|m| m.abs_error).sum(),
+                smape_sum: all.iter().map(|m| m.smape_sum).sum(),
+                smape_n: all.iter().map(|m| m.smape_n).sum(),
             })
         }
     }
@@ -285,7 +308,8 @@ fn validate(
 /// periods are replaced by a baseline before fitting, and event effects are added back to the
 /// forecast wherever the events recur.
 pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, ForecastError> {
-    let f = if let Validation::Holdout(size) = opts.validation {
+    let issues = quality::check(values, opts);
+    let mut f = if let Validation::Holdout(size) = opts.validation {
         let validation = holdout::validation(values, opts, size);
         let plain = Options {
             validation: Validation::InSample,
@@ -298,6 +322,7 @@ pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, Fore
     if !f.best.score.is_finite() {
         return Err(ForecastError::NoMethod("no finite validation score".into()));
     }
+    f.quality = issues;
     Ok(f)
 }
 
@@ -434,18 +459,27 @@ fn forecast_core_with_validation(
                 c.extend(Method::SEASONAL);
             }
             c.push(Method::Arima);
+            if intermittent::is_intermittent(&y) {
+                c.extend(Method::INTERMITTENT);
+            }
             c
         }
     };
+    let demand = intermittent::classify(&y);
+    let nonnegative = y.iter().all(|&v| v >= 0.0);
     let mut ranking: Vec<MethodResult> = candidates
         .into_iter()
         .filter(|meth| y.len() >= meth.min_obs(m) && (!meth.is_seasonal() || period.is_some()))
         .filter(|meth| positive || !meth.is_multiplicative())
+        .filter(|meth| nonnegative || !meth.is_intermittent())
         .filter(|meth| *meth != Method::Arima || y.len() >= 10)
         .filter(|meth| {
             !matches!(
                 meth,
-                Method::Regression | Method::ChronosBolt | Method::Ensemble
+                Method::Regression
+                    | Method::ChronosBolt
+                    | Method::Ensemble
+                    | Method::LearnedEnsemble
             )
         })
         .filter_map(|meth| {
@@ -630,11 +664,84 @@ fn forecast_core_with_validation(
         tsfm_out = Some(TsfmOutcome { fitted, full });
     }
     ranking.sort_by(|a, b| a.score.total_cmp(&b.score));
+    // Learned ensemble: judged on later folds only, and placed first only if it wins there.
+    let learned = backtest
+        .as_ref()
+        .filter(|_| {
+            opts.methods
+                .as_ref()
+                .is_none_or(|l| l.contains(&Method::LearnedEnsemble))
+        })
+        .and_then(|bt| ensemble::learn(values, bt, opts.measure));
+    let mut learned_out = None;
+    if let Some(l) = learned.as_ref().filter(|l| l.kept) {
+        let members: Vec<Spec> = l
+            .members
+            .iter()
+            .filter_map(|m| {
+                ranking
+                    .iter()
+                    .find(|r| r.method == *m)
+                    .map(|r| r.spec.clone())
+            })
+            .collect();
+        if members.len() == l.members.len() {
+            let runs: Vec<(Vec<f64>, Vec<f64>)> = members
+                .iter()
+                .map(|s| methods::run(s, &y, opts.horizon))
+                .collect();
+            let member_paths: Vec<Vec<Vec<f64>>> = members
+                .iter()
+                .map(|s| methods::paths(s, &y, opts.horizon, opts.paths.max(10), opts.seed))
+                .collect();
+            let combine = |k: usize, f: &dyn Fn(usize) -> f64| -> f64 {
+                l.weights[k].iter().enumerate().map(|(i, w)| w * f(i)).sum()
+            };
+            let forecast: Vec<f64> = (0..opts.horizon)
+                .map(|k| combine(k, &|i| runs[i].1[k]))
+                .collect();
+            let fitted: Vec<f64> = (0..y.len())
+                .map(|t| combine(0, &|i| runs[i].0[t]))
+                .collect();
+            let paths: Vec<Vec<f64>> = (0..opts.paths.max(10))
+                .map(|p| {
+                    (0..opts.horizon)
+                        .map(|k| combine(k, &|i| member_paths[i][p][k]))
+                        .collect()
+                })
+                .collect();
+            let label = format!(
+                "Learned ensemble ({})",
+                l.members
+                    .iter()
+                    .zip(&l.weights[0])
+                    .map(|(m, w)| format!("{} {w:.2}", m.label()))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+            ranking.insert(
+                0,
+                MethodResult {
+                    method: Method::LearnedEnsemble,
+                    label,
+                    spec: Spec {
+                        method: Method::LearnedEnsemble,
+                        params: Params::default(),
+                        period: m,
+                    },
+                    fit: Metrics::undefined(),
+                    validation: l.test_metrics,
+                    score: l.score,
+                },
+            );
+            learned_out = Some((fitted, forecast, paths));
+        }
+    }
     let best = ranking.first().cloned().ok_or_else(|| {
         ForecastError::NoMethod(format!("{} observations, period {:?}", y.len(), period))
     })?;
     let n_paths = opts.paths.max(10);
-    let (fitted, fc, sims, regression, model_bounds, mut notes) = match ensemble_out {
+    let (fitted, fc, mut sims, regression, model_bounds, mut notes) = match ensemble_out {
         Some(e) if best.method == Method::Ensemble => (
             e.fitted,
             e.forecast,
@@ -665,11 +772,23 @@ fn forecast_core_with_validation(
                 Some(r) if best.method == Method::Regression => {
                     (r.fitted, r.forecast, r.paths, Some(r.detail), None, vec![])
                 }
-                other => {
-                    let (fitted, fc) = methods::run(&best.spec, &y, opts.horizon);
-                    let sims = methods::paths(&best.spec, &y, opts.horizon, n_paths, opts.seed);
-                    (fitted, fc, sims, other.map(|r| r.detail), None, vec![])
-                }
+                other => match learned_out {
+                    Some((fitted, fc, sims)) if best.method == Method::LearnedEnsemble => (
+                        fitted,
+                        fc,
+                        sims,
+                        other.map(|r| r.detail),
+                        None,
+                        vec![
+                            "learned ensemble: weights fit on earlier backtest folds and scored on later folds; other ranking scores use all folds".to_string(),
+                        ],
+                    ),
+                    _ => {
+                        let (fitted, fc) = methods::run(&best.spec, &y, opts.horizon);
+                        let sims = methods::paths(&best.spec, &y, opts.horizon, n_paths, opts.seed);
+                        (fitted, fc, sims, other.map(|r| r.detail), None, vec![])
+                    }
+                },
             },
         },
     };
@@ -691,6 +810,78 @@ fn forecast_core_with_validation(
             lower.push(eightball_stats::percentile(&col, lo_p));
             upper.push(eightball_stats::percentile(&col, hi_p));
         }
+    }
+    let mut calibration = None;
+    if let Some(bt) = &backtest {
+        let learned_best = best.method == Method::LearnedEnsemble;
+        // Per fold: the chosen method's forecast, and its simulated paths (for model coverage).
+        type FoldEvidence = (Vec<Option<Vec<f64>>>, Vec<Vec<Vec<f64>>>);
+        let (predictions, fold_paths): FoldEvidence = bt
+            .folds
+            .iter()
+            .map(|fold| {
+                if learned_best {
+                    let l = learned.as_ref().expect("learned ensemble won");
+                    let pred = (0..fold.horizon)
+                        .map(|k| {
+                            l.members
+                                .iter()
+                                .zip(&l.weights[k])
+                                .map(|(mm, w)| {
+                                    fold.methods
+                                        .iter()
+                                        .find(|f| f.method == *mm)
+                                        .map_or(f64::NAN, |f| w * f.forecast[k])
+                                })
+                                .sum()
+                        })
+                        .collect();
+                    (Some(pred), vec![])
+                } else {
+                    match fold.methods.iter().find(|f| f.method == best.method) {
+                        Some(f) => (
+                            Some(f.forecast.clone()),
+                            methods::paths(&f.spec, &fold.history, fold.horizon, 100, opts.seed),
+                        ),
+                        None => (None, vec![]),
+                    }
+                }
+            })
+            .unzip();
+        let outcome = calibrate::assess(
+            values,
+            bt,
+            &predictions,
+            &fold_paths,
+            opts.interval,
+            !learned_best,
+        );
+        if let Some(q) = &outcome.half_width {
+            lower = fc.iter().zip(q).map(|(f, q)| f - q).collect();
+            upper = fc.iter().zip(q).map(|(f, q)| f + q).collect();
+            sims = calibrate::paths(&fc, &outcome.errors, n_paths, opts.seed);
+            // Symmetric errors must not invent negative values for a non-negative history.
+            if nonnegative {
+                lower.iter_mut().for_each(|v| *v = v.max(0.0));
+                sims.iter_mut().flatten().for_each(|v| *v = v.max(0.0));
+            }
+            notes.push(format!(
+                "split-conformal {:.0}% interval from rolling-window errors at each lead",
+                100.0 * opts.interval
+            ));
+        }
+        calibration = Some(outcome.calibration);
+    }
+    if let Some(d) = demand.as_ref().filter(|d| {
+        matches!(
+            d.class,
+            intermittent::DemandClass::Intermittent | intermittent::DemandClass::Lumpy
+        )
+    }) {
+        notes.push(format!(
+            "{:?} demand (ADI {:.2}, CV² {:.2}): Croston, SBA and TSB are candidates",
+            d.class, d.adi, d.cv2
+        ));
     }
     let interval = if best.method == Method::ChronosBolt {
         0.8
@@ -714,6 +905,10 @@ fn forecast_core_with_validation(
         regression,
         events: vec![],
         notes: std::mem::take(&mut notes),
+        demand,
+        calibration,
+        ensemble: learned,
+        quality: vec![],
         paths: sims,
     })
 }

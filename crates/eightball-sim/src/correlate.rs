@@ -6,6 +6,9 @@
 //!   correlation. Marginals are untouched, so Latin hypercube / Sobol stratification survives.
 //! - `gaussian_copula` / `t_copula`: transforms uniforms through a correlated normal (or t)
 //!   vector, using ρ_pearson = 2·sin(π·ρ_s/6) so the target is still a rank correlation.
+//! - `clayton_copula`: exchangeable Archimedean copula with lower-tail dependence. One common
+//!   positive coefficient for every member pair; θ is chosen so Spearman's ρ matches it.
+//!   Sampled by Marshall–Olkin: Uᵢ = (1 + Eᵢ/V)^(−1/θ), Eᵢ = −ln uᵢ, V ~ Gamma(1/θ, 1).
 
 use eightball_model::{CorrelationMethod, Correlations, Distribution};
 use eightball_stats::{Dist, rng::Stream, rng::stream_id};
@@ -57,6 +60,38 @@ pub struct Correlator {
     t_dof: f64,
     t_dist: Option<Dist>,
     chi2: Option<Dist>,
+    /// Clayton θ and its frailty distribution Gamma(1/θ, 1).
+    clayton: Option<(f64, Dist)>,
+}
+
+/// Spearman's ρ of a bivariate Clayton copula: 12 ∫∫ C(u, v) du dv − 3 (midpoint rule).
+pub fn clayton_spearman(theta: f64) -> f64 {
+    const N: usize = 400;
+    let h = 1.0 / N as f64;
+    let mut sum = 0.0;
+    for i in 0..N {
+        let u = (i as f64 + 0.5) * h;
+        let a = u.powf(-theta);
+        for j in 0..N {
+            let v = (j as f64 + 0.5) * h;
+            sum += (a + v.powf(-theta) - 1.0).powf(-1.0 / theta);
+        }
+    }
+    12.0 * sum * h * h - 3.0
+}
+
+/// θ whose Spearman's ρ equals `rho` (bisection on a log scale; ρ is increasing in θ).
+fn clayton_theta(rho: f64) -> f64 {
+    let (mut lo, mut hi) = (1e-6f64.ln(), 200f64.ln());
+    for _ in 0..60 {
+        let mid = 0.5 * (lo + hi);
+        if clayton_spearman(mid.exp()) < rho {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    (0.5 * (lo + hi)).exp()
 }
 
 /// Iman–Conover needs enough trials per block to estimate the score correlation.
@@ -67,9 +102,6 @@ impl Correlator {
     pub fn new(spec: &Correlations, names: &[String]) -> Result<Option<Correlator>, String> {
         if spec.pairs.is_empty() {
             return Ok(None);
-        }
-        if spec.method == CorrelationMethod::ClaytonCopula {
-            return Err("clayton_copula is not implemented yet; use iman_conover, gaussian_copula or t_copula".into());
         }
         let pos = |n: &str| names.iter().position(|m| m == n);
         let mut members: Vec<usize> = Vec::new();
@@ -97,6 +129,26 @@ impl Correlator {
             m[i][j] = *r;
             m[j][i] = *r;
         }
+        let clayton = if spec.method == CorrelationMethod::ClaytonCopula {
+            let r = m[0][1];
+            let complete = (0..k).all(|i| (0..k).all(|j| i == j || m[i][j] == r));
+            if !(complete && r > 0.0 && r < 1.0) {
+                return Err("clayton_copula is exchangeable: give every pair of its assumptions the same coefficient, strictly between 0 and 1 (use gaussian_copula or t_copula for other patterns)".into());
+            }
+            let theta = clayton_theta(r);
+            let frailty = Dist::from_model(
+                &Distribution::Gamma {
+                    shape: (1.0 / theta).into(),
+                    scale: 1.0.into(),
+                    location: 0.0.into(),
+                },
+                None,
+            )
+            .map_err(|e| e.to_string())?;
+            Some((theta, frailty))
+        } else {
+            None
+        };
         let (target, repaired) = repair_correlation(&m);
         let pearson: Mat = if spec.method == CorrelationMethod::ImanConover {
             target.clone()
@@ -159,6 +211,7 @@ impl Correlator {
             t_dof,
             t_dist,
             chi2,
+            clayton,
         }))
     }
 
@@ -169,7 +222,24 @@ impl Correlator {
             CorrelationMethod::GaussianCopula | CorrelationMethod::TCopula => {
                 self.copula(seed, start, u)
             }
-            CorrelationMethod::ClaytonCopula => {}
+            CorrelationMethod::ClaytonCopula => self.clayton(seed, start, u),
+        }
+    }
+
+    fn clayton(&self, seed: u64, start: u64, u: &mut [Vec<f64>]) {
+        let Some((theta, frailty)) = &self.clayton else {
+            return;
+        };
+        let stream = Stream::new(seed, stream_id("correlate/clayton/frailty"));
+        let len = u[self.members[0]].len();
+        for t in 0..len {
+            let v = frailty
+                .ppf(stream.uniform(start + t as u64, 0))
+                .max(f64::MIN_POSITIVE);
+            for &p in &self.members {
+                let e = -u[p][t].max(f64::MIN_POSITIVE).ln();
+                u[p][t] = (1.0 + e / v).powf(-1.0 / theta).clamp(1e-16, 1.0 - 1e-16);
+            }
         }
     }
 

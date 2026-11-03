@@ -1,10 +1,10 @@
 # Installing 8ball v1.0.0-rc.1
 
-This is a public testing release candidate. Back up important models and inspect results before making decisions from them.
+The source is versioned `1.0.0-rc.1`, but no release has been published from this checkout. Use a source build today. Unreleased panel/backtest/reconciliation/metrics features are on `v2`; see the [v2 guide](docs/v2.md). Back up important models and inspect results before using them for decisions.
 
-## Desktop app
+## Planned desktop artifacts
 
-Download the artifact for your operating system from the GitHub release:
+Once a release is published, the intended download formats are:
 
 - macOS: `.dmg`
 - Windows: `.msi` or setup `.exe`
@@ -12,15 +12,14 @@ Download the artifact for your operating system from the GitHub release:
 
 Release-candidate artifacts are unsigned unless the release says otherwise. On macOS, Control-click the app and choose **Open** if Gatekeeper blocks it. On Windows, use **More info → Run anyway** only after verifying that the artifact came from the project's release page.
 
-## CLI archive
+## Planned CLI archive
 
-Download the archive for your operating system, extract it, and place `8ball` (`8ball.exe` on Windows) on `PATH`.
+Once published, extract the archive for your operating system and place `8ball` (`8ball.exe` on Windows) on `PATH`. Until then, use the source build below.
 
 Verify it:
 
 ```sh
 8ball --version
-8ball validate templates/futura-apartments.8ball.yaml
 ```
 
 ## Build from source
@@ -28,18 +27,19 @@ Verify it:
 Prerequisites:
 
 - Rust 1.89 or newer
-- Node.js 22 and npm
+- Node.js 22 and npm for the desktop frontend
 - Tauri 2 platform prerequisites for desktop builds
 - Python 3.9+ only if building the Python package
 
 ```sh
-git clone <repository-url>
-cd 8ball
+# Run from the repository root of your local source copy.
 export PATH="$HOME/.cargo/bin:$PATH" CARGO_INCREMENTAL=0
-cargo build --release -p eightball-cli
+cargo build --locked --release -p eightball-cli
 ```
 
-The CLI is `target/release/8ball`.
+The CLI is `target/release/8ball` (`8ball.exe` on Windows). Add its directory to `PATH` or call it by that path. From the source checkout, verify a bundled model with `8ball validate templates/futura-apartments.8ball.yaml`.
+
+The current branch controls available features; a `1.0.0-rc.1` version string does not mean an unreleased `v2` checkout has been published. A future repository URL should be configured before adding clone/download instructions.
 
 Desktop:
 
@@ -80,10 +80,9 @@ Classical forecasting works offline with no model download. Chronos-Bolt require
 
 ## Local AI
 
-With Ollama:
+Start `ollama serve` in a separate terminal, then run:
 
 ```sh
-ollama serve
 ollama pull qwen2.5:3b
 8ball ask "Build a simple profit model" --llm ollama:qwen2.5:3b -o profit.8ball.yaml
 ```
@@ -125,8 +124,10 @@ Validation, simulation, optimization, classical forecasting, reports, history, d
 
 - install Chronos-Bolt weights;
 - use a cloud AI provider;
-- call a live market-data connector; or
-- use a local AI server whose own model is not installed.
+- call a live data connector, including an explicit metrics query; or
+- send a request to the configured local AI endpoint.
+
+LLM downloads are managed by the local server/operator. 8ball does not implicitly pull Ollama weights. Local reconciliation and forecasting do not contact a TSDB or LLM.
 
 ## Uninstall
 

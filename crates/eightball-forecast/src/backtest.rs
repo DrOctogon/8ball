@@ -23,12 +23,20 @@ pub struct Fold {
     pub observed: usize,
     pub period: Option<usize>,
     pub methods: Vec<FoldForecast>,
+    /// Cleaned training prefix, for simulated-interval coverage.
+    #[serde(skip)]
+    pub(crate) history: Vec<f64>,
+    /// Training-only MASE scale.
+    #[serde(skip)]
+    pub(crate) scale: f64,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct FoldForecast {
     pub method: Method,
     pub forecast: Vec<f64>,
+    #[serde(skip)]
+    pub(crate) spec: methods::Spec,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -50,7 +58,7 @@ pub struct MethodBacktest {
 }
 
 #[derive(Default)]
-struct Pairs {
+pub(crate) struct Pairs {
     actual: Vec<f64>,
     predicted: Vec<f64>,
     previous: Vec<f64>,
@@ -58,7 +66,7 @@ struct Pairs {
 }
 
 impl Pairs {
-    fn push(&mut self, actual: f64, predicted: f64, previous: f64, scale: f64) {
+    pub(crate) fn push(&mut self, actual: f64, predicted: f64, previous: f64, scale: f64) {
         self.actual.push(actual);
         self.predicted.push(predicted);
         self.previous.push(previous);
@@ -69,7 +77,7 @@ impl Pairs {
         });
     }
 
-    fn metrics(&self) -> Metrics {
+    pub(crate) fn metrics(&self) -> Metrics {
         let mut m = methods::metrics(&self.actual, &self.predicted, &self.previous);
         // MASE uses each origin's training-only naive scale, not the full history's scale.
         m.mase = self.scaled_error.iter().sum::<f64>() / self.scaled_error.len() as f64;
@@ -135,7 +143,8 @@ pub(crate) fn run(
         };
         let fit = crate::forecast_core(&values[..origin], &local)
             .map_err(|e| invalid(&format!("cannot fit rolling origin {origin}: {e}")))?;
-        scales.push(crate::naive_scale(&fit.history, fit.period.unwrap_or(1)));
+        let scale = crate::naive_scale(&fit.history, fit.period.unwrap_or(1));
+        scales.push(scale);
         folds.push(Fold {
             origin,
             horizon,
@@ -151,8 +160,11 @@ pub(crate) fn run(
                 .map(|r| FoldForecast {
                     method: r.method,
                     forecast: methods::run(&r.spec, &fit.history, horizon).1,
+                    spec: r.spec.clone(),
                 })
                 .collect(),
+            history: fit.history,
+            scale,
         });
     }
     // The first origin alone defines eligibility; future data cannot introduce candidates.

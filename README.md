@@ -2,7 +2,7 @@
 
 Open-source, local-first software for **Monte Carlo simulation**, **time-series forecasting**, and **optimization under uncertainty**. 8ball provides a Tauri desktop app, one CLI, a Python package, and an MCP server for AI agents.
 
-> **v1.0.0-rc.1 is a public testing release candidate.** Use it to evaluate workflows and report defects. It is not a certified replacement for Oracle Crystal Ball, Predictor, or OptQuest, and exact workbook parity remains unverified where source workbooks were unavailable.
+> **Release status:** `1.0.0-rc.1` is the prepared testing-candidate version, not a published release. Development continues on the unreleased `v2` branch; see the [v2 guide](docs/v2.md) for implemented features and limits. 8ball is not a certified replacement for Oracle Crystal Ball, Predictor or OptQuest, and exact workbook parity remains unverified where source workbooks were unavailable.
 
 - MIT licensed
 - Models are readable `.8ball.yaml` files
@@ -13,7 +13,7 @@ Open-source, local-first software for **Monte Carlo simulation**, **time-series 
 
 ## Install
 
-Download the desktop installer or CLI archive for your platform from the GitHub release. The release candidate's desktop artifacts are unsigned, so your operating system may require an explicit approval. See [INSTALL.md](INSTALL.md) for source builds, Python, MCP, model downloads, and platform-specific notes.
+Build from the source checkout for now; no GitHub remote/tag or downloadable release is configured in this checkout. See [INSTALL.md](INSTALL.md) for CLI/desktop builds, Python, MCP and optional model setup. Installer formats and unsigned-artifact warnings describe the planned testing release, not currently published downloads.
 
 ## First model
 
@@ -54,6 +54,10 @@ Example models and datasets are in [`templates/`](templates/).
 8ball sensitivity MODEL                 Sobol sensitivity indices
 8ball forecast DATA --horizon 12        backtested Predictor-style forecasting
 8ball forecast DATA --id store          many series in long format (one best method per series)
+8ball reconcile REQUEST.json            coherent hierarchy totals (bottom-up, top-down, MinT, …)
+8ball classify DATA --id sku            ABC/XYZ and demand classes per item
+8ball decision-table MODEL --vars q     output statistic over a grid of decisions
+8ball sim2d MODEL --uncertain a,b       uncertainty vs variability (two-dimensional simulation)
 8ball optimize MODEL                    constrained and multi-objective optimization
 8ball fit DATA                          distribution fitting
 8ball prim MODEL                        scenario discovery
@@ -75,17 +79,16 @@ Classical methods, ARIMA/SARIMA, regression, events, validation, and intervals r
 
 ```sh
 8ball models install chronos-bolt
-8ball forecast observations.csv --method chronos_bolt --horizon 12
+8ball forecast observations.csv --methods chronos_bolt --horizon 12
 ```
 
 The downloader pins the upstream revision, verifies SHA-256, and stores the ONNX file in the user cache. TimesFM and Granite TTM are deferred to v1.1; see [ADR-0010](specs/adr/0010-chronos-first-tsfm-scope.md).
 
 ## AI assistant
 
-Ollama is the shortest local setup:
+Start Ollama in a separate terminal (`ollama serve`), then:
 
 ```sh
-ollama serve
 ollama pull qwen2.5:3b
 8ball ask "Build a launch profit model with uncertain demand" --llm ollama:qwen2.5:3b -o launch.8ball.yaml
 8ball explain launch.8ball.yaml --llm ollama:qwen2.5:3b
@@ -114,20 +117,20 @@ Or run `claude mcp add 8ball -- 8ball mcp`.
 ```python
 from eightball import Model
 
-model = Model.from_file("launch.8ball.yaml")
+model = Model.load("launch.8ball.yaml")
 result = model.run(seed=1)
-print(result.summary())
+print(result["profit"].summary)
 ```
 
 The Python package also exposes forecasting, optimization, connectors, PRIM, VOI, and bootstrap. Optional pandas conversion is available with the `pandas` extra.
 
-On the unreleased `v2` branch, long-format panel files can be forecast through Python or MCP:
+On the unreleased `v2` branch, long-format panel files can be forecast through Python or MCP. The [v2 guide](docs/v2.md) provides a runnable CSV, a panel-to-hierarchy workflow, API contracts and validation limits:
 
 ```python
 from eightball import forecast
 
 panel = forecast("stores.csv", id="store", time="month", value="sales",
-                 horizon=12, holdout=12, measure="wape")
+                 horizon=3, holdout=3, measure="wape")
 print(panel["summary"])  # pooled WAPE, method win counts, failed-series count
 for series in panel["series"]:
     print(series["id"], series.get("error") or series["forecast"])
@@ -145,6 +148,36 @@ The equivalent MCP call is `forecast_data` with the same arguments (`file` inste
 Python: `forecast("stores.csv", id="store", horizon=3, backtest_length=12, stride=2)`; MCP uses the same fields on `forecast_data`. Each origin refits on the raw history available at that point. Only finite observed targets are scored; the last windows truncate at the end of the data. Results include pooled/per-horizon errors and sample counts. CLI JSON retains fold predictions; MCP/Python return compact fold metadata.
 
 This mode is mutually exclusive with holdout, and currently rejects regressors, events, Chronos and ensembles. The older `--validation rolling:N` remains fixed-parameter one-step validation; it is not the new refitting mode. Panel calendar/numeric grids must be regular; resample gaps first. Undefined percentage metrics (such as WAPE for all-zero actuals) cannot select a winner—use RMSE or MAD instead.
+
+### Hierarchy reconciliation (unreleased v2)
+
+```sh
+8ball --json reconcile templates/reconcile-shops.json
+```
+
+The example sums three shops into regions and a total: `[16, 28]`. The JSON request contains `hierarchy: [{parent, child}]` and exactly one leaf record per shop: `{id, labels, forecast, paths?}`. Parents are calculated, not separately supplied. All leaves must have identical future labels; missing members, duplicate edges, cycles and overlapping parents are rejected.
+
+Python and MCP use the same core:
+
+```python
+from eightball import reconcile
+
+result = reconcile(
+    series=[
+        {"id": "a", "labels": ["2027-01"], "forecast": [10]},
+        {"id": "b", "labels": ["2027-01"], "forecast": [5]},
+    ],
+    hierarchy=[{"parent": "total", "child": "a"},
+               {"parent": "total", "child": "b"}],
+)
+print(result["series"])
+```
+
+The MCP tool is `reconcile_forecasts`. Input is leaf records, not the complete response object from `forecast_data`—extract its period labels and point forecasts first.
+
+Optional `paths[scenario][period]` must represent **aligned joint scenarios** across every leaf. Parents sum each scenario row, and intervals are empirical quantiles of those totals—not sums of marginal bounds. Dependence is not estimated, and independently sorted marginal quantiles must not be treated as joint scenarios. With points only, no aggregate intervals are invented. Point totals are sums of leaf points, not necessarily aggregate medians. Output is capped at 16 million numeric values (including paths and bounds) to prevent deep hierarchies from amplifying a small input into unbounded memory use.
+
+With a base forecast for every node (leaves and parents), set `method` to `top_down`, `middle_out` (with `level`), `ols`, `wls_struct`, `wls_var` or `mint_shrink` (the last two need in-sample `residuals`); see the [v2 guide](docs/v2.md#other-reconciliation-methods). The desktop Panel tab reconciles point forecasts. Automatic cross-series dependence and grouped hierarchies remain future work.
 
 ## Monitoring metrics (unreleased v2)
 
@@ -164,7 +197,7 @@ Endpoint prefixes (for example VictoriaMetrics `/select/0/prometheus`) are suppo
 
 `8ball credentials set openai` stores supported cloud and market-data keys in the native OS credential store. Environment variables override keychain entries for CI and headless systems. Secret values are never shown by `credentials status`.
 
-Models, datasets, simulation results, and local-AI prompts stay on the machine unless you explicitly choose a cloud LLM or data connector. See [SECURITY.md](SECURITY.md) for reporting and the trust boundary.
+Models, datasets and simulation results are processed locally by default. AI content goes to the configured endpoint: loopback stays on the device, but LAN/cloud or custom URLs may leave it. Connectors make only explicit requests. See [SECURITY.md](SECURITY.md) for reporting status and the trust boundary.
 
 ## Compatibility and limitations
 
@@ -192,7 +225,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development details.
 
 ## Project documentation
 
-- [`INSTALL.md`](INSTALL.md) — installation and first-run guide
+- [`INSTALL.md`](INSTALL.md) — source installation and planned release artifacts
+- [`docs/v2.md`](docs/v2.md) — panels, rolling backtests, bottom-up reconciliation and metrics imports
 - [`CHANGELOG.md`](CHANGELOG.md) — release history
 - [`specs/product/SCOPE_v1.md`](specs/product/SCOPE_v1.md) — v1 scope and success criteria
 - [`specs/product/parity-matrix.md`](specs/product/parity-matrix.md) — supported and unverified parity

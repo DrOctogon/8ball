@@ -146,6 +146,35 @@ fn panel_forecasts_through_mcp_keep_labels_errors_and_summary() {
 }
 
 #[test]
+fn reconciliation_via_mcp_preserves_joint_scenarios() {
+    let mut c = Client::start();
+    let request = json!({
+        "hierarchy": [{"parent":"total","child":"a"},{"parent":"total","child":"b"}],
+        "series": [
+            {"id":"a","labels":["next"],"forecast":[5],"paths":[[0],[10]]},
+            {"id":"b","labels":["next"],"forecast":[5],"paths":[[10],[0]]}
+        ], "interval": 0.8
+    });
+    let result = c.tool("reconcile_forecasts", request.clone());
+    let total = result["series"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["id"] == "total")
+        .unwrap();
+    assert_eq!(total["forecast"], json!([10.0]));
+    assert_eq!(total["paths"], json!([[10.0], [10.0]]));
+    assert_eq!(total["lower"], json!([10.0]));
+    assert_eq!(total["upper"], json!([10.0]));
+    let mut bad = request;
+    bad["series"][1]["labels"] = json!(["another period"]);
+    assert!(
+        c.tool_error("reconcile_forecasts", bad)
+            .contains("unaligned")
+    );
+}
+
+#[test]
 fn an_agent_builds_runs_and_reports_a_model_via_mcp() {
     let dir = std::env::temp_dir().join(format!("8ball-mcp-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

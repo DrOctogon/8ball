@@ -39,6 +39,9 @@ fn method(m: ForecastMethod) -> Result<Method, String> {
         F::Arima | F::Sarima => Method::Arima,
         F::MultipleLinearRegression => Method::Regression,
         F::ChronosBolt => Method::ChronosBolt,
+        F::Croston => Method::Croston,
+        F::Sba => Method::Sba,
+        F::Tsb => Method::Tsb,
     })
 }
 
@@ -180,6 +183,7 @@ pub fn run_forecasts(
             ErrorMetric::Mase => ErrorMeasure::Mase,
             ErrorMetric::Crps => ErrorMeasure::Crps,
             ErrorMetric::Wape => ErrorMeasure::Wape,
+            ErrorMetric::Smape => ErrorMeasure::Smape,
         };
         let validation = match &spec.validation {
             None => Validation::InSample,

@@ -1,0 +1,417 @@
+use eightball_forecast::reconcile::{
+    BottomUpRequest, Edge, LeafForecast, Method, ReconcileRequest, bottom_up, reconcile,
+};
+
+fn leaf(id: &str, forecast: Vec<f64>, paths: Vec<Vec<f64>>) -> LeafForecast {
+    LeafForecast {
+        id: id.into(),
+        labels: vec!["2027-01".into(), "2027-02".into()],
+        forecast,
+        paths,
+        residuals: vec![],
+    }
+}
+
+fn request() -> BottomUpRequest {
+    BottomUpRequest {
+        hierarchy: vec![
+            Edge {
+                parent: "total".into(),
+                child: "north".into(),
+            },
+            Edge {
+                parent: "total".into(),
+                child: "south".into(),
+            },
+            Edge {
+                parent: "north".into(),
+                child: "shop_a".into(),
+            },
+            Edge {
+                parent: "north".into(),
+                child: "shop_b".into(),
+            },
+            Edge {
+                parent: "south".into(),
+                child: "shop_c".into(),
+            },
+        ],
+        series: vec![
+            leaf(
+                "shop_a",
+                vec![10., 20.],
+                vec![vec![0., 10.], vec![20., 30.]],
+            ),
+            leaf("shop_b", vec![5., 6.], vec![vec![10., 8.], vec![0., 4.]]),
+            leaf("shop_c", vec![1., 2.], vec![vec![1., 2.], vec![3., 4.]]),
+        ],
+        method: Default::default(),
+        level: None,
+        interval: 0.8,
+    }
+}
+
+#[test]
+fn bottom_up_matches_exact_totals_and_joint_scenarios_at_every_level() {
+    let r = bottom_up(&request()).unwrap();
+    assert_eq!(r.labels, ["2027-01", "2027-02"]);
+    let get = |id: &str| r.series.iter().find(|s| s.id == id).unwrap();
+    assert_eq!(get("north").forecast, [15., 26.]);
+    assert_eq!(get("south").forecast, [1., 2.]);
+    assert_eq!(get("total").forecast, [16., 28.]);
+    assert_eq!(get("north").paths, [vec![10., 18.], vec![20., 34.]]);
+    assert_eq!(get("total").paths, [vec![11., 20.], vec![23., 38.]]);
+    assert_eq!(get("shop_a").forecast, [10., 20.]);
+    // Linear empirical percentiles of total paths; never sum marginal quantiles.
+    assert!((get("total").lower.as_ref().unwrap()[0] - 12.2).abs() < 1e-12);
+    assert!((get("total").upper.as_ref().unwrap()[0] - 21.8).abs() < 1e-12);
+    let marginal_lower: f64 = ["shop_a", "shop_b", "shop_c"]
+        .iter()
+        .map(|id| get(id).lower.as_ref().unwrap()[0])
+        .sum();
+    assert!((marginal_lower - get("total").lower.as_ref().unwrap()[0]).abs() > 1.);
+    for parent in r.series.iter().filter(|s| !s.children.is_empty()) {
+        for k in 0..r.labels.len() {
+            assert_eq!(
+                parent.forecast[k],
+                parent
+                    .children
+                    .iter()
+                    .map(|c| get(c).forecast[k])
+                    .sum::<f64>()
+            );
+            for row in 0..2 {
+                assert_eq!(
+                    parent.paths[row][k],
+                    parent
+                        .children
+                        .iter()
+                        .map(|c| get(c).paths[row][k])
+                        .sum::<f64>()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn point_only_inputs_get_no_fabricated_intervals_and_order_is_deterministic() {
+    let mut req = request();
+    for s in &mut req.series {
+        s.paths.clear();
+    }
+    let a = bottom_up(&req).unwrap();
+    assert!(
+        a.series
+            .iter()
+            .all(|s| s.lower.is_none() && s.upper.is_none() && s.paths.is_empty())
+    );
+    req.series.reverse();
+    req.hierarchy.reverse();
+    assert_eq!(
+        serde_json::to_value(a).unwrap(),
+        serde_json::to_value(bottom_up(&req).unwrap()).unwrap()
+    );
+}
+
+#[test]
+fn forests_and_deep_hierarchies_are_iterative_and_do_not_mix_roots() {
+    let mut hierarchy = vec![Edge {
+        parent: "level_0".into(),
+        child: "leaf".into(),
+    }];
+    for i in 1..1000 {
+        hierarchy.push(Edge {
+            parent: format!("level_{i}"),
+            child: format!("level_{}", i - 1),
+        });
+    }
+    hierarchy.push(Edge {
+        parent: "other_root".into(),
+        child: "other_leaf".into(),
+    });
+    let req = BottomUpRequest {
+        hierarchy,
+        series: vec![
+            leaf("leaf", vec![7., 9.], vec![]),
+            leaf("other_leaf", vec![100., 200.], vec![]),
+        ],
+        method: Default::default(),
+        level: None,
+        interval: 0.95,
+    };
+    let result = bottom_up(&req).unwrap();
+    assert_eq!(result.series.len(), 1003);
+    assert_eq!(
+        result
+            .series
+            .iter()
+            .find(|s| s.id == "level_999")
+            .unwrap()
+            .forecast,
+        [7., 9.]
+    );
+    assert_eq!(
+        result
+            .series
+            .iter()
+            .find(|s| s.id == "other_root")
+            .unwrap()
+            .forecast,
+        [100., 200.]
+    );
+}
+
+#[test]
+fn joint_paths_cannot_amplify_small_inputs_into_unbounded_output() {
+    let mut hierarchy = vec![Edge {
+        parent: "level_0".into(),
+        child: "leaf".into(),
+    }];
+    for i in 1..10_000 {
+        hierarchy.push(Edge {
+            parent: format!("level_{i}"),
+            child: format!("level_{}", i - 1),
+        });
+    }
+    let request = BottomUpRequest {
+        hierarchy,
+        series: vec![leaf("leaf", vec![1., 2.], vec![vec![1., 2.]; 1000])],
+        method: Default::default(),
+        level: None,
+        interval: 0.95,
+    };
+    assert!(bottom_up(&request).unwrap_err().contains("memory budget"));
+}
+
+#[test]
+fn invalid_graphs_cannot_produce_incomplete_or_double_counted_totals() {
+    let original = request();
+    let bad_edges = [
+        Edge {
+            parent: "total".into(),
+            child: "north".into(),
+        }, // duplicate
+        Edge {
+            parent: "south".into(),
+            child: "shop_a".into(),
+        }, // two parents
+        Edge {
+            parent: "shop_a".into(),
+            child: "total".into(),
+        }, // cycle
+        Edge {
+            parent: "total".into(),
+            child: "total".into(),
+        }, // self edge
+        Edge {
+            parent: " ".into(),
+            child: "new".into(),
+        },
+    ];
+    for edge in bad_edges {
+        let mut req = original.clone();
+        req.hierarchy.push(edge);
+        assert!(bottom_up(&req).is_err(), "{:?}", req.hierarchy);
+    }
+    let mut req = original.clone();
+    req.hierarchy.clear();
+    assert!(bottom_up(&req).is_err());
+    let mut req = original.clone();
+    req.series.pop();
+    assert!(bottom_up(&req).unwrap_err().contains("missing"));
+    let mut req = original.clone();
+    req.series.push(req.series[0].clone());
+    assert!(bottom_up(&req).unwrap_err().contains("duplicate"));
+    let mut req = original.clone();
+    req.series[0].id = "unmapped".into();
+    assert!(bottom_up(&req).is_err());
+    let mut req = original;
+    req.series[0].id = "north".into();
+    assert!(bottom_up(&req).is_err());
+}
+
+#[test]
+fn inconsistent_axes_samples_and_nonfinite_values_are_rejected() {
+    let original = request();
+    for mutation in 0..12 {
+        let mut req = original.clone();
+        match mutation {
+            0 => req.series[0].labels[0] = "2026-12".into(),
+            1 => req.series[0].forecast.pop().map(|_| ()).unwrap(),
+            2 => {
+                req.series[0].paths.pop();
+            }
+            3 => req.series[0].paths[0] = vec![1.],
+            4 => req.series[0].forecast[0] = f64::NAN,
+            5 => req.series[0].paths[0][0] = f64::INFINITY,
+            6 => req.series[0].paths.clear(),
+            7 => req.interval = 1.,
+            8 => {
+                for s in &mut req.series {
+                    s.labels[1] = s.labels[0].clone();
+                }
+            }
+            9 => {
+                for s in &mut req.series {
+                    s.forecast[0] = f64::MAX;
+                }
+            }
+            10 => req.series[0].paths = vec![vec![-f64::MAX, 1.], vec![f64::MAX, 1.]],
+            _ => req.interval = f64::NAN,
+        }
+        assert!(bottom_up(&req).is_err(), "mutation {mutation}");
+    }
+}
+
+fn oracle() -> serde_json::Value {
+    serde_json::from_str(include_str!("../../../oracles/fixtures/reconcile.json")).unwrap()
+}
+
+fn oracle_request(method: Method, level: Option<usize>) -> ReconcileRequest {
+    let o = oracle();
+    ReconcileRequest {
+        hierarchy: serde_json::from_value(o["hierarchy"].clone()).unwrap(),
+        series: serde_json::from_value(o["series"].clone()).unwrap(),
+        interval: 0.9,
+        method,
+        level,
+    }
+}
+
+/// Every method matches dense numpy formulas (oracles/gen_reconcile.py) at every node, for
+/// point forecasts and for each joint scenario row.
+#[test]
+fn every_method_matches_the_numpy_reference_fixture() {
+    let o = oracle();
+    let nodes: Vec<String> = serde_json::from_value(o["nodes"].clone()).unwrap();
+    for (method, level, key) in [
+        (Method::Ols, None, "ols"),
+        (Method::WlsStruct, None, "wls_struct"),
+        (Method::WlsVar, None, "wls_var"),
+        (Method::MintShrink, None, "mint_shrink"),
+        (Method::TopDown, None, "top_down"),
+        (Method::MiddleOut, Some(1), "middle_out"),
+    ] {
+        let r = reconcile(&oracle_request(method, level)).unwrap();
+        assert_eq!(r.method, key);
+        let want = &o["expected"][key];
+        for (i, id) in nodes.iter().enumerate() {
+            let got = r.series.iter().find(|s| &s.id == id).unwrap();
+            for k in 0..2 {
+                let w = want["forecast"][i][k].as_f64().unwrap();
+                assert!(
+                    (got.forecast[k] - w).abs() < 1e-9,
+                    "{key} {id} {k}: {} vs {w}",
+                    got.forecast[k]
+                );
+                for row in 0..3 {
+                    let w = want["paths"][i][row][k].as_f64().unwrap();
+                    assert!(
+                        (got.paths[row][k] - w).abs() < 1e-9,
+                        "{key} {id} path {row}"
+                    );
+                }
+            }
+            assert!(got.base.is_some());
+        }
+    }
+}
+
+#[test]
+fn shrinkage_intensity_matches_the_reference() {
+    let o = oracle();
+    let series: Vec<LeafForecast> = serde_json::from_value(o["series"].clone()).unwrap();
+    let res: Vec<Vec<f64>> = series.iter().map(|s| s.residuals.clone()).collect();
+    let (_, lambda) = eightball_forecast::reconcile::shrink_covariance(&res);
+    assert!((lambda - o["shrink_lambda"].as_f64().unwrap()).abs() < 1e-12);
+}
+
+fn two_leaf(total: f64, a: f64, b: f64, method: Method) -> ReconcileRequest {
+    let node = |id: &str, v: f64| LeafForecast {
+        id: id.into(),
+        labels: vec!["t".into()],
+        forecast: vec![v],
+        ..LeafForecast::default()
+    };
+    ReconcileRequest {
+        hierarchy: vec![
+            Edge {
+                parent: "T".into(),
+                child: "A".into(),
+            },
+            Edge {
+                parent: "T".into(),
+                child: "B".into(),
+            },
+        ],
+        series: vec![node("T", total), node("A", a), node("B", b)],
+        interval: 0.95,
+        method,
+        level: None,
+    }
+}
+
+#[test]
+fn hand_computed_two_leaf_adjustments() {
+    let get = |m: Method| {
+        let r = reconcile(&two_leaf(10.0, 4.0, 5.0, m)).unwrap();
+        ["T", "A", "B"].map(|id| r.series.iter().find(|s| s.id == id).unwrap().forecast[0])
+    };
+    // OLS spreads the discrepancy (10 − 9 = 1) equally over the three nodes.
+    let close = |a: [f64; 3], b: [f64; 3]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-12);
+    assert!(close(
+        get(Method::Ols),
+        [10.0 - 1.0 / 3.0, 4.0 + 1.0 / 3.0, 5.0 + 1.0 / 3.0]
+    ));
+    // WLS structural weights 2:1:1 → adjustments −0.5, +0.25, +0.25.
+    assert!(close(get(Method::WlsStruct), [9.5, 4.25, 5.25]));
+    // Top-down keeps the total and splits it 4:5.
+    assert!(close(get(Method::TopDown), [10.0, 40.0 / 9.0, 50.0 / 9.0]));
+}
+
+#[test]
+fn projection_and_proportion_inputs_are_validated() {
+    // Non-bottom-up methods need a base forecast for every node.
+    let mut r = two_leaf(10.0, 4.0, 5.0, Method::Ols);
+    r.series.remove(0);
+    assert!(
+        reconcile(&r)
+            .unwrap_err()
+            .contains("missing base forecast 'T'")
+    );
+    // Bottom-up still refuses parent forecasts.
+    let r = two_leaf(10.0, 4.0, 5.0, Method::BottomUp);
+    assert!(reconcile(&r).unwrap_err().contains("not a hierarchy leaf"));
+    // Proportions need positive sibling totals and non-negative values.
+    assert!(
+        reconcile(&two_leaf(10.0, 0.0, 0.0, Method::TopDown))
+            .unwrap_err()
+            .contains("sum to zero")
+    );
+    assert!(
+        reconcile(&two_leaf(10.0, -1.0, 5.0, Method::TopDown))
+            .unwrap_err()
+            .contains("non-negative")
+    );
+    // Middle-out needs a level inside the hierarchy.
+    assert!(
+        reconcile(&two_leaf(10.0, 4.0, 5.0, Method::MiddleOut))
+            .unwrap_err()
+            .contains("level")
+    );
+    let mut r = two_leaf(10.0, 4.0, 5.0, Method::MiddleOut);
+    r.level = Some(3);
+    assert!(reconcile(&r).unwrap_err().contains("deeper"));
+    // Variance and shrinkage weights need residuals.
+    assert!(
+        reconcile(&two_leaf(10.0, 4.0, 5.0, Method::WlsVar))
+            .unwrap_err()
+            .contains("residuals")
+    );
+    assert!(
+        reconcile(&two_leaf(10.0, 4.0, 5.0, Method::MintShrink))
+            .unwrap_err()
+            .contains("residuals")
+    );
+}

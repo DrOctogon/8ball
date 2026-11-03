@@ -1,6 +1,6 @@
 # ADR-0013 — Panel (many-series) forecasting and hierarchical reconciliation
 
-- **Status:** proposed (v2)
+- **Status:** accepted for trees/forests; implemented on `v2` (2026-11-02). Joint panel paths, model wiring and grouped hierarchies remain open
 - **Date:** 2026-10-28
 
 ## Context
@@ -16,6 +16,12 @@ v1 batch-forecasts the columns of one wide table. Retail and supply-chain users 
 - Monitoring metrics come in through a Prometheus-compatible `query_range` connector (Prometheus, VictoriaMetrics, Thanos, Mimir): each label set becomes a panel series. We do not embed a time-series database. Local files and Parquet stay the storage format, and VictoriaMetrics (a Go server for monitoring workloads) does not fit 8ball's model of one local process.
 - Results are stored in Parquet. MCP/Python return summaries and paths, not full tables, by default.
 
+## Implemented first slice
+
+Panel forecasting and rolling backtests are implemented. Bottom-up reconciliation now has a core API plus CLI/MCP/Python entry points. A JSON edge list and exactly one forecast per leaf define a closed tree or forest; cycles, multiple parents, duplicate/missing/extra leaves, mismatched future labels, nonfinite values and incompatible path shapes are rejected.
+
+Point forecasts are summed directly. Optional scenario row k must be the same joint scenario at every leaf; the reconciler preserves this caller-supplied dependence and sums paths at each hierarchy level. Intervals are empirical quantiles of aggregate paths, never sums of marginal bounds. No intervals are fabricated for point-only input. Automatic dependence estimation and panel/model-assumption integration remain separate work. The first slice needs no matrix dependency and caps expanded output at 16 million numeric values (points, bounds and paths); MinT and other methods are still proposed.
+
 ## Open questions
 
 - Memory budget for storing paths of many series.
@@ -24,3 +30,12 @@ v1 batch-forecasts the columns of one wide table. Retail and supply-chain users 
 ## Consequences
 
 8ball competes with many-model forecasting pipelines while staying local. This is the largest v2 item; split it into panel forecasting first and reconciliation second.
+
+## Remaining methods (2026-11-02)
+
+- `method`: `bottom_up` (default; leaves only), `top_down` (forecast proportions from the roots), `middle_out` (`level`), `ols`, `wls_struct`, `wls_var`, `mint_shrink`. All but bottom-up need a base forecast for every node; `wls_var` needs residuals per node, `mint_shrink` residuals aligned in time across nodes.
+- Every method produces coherent leaves, then sums upward, so all levels add up exactly. Joint scenario rows pass through the same map (proportions fixed from point forecasts for top-down/middle-out).
+- Linear algebra is a small dependency-free Cholesky solver, not nalgebra. The structural matrix is used sparsely for diagonal weights. Limits: 500 leaves / 2,000 nodes for projections, 1,000 nodes for MinT shrink.
+- Reference: `oracles/gen_reconcile.py` computes every method with dense numpy formulas (shrinkage as R `hts::shrink.estim`); the Rust results match at 1e-9 at every node, for points and scenario rows.
+- Results are JSON/CSV, not Parquet; MCP/Python return compact panel summaries by default.
+- Still open: automatic joint cross-series paths for panels (needs a dependence model choice), feeding reconciled hierarchies into model `from_forecast`, and grouped/overlapping hierarchies (needs an aggregation-matrix input).

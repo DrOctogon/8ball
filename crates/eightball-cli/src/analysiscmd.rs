@@ -156,6 +156,150 @@ pub struct BootstrapArgs {
     seed: Option<u64>,
 }
 
+#[derive(clap::Args)]
+pub struct TableArgs {
+    file: PathBuf,
+    /// One or two decision variables, comma-separated.
+    #[arg(long, value_delimiter = ',', required = true)]
+    vars: Vec<String>,
+    #[arg(long)]
+    output: String,
+    /// mean, median, std, percentile (with --p), prob_above/prob_below (with --threshold), …
+    #[arg(long, default_value = "mean")]
+    stat: String,
+    #[arg(long)]
+    p: Option<f64>,
+    #[arg(long, allow_hyphen_values = true)]
+    threshold: Option<f64>,
+    /// Values per variable.
+    #[arg(long, default_value_t = 5)]
+    points: u64,
+    /// Lower is better when picking the best cell.
+    #[arg(long)]
+    minimize: bool,
+    #[arg(long)]
+    trials: Option<u64>,
+    #[arg(long)]
+    seed: Option<u64>,
+}
+
+pub fn table(a: TableArgs, as_json: bool) -> ExitCode {
+    let r = match call(
+        "decision_table",
+        json!({ "path": a.file, "variables": a.vars, "output": a.output, "stat": a.stat, "p": a.p,
+        "threshold": a.threshold, "points": a.points, "minimize": a.minimize, "trials": a.trials, "seed": a.seed }),
+    ) {
+        Ok(r) => r,
+        Err(c) => return c,
+    };
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(&r).expect("json"));
+        return ExitCode::SUCCESS;
+    }
+    let vars: Vec<&str> = r["variables"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let cols: Vec<f64> = r["values"]
+        .get(1)
+        .and_then(Value::as_array)
+        .map(|c| c.iter().filter_map(Value::as_f64).collect())
+        .unwrap_or_default();
+    println!(
+        "{} of {} · {} trials per cell (same seed)\n",
+        r["stat"]["stat"].as_str().unwrap_or(""),
+        r["output"].as_str().unwrap_or(""),
+        r["trials"]
+    );
+    let mut header = format!("  {:>14}", vars[0]);
+    if cols.is_empty() {
+        header.push_str(&format!("  {:>18}", "value"));
+    } else {
+        for c in &cols {
+            header.push_str(&format!("  {:>18}", format!("{}={c}", vars[1])));
+        }
+    }
+    println!("{header}");
+    for (v, row) in r["values"][0]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .zip(r["cells"].as_array().into_iter().flatten())
+    {
+        let cells: String = row
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|c| format!("  {:>18.4}", c.as_f64().unwrap_or(f64::NAN)))
+            .collect();
+        println!("  {:>14}{cells}", v.as_f64().unwrap_or(f64::NAN));
+    }
+    println!(
+        "\nbest: {} → {:.4}",
+        r["best"],
+        r["best_value"].as_f64().unwrap_or(f64::NAN)
+    );
+    ExitCode::SUCCESS
+}
+
+#[derive(clap::Args)]
+pub struct TwoDArgs {
+    file: PathBuf,
+    /// Uncertainty assumptions (held fixed within each inner simulation), comma-separated.
+    #[arg(long, value_delimiter = ',', required = true)]
+    uncertain: Vec<String>,
+    #[arg(long, default_value_t = 50)]
+    outer: u64,
+    #[arg(long, default_value_t = 1000)]
+    inner: u64,
+    #[arg(long)]
+    seed: Option<u64>,
+}
+
+pub fn two_d(a: TwoDArgs, as_json: bool) -> ExitCode {
+    let r = match call(
+        "two_dimensional_simulation",
+        json!({ "path": a.file, "uncertain": a.uncertain, "outer": a.outer, "inner": a.inner, "seed": a.seed, "include_samples": as_json }),
+    ) {
+        Ok(r) => r,
+        Err(c) => return c,
+    };
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(&r).expect("json"));
+        return ExitCode::SUCCESS;
+    }
+    println!(
+        "2D simulation · {} outer draws of {:?} · {} inner trials each\n",
+        r["outer"], a.uncertain, r["inner"]
+    );
+    println!(
+        "  {:<20}{:>38}{:>38}{:>38}",
+        "output",
+        "inner mean (P5 / P50 / P95)",
+        "inner P5 (P5 / P50 / P95)",
+        "inner P95 (P5 / P50 / P95)"
+    );
+    for o in r["outputs"].as_array().into_iter().flatten() {
+        let band = |k: &str| {
+            let f = |q: &str| o[k][q].as_f64().unwrap_or(f64::NAN);
+            format!("{:.4} / {:.4} / {:.4}", f("p05"), f("p50"), f("p95"))
+        };
+        println!(
+            "  {:<20}{:>38}{:>38}{:>38}",
+            o["output"].as_str().unwrap_or(""),
+            band("mean"),
+            band("inner_p05"),
+            band("inner_p95")
+        );
+    }
+    for n in r["notes"].as_array().into_iter().flatten() {
+        println!("  note: {}", n.as_str().unwrap_or(""));
+    }
+    ExitCode::SUCCESS
+}
+
 pub fn bootstrap(a: BootstrapArgs, as_json: bool) -> ExitCode {
     let r = match call(
         "bootstrap",

@@ -150,32 +150,39 @@ impl Ssm {
 
     /// T·x for a state vector.
     fn tx(&self, x: &[f64]) -> Vec<f64> {
-        (0..self.r)
-            .map(|i| self.phi[i] * x[0] + if i + 1 < self.r { x[i + 1] } else { 0.0 })
-            .collect()
+        let mut out = vec![0.0; self.r];
+        self.tx_into(x, &mut out);
+        out
     }
 
-    /// T P Tᵀ + R Rᵀ (P symmetric, row-major r×r).
-    fn predict_cov(&self, p: &[f64]) -> Vec<f64> {
+    fn tx_into(&self, x: &[f64], out: &mut [f64]) {
+        for (i, o) in out.iter_mut().enumerate() {
+            *o = self.phi[i] * x[0] + if i + 1 < self.r { x[i + 1] } else { 0.0 };
+        }
+    }
+
+    /// One Kalman covariance step in a single pass: with X = P − c cᵀ/f (the updated
+    /// covariance) and companion T, (T X Tᵀ + R Rᵀ)ᵢⱼ = φᵢφⱼX₀₀ + φᵢX₀,ⱼ₊₁ + φⱼXᵢ₊₁,₀ +
+    /// Xᵢ₊₁,ⱼ₊₁ + RᵢRⱼ. Filled symmetrically from the upper triangle.
+    fn update_predict_cov(&self, p: &[f64], c: &[f64], f: f64, out: &mut [f64]) {
         let r = self.r;
-        // M = T P: row i = φᵢ P[0,:] + P[i+1,:]
-        let mut mm = vec![0.0; r * r];
+        let x = |a: usize, b: usize| p[a * r + b] - c[a] * c[b] / f;
+        let x00 = x(0, 0);
         for i in 0..r {
-            for j in 0..r {
-                mm[i * r + j] =
-                    self.phi[i] * p[j] + if i + 1 < r { p[(i + 1) * r + j] } else { 0.0 };
+            let (pi, xi0) = (self.phi[i], if i + 1 < r { x(i + 1, 0) } else { 0.0 });
+            for j in i..r {
+                let pj = self.phi[j];
+                let mut v = pi * pj * x00 + pj * xi0 + self.rv[i] * self.rv[j];
+                if j + 1 < r {
+                    v += pi * x(0, j + 1);
+                    if i + 1 < r {
+                        v += x(i + 1, j + 1);
+                    }
+                }
+                out[i * r + j] = v;
+                out[j * r + i] = v;
             }
         }
-        // N = M Tᵀ: column j = φⱼ M[:,0] + M[:,j+1]
-        let mut out = vec![0.0; r * r];
-        for i in 0..r {
-            for j in 0..r {
-                out[i * r + j] = self.phi[j] * mm[i * r]
-                    + if j + 1 < r { mm[i * r + j + 1] } else { 0.0 }
-                    + self.rv[i] * self.rv[j];
-            }
-        }
-        out
     }
 
     /// Stationary state covariance (unit σ²), P = T P Tᵀ + R Rᵀ, built from the ARMA
@@ -327,6 +334,9 @@ fn filter(ssm: &Ssm, w: &[f64], mean: f64) -> Filtered {
         Vec::with_capacity(w.len()),
     );
     let mut steady = false;
+    // Buffers reused across steps: the filter runs for every likelihood evaluation.
+    let (mut a_next, mut col) = (vec![0.0; r], vec![0.0; r]);
+    let mut next = vec![0.0; r * r];
     for &x in w {
         let f = p[0];
         let v = x - mean - a[0];
@@ -334,25 +344,22 @@ fn filter(ssm: &Ssm, w: &[f64], mean: f64) -> Filtered {
         fs.push(f);
         pred.push(mean + a[0]);
         // Update: a += P[:,0] v / F; P -= P[:,0] P[0,:] / F.
-        let col: Vec<f64> = (0..r).map(|i| p[i * r]).collect();
+        for (i, c) in col.iter_mut().enumerate() {
+            *c = p[i * r];
+        }
         for i in 0..r {
             a[i] += col[i] * v / f;
         }
-        a = ssm.tx(&a);
+        ssm.tx_into(&a, &mut a_next);
+        std::mem::swap(&mut a, &mut a_next);
         if !steady {
-            let mut pu = p.clone();
-            for i in 0..r {
-                for j in 0..r {
-                    pu[i * r + j] -= col[i] * col[j] / f;
-                }
-            }
-            let next = ssm.predict_cov(&pu);
+            ssm.update_predict_cov(&p, &col, f, &mut next);
             steady = (next[0] - p[0]).abs() < 1e-13 * p[0].abs().max(1.0)
                 && next
                     .iter()
                     .zip(&p)
                     .all(|(x, y)| (x - y).abs() < 1e-11 * (1.0 + y.abs()));
-            p = next;
+            std::mem::swap(&mut p, &mut next);
         }
     }
     Filtered {

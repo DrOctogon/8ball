@@ -198,6 +198,20 @@ def test_projection_reconciliation():
         eb.reconcile(nodes, edges, method="middle_out")
 
 
+def test_forecast_hierarchy_from_keys_is_coherent(tmp_path):
+    root = os.path.join(os.path.dirname(__file__), "..", "..", "templates")
+    r = eb.forecast_hierarchy(os.path.join(root, "data", "region-product-sales.csv"),
+                              keys=["region", "product"], crossed=True, horizon=3, paths=200,
+                              methods=["single_exponential_smoothing"])
+    nodes = {s["id"]: s for s in r["reconciliation"]["series"]}
+    assert set(nodes) >= {"total", "region=north", "product=tools"}
+    for k in range(3):
+        regions = nodes["region=north"]["forecast"][k] + nodes["region=south"]["forecast"][k]
+        assert abs(regions - nodes["total"]["forecast"][k]) < 1e-9
+    assert nodes["total"]["lower"][0] < nodes["total"]["forecast"][0] < nodes["total"]["upper"][0]
+    assert "paths" not in nodes["total"]
+
+
 def test_fit():
     fits = eb.fit([2.1, 2.5, 1.9, 3.2, 2.8, 2.2, 2.6, 2.4, 3.0, 2.7])
     assert fits[0]["dist"]["type"]
@@ -210,6 +224,7 @@ def test_interface_parity_with_mcp():
         "validate_model": eb.Model.validate, "run_simulation": eb.Model.run, "sensitivity": eb.Model.tornado,
         "optimize": eb.Model.optimize, "forecast_data": eb.forecast, "fit_distribution": eb.fit,
         "reconcile_forecasts": eb.reconcile, "classify_items": eb.classify,
+        "forecast_hierarchy": eb.forecast_hierarchy,
         "decision_table": eb.Model.decision_table, "two_dimensional_simulation": eb.Model.simulate_2d,
         "write_report": eb.Model.report, "scenario_discovery": eb.Model.discover,
         "value_of_information": eb.Model.value_of_information, "fetch_data": eb.fetch,

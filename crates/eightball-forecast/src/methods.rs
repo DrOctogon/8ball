@@ -812,6 +812,38 @@ pub fn paths(spec: &Spec, y: &[f64], h: usize, n_paths: usize, seed: u64) -> Vec
         .collect();
     let stream =
         eightball_stats::rng::Stream::new(seed, eightball_stats::rng::stream_id("forecast/paths"));
+    paths_with(spec, y, h, n_paths, &|p, k| {
+        if resid.is_empty() {
+            0.0
+        } else {
+            let u = stream.uniform((p * h + k) as u64, 0);
+            resid[((u * resid.len() as f64) as usize).min(resid.len() - 1)]
+        }
+    })
+}
+
+/// In-sample one-step residuals aligned with `y` (NaN where the method has no prediction).
+pub fn residuals(spec: &Spec, y: &[f64]) -> Vec<f64> {
+    run(spec, y, 0)
+        .0
+        .iter()
+        .zip(y)
+        .map(|(f, a)| if f.is_finite() { a - f } else { f64::NAN })
+        .collect()
+}
+
+/// Paths driven by caller-chosen shocks: `shock(path, step)` is added to each one-step
+/// forecast and fed back as an observation. Used for joint (cross-series) bootstraps.
+pub fn paths_with(
+    spec: &Spec,
+    y: &[f64],
+    h: usize,
+    n_paths: usize,
+    shock: &dyn Fn(usize, usize) -> f64,
+) -> Vec<Vec<f64>> {
+    if let Some(a) = &spec.params.arima {
+        return crate::arima::paths_with(a, y, h, n_paths, shock);
+    }
     let mut out = Vec::with_capacity(n_paths);
     let mut hist = y.to_vec();
     for p in 0..n_paths {
@@ -819,12 +851,7 @@ pub fn paths(spec: &Spec, y: &[f64], h: usize, n_paths: usize, seed: u64) -> Vec
         let mut path = Vec::with_capacity(h);
         for k in 0..h {
             let next = run(spec, &hist, 1).1[0];
-            let e = if resid.is_empty() {
-                0.0
-            } else {
-                let u = stream.uniform((p * h + k) as u64, 0);
-                resid[((u * resid.len() as f64) as usize).min(resid.len() - 1)]
-            };
+            let e = shock(p, k);
             let mut v = next + e;
             // Multiplicative methods are defined for positive data only.
             if spec.method.is_multiplicative() && v <= 0.0 {

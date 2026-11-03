@@ -141,6 +141,8 @@ enum Command {
     Reconcile(reconcilecmd::Args),
     /// ABC/XYZ classes and demand patterns for items in a long-format file.
     Classify(classifycmd::Args),
+    /// Forecast a hierarchy from leaf data: every level, joint paths, reconciled intervals.
+    ForecastHierarchy(analysiscmd::HierarchyArgs),
     /// Optimize decision variables under uncertainty (OptQuest): objectives, constraints,
     /// chance constraints; CMA-ES, NSGA-II, Bayesian optimization.
     Optimize(optcmd::Args),
@@ -285,6 +287,7 @@ fn main() -> ExitCode {
         Command::Forecast(args) => forecastcmd::cmd(args, cli.json),
         Command::Reconcile(args) => reconcilecmd::cmd(args, cli.json),
         Command::Classify(args) => classifycmd::cmd(args, cli.json),
+        Command::ForecastHierarchy(args) => analysiscmd::hierarchy(args, cli.json),
         Command::Optimize(args) => optcmd::cmd(args, cli.json),
         Command::Fetch(args) => fetchcmd::cmd(args, cli.json),
         Command::Credentials { action } => credentialscmd::cmd(action, cli.json),

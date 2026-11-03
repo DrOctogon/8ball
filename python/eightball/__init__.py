@@ -24,7 +24,7 @@ __version__ = _native.__version__
 
 __all__ = [
     "Model", "Result", "OutputStats", "ModelError", "call", "tools", "templates",
-    "forecast", "reconcile", "classify", "fit", "fetch", "schema",
+    "forecast", "forecast_hierarchy", "reconcile", "classify", "fit", "fetch", "schema",
 ]
 
 
@@ -322,6 +322,46 @@ def forecast(
         methods=list(methods) if methods else None,
         regressors=list(regressors) if regressors else None,
         events=list(events) if events else None,
+    )
+
+
+def forecast_hierarchy(
+    file: Union[str, os.PathLike],
+    *,
+    id: Optional[str] = None,
+    hierarchy: Union[None, str, os.PathLike, Iterable[dict]] = None,
+    keys: Optional[Sequence[str]] = None,
+    crossed: bool = False,
+    horizon: int = 12,
+    method: str = "mint_shrink",
+    paths: int = 1000,
+    include_paths: bool = False,
+    **options: Any,
+) -> dict:
+    """Forecast every level of a hierarchy from leaf data and reconcile with joint paths.
+
+    Give ``id`` plus ``hierarchy`` (edges ``[{parent, child}]`` or a JSON/CSV file), or
+    ``keys`` (columns identifying a leaf; ``crossed=True`` for grouped totals). Aggregates are
+    sums of leaf histories; joint paths resample residuals at the same dates for every node.
+    Extra ``options`` are passed through (``value``, ``time``, ``measure``, ``methods``,
+    ``backtest_length``, ``stride``, ``interval``, ``seed``, ``level``).
+    """
+    if isinstance(hierarchy, os.PathLike):
+        hierarchy = os.fspath(hierarchy)
+    elif hierarchy is not None and not isinstance(hierarchy, str):
+        hierarchy = list(hierarchy)
+    return call(
+        "forecast_hierarchy",
+        file=file,
+        id=id,
+        hierarchy=hierarchy,
+        keys=list(keys) if keys else None,
+        crossed=crossed if keys else None,
+        horizon=horizon,
+        method=method,
+        paths=paths,
+        include_paths=include_paths,
+        **options,
     )
 
 

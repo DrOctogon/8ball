@@ -11,12 +11,10 @@ publish = false
 eightball-tsfm = { path = "../eightball-tsfm" }
 eightball-stats = { path = "../eightball-stats" }
 serde.workspace = true
+serde_json.workspace = true
 statrs = "0.19"
 rayon = "1.12"
 thiserror.workspace = true
-
-[dev-dependencies]
-serde_json.workspace = true
 
 [lints]
 workspace = true

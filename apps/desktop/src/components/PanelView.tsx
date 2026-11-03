@@ -20,17 +20,24 @@ type PanelResult = {
   summary: { series: number; failed: number; flagged: number; wins: [string, number][]; wape: number; smape: number; coverage?: Coverage[] };
   series: PanelSeries[];
 };
-type Reconciled = { method: string; labels: string[]; series: { id: string; children: string[]; forecast: number[]; base?: number[] }[]; notes: string[] };
+type Reconciled = {
+  method: string; labels: string[]; interval?: number | null; notes: string[];
+  series: { id: string; children: string[]; forecast: number[]; base?: number[]; lower?: number[]; upper?: number[] }[];
+};
+type HierarchyResult = { reconciliation: Reconciled; notes: string[]; nodes: { id: string; method: string }[] };
 
 const MEASURES = ["mase", "wape", "smape", "rmse", "mad", "mape", "crps"] as const;
-// Without joint paths or residuals the app offers the point-forecast methods.
 const RECONCILE = [
-  ["bottom_up", "Bottom-up (leaves only)"],
+  ["mint_shrink", "MinT (shrinkage)"],
+  ["wls_var", "WLS variance"],
+  ["wls_struct", "WLS structural"],
+  ["ols", "OLS projection"],
+  ["bottom_up", "Bottom-up"],
   ["top_down", "Top-down (forecast proportions)"],
   ["middle_out", "Middle-out"],
-  ["ols", "OLS projection"],
-  ["wls_struct", "WLS structural"],
 ] as const;
+// Reconciling existing forecasts has no residuals, so variance-based weights need "from data".
+const NEEDS_RESIDUALS = new Set(["mint_shrink", "wls_var"]);
 
 /** "parent,child" lines → edges. */
 function parseEdges(text: string): { parent: string; child: string }[] {
@@ -60,7 +67,9 @@ export function PanelView() {
   const [error, setError] = useState<string | null>(null);
   const [res, setRes] = useState<PanelResult | null>(null);
   const [edges, setEdges] = useState("");
-  const [method, setMethod] = useState<(typeof RECONCILE)[number][0]>("bottom_up");
+  const [method, setMethod] = useState<(typeof RECONCILE)[number][0]>("mint_shrink");
+  const [fromData, setFromData] = useState(true);
+  const [recNotes, setRecNotes] = useState<string[]>([]);
   const [level, setLevel] = useState(1);
   const [rec, setRec] = useState<Reconciled | null>(null);
 
@@ -95,6 +104,19 @@ export function PanelView() {
     setError(null);
     try {
       const hierarchy = parseEdges(edges);
+      if (fromData) {
+        const h = await api.engineCall<HierarchyResult>("forecast_hierarchy", {
+          file, id, hierarchy, horizon, measure, method, paths: 1000,
+          ...(value ? { value } : {}),
+          ...(time ? { time } : {}),
+          ...(backtest > 0 ? { backtest_length: backtest, stride } : {}),
+          ...(method === "middle_out" ? { level } : {}),
+        });
+        setRec(h.reconciliation);
+        setRecNotes([...h.notes, ...h.reconciliation.notes]);
+        return;
+      }
+      if (NEEDS_RESIDUALS.has(method)) throw new Error("MinT and WLS variance need residuals: tick “Forecast every level from the data”.");
       const nodes = new Set(hierarchy.flatMap((e) => [e.parent, e.child]));
       const parents = new Set(hierarchy.map((e) => e.parent));
       const needed = method === "bottom_up" ? [...nodes].filter((n) => !parents.has(n)) : [...nodes];
@@ -103,7 +125,9 @@ export function PanelView() {
         if (!s?.forecast) throw new Error(`no forecast for '${n}'${s?.error ? `: ${s.error}` : ""}`);
         return { id: n, labels: s.forecast.map((f) => f.period), forecast: s.forecast.map((f) => f.forecast) };
       });
-      setRec(await api.engineCall<Reconciled>("reconcile_forecasts", { hierarchy, series, method, ...(method === "middle_out" ? { level } : {}) }));
+      const r = await api.engineCall<Reconciled>("reconcile_forecasts", { hierarchy, series, method, ...(method === "middle_out" ? { level } : {}) });
+      setRec(r);
+      setRecNotes(r.notes);
     } catch (e) {
       setRec(null);
       setError(e instanceof Error ? e.message : errorText(e));
@@ -199,12 +223,19 @@ export function PanelView() {
               {method === "middle_out" && (
                 <label className="field inline compact"><span>Level</span><input type="number" min={0} value={level} onChange={(e) => setLevel(Math.max(0, Number(e.target.value) || 0))} aria-label="Middle-out level" style={{ width: 48 }} /></label>
               )}
+              <label className="check" style={{ margin: 0 }}>
+                <input type="checkbox" checked={fromData} onChange={(e) => setFromData(e.target.checked)} /> Forecast every level from the data
+              </label>
               <button onClick={reconcile} disabled={!edges.trim()} data-testid="panel-reconcile">Reconcile</button>
             </div>
-            <p className="hint">Point forecasts only: joint scenario paths and residuals (needed for intervals, WLS variance and MinT) are available through the CLI, MCP and Python.</p>
+            <p className="hint">
+              {fromData
+                ? "Parents are forecast from the summed leaf histories; joint paths resample residuals at the same dates for every node, so intervals stay coherent."
+                : "Reconciles the point forecasts above (no intervals). MinT and WLS variance need “from the data”."}
+            </p>
             {rec && (
               <table className="sobol" data-testid="panel-reconciled">
-                <thead><tr><th>Node</th>{shown.map((l) => <th key={l}>{l}</th>)}</tr></thead>
+                <thead><tr><th>Node</th>{shown.map((l) => <th key={l}>{l}</th>)}{rec.interval ? <th>{pct(rec.interval, 0)} interval ({shown[0]})</th> : null}</tr></thead>
                 <tbody>
                   {rec.series.map((s) => (
                     <tr key={s.id}>
@@ -212,11 +243,13 @@ export function PanelView() {
                       {shown.map((l, k) => (
                         <td key={l} title={s.base ? `base ${fmt(s.base[k])}` : undefined}>{fmt(s.forecast[k])}{s.base && Math.abs(s.base[k] - s.forecast[k]) > 1e-9 ? <span className="muted"> ({s.forecast[k] > s.base[k] ? "+" : "−"}{fmt(Math.abs(s.forecast[k] - s.base[k]))})</span> : null}</td>
                       ))}
+                      {rec.interval && s.lower && s.upper ? <td>[{fmt(s.lower[0])}, {fmt(s.upper[0])}]</td> : null}
                     </tr>
                   ))}
                 </tbody>
               </table>
             )}
+            {rec && recNotes.map((n) => <p key={n} className="hint">{n}</p>)}
           </section>
         </>
       )}

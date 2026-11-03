@@ -235,12 +235,20 @@ test("panel view backtests many series, reports coverage and reconciles a hierar
   await expect(page.getByTestId("panel-series").locator("tbody tr")).toHaveCount(6);
   await expect(page.getByTestId("panel-series")).toContainText("conformal");
   await page.getByLabel("Hierarchy edges").fill("north,shop_a\nnorth,shop_b\nsouth,shop_c\nsouth,shop_d");
+  // Point reconciliation of the forecasts above.
+  await page.getByLabel("Forecast every level from the data").uncheck();
   await page.getByLabel("Reconciliation method").selectOption("top_down");
   await page.getByTestId("panel-reconcile").click();
   const table = page.getByTestId("panel-reconciled");
   await expect(table.locator("tbody tr")).toHaveCount(6);
-  // Top-down keeps each region's own forecast and splits it, so shops change but sum to it.
   await expect(table).toContainText("north");
+  // From the data: parents built from leaves (the file's own region rows are ignored), MinT, intervals.
+  await page.getByLabel("Forecast every level from the data").check();
+  await page.getByLabel("Reconciliation method").selectOption("mint_shrink");
+  await page.getByTestId("panel-reconcile").click();
+  await expect(table).toContainText("interval", { timeout: 60_000 });
+  await expect(page.getByTestId("panel-view")).toContainText("same dates");
+  await expect(page.getByTestId("panel-view")).toContainText("ignored");
   const results = await new AxeBuilder({ page }).include('[data-testid="panel-view"]').analyze();
   expect(results.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? ""))).toEqual([]);
 });

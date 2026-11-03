@@ -152,8 +152,8 @@ pub const PROMPTS: &[Prompt] = &[
 1. Profile: call `classify_items` (file, id) to see ABC/XYZ and demand classes. Lumpy or intermittent items will also try Croston/SBA/TSB.\n\
 2. Forecast with honest validation: call `forecast_data` with file, id, horizon and `backtest_length` (about 2 × horizon, leaving at least 4 training periods) and `measure` (`mase` or `wape` for panels; `smape` if scale differs a lot). Read each series' `quality` findings and any `error` entries before trusting results.\n\
 3. Evaluate: summarise `summary.wins`, pooled `wape`/`smape`, and `summary.coverage` (out-of-sample coverage of 80%/95% intervals; `conformal` should be within about ±5 points of nominal). Say which interval source each series uses (`calibration.interval_method`) and whether a `learned_ensemble` was kept or dropped and why.\n\
-4. Reconcile (if there is a hierarchy {hierarchy}): build `series` records from the forecasts and call `reconcile_forecasts`. Use `bottom_up` when only leaves are forecast; with forecasts for every node prefer `mint_shrink` (needs time-aligned in-sample residuals) or `wls_struct`. Only pass `paths` that are joint scenario rows; never sum interval endpoints.\n\
-5. Simulate: put the chosen totals into a model (`get_template`/`validate_model`, e.g. a `from_forecast` assumption or explicit distributions) and call `run_simulation`, then `sensitivity`. Validate before running; repair from diagnostics.\n\
+4. Reconcile (if there is a hierarchy {hierarchy}): prefer call `forecast_hierarchy` with the leaf file and either `id` + `hierarchy` edges or `keys` (`crossed` for grouped totals); it forecasts every level, simulates joint paths at shared dates and reconciles with `mint_shrink`. To reconcile forecasts you already have, call `reconcile_forecasts` (`bottom_up` for leaves only). Never sum interval endpoints.\n\
+5. Simulate: put the chosen totals into a model (`get_template`/`validate_model`; a forecast with a `hierarchy` block backs `from_forecast` with a reconciled node, as in the `shop-hierarchy-plan` template) and call `run_simulation`, then `sensitivity`. Validate before running; repair from diagnostics.\n\
 6. Report what is measured versus assumed, interval coverage, and any series that failed quality checks.",
     },
     Prompt {
@@ -331,6 +331,28 @@ pub fn tools() -> Vec<Value> {
                 "regressors": { "type": "array", "items": { "type": "object", "properties": { "column": { "type": "string" }, "lag": { "type": "integer", "minimum": 0 } }, "required": ["column"] } },
                 "events": { "type": "array", "description": "Known events: { name, start (date label or 1-based period), duration, every }.", "items": { "type": "object" } }
             } },
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "forecast_hierarchy",
+            "title": "Hierarchical forecast from data",
+            "description": "Forecast a hierarchy end to end from a long-format file of leaf series: aggregates are built by summing leaf histories, every node is forecast (same options as forecast_data), joint sample paths are simulated by a block bootstrap of in-sample residuals drawn at the same dates for every node, and everything is reconciled (default `mint_shrink` with those time-aligned residuals). Structure: `id` plus `hierarchy` (edges array or a JSON/CSV file path), or `keys` (columns) with `crossed: true` for grouped totals (every key combination) or nested otherwise. Every leaf must cover the same periods. Returns per-node base methods, reconciled forecasts with intervals from the reconciled joint paths, and notes. `paths: 0` gives point forecasts only; `include_paths` returns the reconciled scenario rows.",
+            "inputSchema": { "type": "object", "properties": {
+                "file": { "type": "string" }, "sheet": { "type": "string" },
+                "id": { "type": "string" }, "hierarchy": { "description": "Edges [{parent, child}] or a JSON/CSV file path." },
+                "keys": { "type": "array", "items": { "type": "string" } }, "crossed": { "type": "boolean", "default": false },
+                "value": { "type": "string" }, "time": { "type": "string" },
+                "horizon": { "type": "integer", "minimum": 1, "default": 12 },
+                "method": { "type": "string", "enum": ["bottom_up", "top_down", "middle_out", "ols", "wls_struct", "wls_var", "mint_shrink"], "default": "mint_shrink" },
+                "level": { "type": "integer", "minimum": 0 },
+                "paths": { "type": "integer", "minimum": 0, "default": 1000 },
+                "include_paths": { "type": "boolean", "default": false },
+                "interval": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1, "default": 0.95 },
+                "measure": { "type": "string", "enum": ["rmse", "mad", "mape", "mase", "crps", "wape", "smape"] },
+                "methods": { "type": "array", "items": { "type": "string" } },
+                "holdout": { "type": "integer", "minimum": 1 }, "backtest_length": { "type": "integer", "minimum": 1 }, "stride": { "type": "integer", "minimum": 1 },
+                "seed": { "type": "integer", "minimum": 0 }
+            }, "required": ["file"] },
             "annotations": ro(),
         }),
         json!({
@@ -684,6 +706,7 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
             Ok(out)
         }
         "forecast_data" => forecast_data(a),
+        "forecast_hierarchy" => forecast_hierarchy(a),
         "reconcile_forecasts" => {
             let request: eightball_forecast::reconcile::ReconcileRequest =
                 serde_json::from_value(a.clone()).map_err(|e| format!("reconciliation: {e}"))?;
@@ -923,7 +946,7 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
 }
 
 fn forecast_data(a: &Value) -> Result<Value, String> {
-    use eightball_forecast::{ErrorMeasure, Options, RegressorInput, Validation, forecast};
+    use eightball_forecast::{Options, RegressorInput, forecast};
     let id = match a.get("id") {
         None => None,
         Some(v) => Some(
@@ -1013,6 +1036,53 @@ fn forecast_data(a: &Value) -> Result<Value, String> {
         Some(e) => serde_json::from_value(e.clone()).map_err(|e| format!("events: {e}"))?,
     };
     let events = eightball_sim::forecasting::resolve_events(&event_specs, &series)?;
+    let base = forecast_options(a, horizon)?;
+    let opts = Options {
+        period_hint: if panel.is_some() {
+            None
+        } else {
+            series.frequency.season()
+        },
+        regressors,
+        events,
+        ..base
+    };
+    if let Some(series) = panel {
+        use eightball_forecast::panel::{PanelInput, forecast_panel};
+        let inputs: Vec<_> = series
+            .iter()
+            .map(|s| PanelInput {
+                id: &s.name,
+                values: &s.values,
+                period_hint: s.frequency.season(),
+            })
+            .collect();
+        let panel = forecast_panel(&inputs, &opts)?;
+        let entries: Vec<Value> = panel
+            .entries
+            .iter()
+            .zip(&series)
+            .map(|(entry, series)| {
+                let mut result = match &entry.forecast {
+                    Some(f) => forecast_result(series, f),
+                    None => json!({ "error": entry.error }),
+                };
+                if !entry.quality.is_empty() {
+                    result["quality"] = json!(entry.quality);
+                }
+                result["id"] = json!(entry.id);
+                result
+            })
+            .collect();
+        return Ok(json!({ "summary": panel.summary, "series": entries }));
+    }
+    let f = forecast(&series.values, &opts).map_err(|e| e.to_string())?;
+    Ok(forecast_result(&series, &f))
+}
+
+/// Horizon, ranking measure, methods and validation shared by the forecasting tools.
+fn forecast_options(a: &Value, horizon: usize) -> Result<eightball_forecast::Options, String> {
+    use eightball_forecast::{ErrorMeasure, Options, Validation};
     let measure = match s(a, "measure").unwrap_or("rmse") {
         "rmse" => ErrorMeasure::Rmse,
         "mad" => ErrorMeasure::Mad,
@@ -1059,51 +1129,112 @@ fn forecast_data(a: &Value) -> Result<Value, String> {
         None if stride.is_some() => return Err("stride requires backtest_length".into()),
         None => u(a, "holdout").map_or(Validation::InSample, |n| Validation::Holdout(n as usize)),
     };
-    let opts = Options {
+    Ok(Options {
         horizon,
         methods,
         measure,
         validation,
-        period_hint: if panel.is_some() {
-            None
-        } else {
-            series.frequency.season()
-        },
-        regressors,
-        events,
         ..Options::default()
+    })
+}
+
+fn forecast_hierarchy(a: &Value) -> Result<Value, String> {
+    use eightball_forecast::hierarchy::{Request, Structure, forecast};
+    use eightball_forecast::panel::PanelInput;
+    let file = s(a, "file").ok_or("forecast_hierarchy needs `file`")?;
+    let table = eightball_data::load(Path::new(file), s(a, "sheet")).map_err(|e| e.to_string())?;
+    let keys: Vec<String> = a
+        .get("keys")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|v| v.as_str().map(String::from))
+        .collect();
+    let (series, structure) = match (s(a, "id"), keys.is_empty()) {
+        (Some(id), true) => {
+            let edges: Vec<eightball_forecast::reconcile::Edge> = match a.get("hierarchy") {
+                Some(Value::String(path)) => {
+                    eightball_forecast::reconcile::read_edges(Path::new(path))?
+                }
+                Some(v) => {
+                    serde_json::from_value(v.clone()).map_err(|e| format!("hierarchy: {e}"))?
+                }
+                None => return Err("give `hierarchy` edges (or `keys` instead of `id`)".into()),
+            };
+            let p = eightball_data::panel(&table, id, s(a, "time"), s(a, "value"))
+                .map_err(|e| e.to_string())?;
+            (p, Structure::Tree(edges))
+        }
+        (None, false) => {
+            let (p, maps) =
+                eightball_data::panel_by_keys(&table, &keys, s(a, "time"), s(a, "value"))
+                    .map_err(|e| e.to_string())?;
+            let values = p.iter().map(|s| s.name.clone()).zip(maps).collect();
+            let crossed = a.get("crossed").and_then(Value::as_bool).unwrap_or(false);
+            (
+                p,
+                Structure::Keys {
+                    keys,
+                    values,
+                    crossed,
+                },
+            )
+        }
+        _ => return Err("give either `id` with `hierarchy` edges, or `keys`".into()),
     };
-    if let Some(series) = panel {
-        use eightball_forecast::panel::{PanelInput, forecast_panel};
-        let inputs: Vec<_> = series
+    let first = series.first().ok_or("the file has no rows")?;
+    if let Some(odd) = series.iter().find(|s| s.labels != first.labels) {
+        return Err(format!(
+            "series '{}' has a different time grid from '{}'; every leaf must cover the same periods",
+            odd.name, first.name
+        ));
+    }
+    let horizon = u(a, "horizon").unwrap_or(12).clamp(1, 1000) as usize;
+    let mut options = forecast_options(a, horizon)?;
+    if let Some(i) = a.get("interval").and_then(Value::as_f64) {
+        options.interval = i;
+    }
+    if let Some(seed) = u(a, "seed") {
+        options.seed = seed;
+    }
+    let method = match s(a, "method") {
+        None => eightball_forecast::reconcile::Method::MintShrink,
+        Some(m) => serde_json::from_value(json!(m))
+            .map_err(|_| format!("unknown reconciliation method '{m}'"))?,
+    };
+    let hint = first.frequency.season();
+    let request = Request {
+        leaves: series
             .iter()
             .map(|s| PanelInput {
                 id: &s.name,
                 values: &s.values,
-                period_hint: s.frequency.season(),
+                period_hint: hint,
             })
-            .collect();
-        let panel = forecast_panel(&inputs, &opts)?;
-        let entries: Vec<Value> = panel
-            .entries
-            .iter()
-            .zip(&series)
-            .map(|(entry, series)| {
-                let mut result = match &entry.forecast {
-                    Some(f) => forecast_result(series, f),
-                    None => json!({ "error": entry.error }),
-                };
-                if !entry.quality.is_empty() {
-                    result["quality"] = json!(entry.quality);
-                }
-                result["id"] = json!(entry.id);
-                result
-            })
-            .collect();
-        return Ok(json!({ "summary": panel.summary, "series": entries }));
+            .collect(),
+        structure,
+        labels: eightball_data::future_labels(&first.labels, first.frequency, horizon),
+        method,
+        level: u(a, "level").map(|l| l as usize),
+        options,
+        paths: u(a, "paths").unwrap_or(1000).min(100_000) as usize,
+    };
+    let result = forecast(&request)?;
+    let mut v = serde_json::to_value(&result).map_err(|e| e.to_string())?;
+    if !a
+        .get("include_paths")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        for node in v["reconciliation"]["series"]
+            .as_array_mut()
+            .into_iter()
+            .flatten()
+        {
+            node.as_object_mut().map(|o| o.remove("paths"));
+        }
     }
-    let f = forecast(&series.values, &opts).map_err(|e| e.to_string())?;
-    Ok(forecast_result(&series, &f))
+    Ok(v)
 }
 
 fn forecast_result(series: &eightball_data::Series, f: &eightball_forecast::Forecast) -> Value {

@@ -82,6 +82,16 @@ pub struct ReconcileRequest {
     /// Middle-out anchor depth (0 = roots).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level: Option<usize>,
+    /// Grouped structures instead of `hierarchy`: each aggregate sums the listed leaves.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aggregates: Vec<Aggregate>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Aggregate {
+    pub id: String,
+    pub leaves: Vec<String>,
 }
 
 /// The original bottom-up request shape; `method` defaults to bottom-up.
@@ -100,6 +110,7 @@ fn default_interval() -> f64 {
 #[derive(Debug, Clone, Serialize)]
 pub struct ReconciledSeries {
     pub id: String,
+    /// Child nodes (trees) or the summed leaves (grouped aggregates).
     pub children: Vec<String>,
     /// Sum of descendant reconciled leaf forecasts; not necessarily an aggregate median.
     pub forecast: Vec<f64>,
@@ -124,25 +135,20 @@ pub struct Reconciliation {
     pub notes: Vec<String>,
 }
 
-/// Kept for callers of the first slice: identical to [`reconcile`].
-pub fn bottom_up(request: &ReconcileRequest) -> Result<Reconciliation, String> {
-    reconcile(request)
+/// Nodes, child lists, single parents (trees only) and a children-first evaluation order.
+pub(crate) struct Structure {
+    pub(crate) children: BTreeMap<String, Vec<String>>,
+    pub(crate) parents: BTreeMap<String, String>,
+    pub(crate) nodes: BTreeSet<String>,
+    pub(crate) order: Vec<String>,
 }
 
-/// Reconcile forecasts through a closed, non-overlapping hierarchy. Multiple roots are allowed;
-/// cycles, duplicate edges, multiple parents, missing/extra series, unaligned axes, inconsistent
-/// path shapes, nonfinite values and overflowing sums fail without partial totals.
-pub fn reconcile(request: &ReconcileRequest) -> Result<Reconciliation, String> {
-    if request.hierarchy.is_empty() {
-        return Err("reconciliation needs at least one parent/child edge".into());
-    }
-    if !(request.interval > 0.0 && request.interval < 1.0) {
-        return Err("interval must be strictly between 0 and 1".into());
-    }
+/// A strict tree/forest from parent/child edges.
+pub(crate) fn tree(edges: &[Edge]) -> Result<Structure, String> {
     let mut children: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut parents = BTreeMap::new();
     let mut nodes = BTreeSet::new();
-    for edge in &request.hierarchy {
+    for edge in edges {
         if edge.parent.trim().is_empty() || edge.child.trim().is_empty() {
             return Err("hierarchy identifiers must not be empty".into());
         }
@@ -194,6 +200,94 @@ pub fn reconcile(request: &ReconcileRequest) -> Result<Reconciliation, String> {
     if order.len() != nodes.len() {
         return Err("hierarchy contains a cycle".into());
     }
+    Ok(Structure {
+        children,
+        parents,
+        nodes,
+        order,
+    })
+}
+
+/// Grouped (cross-classified) structures: every aggregate is the sum of a set of leaves, so a
+/// leaf may belong to several aggregates (region totals and product totals, say).
+fn groups(aggregates: &[Aggregate]) -> Result<Structure, String> {
+    let mut children = BTreeMap::new();
+    let mut seen_sets = BTreeMap::new();
+    for a in aggregates {
+        if a.id.trim().is_empty() || a.leaves.iter().any(|l| l.trim().is_empty()) {
+            return Err("aggregate and leaf identifiers must not be empty".into());
+        }
+        let mut leaves = a.leaves.clone();
+        leaves.sort();
+        leaves.dedup();
+        if leaves.is_empty() || leaves.len() != a.leaves.len() {
+            return Err(format!(
+                "aggregate '{}' needs distinct, non-empty leaves",
+                a.id
+            ));
+        }
+        if let Some(other) = seen_sets.insert(leaves.clone(), a.id.clone()) {
+            return Err(format!(
+                "aggregates '{other}' and '{}' sum the same leaves",
+                a.id
+            ));
+        }
+        if children.insert(a.id.clone(), leaves).is_some() {
+            return Err(format!("duplicate aggregate '{}'", a.id));
+        }
+    }
+    let leaves: BTreeSet<String> = children.values().flatten().cloned().collect();
+    if let Some(both) = leaves.iter().find(|l| children.contains_key(*l)) {
+        return Err(format!(
+            "'{both}' is both a leaf and an aggregate; aggregates sum leaves only"
+        ));
+    }
+    let order: Vec<String> = leaves.iter().chain(children.keys()).cloned().collect();
+    Ok(Structure {
+        nodes: order.iter().cloned().collect(),
+        children,
+        parents: BTreeMap::new(),
+        order,
+    })
+}
+
+/// Kept for callers of the first slice: identical to [`reconcile`].
+pub fn bottom_up(request: &ReconcileRequest) -> Result<Reconciliation, String> {
+    reconcile(request)
+}
+
+/// Reconcile forecasts through a closed, non-overlapping hierarchy. Multiple roots are allowed;
+/// cycles, duplicate edges, multiple parents, missing/extra series, unaligned axes, inconsistent
+/// path shapes, nonfinite values and overflowing sums fail without partial totals.
+pub fn reconcile(request: &ReconcileRequest) -> Result<Reconciliation, String> {
+    if !(request.interval > 0.0 && request.interval < 1.0) {
+        return Err("interval must be strictly between 0 and 1".into());
+    }
+    let grouped = !request.aggregates.is_empty();
+    let Structure {
+        children,
+        parents,
+        nodes,
+        order,
+    } = match (request.hierarchy.is_empty(), grouped) {
+        (false, false) => tree(&request.hierarchy)?,
+        (true, true) => {
+            if matches!(request.method, Method::TopDown | Method::MiddleOut) {
+                return Err(format!(
+                    "{} needs a tree (parent/child edges); grouped structures support bottom_up and the projection methods",
+                    request.method.name()
+                ));
+            }
+            groups(&request.aggregates)?
+        }
+        (true, false) => {
+            return Err(
+                "reconciliation needs parent/child `hierarchy` edges or grouped `aggregates`"
+                    .into(),
+            );
+        }
+        (false, true) => return Err("give either `hierarchy` or `aggregates`, not both".into()),
+    };
     let bottom_up = request.method == Method::BottomUp;
     let mut inputs = BTreeMap::new();
     for leaf in &request.series {
@@ -704,4 +798,31 @@ fn project<'a>(
         .zip(points.into_iter().zip(paths))
         .map(|(id, v)| (id.as_str(), v))
         .collect())
+}
+
+/// Hierarchy edges from a JSON array of `{parent, child}` or a two-column CSV.
+pub fn read_edges(path: &std::path::Path) -> Result<Vec<Edge>, String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    if text.trim_start().starts_with('[') {
+        return serde_json::from_str(&text).map_err(|e| format!("hierarchy JSON: {e}"));
+    }
+    let mut edges = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty()
+            || line.starts_with('#')
+            || (i == 0 && line.eq_ignore_ascii_case("parent,child"))
+        {
+            continue;
+        }
+        let (p, c) = line
+            .split_once(',')
+            .ok_or_else(|| format!("hierarchy line {}: expected parent,child", i + 1))?;
+        edges.push(Edge {
+            parent: p.trim().into(),
+            child: c.trim().into(),
+        });
+    }
+    Ok(edges)
 }

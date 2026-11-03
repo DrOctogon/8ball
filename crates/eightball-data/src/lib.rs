@@ -650,6 +650,72 @@ pub fn series(table: &Table, time: Option<&str>, value: Option<&str>) -> Result<
 /// in first-seen order. Rows are ordered by date within each series when the time column has
 /// dates or numeric timestamps; other labels keep file order. Explicit periods must be unique,
 /// and date/numeric grids must be regular. `time`/`value` default as in [`series`], excluding id.
+/// Key column → value for one series of `panel_by_keys`.
+pub type KeyValues = std::collections::BTreeMap<String, String>;
+
+/// Long-format panel whose series are identified by several key columns (e.g. region and
+/// product). The series name is `key1=value1/key2=value2…`; the returned maps give each
+/// series' key values. Key columns are removed before the value column is chosen.
+pub fn panel_by_keys(
+    table: &Table,
+    keys: &[String],
+    time: Option<&str>,
+    value: Option<&str>,
+) -> Result<(Vec<Series>, Vec<KeyValues>), DataError> {
+    if keys.is_empty() {
+        return Err(DataError::Invalid("give at least one key column".into()));
+    }
+    let cols: Vec<&Column> = keys
+        .iter()
+        .map(|k| table.column(k))
+        .collect::<Result<_, _>>()?;
+    const ID: &str = "\u{1}8ball_key";
+    let mut cells = Vec::with_capacity(table.rows());
+    for row in 0..table.rows() {
+        let mut parts = Vec::with_capacity(keys.len());
+        for (k, c) in keys.iter().zip(&cols) {
+            let v = c.cells[row].text();
+            if v.is_empty() {
+                return Err(DataError::Invalid(format!(
+                    "row {} has no value in key column '{k}'",
+                    row + 1
+                )));
+            }
+            if v.contains(['=', '/']) {
+                return Err(DataError::Invalid(format!(
+                    "key value {v:?} in column '{k}' contains '=' or '/'"
+                )));
+            }
+            parts.push(format!("{k}={v}"));
+        }
+        cells.push(Cell::Text(parts.join("/")));
+    }
+    let mut columns: Vec<Column> = table
+        .columns
+        .iter()
+        .filter(|c| !keys.contains(&c.name))
+        .cloned()
+        .collect();
+    columns.push(Column {
+        name: ID.into(),
+        cells,
+    });
+    let series = panel(&Table { columns }, ID, time, value)?;
+    let maps = series
+        .iter()
+        .map(|s| {
+            s.name
+                .split('/')
+                .filter_map(|kv| {
+                    kv.split_once('=')
+                        .map(|(k, v)| (k.to_string(), v.to_string()))
+                })
+                .collect()
+        })
+        .collect();
+    Ok((series, maps))
+}
+
 pub fn panel(
     table: &Table,
     id: &str,

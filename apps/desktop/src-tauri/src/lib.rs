@@ -1036,6 +1036,7 @@ pub fn history_diff(
 pub const ENGINE_TOOLS: &[&str] = &[
     "forecast_data",
     "reconcile_forecasts",
+    "forecast_hierarchy",
     "classify_items",
     "decision_table",
     "two_dimensional_simulation",

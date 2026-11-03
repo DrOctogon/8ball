@@ -111,3 +111,28 @@ fixture = {
 out = Path(__file__).parent / "fixtures" / "reconcile.json"
 out.write_text(json.dumps(fixture, indent=1) + "\n")
 print("wrote", out, "lambda", lam)
+
+# Grouped (cross-classified) case: 2 regions × 2 products, aggregated by region, by product and in
+# total. Each leaf has two "parents", so this is not a tree.
+g_leaves = ["n_a", "n_b", "s_a", "s_b"]
+g_aggs = {"north": ["n_a", "n_b"], "south": ["s_a", "s_b"], "prod_a": ["n_a", "s_a"],
+          "prod_b": ["n_b", "s_b"], "total": g_leaves}
+g_nodes = sorted(g_leaves + list(g_aggs))
+Sg = np.array([[1.0 if (n == leaf or leaf in g_aggs.get(n, [])) else 0.0 for leaf in g_leaves] for n in g_nodes])
+g_base = Sg @ rng.uniform(5, 20, size=(4, H)) + rng.normal(0, 2, size=(len(g_nodes), H))
+g_resid = np.array([rng.normal(0, 1 + i % 2, size=T) + 0.5 * common * Sg[i].sum() for i in range(len(g_nodes))])
+g_expected = {}
+for name, W in [("ols", np.eye(len(g_nodes))), ("wls_struct", np.diag(Sg.sum(axis=1))),
+                ("mint_shrink", shrink(g_resid.T)[0])]:
+    Wi = np.linalg.inv(W)
+    G = np.linalg.solve(Sg.T @ Wi @ Sg, Sg.T @ Wi)
+    g_expected[name] = (Sg @ (G @ g_base)).tolist()
+fixture["grouped"] = {
+    "nodes": g_nodes,
+    "aggregates": [{"id": k, "leaves": v} for k, v in g_aggs.items()],
+    "series": [{"id": n, "labels": ["t1", "t2"], "forecast": g_base[i].tolist(),
+                "residuals": g_resid[i].tolist()} for i, n in enumerate(g_nodes)],
+    "expected": g_expected,
+}
+out.write_text(json.dumps(fixture, indent=1) + "\n")
+print("grouped case added")

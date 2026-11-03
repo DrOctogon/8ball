@@ -11,6 +11,7 @@ pub mod calibrate;
 pub mod classify;
 pub mod ensemble;
 pub mod events;
+pub mod hierarchy;
 mod holdout;
 pub mod intermittent;
 pub mod methods;

@@ -157,6 +157,159 @@ pub struct BootstrapArgs {
 }
 
 #[derive(clap::Args)]
+pub struct HierarchyArgs {
+    /// Long-format data file with one series per leaf.
+    file: PathBuf,
+    /// Leaf id column (with --hierarchy).
+    #[arg(long, requires = "hierarchy", conflicts_with = "keys")]
+    id: Option<String>,
+    /// Parent/child edges: JSON [{parent, child}] or CSV `parent,child`.
+    #[arg(long)]
+    hierarchy: Option<PathBuf>,
+    /// Key columns that identify a leaf (nested unless --crossed), comma-separated.
+    #[arg(long, value_delimiter = ',')]
+    keys: Vec<String>,
+    /// Aggregate every combination of keys (grouped totals) instead of nesting them.
+    #[arg(long, requires = "keys")]
+    crossed: bool,
+    #[arg(long)]
+    value: Option<String>,
+    #[arg(long)]
+    time: Option<String>,
+    #[arg(long, default_value_t = 12)]
+    horizon: u64,
+    /// bottom_up, top_down, middle_out, ols, wls_struct, wls_var or mint_shrink.
+    #[arg(long, default_value = "mint_shrink")]
+    method: String,
+    #[arg(long)]
+    level: Option<u64>,
+    /// Joint sample paths (0 = point forecasts only).
+    #[arg(long, default_value_t = 1000)]
+    paths: u64,
+    #[arg(long)]
+    measure: Option<String>,
+    #[arg(long, value_delimiter = ',')]
+    methods: Vec<String>,
+    #[arg(long)]
+    backtest_length: Option<u64>,
+    #[arg(long, requires = "backtest_length")]
+    stride: Option<u64>,
+    #[arg(long)]
+    seed: Option<u64>,
+    /// Write node,period,base,forecast,lower,upper as CSV.
+    #[arg(long)]
+    out: Option<PathBuf>,
+}
+
+pub fn hierarchy(a: HierarchyArgs, as_json: bool) -> ExitCode {
+    let mut args = json!({ "file": a.file, "horizon": a.horizon, "method": a.method, "paths": a.paths,
+        "level": a.level, "measure": a.measure, "backtest_length": a.backtest_length, "stride": a.stride,
+        "seed": a.seed, "value": a.value, "time": a.time });
+    if let (Some(id), Some(h)) = (&a.id, &a.hierarchy) {
+        args["id"] = json!(id);
+        args["hierarchy"] = json!(h);
+    } else if !a.keys.is_empty() {
+        args["keys"] = json!(a.keys);
+        args["crossed"] = json!(a.crossed);
+    }
+    if !a.methods.is_empty() {
+        args["methods"] = json!(a.methods);
+    }
+    let obj = args.as_object_mut().expect("object");
+    obj.retain(|_, v| !v.is_null());
+    let r = match call("forecast_hierarchy", args) {
+        Ok(r) => r,
+        Err(c) => return c,
+    };
+    let rec = &r["reconciliation"];
+    let labels: Vec<&str> = rec["labels"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    if let Some(out) = &a.out {
+        let mut csv = String::from("node,period,base,forecast,lower,upper\n");
+        for s in rec["series"].as_array().into_iter().flatten() {
+            let id = s["id"].as_str().unwrap_or("");
+            if id.starts_with(['=', '+', '-', '@']) || id.contains([',', '"', '\n']) {
+                eprintln!("error: node id {id:?} is unsafe for CSV; use --json");
+                return ExitCode::from(2);
+            }
+            for (k, l) in labels.iter().enumerate() {
+                let f = |key: &str| {
+                    s[key]
+                        .get(k)
+                        .and_then(Value::as_f64)
+                        .map_or(String::new(), |v| v.to_string())
+                };
+                csv.push_str(&format!(
+                    "{id},{l},{},{},{},{}\n",
+                    f("base"),
+                    f("forecast"),
+                    f("lower"),
+                    f("upper")
+                ));
+            }
+        }
+        if let Err(e) = std::fs::write(out, csv) {
+            eprintln!("error: cannot write {}: {e}", out.display());
+            return ExitCode::from(2);
+        }
+    }
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(&r).expect("json"));
+        return ExitCode::SUCCESS;
+    }
+    println!(
+        "{} · {} nodes · horizon {}\n",
+        rec["method"].as_str().unwrap_or(""),
+        r["nodes"].as_array().map_or(0, Vec::len),
+        labels.len()
+    );
+    println!(
+        "  {:<28}{:<34}{:>12}{:>12}{:>26}",
+        "node",
+        "base method",
+        "base",
+        "reconciled",
+        format!("{} interval", labels.first().unwrap_or(&""))
+    );
+    for s in rec["series"].as_array().into_iter().flatten() {
+        let id = s["id"].as_str().unwrap_or("");
+        let method = r["nodes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|n| n["id"] == id)
+            .and_then(|n| n["method"].as_str())
+            .unwrap_or("(sum)");
+        let g = |key: &str| s[key].get(0).and_then(Value::as_f64);
+        let iv = match (g("lower"), g("upper")) {
+            (Some(lo), Some(hi)) => format!("[{lo:.2}, {hi:.2}]"),
+            _ => "—".into(),
+        };
+        println!(
+            "  {:<28}{:<34}{:>12}{:>12.2}{:>26}",
+            id,
+            method,
+            g("base").map_or("—".into(), |b| format!("{b:.2}")),
+            g("forecast").unwrap_or(f64::NAN),
+            iv
+        );
+    }
+    for n in r["notes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .chain(rec["notes"].as_array().into_iter().flatten())
+    {
+        println!("  note: {}", n.as_str().unwrap_or(""));
+    }
+    ExitCode::SUCCESS
+}
+
+#[derive(clap::Args)]
 pub struct TableArgs {
     file: PathBuf,
     /// One or two decision variables, comma-separated.

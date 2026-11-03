@@ -1,5 +1,5 @@
 use eightball_forecast::reconcile::{
-    BottomUpRequest, Edge, LeafForecast, Method, ReconcileRequest, bottom_up, reconcile,
+    Aggregate, BottomUpRequest, Edge, LeafForecast, Method, ReconcileRequest, bottom_up, reconcile,
 };
 
 fn leaf(id: &str, forecast: Vec<f64>, paths: Vec<Vec<f64>>) -> LeafForecast {
@@ -47,6 +47,7 @@ fn request() -> BottomUpRequest {
         ],
         method: Default::default(),
         level: None,
+        aggregates: vec![],
         interval: 0.8,
     }
 }
@@ -138,6 +139,7 @@ fn forests_and_deep_hierarchies_are_iterative_and_do_not_mix_roots() {
         ],
         method: Default::default(),
         level: None,
+        aggregates: vec![],
         interval: 0.95,
     };
     let result = bottom_up(&req).unwrap();
@@ -179,6 +181,7 @@ fn joint_paths_cannot_amplify_small_inputs_into_unbounded_output() {
         series: vec![leaf("leaf", vec![1., 2.], vec![vec![1., 2.]; 1000])],
         method: Default::default(),
         level: None,
+        aggregates: vec![],
         interval: 0.95,
     };
     assert!(bottom_up(&request).unwrap_err().contains("memory budget"));
@@ -276,6 +279,7 @@ fn oracle_request(method: Method, level: Option<usize>) -> ReconcileRequest {
         interval: 0.9,
         method,
         level,
+        aggregates: vec![],
     }
 }
 
@@ -349,6 +353,7 @@ fn two_leaf(total: f64, a: f64, b: f64, method: Method) -> ReconcileRequest {
         interval: 0.95,
         method,
         level: None,
+        aggregates: vec![],
     }
 }
 
@@ -414,4 +419,83 @@ fn projection_and_proportion_inputs_are_validated() {
             .unwrap_err()
             .contains("residuals")
     );
+}
+
+fn grouped(method: Method) -> ReconcileRequest {
+    let g = &oracle()["grouped"];
+    ReconcileRequest {
+        hierarchy: vec![],
+        aggregates: serde_json::from_value(g["aggregates"].clone()).unwrap(),
+        series: serde_json::from_value(g["series"].clone()).unwrap(),
+        interval: 0.9,
+        method,
+        level: None,
+    }
+}
+
+/// Region × product totals: every leaf sits under two aggregates, so this is not a tree.
+#[test]
+fn grouped_structures_match_the_numpy_reference_and_stay_coherent() {
+    let o = oracle();
+    let nodes: Vec<String> = serde_json::from_value(o["grouped"]["nodes"].clone()).unwrap();
+    for (method, key) in [
+        (Method::Ols, "ols"),
+        (Method::WlsStruct, "wls_struct"),
+        (Method::MintShrink, "mint_shrink"),
+    ] {
+        let r = reconcile(&grouped(method)).unwrap();
+        let get = |id: &str| r.series.iter().find(|s| s.id == id).unwrap();
+        for (i, id) in nodes.iter().enumerate() {
+            for k in 0..2 {
+                let w = o["grouped"]["expected"][key][i][k].as_f64().unwrap();
+                assert!((get(id).forecast[k] - w).abs() < 1e-9, "{key} {id}");
+            }
+        }
+        for k in 0..2 {
+            let leaves = ["n_a", "n_b", "s_a", "s_b"].map(|l| get(l).forecast[k]);
+            let total = leaves.iter().sum::<f64>();
+            assert!((get("total").forecast[k] - total).abs() < 1e-9);
+            assert!((get("prod_a").forecast[k] - leaves[0] - leaves[2]).abs() < 1e-9);
+            assert!((get("north").forecast[k] - leaves[0] - leaves[1]).abs() < 1e-9);
+        }
+        assert_eq!(get("north").children, ["n_a", "n_b"]);
+    }
+    // Bottom-up needs only the leaves.
+    let mut r = grouped(Method::BottomUp);
+    r.series
+        .retain(|s| s.id.contains('_') && s.id != "prod_a" && s.id != "prod_b");
+    let out = reconcile(&r).unwrap();
+    let get = |id: &str| out.series.iter().find(|s| s.id == id).unwrap().forecast[0];
+    assert!((get("prod_b") - get("n_b") - get("s_b")).abs() < 1e-12);
+}
+
+#[test]
+fn grouped_structures_reject_tree_only_methods_and_bad_aggregates() {
+    assert!(
+        reconcile(&grouped(Method::TopDown))
+            .unwrap_err()
+            .contains("needs a tree")
+    );
+    let mut r = grouped(Method::Ols);
+    r.aggregates.push(Aggregate {
+        id: "again".into(),
+        leaves: vec!["n_b".into(), "n_a".into()],
+    });
+    assert!(reconcile(&r).unwrap_err().contains("same leaves"));
+    let mut r = grouped(Method::Ols);
+    r.aggregates.push(Aggregate {
+        id: "nested".into(),
+        leaves: vec!["north".into(), "s_a".into()],
+    });
+    assert!(
+        reconcile(&r)
+            .unwrap_err()
+            .contains("both a leaf and an aggregate")
+    );
+    let mut r = grouped(Method::Ols);
+    r.hierarchy = vec![Edge {
+        parent: "x".into(),
+        child: "y".into(),
+    }];
+    assert!(reconcile(&r).unwrap_err().contains("not both"));
 }

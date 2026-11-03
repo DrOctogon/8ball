@@ -1082,6 +1082,31 @@ pub fn forecast(model: &Arima, y: &[f64], h: usize) -> ArimaForecast {
 /// Simulated future paths: the uncertain final state is drawn from its Gaussian filtering
 /// distribution and future shocks are bootstrapped from the standardized innovations.
 pub fn paths(model: &Arima, y: &[f64], h: usize, n_paths: usize, seed: u64) -> Vec<Vec<f64>> {
+    simulate(model, y, h, n_paths, Shocks::Random(seed))
+}
+
+/// Paths driven by caller-chosen innovations `shock(path, step)` (in data units), from the
+/// filtered end-of-sample state without extra state jitter. Used for joint bootstraps.
+pub fn paths_with(
+    model: &Arima,
+    y: &[f64],
+    h: usize,
+    n_paths: usize,
+    shock: &dyn Fn(usize, usize) -> f64,
+) -> Vec<Vec<f64>> {
+    simulate(model, y, h, n_paths, Shocks::Given(shock))
+}
+
+enum Shocks<'a> {
+    Random(u64),
+    Given(&'a dyn Fn(usize, usize) -> f64),
+}
+
+fn simulate(model: &Arima, y: &[f64], h: usize, n_paths: usize, shocks: Shocks) -> Vec<Vec<f64>> {
+    let seed = match shocks {
+        Shocks::Random(seed) => seed,
+        Shocks::Given(_) => 0,
+    };
     let o = &model.order;
     let delta = diff_poly(o.d, o.sd, o.m);
     let k = delta.len() - 1;
@@ -1134,6 +1159,9 @@ pub fn paths(model: &Arima, y: &[f64], h: usize, n_paths: usize, seed: u64) -> V
         (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
     };
     let shock = |p: usize, i: usize| {
+        if let Shocks::Given(given) = &shocks {
+            return given(p, i);
+        }
         let idx = (p * (h + r) + i) as u64;
         if resid.is_empty() {
             normal(idx, 1) * sigma
@@ -1146,7 +1174,10 @@ pub fn paths(model: &Arima, y: &[f64], h: usize, n_paths: usize, seed: u64) -> V
     let mut out = Vec::with_capacity(n_paths);
     for p in 0..n_paths {
         let z: Vec<f64> = (0..r)
-            .map(|i| normal((p * (h + r) + h + i) as u64, 3) * sigma)
+            .map(|i| match shocks {
+                Shocks::Random(_) => normal((p * (h + r) + h + i) as u64, 3) * sigma,
+                Shocks::Given(_) => 0.0,
+            })
             .collect();
         let mut a: Vec<f64> = (0..r)
             .map(|i| fl.a[i] + (0..=i).map(|j| l[i * r + j] * z[j]).sum::<f64>())

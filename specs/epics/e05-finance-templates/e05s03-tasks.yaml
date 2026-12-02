@@ -1,0 +1,19 @@
+story_id: e05s03
+title: Mean-CVaR allocation
+spec: e05s03-cvar-allocation.md
+status: passing
+bcps: 2
+risk: P2
+tasks:
+  - id: 1
+    description: "Template file with its reference answer in the header comment, registered in eightball-templates"
+    verify: "cargo run -q -p eightball-cli -- validate --strict templates/cvar-allocation.8ball.yaml && grep -q '\"cvar-allocation\"' crates/eightball-templates/src/lib.rs"
+    risk: P2
+    status: passing
+    allure: { severity: normal, categories: ["template"] }
+  - id: 2
+    description: "Reference-answer test. depends-on: 1"
+    verify: "cargo test -p eightball-opt --test templates cvar_allocation"
+    risk: P2
+    status: passing
+    allure: { severity: normal, categories: ["analytic", "template"] }

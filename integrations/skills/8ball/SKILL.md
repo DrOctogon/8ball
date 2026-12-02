@@ -36,6 +36,10 @@ The server also offers guided prompts (`forecast_pipeline`, `inventory_plan`, `d
 
 `segment-pricing` (price per willingness-to-pay segment), `seat-protection` (Littlewood two-fare protection), `competitive-pricing` (rival follows the lowest price). `optimize`, then `decision_table` to show how profit moves with price.
 
+## Financial risk
+
+Add `risk: { confidence: 0.95 }` to an output for VaR, CVaR and (per-period outputs) max drawdown in `run_simulation`. Price and rate paths are `process` assumptions (`gbm`, `mean_reverting`, `jump_diffusion`; parameters per period) and can be correlated. `stat: cvar` works in `optimize` objectives/requirements and `decision_table`. Templates: `european-option` (checked against Black–Scholes), `portfolio-var` (correlated assets, 10-day VaR), `cvar-allocation` (return subject to a CVaR floor).
+
 ## Decision models
 
 `model_schema`, `list_templates`, `get_template` → write the model → `validate_model` → `run_simulation` → `sensitivity` / `scenario_discovery` → `optimize` / `value_of_information` → `write_report`.

@@ -1,0 +1,44 @@
+# A European call option priced by simulation. The underlying follows geometric Brownian
+# motion under the risk-neutral measure (drift = risk-free rate), in monthly steps.
+# Oracle: Black–Scholes with S = K = 100, r = 5%, σ = 20%, T = 1 year gives C = 10.4506 and
+# P(in the money) = N(d2) = 0.5596. Each period's value is the price of a call expiring then.
+schema: 8ball/v0
+name: European call option
+description: Price a one-year at-the-money call by simulating the underlying, and check it against Black–Scholes.
+units:
+  currency: USD
+
+settings:
+  trials: 20000
+  seed: 7
+  sampling: latin_hypercube
+
+timeline: { periods: 12 }
+
+inputs:
+  spot: 100
+  strike: 100
+  rate: 0.05        # annual, continuously compounded
+  volatility: 0.20  # annual
+
+assumptions:
+  price:
+    label: Underlying price (risk-neutral, monthly steps)
+    # Per-period parameters: monthly drift = annual / 12, monthly volatility = annual / √12.
+    process: { type: gbm, start: spot, drift: rate / 12, volatility: volatility / SQRT(12) }
+
+formulas:
+  payoff: IF(price > strike, price - strike, 0)
+  call_value: payoff * EXP(-rate * PERIOD() / 12)
+  in_the_money: IF(price > strike, 1, 0)
+
+outputs:
+  call_value:
+    label: Discounted payoff; its mean is the call price for that expiry month
+    format: currency
+  in_the_money:
+    label: Ends in the money (1 = yes); mean = probability
+
+meta:
+  created_by: human
+  tags: [template, finance, option, process]

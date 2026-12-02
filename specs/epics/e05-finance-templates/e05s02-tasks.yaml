@@ -1,0 +1,19 @@
+story_id: e05s02
+title: Multi-asset portfolio VaR and CVaR
+spec: e05s02-portfolio-var.md
+status: passing
+bcps: 2
+risk: P2
+tasks:
+  - id: 1
+    description: "Template file with its reference answer in the header comment, registered in eightball-templates"
+    verify: "cargo run -q -p eightball-cli -- validate --strict templates/portfolio-var.8ball.yaml && grep -q '\"portfolio-var\"' crates/eightball-templates/src/lib.rs"
+    risk: P2
+    status: passing
+    allure: { severity: normal, categories: ["template"] }
+  - id: 2
+    description: "Reference-answer test. depends-on: 1"
+    verify: "cargo test -p eightball-sim --test finance_templates portfolio"
+    risk: P2
+    status: passing
+    allure: { severity: normal, categories: ["analytic", "template"] }

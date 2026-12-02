@@ -1,0 +1,15 @@
+id: e10
+title: R package
+status: planned
+wsjf: 1.4
+depends_on: []
+goal: R users run 8ball models, optimization, forecasts and tests with data frames in and out.
+stories:
+- id: e10s01
+  title: eightball R package
+  what: 'Package under integrations/r that drives the `8ball` binary''s JSON interface: run, report, optimize, forecast,
+    frontier/tests when available; results as lists and data frames; testthat suite; R CMD check clean.'
+acceptance:
+- R CMD check passes with no errors or warnings
+- testthat runs a template end to end
+- Finds the binary on PATH or via an option, with a clear error otherwise

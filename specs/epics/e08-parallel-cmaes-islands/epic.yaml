@@ -1,0 +1,16 @@
+id: e08
+title: Parallel CMA-ES islands
+status: planned
+wsjf: 1.6
+depends_on:
+- e07
+goal: Use all cores for single-objective optimization without losing reproducibility.
+stories:
+- id: e08s01
+  title: Island model
+  what: N independent CMA-ES islands with seeds derived from the run seed, periodic migration of the best candidate
+    at fixed generations; `islands:` setting (default 1 keeps current results bit-identical).
+acceptance:
+- Same best candidate for a seed whatever the thread count
+- Default settings bit-identical to today
+- Wall-clock speedup measured on a multi-core machine

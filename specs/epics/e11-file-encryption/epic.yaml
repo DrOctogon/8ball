@@ -1,0 +1,15 @@
+id: e11
+title: File encryption
+status: planned
+wsjf: 1.2
+depends_on: []
+goal: Protect model and data files at rest with a passphrase.
+stories:
+- id: e11s01
+  title: Encrypted files
+  what: age-format (scrypt passphrase) encrypt/decrypt commands; every surface opens `.age` models and data transparently
+    with the passphrase from a prompt, env var or OS keychain; no plaintext temporary files.
+acceptance:
+- Round-trips through CLI, MCP, Python and desktop
+- 'Wrong passphrase: clear error'
+- Crate licenses pass deny.toml

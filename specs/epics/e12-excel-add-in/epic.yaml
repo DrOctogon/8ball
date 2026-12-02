@@ -1,0 +1,17 @@
+id: e12
+title: Excel add-in
+status: planned
+wsjf: 1.0
+depends_on: []
+goal: Run an 8ball model on workbook ranges and write results back, in desktop Excel.
+stories:
+- id: e12s01
+  title: Local engine endpoint
+  what: '`8ball serve` loopback-only endpoint with a per-session token, exposing the MCP tool set as JSON.'
+- id: e12s02
+  title: Office add-in
+  what: Task-pane add-in (manifest + static page) that maps ranges to model inputs, runs, and writes statistics
+    to the sheet; sideloading instructions for Mac and Windows.
+acceptance:
+- Endpoint refuses non-loopback and token-less requests
+- Add-in runs futura-apartments from a sheet in Excel for Mac

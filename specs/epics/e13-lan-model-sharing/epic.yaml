@@ -1,0 +1,16 @@
+id: e13
+title: LAN model sharing
+status: planned
+wsjf: 0.8
+depends_on:
+- e12
+goal: Share a model with colleagues on the same network without a server.
+stories:
+- id: e13s01
+  title: Share and follow
+  what: Desktop 'Share on LAN' publishes the open model over mDNS with a pairing code; followers open it read-only
+    and see saved edits within seconds; one editor at a time with explicit hand-over.
+acceptance:
+- Off by default; pairing code required
+- Two instances stay in sync in an integration test
+- No traffic leaves the local network

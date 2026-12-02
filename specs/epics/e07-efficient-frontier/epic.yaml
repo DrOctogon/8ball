@@ -1,0 +1,16 @@
+id: e07
+title: Efficient-frontier sweeps
+status: planned
+wsjf: 2.5
+depends_on: []
+goal: Show the trade-off between two objectives as a set of feasible, non-dominated points.
+stories:
+- id: e07s01
+  title: Frontier sweep
+  what: '`8ball frontier MODEL --points N` sweeps a requirement bound on the second objective (epsilon-constraint)
+    and optimizes the first; returns points with decisions and both statistics; MCP `efficient_frontier`, Python
+    `Model.frontier()`; HTML/desktop chart.'
+acceptance:
+- Every point feasible; no point dominated by another
+- The cvar-allocation mean-CVaR frontier passes within tolerance of the analytic optimum
+- Deterministic for a seed

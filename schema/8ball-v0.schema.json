@@ -1122,6 +1122,17 @@
               "type": "null"
             }
           ]
+        },
+        "risk": {
+          "description": "Report tail risk (VaR, CVaR; max drawdown for per-period outputs).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Risk"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -1161,6 +1172,29 @@
         }
       },
       "additionalProperties": false
+    },
+    "Risk": {
+      "type": "object",
+      "properties": {
+        "confidence": {
+          "description": "Confidence level, strictly between 0 and 1.",
+          "type": "number",
+          "format": "double",
+          "default": 0.95
+        },
+        "tail": {
+          "description": "Which tail is bad: `lower` for profit-like outputs, `upper` for cost-like outputs.",
+          "$ref": "#/$defs/Tail"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Tail": {
+      "type": "string",
+      "enum": [
+        "lower",
+        "upper"
+      ]
     },
     "Decision": {
       "description": "Optimization decision variable.",

@@ -1,0 +1,31 @@
+story_id: e01s02
+title: Max drawdown for per-period outputs
+spec: e01s02-max-drawdown.md
+status: passing
+bcps: 3
+risk: P1
+tasks:
+  - id: 1
+    description: "eightball-stats: max_drawdown(path) -> f64; fixture paths added to oracles/fixtures/risk.json; oracle + unit tests"
+    verify: "cargo test -p eightball-stats drawdown"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["unit", "oracle"] }
+  - id: 2
+    description: "eightball-sim: risk.max_drawdown { mean, p50, p95, p99 } for per-period outputs that declare risk. depends-on: 1"
+    verify: "cargo test -p eightball-sim --test timeline drawdown"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["integration"] }
+  - id: 3
+    description: "CLI text, HTML report, MCP description, Python OutputStats.max_drawdown, desktop Results view. depends-on: 2"
+    verify: "cargo test -p eightball-cli --test cli drawdown && cargo test -p eightball-report drawdown && (cd python && .venv/bin/maturin develop -q && .venv/bin/python -m pytest -q tests -k drawdown) && (cd apps/desktop && npm run build && npx playwright test -g 'drawdown')"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["integration", "cli", "report", "python", "ui"] }
+  - id: 4
+    description: "Docs and CHANGELOG; project gates. depends-on: 1-3"
+    verify: "grep -qi 'drawdown' specs/tech-architecture/model-format.md docs/v2.md CHANGELOG.md && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["docs", "gate"] }

@@ -72,6 +72,43 @@ test("YAML errors are reported together and block running", async ({ page }) => 
   await expect(page.getByRole("button", { name: "▶ Run" })).toBeDisabled();
 });
 
+test("an output that declares risk shows VaR and CVaR", async ({ page }) => {
+  await open(page);
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
+  await page.keyboard.insertText(
+    "schema: 8ball/v0\nname: risky\nsettings: { trials: 20000, seed: 3 }\nassumptions:\n  z:\n    dist: { type: normal, mean: 100, sd: 20 }\noutputs:\n  z: { risk: { confidence: 0.95 } }\n",
+  );
+  await expect(page.locator(".model-name")).toHaveText("risky");
+  await page.getByRole("button", { name: "▶ Run" }).click();
+  const panel = page.locator(".panel", { has: page.locator("h3", { hasText: "Tail risk" }) });
+  await expect(panel).toBeVisible({ timeout: 30_000 });
+  // Normal(100, 20): 5% quantile ≈ 67.1, mean of the worst 5% ≈ 58.7.
+  const stat = async (k: string) => parseFloat(await panel.locator(".stat", { has: page.getByText(k, { exact: true }) }).locator("dd").innerText());
+  expect(Math.abs((await stat("VaR 95%")) - 67.1)).toBeLessThan(1.5);
+  expect(Math.abs((await stat("CVaR 95%")) - 58.7)).toBeLessThan(1.5);
+  await expect(panel).toContainText("at least the VaR");
+});
+
+test("a per-period output that declares risk shows max drawdown", async ({ page }) => {
+  await open(page);
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
+  await page.keyboard.insertText(
+    "schema: 8ball/v0\nname: hill\nsettings: { trials: 200, seed: 3 }\ntimeline: { periods: 5 }\nformulas:\n  hill: 10 - (PERIOD() - 3) ^ 2\noutputs:\n  hill: { risk: {} }\n",
+  );
+  await expect(page.locator(".model-name")).toHaveText("hill");
+  await page.getByRole("button", { name: "▶ Run" }).click();
+  const panel = page.locator(".panel", { has: page.locator("h3", { hasText: "Tail risk" }) });
+  await expect(panel).toBeVisible({ timeout: 30_000 });
+  // hill = 6, 9, 10, 9, 6 in every trial: peak 10, then down to 6.
+  for (const k of ["Max drawdown (mean)", "Max drawdown P95", "Max drawdown P99"]) {
+    await expect(panel.locator(".stat", { has: page.getByText(k, { exact: true }) }).locator("dd")).toHaveText("4.00");
+  }
+  await expect(panel).toContainText("largest fall from a peak");
+});
 test("tornado, overlay and scatter views render for Vision Research", async ({ page }) => {
   await open(page, "vision-research");
   await run(page);

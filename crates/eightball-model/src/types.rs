@@ -296,6 +296,32 @@ pub struct Output {
     /// Process-capability specification limits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spec: Option<SpecLimits>,
+    /// Report tail risk (VaR, CVaR; max drawdown for per-period outputs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub risk: Option<Risk>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Risk {
+    /// Confidence level, strictly between 0 and 1.
+    #[serde(default = "default_confidence")]
+    pub confidence: f64,
+    /// Which tail is bad: `lower` for profit-like outputs, `upper` for cost-like outputs.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub tail: Tail,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Tail {
+    #[default]
+    Lower,
+    Upper,
+}
+
+fn is_default<T: Default + PartialEq>(v: &T) -> bool {
+    *v == T::default()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

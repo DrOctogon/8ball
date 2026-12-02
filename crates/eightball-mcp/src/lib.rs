@@ -278,7 +278,7 @@ pub fn tools() -> Vec<Value> {
         json!({
             "name": "run_simulation",
             "title": "Run a Monte Carlo simulation",
-            "description": "Simulate the model. Returns per-output statistics (mean, std, percentiles, certainty for the output's range, capability), rank-correlation sensitivity, warnings and a reproducibility receipt.",
+            "description": "Simulate the model. Returns per-output statistics (mean, std, percentiles, certainty for the output's range, capability, and VaR/CVaR, plus max drawdown on per-period outputs, for outputs that declare `risk`), rank-correlation sensitivity, warnings and a reproducibility receipt.",
             "inputSchema": with_model(json!({
                 "trials": { "type": "integer", "minimum": 1, "description": "Trials (default: model settings)." },
                 "seed": { "type": "integer", "minimum": 0 },

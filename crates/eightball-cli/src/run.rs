@@ -20,6 +20,18 @@ pub(crate) fn base_dir(file: &Path) -> Option<std::path::PathBuf> {
 }
 use serde_json::json;
 
+/// 0.95 → "95", 0.975 → "97.5".
+fn pct_label(p: f64) -> String {
+    format!("{}", (p * 1e4).round() / 100.0)
+}
+
+fn tail_name(t: eightball_model::Tail) -> &'static str {
+    match t {
+        eightball_model::Tail::Lower => "lower",
+        eightball_model::Tail::Upper => "upper",
+    }
+}
+
 fn fmt_num(v: f64) -> String {
     if !v.is_finite() {
         return format!("{v}");
@@ -101,6 +113,26 @@ fn report(r: &SimResult) -> String {
                 o,
                 "  certainty P({lo} ≤ x ≤ {hi}) = {:.2}%",
                 c.certainty * 100.0
+            );
+        }
+        if let Some(r) = &out.risk {
+            let _ = writeln!(
+                o,
+                "  VaR {}% ({} tail) = {} · CVaR = {}",
+                pct_label(r.confidence),
+                tail_name(r.tail),
+                fmt_num(r.var),
+                fmt_num(r.cvar)
+            );
+        }
+        if let Some(d) = out.risk.as_ref().and_then(|r| r.max_drawdown.as_ref()) {
+            let _ = writeln!(
+                o,
+                "  max drawdown: mean {} · P50 {} · P95 {} · P99 {}",
+                fmt_num(d.mean),
+                fmt_num(d.p50),
+                fmt_num(d.p95),
+                fmt_num(d.p99)
             );
         }
         if let Some(c) = &out.capability {

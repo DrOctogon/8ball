@@ -601,3 +601,90 @@ fn forecast_expanding_windows_panel_stride_and_pooled_wape() {
     }
     assert!((v["summary"]["wape"].as_f64().unwrap() - 100.0 * error / actual).abs() < 1e-9);
 }
+
+const RISK_MODEL: &str = "schema: 8ball/v0\nname: Risky\nsettings: { trials: 2000, seed: 3 }\nassumptions:\n  z: { dist: { type: normal, mean: 100, sd: 20 } }\nformulas: { cost: z }\noutputs:\n  z: { risk: { confidence: 0.9 } }\n  cost: { risk: { tail: upper } }\n";
+
+#[test]
+fn run_reports_risk_in_text_and_json() {
+    let model = tmp("risk.8ball.yaml", RISK_MODEL);
+    let text = bin().arg("run").arg(&model).output().unwrap();
+    assert!(
+        text.status.success(),
+        "{}",
+        String::from_utf8_lossy(&text.stderr)
+    );
+    let text = String::from_utf8(text.stdout).unwrap();
+    assert!(
+        text.contains("VaR 90% (lower tail)") && text.contains("CVaR"),
+        "{text}"
+    );
+    assert!(text.contains("VaR 95% (upper tail)"), "{text}");
+
+    let json = bin().args(["--json", "run"]).arg(&model).output().unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    let outputs = v["outputs"].as_array().unwrap();
+    let z = outputs.iter().find(|o| o["name"] == "z").unwrap();
+    let (var, cvar) = (
+        z["risk"]["var"].as_f64().unwrap(),
+        z["risk"]["cvar"].as_f64().unwrap(),
+    );
+    assert!(cvar < var && var < 100.0, "{}", z["risk"]);
+    let cost = outputs.iter().find(|o| o["name"] == "cost").unwrap();
+    assert!(cost["risk"]["cvar"].as_f64().unwrap() > cost["risk"]["var"].as_f64().unwrap());
+
+    // Models that do not ask for risk keep the result shape they had.
+    let plain = bin()
+        .args(["--json", "run", "--trials", "500"])
+        .arg(root().join("templates/futura-apartments.8ball.yaml"))
+        .output()
+        .unwrap();
+    assert!(
+        !String::from_utf8(plain.stdout)
+            .unwrap()
+            .contains("\"risk\"")
+    );
+
+    let bad = tmp("risk-bad.8ball.yaml", &RISK_MODEL.replace("0.9", "1.5"));
+    let out = bin()
+        .args(["--json", "validate"])
+        .arg(&bad)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8(out.stdout).unwrap().contains("E004"));
+}
+
+const DRAWDOWN_MODEL: &str = "schema: 8ball/v0\nname: Cash\nsettings: { trials: 2000, seed: 3 }\ntimeline: { periods: 12 }\nassumptions:\n  flow: { dist: { type: normal, mean: 1, sd: 5 }, per_period: true }\nformulas:\n  cash: PREV(cash, 100) + flow\n  total: SUM(flow)\noutputs:\n  cash: { risk: {} }\n  total: { risk: {} }\n";
+
+#[test]
+fn run_reports_max_drawdown_for_per_period_outputs() {
+    let model = tmp("drawdown.8ball.yaml", DRAWDOWN_MODEL);
+    let text = bin().arg("run").arg(&model).output().unwrap();
+    assert!(
+        text.status.success(),
+        "{}",
+        String::from_utf8_lossy(&text.stderr)
+    );
+    let text = String::from_utf8(text.stdout).unwrap();
+    assert_eq!(text.matches("max drawdown").count(), 1, "{text}");
+    assert!(text.contains("P95") && text.contains("P99"));
+
+    let json = bin().args(["--json", "run"]).arg(&model).output().unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    let out = |n: &str| {
+        v["outputs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|o| o["name"] == n)
+            .unwrap()
+            .clone()
+    };
+    let dd = &out("cash")["risk"]["max_drawdown"];
+    let g = |k: &str| dd[k].as_f64().unwrap();
+    assert!(
+        g("mean") > 0.0 && g("p50") <= g("p95") && g("p95") <= g("p99"),
+        "{dd}"
+    );
+    assert!(out("total")["risk"].get("max_drawdown").is_none());
+}

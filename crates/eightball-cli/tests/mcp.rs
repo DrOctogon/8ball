@@ -314,3 +314,42 @@ fn discovery_and_value_of_information_tools() {
     assert!(v["evpi"].as_f64().unwrap() > 0.0);
     assert_eq!(v["evppi"][0]["assumption"], "demand");
 }
+
+#[test]
+fn run_simulation_returns_risk_when_the_output_declares_it() {
+    let mut c = Client::start();
+    c.request(
+        "initialize",
+        json!({ "protocolVersion": "2025-06-18", "capabilities": {} }),
+    );
+    let tools = c.request("tools/list", json!({}));
+    let run = tools["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "run_simulation")
+        .unwrap();
+    assert!(run["description"].as_str().unwrap().contains("CVaR"));
+    let model = "schema: 8ball/v0\nname: r\nassumptions:\n  z: { dist: { type: normal, mean: 0, sd: 1 } }\nformulas: { plain: z }\noutputs:\n  z: { risk: { confidence: 0.99 } }\n  plain: {}\n";
+    let r = c.tool(
+        "run_simulation",
+        json!({ "model": model, "trials": 20000, "seed": 5 }),
+    );
+    let out = |n: &str| {
+        r["outputs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|o| o["name"] == n)
+            .unwrap()
+            .clone()
+    };
+    let risk = &out("z")["risk"];
+    assert_eq!(risk["confidence"], 0.99);
+    assert!(
+        (risk["var"].as_f64().unwrap() + 2.326).abs() < 0.08,
+        "{risk}"
+    );
+    assert!(risk["cvar"].as_f64().unwrap() < risk["var"].as_f64().unwrap());
+    assert!(out("plain").get("risk").is_none());
+}

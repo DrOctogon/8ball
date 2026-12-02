@@ -6,6 +6,7 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ### Added
 
+- Tail risk: an output that declares `risk: { confidence, tail }` reports Value at Risk and Conditional VaR (expected shortfall) in its own units, through the CLI, HTML report, MCP, Python (`OutputStats.var`, `.cvar`) and the desktop Results view. Checked against `empyrical`. Outputs without `risk` are unchanged. Per-period outputs also report max drawdown (largest fall from a peak, absolute; mean/P50/P95/P99 across trials; Python `OutputStats.max_drawdown`).
 - Hierarchical forecasting from data: `8ball forecast-hierarchy`, MCP `forecast_hierarchy`, Python `forecast_hierarchy()` and the desktop Panel tab build every aggregate from leaf histories (edges, nested or crossed keys), forecast every node, simulate joint paths by a block bootstrap of residuals at shared dates, and reconcile (MinT shrinkage by default) with intervals from the reconciled paths.
 - Grouped (cross-classified) reconciliation via `aggregates`.
 - Model forecasts can name a hierarchy node (`forecasts.*.hierarchy`) so its reconciled paths back assumptions; template `shop-hierarchy-plan`.

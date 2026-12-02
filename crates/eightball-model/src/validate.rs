@@ -412,6 +412,15 @@ fn check_outputs(model: &Model, c: &mut Ctx) {
         {
             c.err("E004", format!("{path}.certainty"), "min must be <= max");
         }
+        if let Some(r) = &o.risk
+            && !(r.confidence > 0.0 && r.confidence < 1.0)
+        {
+            c.err(
+                "E004",
+                format!("{path}.risk.confidence"),
+                "confidence must be between 0 and 1 (for example 0.95)",
+            );
+        }
         if let Some(s) = &o.spec {
             if let (Some(l), Some(u)) = (s.lsl, s.usl)
                 && l >= u

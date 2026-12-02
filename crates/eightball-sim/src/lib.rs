@@ -16,6 +16,6 @@ pub mod sobol;
 pub mod tornado;
 
 pub use runner::{
-    AssumptionResult, Histogram, OutputResult, PERCENTILES, PeriodStats, Progress, Receipt,
-    RunOptions, SimError, SimResult, StopReason, histogram, run,
+    AssumptionResult, Drawdown, Histogram, OutputResult, PERCENTILES, PeriodStats, Progress,
+    Receipt, RiskResult, RunOptions, SimError, SimResult, StopReason, histogram, run,
 };

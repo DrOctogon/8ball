@@ -53,6 +53,41 @@ pub fn certainty(sorted: &[f64], min: Option<f64>, max: Option<f64>) -> f64 {
     hi.saturating_sub(lo) as f64 / sorted.len() as f64
 }
 
+/// Value at Risk and Conditional VaR (expected shortfall) of the bad tail, in the sample's own
+/// units. Lower tail: VaR is the `1 - confidence` quantile and CVaR the mean of the worst
+/// `floor((1 - confidence)(n - 1)) + 1` values (the rule empyrical uses). `upper` mirrors it.
+/// `sorted` must be ascending and NaN-free; `(NaN, NaN)` when empty.
+pub fn tail_risk(sorted: &[f64], confidence: f64, upper: bool) -> (f64, f64) {
+    let n = sorted.len();
+    if n == 0 {
+        return (f64::NAN, f64::NAN);
+    }
+    let p = 1.0 - confidence;
+    // 1e-9: `1 - 0.9` is just below 0.1, which would drop a boundary point from the tail.
+    let k = ((p * (n - 1) as f64 + 1e-9).floor() as usize).min(n - 1) + 1;
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+    if upper {
+        (percentile(sorted, confidence), mean(&sorted[n - k..]))
+    } else {
+        (percentile(sorted, p), mean(&sorted[..k]))
+    }
+}
+
+/// Largest decline from a running peak to a later value, in the path's own units (0 when the
+/// path never falls). NaN when the path is empty or contains a NaN.
+pub fn max_drawdown(path: &[f64]) -> f64 {
+    if path.is_empty() || path.iter().any(|v| v.is_nan()) {
+        return f64::NAN;
+    }
+    let mut peak = f64::NEG_INFINITY;
+    let mut worst: f64 = 0.0;
+    for &x in path {
+        peak = peak.max(x);
+        worst = worst.max(peak - x);
+    }
+    worst
+}
+
 impl Summary {
     /// Summary of an ascending, NaN-free sample. `None` when empty.
     pub fn from_sorted(sorted: &[f64]) -> Option<Summary> {

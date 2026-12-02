@@ -292,3 +292,46 @@ fn progress_streams_growing_partial_results() {
         plain.receipt.outputs_sha256
     );
 }
+
+#[test]
+fn risk_reports_var_and_cvar_only_when_declared() {
+    // Standard normal: 5% quantile −1.6449, mean of the worst 5% −φ(1.6449)/0.05 = −2.0627.
+    let m = model(
+        "schema: 8ball/v0\nname: t\nassumptions:\n  z: { dist: { type: normal, mean: 0, sd: 1 } }\nformulas: { cost: z, plain: z }\noutputs:\n  z: { risk: {} }\n  cost: { risk: { confidence: 0.95, tail: upper } }\n  plain: {}\n",
+    );
+    let r = run(&m, &opts(200_000, 11)).unwrap();
+    let lower = r.output("z").unwrap().risk.as_ref().unwrap();
+    assert_eq!(lower.confidence, 0.95);
+    assert!((lower.var + 1.6449).abs() < 0.01, "{lower:?}");
+    assert!((lower.cvar + 2.0627).abs() < 0.02, "{lower:?}");
+    let p5 = r
+        .output("z")
+        .unwrap()
+        .percentiles
+        .iter()
+        .find(|p| p.0 == 0.05)
+        .unwrap()
+        .1;
+    assert!((lower.var - p5).abs() < 1e-9, "VaR 95% is P5");
+    let upper = r.output("cost").unwrap().risk.as_ref().unwrap();
+    assert!((upper.var - 1.6449).abs() < 0.01, "{upper:?}");
+    assert!((upper.cvar - 2.0627).abs() < 0.02, "{upper:?}");
+
+    assert!(r.output("plain").unwrap().risk.is_none());
+    let json = serde_json::to_value(&r).unwrap();
+    let out = |name: &str| {
+        json["outputs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|o| o["name"] == name)
+            .unwrap()
+            .clone()
+    };
+    assert!(
+        out("plain").get("risk").is_none(),
+        "no risk key unless declared"
+    );
+    assert_eq!(out("z")["risk"]["tail"], "lower");
+    assert!(out("z")["risk"].get("max_drawdown").is_none());
+}

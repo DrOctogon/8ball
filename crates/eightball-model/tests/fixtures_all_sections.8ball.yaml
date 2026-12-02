@@ -55,6 +55,7 @@ outputs:
     format: currency
     certainty: { min: 0 }
     spec: { lsl: 0, target: 5000 }
+    risk: { confidence: 0.95 }
   revenue: {}
 decisions:
   investment: { type: integer, min: 0, max: 10, initial: 2 }

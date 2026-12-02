@@ -210,10 +210,14 @@ impl Program {
             }
         }
         for (name, a) in &model.assumptions {
-            let Some(d) = &a.dist else { continue };
+            let (section, fields) = match (&a.dist, &a.process) {
+                (Some(d), _) => ("dist", d.params()),
+                (None, Some(p)) => ("process", p.params()),
+                _ => continue,
+            };
             let i = program.names[&name.to_ascii_lowercase()];
             let mut params = Vec::new();
-            for (field, p) in d.params() {
+            for (field, p) in fields {
                 match p {
                     Param::Number(_) => params.push(None),
                     Param::Expr(src) => match program.compile_expr(src) {
@@ -221,7 +225,7 @@ impl Program {
                         Err(e) => {
                             errors.push(diag(
                                 e.code,
-                                format!("assumptions.{name}.dist.{field}"),
+                                format!("assumptions.{name}.{section}.{field}"),
                                 e.message,
                             ));
                             params.push(None);
@@ -312,7 +316,7 @@ impl Program {
                 && model
                     .assumptions
                     .get(&node.name)
-                    .is_some_and(|a| a.per_period)
+                    .is_some_and(|a| a.is_per_period())
                 && timeline;
             let phase = if per_period_assumption || u.elementwise {
                 if u.aggregated || u.post {

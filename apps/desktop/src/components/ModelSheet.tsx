@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Assumption, Model, Output } from "../api";
-import { describeDist } from "../dists";
+import { describeDist, describeProcess } from "../dists";
 import { fmt } from "../format";
 
 type Props = {
@@ -152,16 +152,16 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
 
           <tr className="section"><th colSpan={5}>Assumptions</th></tr>
           {Object.entries(model.assumptions ?? {}).map(([name, a]) => (
-            <tr key={name} className="clickable" onClick={() => onEditAssumption(name)} title="Edit distribution">
+            <tr key={name} className={a.process ? "" : "clickable"} onClick={() => !a.process && onEditAssumption(name)} title={a.process ? "Edit processes in the YAML tab" : "Edit distribution"}>
               <td><span className="dot assumption" /></td>
               <td className="name" title={a.label ? `${name} — ${a.label}` : name}>
                 {name}
                 {a.label && <div className="sub">{a.label}</div>}
               </td>
               <td className="dist">
-                {describeDist(a.dist)}
+                {a.process ? describeProcess(a.process) : describeDist(a.dist)}
                 {a.truncate && <span className="tag">truncated</span>}
-                {a.per_period && <span className="tag">per period</span>}
+                {(a.per_period || a.process) && <span className="tag">per period</span>}
               </td>
               <Value name={name} />
               <td><button className="del" onClick={(e) => { e.stopPropagation(); remove("assumptions", name); }} title="Delete">×</button></td>

@@ -57,8 +57,8 @@ pub fn sobol(model: &Model, opts: &RunOptions, n: u64) -> Result<SobolResult, Si
         ));
     }
     let mut warnings = Vec::new();
-    if model.assumptions.values().any(|a| a.per_period) {
-        warnings.push("per_period assumptions are redrawn identically across the Sobol design and are not attributed; their effect shows up as unexplained variance".into());
+    if model.assumptions.values().any(|a| a.is_per_period()) {
+        warnings.push("per-period assumptions and processes are redrawn identically across the Sobol design and are not attributed; their effect shows up as unexplained variance".into());
     }
     if plan.correlator.is_some() {
         warnings

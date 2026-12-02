@@ -214,7 +214,7 @@ impl From<f64> for Param {
     }
 }
 
-/// An uncertain input. Exactly one of `dist` or `from_forecast` must be set.
+/// An uncertain input. Exactly one of `dist`, `from_forecast` or `process` must be set.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Assumption {
@@ -229,6 +229,115 @@ pub struct Assumption {
     /// With a timeline: draw independently in every period (default: one draw per trial).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub per_period: bool,
+    /// A path over the timeline (one step per period).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub process: Option<Process>,
+}
+
+impl Assumption {
+    /// Takes a new value every period: `per_period` draws and processes.
+    pub fn is_per_period(&self) -> bool {
+        self.per_period || self.process.is_some()
+    }
+}
+
+/// A stochastic process. Parameters are per period; one period is one step.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Process {
+    /// Geometric Brownian motion: E[x_t] = start · e^(drift·t).
+    Gbm {
+        start: Param,
+        drift: Param,
+        volatility: Param,
+    },
+    /// Ornstein–Uhlenbeck (exact transition): reverts to `mean` at rate `speed` per period.
+    MeanReverting {
+        start: Param,
+        mean: Param,
+        speed: Param,
+        volatility: Param,
+    },
+    /// Merton jump diffusion: GBM plus Poisson(`jump_rate`) jumps in the log, each
+    /// Normal(`jump_mean`, `jump_sd`); drift is compensated so E[x_t] = start · e^(drift·t).
+    JumpDiffusion {
+        start: Param,
+        drift: Param,
+        volatility: Param,
+        jump_rate: Param,
+        jump_mean: Param,
+        jump_sd: Param,
+    },
+}
+
+impl Process {
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Process::Gbm { .. } => "gbm",
+            Process::MeanReverting { .. } => "mean_reverting",
+            Process::JumpDiffusion { .. } => "jump_diffusion",
+        }
+    }
+
+    /// Parameters in a fixed order (the runner and the formula compiler rely on it).
+    pub fn params(&self) -> Vec<(&'static str, &Param)> {
+        match self {
+            Process::Gbm {
+                start,
+                drift,
+                volatility,
+            } => vec![
+                ("start", start),
+                ("drift", drift),
+                ("volatility", volatility),
+            ],
+            Process::MeanReverting {
+                start,
+                mean,
+                speed,
+                volatility,
+            } => vec![
+                ("start", start),
+                ("mean", mean),
+                ("speed", speed),
+                ("volatility", volatility),
+            ],
+            Process::JumpDiffusion {
+                start,
+                drift,
+                volatility,
+                jump_rate,
+                jump_mean,
+                jump_sd,
+            } => vec![
+                ("start", start),
+                ("drift", drift),
+                ("volatility", volatility),
+                ("jump_rate", jump_rate),
+                ("jump_mean", jump_mean),
+                ("jump_sd", jump_sd),
+            ],
+        }
+    }
+
+    /// Problems with literal parameters: `(field, message)`.
+    pub fn param_issues(&self) -> Vec<(&'static str, &'static str)> {
+        let multiplicative = !matches!(self, Process::MeanReverting { .. });
+        self.params()
+            .into_iter()
+            .filter_map(|(k, p)| {
+                let v = p.as_number()?;
+                match k {
+                    "start" if multiplicative && v <= 0.0 => {
+                        Some((k, "must be > 0 (the process is multiplicative)"))
+                    }
+                    "volatility" | "jump_sd" | "jump_rate" if v < 0.0 => Some((k, "must be >= 0")),
+                    "speed" if v <= 0.0 => Some((k, "must be > 0")),
+                    _ => None,
+                }
+            })
+            .collect()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

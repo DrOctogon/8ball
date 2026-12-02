@@ -1,0 +1,20 @@
+epic_id: e02
+slug: stochastic-processes
+title: Stochastic-process assumptions over the period timeline
+status: done
+scope_ref: specs/product/SCOPE_LATEST.yaml#e02-stochastic-processes
+wsjf: { value: 8, time_criticality: 2, risk_reduction: 3, job_size: 13, score: 1.0 }
+depends_on: []
+replan_note: "2026-12-01: GBM, mean-reverting and jump-diffusion merged into e02s01 (same plumbing, different step formula); correlation becomes e02s02."
+stories:
+  - id: e02s01
+    title: Process assumptions (GBM, mean-reverting, jump-diffusion), end to end
+    bcps: 8
+    delta: ADDED
+    status: done
+  - id: e02s02
+    title: Correlated per-period shocks (processes and per_period assumptions), end to end
+    bcps: 5
+    delta: MODIFIED
+    status: done
+    depends_on: [e02s01]

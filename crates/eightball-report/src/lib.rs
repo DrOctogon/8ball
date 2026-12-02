@@ -65,8 +65,28 @@ pub fn num(v: f64, format: Option<OutputFormat>) -> String {
 
 /// Short description of a distribution, e.g. `normal(mean 15000, sd 1000)`.
 pub fn describe(d: &Distribution) -> String {
-    let v =
-        eightball_model::io::presentable_value(serde_json::to_value(d).expect("dist serializes"));
+    format!(
+        "{}({})",
+        d.kind().replace('_', " "),
+        params_text(serde_json::to_value(d).expect("dist serializes"))
+    )
+}
+
+/// Short description of a process, e.g. `GBM process per period(start 100, drift 0.01, …)`.
+pub fn describe_process(p: &eightball_model::Process) -> String {
+    let kind = match p.kind() {
+        "gbm" => "GBM",
+        "mean_reverting" => "mean-reverting",
+        _ => "jump-diffusion",
+    };
+    format!(
+        "{kind} process, per period({})",
+        params_text(serde_json::to_value(p).expect("process serializes"))
+    )
+}
+
+fn params_text(v: serde_json::Value) -> String {
+    let v = eightball_model::io::presentable_value(v);
     let params: Vec<String> = v
         .as_object()
         .map(|o| {
@@ -81,7 +101,7 @@ pub fn describe(d: &Distribution) -> String {
                 .collect()
         })
         .unwrap_or_default();
-    format!("{}({})", d.kind().replace('_', " "), params.join(", "))
+    params.join(", ")
 }
 
 fn histogram_svg(
@@ -374,10 +394,11 @@ pub fn render(model: &Model, result: &SimResult, generated_at: &str) -> String {
 
     h.push_str(r#"<h2>Assumptions</h2><table><thead><tr><th>Name</th><th>Description</th><th>Distribution</th></tr></thead><tbody>"#);
     for (name, a) in &model.assumptions {
-        let dist = a
-            .dist
-            .as_ref()
-            .map_or_else(|| "from forecast".into(), describe);
+        let dist = match (&a.dist, &a.process) {
+            (Some(d), _) => describe(d),
+            (None, Some(p)) => describe_process(p),
+            _ => "from forecast".into(),
+        };
         let trunc = a.truncate.as_ref().map(|t| {
             format!(
                 ", truncated to [{}, {}]",

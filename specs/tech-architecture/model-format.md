@@ -164,7 +164,32 @@ Rules:
 - Inside aggregates (SUM, AVERAGE, MIN, MAX, PRODUCT, COUNT, MEDIAN, SUMPRODUCT, NPV, IRR, INDEX), a per-period name means **the whole row**, as with a spreadsheet range. Such formulas are evaluated after the period loop. To take an element-wise maximum inside a per-period formula, write `IF(x > 0, x, 0)` rather than `MAX(x, 0)`.
 - A per-period formula cannot aggregate whole per-period rows (`share: r / SUM(r)` is error E025). Move the aggregate into its own formula; per-period formulas can't read it, because it depends on future periods.
 - Per-period outputs report statistics for every period (fan chart). The headline statistics and the sensitivity analysis use the final period, and per-period assumptions enter sensitivity as their mean over periods.
-- Not yet supported: correlating `per_period` assumptions, and Sobol attribution for them.
+- `correlations` may pair two per-period names (`per_period` assumptions or processes): their shocks are correlated within every period, independently across periods (no serial correlation), using the model's correlation `method`. For a process the correlated shock is the diffusion shock z, not the jumps. Pairing a per-period name with a one-draw assumption is an error.
+- Not yet supported: Sobol attribution for per-period assumptions.
+
+### Process assumptions (`process:`)
+
+An assumption can be a stochastic process instead of a distribution. It needs a timeline and takes one value per period, so it behaves like any per-period name in formulas. Set exactly one of `dist`, `from_forecast` or `process`; `truncate` does not apply.
+
+```yaml
+timeline: { periods: 12 }
+assumptions:
+  price: { process: { type: gbm, start: 100, drift: 0.01, volatility: 0.05 } }
+  rate:  { process: { type: mean_reverting, start: 0.03, mean: 0.04, speed: 0.2, volatility: 0.002 } }
+  stock: { process: { type: jump_diffusion, start: 50, drift: 0.005, volatility: 0.05, jump_rate: 0.1, jump_mean: -0.2, jump_sd: 0.1 } }
+```
+
+| `type` | Step from x to x′ with a standard normal shock z |
+|---|---|
+| `gbm` | x′ = x · exp(drift − volatility²/2 + volatility·z) |
+| `mean_reverting` | x′ = mean + (x − mean)·e^(−speed) + volatility·√((1 − e^(−2·speed))/(2·speed))·z (exact Ornstein–Uhlenbeck) |
+| `jump_diffusion` | x′ = x · exp(drift − volatility²/2 − jump_rate·k + volatility·z + J): J is the sum of N ~ Poisson(jump_rate) jumps, each Normal(jump_mean, jump_sd), and k = e^(jump_mean + jump_sd²/2) − 1 (Merton) |
+
+- **Parameters are per period**: one period is one step. With monthly periods and annual figures, use drift ≈ annual/12 and volatility ≈ annual/√12. Parameters may be expressions, like distribution parameters.
+- `drift` is the expected growth rate: E[x_t] = start·e^(drift·t) for `gbm` and `jump_diffusion`.
+- Period 1 is one step after `start` (the `PREV(x, start)` convention).
+- The diffusion shock uses the model's sampling method each period; jump counts and sizes use independent Monte Carlo streams.
+- Checks: `start` > 0 for the multiplicative types, `volatility`, `jump_rate`, `jump_sd` ≥ 0 and `speed` > 0 (`E005`); no timeline is `E014`.
 
 ## Formula language
 

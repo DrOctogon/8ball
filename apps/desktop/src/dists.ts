@@ -40,6 +40,14 @@ export function defaultDist(type: string): Dist {
 }
 
 /// Short human summary, e.g. "Normal(15000, 1000)".
+const PROCESS_LABELS: Record<string, string> = { gbm: "GBM", mean_reverting: "Mean-reverting", jump_diffusion: "Jump-diffusion" };
+
+/// e.g. "GBM process (start 100, drift 0.01, volatility 0.05)".
+export function describeProcess(p: { type: string; [k: string]: unknown }): string {
+  const args = Object.entries(p).filter(([k]) => k !== "type").map(([k, v]) => `${k.replace("_", " ")} ${v}`);
+  return `${PROCESS_LABELS[p.type] ?? p.type} process (${args.join(", ")})`;
+}
+
 export function describeDist(d: Dist | undefined): string {
   if (!d) return "from forecast";
   const spec = specFor(d.type);

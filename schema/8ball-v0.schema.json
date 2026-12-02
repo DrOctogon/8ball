@@ -327,7 +327,7 @@
       ]
     },
     "Assumption": {
-      "description": "An uncertain input. Exactly one of `dist` or `from_forecast` must be set.",
+      "description": "An uncertain input. Exactly one of `dist`, `from_forecast` or `process` must be set.",
       "type": "object",
       "properties": {
         "label": {
@@ -369,6 +369,17 @@
         "per_period": {
           "description": "With a timeline: draw independently in every period (default: one draw per trial).",
           "type": "boolean"
+        },
+        "process": {
+          "description": "A path over the timeline (one step per period).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Process"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -1029,6 +1040,105 @@
         "mean",
         "last",
         "period"
+      ]
+    },
+    "Process": {
+      "description": "A stochastic process. Parameters are per period; one period is one step.",
+      "oneOf": [
+        {
+          "description": "Geometric Brownian motion: E[x_t] = start · e^(drift·t).",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "gbm"
+            },
+            "start": {
+              "$ref": "#/$defs/Param"
+            },
+            "drift": {
+              "$ref": "#/$defs/Param"
+            },
+            "volatility": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "start",
+            "drift",
+            "volatility"
+          ]
+        },
+        {
+          "description": "Ornstein–Uhlenbeck (exact transition): reverts to `mean` at rate `speed` per period.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "mean_reverting"
+            },
+            "start": {
+              "$ref": "#/$defs/Param"
+            },
+            "mean": {
+              "$ref": "#/$defs/Param"
+            },
+            "speed": {
+              "$ref": "#/$defs/Param"
+            },
+            "volatility": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "start",
+            "mean",
+            "speed",
+            "volatility"
+          ]
+        },
+        {
+          "description": "Merton jump diffusion: GBM plus Poisson(`jump_rate`) jumps in the log, each\nNormal(`jump_mean`, `jump_sd`); drift is compensated so E[x_t] = start · e^(drift·t).",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "jump_diffusion"
+            },
+            "start": {
+              "$ref": "#/$defs/Param"
+            },
+            "drift": {
+              "$ref": "#/$defs/Param"
+            },
+            "volatility": {
+              "$ref": "#/$defs/Param"
+            },
+            "jump_rate": {
+              "$ref": "#/$defs/Param"
+            },
+            "jump_mean": {
+              "$ref": "#/$defs/Param"
+            },
+            "jump_sd": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "start",
+            "drift",
+            "volatility",
+            "jump_rate",
+            "jump_mean",
+            "jump_sd"
+          ]
+        }
       ]
     },
     "Correlations": {

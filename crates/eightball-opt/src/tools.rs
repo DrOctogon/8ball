@@ -207,7 +207,7 @@ pub fn two_dimensional(
             .assumptions
             .get(u)
             .ok_or_else(|| format!("'{u}' is not an assumption"))?;
-        if a.per_period {
+        if a.is_per_period() {
             return Err(format!(
                 "'{u}' is per-period; only one-draw assumptions can be uncertainty assumptions"
             ));

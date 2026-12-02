@@ -265,11 +265,50 @@ fn check_settings(model: &Model, c: &mut Ctx) {
 fn check_assumptions(model: &Model, c: &mut Ctx) {
     for (name, a) in &model.assumptions {
         let path = format!("assumptions.{name}");
+        if let Some(p) = &a.process {
+            if a.dist.is_some() || a.from_forecast.is_some() {
+                c.err(
+                    "E006",
+                    &path,
+                    "set exactly one of 'dist', 'from_forecast' or 'process'",
+                );
+            } else if a.truncate.is_some() {
+                c.err(
+                    "E006",
+                    format!("{path}.truncate"),
+                    "truncate does not apply to a process",
+                );
+            }
+            for (field, msg) in p.param_issues() {
+                c.err(
+                    "E005",
+                    format!("{path}.process.{field}"),
+                    format!("{}: {msg}", p.kind()),
+                );
+            }
+            for (field, p) in p.params() {
+                if let Param::Expr(e) = p
+                    && e.trim().is_empty()
+                {
+                    c.err(
+                        "E005",
+                        format!("{path}.process.{field}"),
+                        "expression must not be empty",
+                    );
+                }
+                if let Param::Number(v) = p
+                    && !v.is_finite()
+                {
+                    c.err("E005", format!("{path}.process.{field}"), "must be finite");
+                }
+            }
+            continue;
+        }
         match (&a.dist, &a.from_forecast) {
             (None, None) => c.err(
                 "E006",
                 &path,
-                "set exactly one of 'dist' or 'from_forecast'",
+                "set exactly one of 'dist', 'from_forecast' or 'process'",
             ),
             (Some(_), Some(_)) => c.err(
                 "E006",
@@ -813,6 +852,13 @@ fn check_timeline(model: &Model, c: &mut Ctx) {
                         "E014",
                         format!("assumptions.{name}.per_period"),
                         "per_period needs a timeline",
+                    );
+                }
+                if a.process.is_some() {
+                    c.err(
+                        "E014",
+                        format!("assumptions.{name}.process"),
+                        "a process needs a timeline (one step per period)",
                     );
                 }
             }

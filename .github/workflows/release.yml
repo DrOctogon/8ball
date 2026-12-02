@@ -22,11 +22,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            --draft --prerelease \
-            --title "8ball ${GITHUB_REF_NAME#v} — testing release candidate" \
-            --notes "Public testing release candidate. Installers are unsigned. Verify results before consequential use; see CHANGELOG.md and INSTALL.md for limits and setup."
-          id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq .id)
+          # The create call returns the id; drafts cannot be looked up by tag right away.
+          id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
+            -f tag_name="$GITHUB_REF_NAME" \
+            -f name="8ball ${GITHUB_REF_NAME#v} — testing release candidate" \
+            -f body="Public testing release candidate. Installers are unsigned. Verify results before consequential use; see CHANGELOG.md and INSTALL.md for limits and setup." \
+            -F draft=true -F prerelease=true --jq .id)
+          test -n "$id"
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
   desktop:
@@ -42,7 +44,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -83,6 +85,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --locked --release -p eightball-cli
       - name: Package Unix CLI
@@ -115,7 +120,8 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64
-            manylinux: "2014"
+            # 2_28 (glibc ≥ 2.28): manylinux2014 ships OpenSSL 1.0.2, too old for openssl-sys.
+            manylinux: "2_28"
           - os: macos-15-intel
             target: x86_64
             manylinux: auto
@@ -139,6 +145,8 @@ jobs:
           working-directory: python
           args: --release --out dist --interpreter 3.12
           sccache: "true"
+          # D-Bus for the OS keychain; OpenSSL for ort-sys, which downloads ONNX Runtime at build time.
+          before-script-linux: yum install -y dbus-devel openssl-devel pkgconfig
       - name: Upload wheel
         env:
           GH_TOKEN: ${{ github.token }}

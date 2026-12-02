@@ -405,3 +405,44 @@ fn oracle_fixtures_use_model_syntax_and_cover_every_parametric_distribution() {
         assert!(kinds.contains(k), "no oracle fixture for {k}");
     }
 }
+
+#[test]
+fn output_risk_is_parsed_defaulted_and_validated() {
+    use eightball_model::*;
+    let yaml = |risk: &str| {
+        format!(
+            "schema: 8ball/v0\nname: x\ninputs: {{ a: 1 }}\noutputs:\n  a: {{ risk: {risk} }}\n"
+        )
+    };
+    let m = io::from_yaml_str(&yaml("{}")).unwrap();
+    assert_eq!(
+        m.outputs["a"].risk,
+        Some(Risk {
+            confidence: 0.95,
+            tail: Tail::Lower
+        })
+    );
+    assert!(errors(&m).is_empty());
+    let m = io::from_yaml_str(&yaml("{ confidence: 0.99, tail: upper }")).unwrap();
+    assert_eq!(m.outputs["a"].risk.as_ref().unwrap().tail, Tail::Upper);
+    // The default tail is not written back, and outputs without risk are unchanged.
+    let m = io::from_yaml_str(&yaml("{ confidence: 0.9 }")).unwrap();
+    assert_eq!(
+        serde_json::to_value(&m.outputs["a"]).unwrap(),
+        serde_json::json!({ "risk": { "confidence": 0.9 } })
+    );
+    assert_eq!(
+        serde_json::to_value(Output::default()).unwrap(),
+        serde_json::json!({})
+    );
+    for bad in ["0", "1", "1.5", "-0.1", ".nan"] {
+        let m = io::from_yaml_str(&yaml(&format!("{{ confidence: {bad} }}"))).unwrap();
+        assert!(
+            errors(&m).iter().any(|e| e.contains("E004")),
+            "confidence {bad}: {:?}",
+            errors(&m)
+        );
+    }
+    assert!(io::from_yaml_str(&yaml("{ tail: sideways }")).is_err());
+    assert!(io::from_yaml_str(&yaml("{ level: 0.9 }")).is_err());
+}

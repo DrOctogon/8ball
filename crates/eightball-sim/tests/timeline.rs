@@ -97,3 +97,49 @@ fn timeline_errors() {
     );
     assert!(code("schema: 8ball/v0\nname: t\ntimeline: { periods: 3 }\nassumptions:\n  a: { dist: { type: normal, mean: 0, sd: 1 }, per_period: true }\n  b: { dist: { type: normal, mean: 0, sd: 1 } }\ncorrelations: { pairs: [[a, b, 0.5]] }\noutputs: { b: {} }\n").starts_with("unsupported"));
 }
+
+#[test]
+fn max_drawdown_is_reported_for_per_period_outputs_that_declare_risk() {
+    let m = io::from_yaml_str(
+        "schema: 8ball/v0\nname: dd\ntimeline: { periods: 5 }\nassumptions:\n  shock: { dist: { type: normal, mean: 0, sd: 1 }, per_period: true }\nformulas:\n  hill: 10 - (PERIOD() - 3) ^ 2\n  rising: PREV(rising, 100) * 1.1\n  walk: PREV(walk, 100) + shock\n  quiet: PREV(quiet, 100) + shock\n  total: SUM(walk)\noutputs:\n  hill: { risk: {} }\n  rising: { risk: {} }\n  walk: { risk: {} }\n  quiet: {}\n  total: { risk: {} }\n",
+    )
+    .unwrap();
+    let r = run(&m, &opts(20_000)).unwrap();
+    let dd = |n: &str| {
+        r.output(n)
+            .unwrap()
+            .risk
+            .as_ref()
+            .unwrap()
+            .max_drawdown
+            .clone()
+    };
+    // hill = 6, 9, 10, 9, 6: peak 10, then down to 6, in every trial.
+    let hill = dd("hill").unwrap();
+    assert_eq!(
+        (hill.mean, hill.p50, hill.p95, hill.p99),
+        (4.0, 4.0, 4.0, 4.0)
+    );
+    let rising = dd("rising").unwrap();
+    assert_eq!((rising.mean, rising.p99), (0.0, 0.0), "never falls");
+    let walk = dd("walk").unwrap();
+    assert!(
+        walk.mean > 0.5 && 0.0 <= walk.p50 && walk.p50 < walk.p95 && walk.p95 < walk.p99,
+        "{walk:?}"
+    );
+    assert!(
+        walk.p99 < 8.0,
+        "four unit shocks cannot plausibly fall this far: {walk:?}"
+    );
+    // Scalar outputs have no path; outputs without risk are unchanged.
+    assert!(dd("total").is_none());
+    assert!(r.output("quiet").unwrap().risk.is_none());
+    let json = serde_json::to_value(&r).unwrap();
+    let total = json["outputs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["name"] == "total")
+        .unwrap();
+    assert!(total["risk"].get("max_drawdown").is_none());
+}

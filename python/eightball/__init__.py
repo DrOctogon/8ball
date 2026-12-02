@@ -91,6 +91,26 @@ class OutputStats:
         return c["certainty"] if c else None
 
     @property
+    def risk(self) -> Optional[dict]:
+        """Tail risk (confidence, tail, var, cvar), when the output declares ``risk``."""
+        return self.raw.get("risk")
+
+    @property
+    def var(self) -> Optional[float]:
+        """Value at Risk: the bad-tail quantile, in the output's units."""
+        return self.risk["var"] if self.risk else None
+
+    @property
+    def cvar(self) -> Optional[float]:
+        """Conditional VaR (expected shortfall): the mean of the trials in the bad tail."""
+        return self.risk["cvar"] if self.risk else None
+
+    @property
+    def max_drawdown(self) -> Optional[dict]:
+        """Per-period outputs that declare ``risk``: mean/p50/p95/p99 of each trial's largest fall from a peak."""
+        return self.risk.get("max_drawdown") if self.risk else None
+
+    @property
     def sensitivity(self) -> List[dict]:
         return self.raw.get("sensitivity", [])
 

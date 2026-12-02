@@ -23,7 +23,9 @@ export type Param = number | string;
 export type Dist = { type: string; [param: string]: unknown };
 export type Bounds = { min?: number | null; max?: number | null };
 export type Assumption = { label?: string; dist?: Dist; truncate?: Bounds; per_period?: boolean; from_forecast?: unknown };
-export type Output = { label?: string; format?: string; certainty?: Bounds; spec?: { lsl?: number; usl?: number; target?: number } };
+export type Output = { label?: string; format?: string; certainty?: Bounds; spec?: { lsl?: number; usl?: number; target?: number }; risk?: { confidence?: number; tail?: Tail } };
+export type Tail = "lower" | "upper";
+export type Risk = { confidence: number; tail: Tail; var: number; cvar: number; max_drawdown?: { mean: number; p50: number; p95: number; p99: number } };
 export type Sampling = "monte_carlo" | "latin_hypercube" | "sobol";
 
 export type Model = {
@@ -66,6 +68,7 @@ export type OutputResult = {
   percentiles: [number, number][];
   certainty: { min: number | null; max: number | null; certainty: number } | null;
   capability: Capability | null;
+  risk?: Risk;
   sensitivity: Sensitivity[];
   invalid_trials: number;
   periods?: PeriodStats[];

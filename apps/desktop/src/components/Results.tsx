@@ -199,6 +199,7 @@ function OutputView({
         </div>
       )}
       {out?.capability && <CapabilityView c={out.capability} />}
+      {out?.risk && <RiskView r={out.risk} f={f} />}
       {out?.periods && <FanChart periods={out.periods} format={format} />}
       {out && out.sensitivity.length > 0 && <SensitivityChart out={out} />}
       {out && out.invalid_trials > 0 && <p className="warn">{out.invalid_trials} trials produced no number (e.g. division by zero) and are excluded.</p>}
@@ -212,6 +213,32 @@ const Stat = ({ k, v }: { k: string; v: string }) => (
     <dd>{v}</dd>
   </div>
 );
+
+function RiskView({ r, f }: { r: NonNullable<OutputResult["risk"]>; f: (v: number) => string }) {
+  const c = Number((r.confidence * 100).toFixed(2));
+  const rest = Number((100 - c).toFixed(2));
+  return (
+    <section className="panel">
+      <h3>Tail risk</h3>
+      <div className="stats-grid">
+        <Stat k={`VaR ${c}%`} v={f(r.var)} />
+        <Stat k={`CVaR ${c}%`} v={f(r.cvar)} />
+        {r.max_drawdown && (
+          <>
+            <Stat k="Max drawdown (mean)" v={f(r.max_drawdown.mean)} />
+            <Stat k="Max drawdown P50" v={f(r.max_drawdown.p50)} />
+            <Stat k="Max drawdown P95" v={f(r.max_drawdown.p95)} />
+            <Stat k="Max drawdown P99" v={f(r.max_drawdown.p99)} />
+          </>
+        )}
+      </div>
+      <p className="hint">
+        In {c}% of cases the value is {r.tail === "upper" ? "at most" : "at least"} the VaR. CVaR is the average of the worst {rest}% of cases.
+        {r.max_drawdown && " Max drawdown is the largest fall from a peak to a later period within one trial."}
+      </p>
+    </section>
+  );
+}
 
 function CapabilityView({ c }: { c: NonNullable<OutputResult["capability"]> }) {
   const d = (v: number | null) => (v == null ? "—" : fmt(v, { digits: 3 }));

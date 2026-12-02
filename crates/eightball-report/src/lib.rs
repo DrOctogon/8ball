@@ -5,7 +5,7 @@
 
 use std::fmt::Write as _;
 
-use eightball_model::{Distribution, Model, OutputFormat};
+use eightball_model::{Distribution, Model, OutputFormat, Tail};
 use eightball_sim::{OutputResult, SimResult, histogram};
 
 fn esc(s: &str) -> String {
@@ -162,6 +162,27 @@ fn certainty_sentence(
     ))
 }
 
+/// 0.95 → "95", 0.975 → "97.5".
+fn pct_label(p: f64) -> String {
+    format!("{}", (p * 1e4).round() / 100.0)
+}
+
+fn risk_sentence(o: &OutputResult, label: &str, format: Option<OutputFormat>) -> Option<String> {
+    let r = o.risk.as_ref()?;
+    let bound = match r.tail {
+        Tail::Lower => "at least",
+        Tail::Upper => "at most",
+    };
+    Some(format!(
+        "In {}% of cases {} is {bound} <strong>{}</strong>. In the worst {}% of cases it averages <strong>{}</strong>.",
+        pct_label(r.confidence),
+        esc(label),
+        num(r.var, format),
+        pct_label(1.0 - r.confidence),
+        num(r.cvar, format)
+    ))
+}
+
 const CSS: &str = r#"
 :root { --text:#1b2130; --muted:#667085; --line:#e2e5ea; --forecast:#2f6fe4; --assumption:#12a86b; --bad:#d92d50; }
 body { font: 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); max-width: 860px; margin: 40px auto; padding: 0 24px; font-feature-settings: "tnum" 1; }
@@ -238,6 +259,17 @@ pub fn render(model: &Model, result: &SimResult, generated_at: &str) -> String {
         if let Some(sent) = certainty_sentence(o, &label, format) {
             let _ = write!(h, r#"<p class="lead">{sent}</p>"#);
         }
+        if let Some(sent) = risk_sentence(o, &label, format) {
+            let _ = write!(h, r#"<p class="lead">{sent}</p>"#);
+        }
+        if let Some(d) = o.risk.as_ref().and_then(|r| r.max_drawdown.as_ref()) {
+            let _ = write!(
+                h,
+                r#"<p class="lead">Its largest fall from a peak averages <strong>{}</strong>; 1 trial in 20 falls by <strong>{}</strong> or more.</p>"#,
+                num(d.mean, format),
+                num(d.p95, format)
+            );
+        }
         let (lo, hi) = o
             .certainty
             .as_ref()
@@ -268,9 +300,33 @@ pub fn render(model: &Model, result: &SimResult, generated_at: &str) -> String {
             }
             let _ = write!(
                 h,
-                r#"<tr><td>Skewness</td><td class="n">{:.3}</td></tr></tbody></table>"#,
+                r#"<tr><td>Skewness</td><td class="n">{:.3}</td></tr>"#,
                 s.skewness
             );
+            if let Some(r) = &o.risk {
+                let c = pct_label(r.confidence);
+                let _ = write!(
+                    h,
+                    r#"<tr><td>Value at Risk ({c}%)</td><td class="n">{}</td></tr><tr><td>Conditional VaR ({c}%)</td><td class="n">{}</td></tr>"#,
+                    num(r.var, format),
+                    num(r.cvar, format)
+                );
+                if let Some(d) = &r.max_drawdown {
+                    for (k, v) in [
+                        ("mean", d.mean),
+                        ("P50", d.p50),
+                        ("P95", d.p95),
+                        ("P99", d.p99),
+                    ] {
+                        let _ = write!(
+                            h,
+                            r#"<tr><td>Max drawdown ({k})</td><td class="n">{}</td></tr>"#,
+                            num(v, format)
+                        );
+                    }
+                }
+            }
+            h.push_str("</tbody></table>");
         }
         if let Some(c) = &o.capability {
             let f = |v: Option<f64>| v.map_or("—".into(), |x| format!("{x:.3}"));

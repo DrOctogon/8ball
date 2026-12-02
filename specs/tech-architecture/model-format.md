@@ -50,6 +50,7 @@ outputs:
     format: currency
     certainty: { min: 0 }     # default certainty range shown in UI
     spec: { lsl: null, usl: null, target: null }   # process capability (optional)
+    risk: { confidence: 0.95, tail: lower }        # tail risk: VaR and CVaR (optional)
 
 decisions: {}                 # optimization decision variables (see below)
 optimize: null
@@ -68,6 +69,18 @@ meta:
 
 `clayton_copula` is an exchangeable copula: every pair among its assumptions must have the same coefficient, strictly between 0 and 1 (read as Spearman's ρ, like the other methods). It has lower-tail dependence (joint bad outcomes); use `gaussian_copula` or `t_copula` for other patterns.
 
+### Tail risk (`outputs.*.risk`)
+
+An output that declares `risk:` also reports Value at Risk and Conditional VaR (expected shortfall). Outputs without it are unchanged.
+
+- `confidence` (default 0.95) must lie strictly between 0 and 1.
+- `tail: lower` (default) treats low values as bad (profit, NPV); `tail: upper` treats high values as bad (cost, loss).
+- Both numbers are in the output's own units, not a positive "loss". With `tail: lower` and 95%, VaR is the 5th percentile ("in 95% of cases the value is at least VaR") and CVaR is the mean of the worst 5% of trials. `tail: upper` mirrors this at the 95th percentile.
+- VaR uses the same interpolated percentile as the rest of the statistics. CVaR averages the worst `floor((1 − confidence)(n − 1)) + 1` trials, the rule the `empyrical` library uses.
+
+- Per-period outputs (see Timeline) also report **max drawdown**: for each trial, the largest fall from a running peak to a later period, as an absolute amount in the output's units (0 if the path never falls). The result gives its mean, P50, P95 and P99 across trials. Trials whose path contains an undefined value are excluded.
+
+Result field: `risk: { confidence, tail, var, cvar, max_drawdown?: { mean, p50, p95, p99 } }`.
 ## Optimization example
 
 ```yaml

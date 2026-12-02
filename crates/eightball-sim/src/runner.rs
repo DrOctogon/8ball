@@ -11,8 +11,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use eightball_formula::{Ctx, Def, Phase, Program, Val};
 use eightball_model::{Decision, Diagnostic, Model, Sampling, Severity, content_hash, validate};
 use eightball_stats::{
-    Dist, Summary, UniformSource, certainty, percentile, rng::stream_id, sampling::LHS_BLOCK,
-    sort_finite,
+    Dist, Summary, UniformSource, certainty, max_drawdown, percentile, rng::stream_id,
+    sampling::LHS_BLOCK, sort_finite, tail_risk,
 };
 use rayon::prelude::*;
 use serde::Serialize;
@@ -108,6 +108,41 @@ pub struct CertaintyRange {
     pub certainty: f64,
 }
 
+/// Tail risk of an output that declares `risk:`, in the output's own units.
+#[derive(Debug, Clone, Serialize)]
+pub struct RiskResult {
+    pub confidence: f64,
+    pub tail: eightball_model::Tail,
+    /// Value at Risk: the bad-tail quantile at `confidence`.
+    pub var: f64,
+    /// Conditional VaR (expected shortfall): the mean of the trials in that tail.
+    pub cvar: f64,
+    /// Per-period outputs only: the largest peak-to-later-value decline of each trial's path.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_drawdown: Option<Drawdown>,
+}
+
+/// Distribution across trials of the maximum drawdown, in the output's units.
+#[derive(Debug, Clone, Serialize)]
+pub struct Drawdown {
+    pub mean: f64,
+    pub p50: f64,
+    pub p95: f64,
+    pub p99: f64,
+}
+
+fn drawdown(rows: &[f64], periods: usize) -> Option<Drawdown> {
+    let mut dd: Vec<f64> = rows.chunks(periods).map(max_drawdown).collect();
+    sort_finite(&mut dd);
+    let s = Summary::from_sorted(&dd)?;
+    Some(Drawdown {
+        mean: s.mean,
+        p50: percentile(&dd, 0.5),
+        p95: percentile(&dd, 0.95),
+        p99: percentile(&dd, 0.99),
+    })
+}
+
 /// Distribution of a per-period output in one period (fan / trend charts).
 #[derive(Debug, Clone, Serialize)]
 pub struct PeriodStats {
@@ -128,6 +163,8 @@ pub struct OutputResult {
     pub percentiles: Vec<(f64, f64)>,
     pub certainty: Option<CertaintyRange>,
     pub capability: Option<Capability>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub risk: Option<RiskResult>,
     pub sensitivity: Vec<Sensitivity>,
     /// Trials whose value was NaN (e.g. 0/0, invalid parameters); excluded from statistics.
     pub invalid_trials: usize,
@@ -755,6 +792,19 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
                     min: b.min,
                     max: b.max,
                     certainty: certainty(&sorted, b.min, b.max),
+                }),
+                risk: spec.risk.as_ref().map(|r| {
+                    let upper = r.tail == eightball_model::Tail::Upper;
+                    let (var, cvar) = tail_risk(&sorted, r.confidence, upper);
+                    RiskResult {
+                        confidence: r.confidence,
+                        tail: r.tail,
+                        var,
+                        cvar,
+                        max_drawdown: per_period
+                            .as_deref()
+                            .and_then(|m| drawdown(m, plan.program.periods)),
+                    }
                 }),
                 capability: match (&spec.spec, &summary) {
                     (Some(sp), Some(s)) => Some(analysis::capability(&sorted, s, sp)),

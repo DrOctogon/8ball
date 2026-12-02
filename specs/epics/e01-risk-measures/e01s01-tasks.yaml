@@ -1,0 +1,55 @@
+story_id: e01s01
+title: VaR and CVaR on any output
+spec: e01s01-var-cvar.md
+status: passing
+bcps: 5
+risk: P0
+tasks:
+  - id: 1
+    description: "eightball-stats: tail_risk(sorted, confidence, upper) -> (var, cvar); oracles/gen_risk.py writes oracles/fixtures/risk.json (NumPy, empyrical formulas); oracle test"
+    verify: "cargo test -p eightball-stats risk"
+    risk: P0
+    status: passing
+    allure: { severity: critical, categories: ["unit", "oracle"] }
+  - id: 2
+    description: "eightball-model: Output.risk { confidence (default 0.95), tail (lower|upper) }; E004 when confidence is not in (0,1); regenerate schema/8ball-v0.schema.json. depends-on: 1"
+    verify: "cargo test -p eightball-model risk && cargo test -p eightball-cli --test cli committed_schema_matches_generated"
+    risk: P0
+    status: passing
+    allure: { severity: critical, categories: ["unit", "schema"] }
+  - id: 3
+    description: "eightball-sim: OutputResult.risk computed when declared, omitted otherwise. depends-on: 1, 2"
+    verify: "cargo test -p eightball-sim --test sim risk"
+    risk: P0
+    status: passing
+    allure: { severity: critical, categories: ["integration"] }
+  - id: 4
+    description: "CLI text line and HTML report sentence + rows for VaR/CVaR. depends-on: 3"
+    verify: "cargo test -p eightball-cli --test cli risk && cargo test -p eightball-report risk"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["integration", "cli", "report"] }
+  - id: 5
+    description: "MCP run_model description and result carry risk; Python OutputStats.var/.cvar. depends-on: 3"
+    verify: "cargo test -p eightball-cli --test mcp risk && (cd python && .venv/bin/maturin develop -q && .venv/bin/python -m pytest -q tests -k risk)"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["integration", "mcp", "python"] }
+  - id: 6
+    description: "Desktop: OutputResult type and Results view show VaR/CVaR; Playwright check. depends-on: 3"
+    verify: "cd apps/desktop && npm run build && npx playwright test -g 'VaR'"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["ui", "e2e"] }
+  - id: 7
+    description: "Docs: model-format.md, docs/v2.md, oracles/README.md, CHANGELOG. depends-on: 4"
+    verify: "grep -q 'risk:' specs/tech-architecture/model-format.md && grep -qi 'CVaR' docs/v2.md CHANGELOG.md oracles/README.md"
+    risk: P3
+    status: passing
+    allure: { severity: minor, categories: ["docs"] }
+  - id: 8
+    description: "Project gates: fmt, clippy, workspace tests, strict template validation. depends-on: 1-7"
+    verify: "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo run -q -p eightball-cli -- validate --strict templates/*.8ball.yaml"
+    risk: P0
+    status: passing
+    allure: { severity: critical, categories: ["gate"] }

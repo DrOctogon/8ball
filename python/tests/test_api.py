@@ -241,3 +241,31 @@ def test_discovery_and_value_of_information(tmp_path):
     v = m.value_of_information("profit", levels=4, trials=4000, seed=1)
     assert v["evpi"] > 0
     assert v["evppi"][0]["assumption"] == "demand"
+
+
+def test_risk_var_and_cvar():
+    m = eb.Model.from_dict({
+        "schema": "8ball/v0", "name": "r",
+        "assumptions": {"z": {"dist": {"type": "normal", "mean": 0, "sd": 1}}},
+        "formulas": {"plain": "z"},
+        "outputs": {"z": {"risk": {"confidence": 0.95}}, "plain": {}},
+    })
+    r = m.run(trials=50_000, seed=2)
+    z = r["z"]
+    assert z.var == pytest.approx(-1.645, abs=0.03)
+    assert z.cvar == pytest.approx(-2.063, abs=0.04)
+    assert z.var == pytest.approx(z.percentile(0.05))
+    assert z.risk["tail"] == "lower"
+    assert r["plain"].risk is None and r["plain"].var is None and r["plain"].cvar is None
+
+
+def test_max_drawdown_for_per_period_outputs():
+    m = eb.Model.from_dict({
+        "schema": "8ball/v0", "name": "dd", "timeline": {"periods": 5},
+        "formulas": {"hill": "10 - (PERIOD() - 3) ^ 2", "total": "SUM(hill)"},
+        "outputs": {"hill": {"risk": {}}, "total": {"risk": {}}},
+    })
+    r = m.run(trials=100, seed=1)
+    assert r["hill"].max_drawdown == {"mean": 4.0, "p50": 4.0, "p95": 4.0, "p99": 4.0}
+    assert r["total"].max_drawdown is None and r["total"].var is not None
+

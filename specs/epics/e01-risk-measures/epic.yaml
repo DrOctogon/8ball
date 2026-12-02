@@ -1,0 +1,19 @@
+epic_id: e01
+slug: risk-measures
+title: Tail-risk and drawdown statistics on simulation outputs
+status: done
+scope_ref: specs/product/SCOPE_LATEST.yaml#e01-risk-measures
+wsjf: { value: 8, time_criticality: 3, risk_reduction: 5, job_size: 8, score: 2.0 }
+depends_on: []
+stories:
+  - id: e01s01
+    title: VaR and CVaR on any output, end to end (model file, engine, CLI, report, MCP, Python, desktop, docs)
+    bcps: 5
+    delta: ADDED
+    status: done
+  - id: e01s02
+    title: Max drawdown distribution for per-period outputs, end to end
+    bcps: 3
+    delta: ADDED
+    status: done
+    depends_on: [e01s01]

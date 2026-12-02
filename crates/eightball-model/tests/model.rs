@@ -322,6 +322,18 @@ fn validation_catches_semantic_errors() {
                     size: 6,
                     stride: None,
                 });
+                f.methods = MethodSelection::List(vec![ForecastMethod::ChronosBolt]);
+            }),
+        ),
+        (
+            "E012",
+            Box::new(|m| {
+                let f = m.forecasts.get_mut("sales_fc").unwrap();
+                f.validation = Some(Validation {
+                    kind: ValidationKind::RollingWindows,
+                    size: 6,
+                    stride: None,
+                });
                 f.events = vec![
                     serde_json::from_value(serde_json::json!({ "name": "promo", "start": 3 }))
                         .unwrap(),

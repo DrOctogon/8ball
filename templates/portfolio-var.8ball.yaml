@@ -49,7 +49,7 @@ outputs:
   pnl:
     label: Profit or loss (final period = 10 days)
     format: currency
-    risk: { confidence: 0.99 }   # per-period output: also the largest peak-to-trough fall
+    risk: { confidence: 0.99 }   # per-period output: also the largest peak-to-trough fall, from day 1's P&L
 
 meta:
   created_by: human

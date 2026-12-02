@@ -71,7 +71,8 @@ pub fn fit(y: &[f64]) -> Option<Garch> {
     let sig = |u: f64| 1.0 / (1.0 + (-u).exp());
     let logit = |p: f64| (p / (1.0 - p)).ln();
     let unpack = |x: &[f64]| {
-        let (p, s) = (sig(x[2]), sig(x[3]));
+        // Saturated logits round α + β to 1, where the long-run variance is undefined.
+        let (p, s) = (sig(x[2]).min(1.0 - 1e-6), sig(x[3]));
         (x[0], x[1].exp(), p * s, p * (1.0 - s))
     };
     let nll = |x: &[f64]| {

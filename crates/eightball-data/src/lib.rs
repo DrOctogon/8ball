@@ -190,7 +190,7 @@ fn load_delimited(path: &Path, delimiter: Option<u8>) -> Result<Table, DataError
     // Sniff the delimiter from the first line when not given: , ; or tab.
     let delim = delimiter.unwrap_or_else(|| {
         let first = text.lines().next().unwrap_or_default();
-        [b',', b';', b'\t']
+        (*b",;\t")
             .into_iter()
             .max_by_key(|d| first.matches(*d as char).count())
             .unwrap_or(b',')
@@ -363,7 +363,7 @@ fn load_sqlite(path: &Path, table: Option<&str>) -> Result<Table, DataError> {
             "only read-only queries are allowed".into(),
         ));
     }
-    let header: Vec<String> = stmt.column_names().iter().map(|s| s.to_string()).collect();
+    let header: Vec<String> = stmt.column_names().map(str::to_string).collect();
     let n = header.len();
     let mut rows = Vec::new();
     let mut q = stmt.query([]).map_err(|e| read_err(path, e))?;

@@ -413,6 +413,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
               <span className="muted">ranked by {measure.toUpperCase()} ({VALIDATIONS.find(([k]) => k === valKind)?.[1].toLowerCase()}{valKind !== "in_sample" ? `, ${valSize}` : ""})</span>
               <div className="spacer" />
               {only && <button className="ghost small" onClick={() => setOnly(null)}>Compare all methods</button>}
+              {!only && <button className="ghost small" onClick={() => setOnly("garch")} title="Constant mean with GARCH(1,1) volatility, for return series">Volatility (GARCH)</button>}
               {!only && <button className="ghost small" onClick={() => setIncludeChronos((v) => !v)}>
                 {includeChronos ? "Exclude Chronos" : "Include local Chronos (~35 MB)"}
               </button>}
@@ -488,7 +489,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
             </div>
             <table className="sobol">
               <thead>
-                <tr><th>Period</th><th className="num">Forecast</th><th className="num">Low</th><th className="num">High</th></tr>
+                <tr><th>Period</th><th className="num">Forecast</th><th className="num">Low</th><th className="num">High</th>{f.volatility && <th className="num">Volatility</th>}</tr>
               </thead>
               <tbody>
                 {f.forecast.map((v, i) => (
@@ -497,6 +498,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
                     <td className="num">{fmt(v)}</td>
                     <td className="num">{fmt(f.lower[i])}</td>
                     <td className="num">{fmt(f.upper[i])}</td>
+                    {f.volatility && <td className="num">{fmt(f.volatility[i])}</td>}
                   </tr>
                 ))}
               </tbody>

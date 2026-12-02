@@ -40,6 +40,7 @@ fn recursions_match_statsmodels_exactly() {
                 phi: g("phi"),
                 window: None,
                 arima: None,
+                garch: None,
             },
             period: c["period"].as_u64().unwrap() as usize,
         };
@@ -87,5 +88,33 @@ fn optimizer_is_at_least_as_good_as_statsmodels() {
             ours <= theirs * 1.001,
             "{name}: ours {ours:.3} vs statsmodels {theirs:.3}"
         );
+    }
+}
+
+#[test]
+fn garch_matches_the_arch_package() {
+    let p = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../oracles/fixtures/garch.json"
+    );
+    let f: Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+    let y = floats(&f["y"]);
+    let g = eightball_forecast::garch::fit(&y).expect("fits");
+    // The likelihood is what both optimizers maximize: it must agree tightly.
+    let ll = f["loglik"].as_f64().unwrap();
+    assert!((g.loglik - ll).abs() < 1e-4, "loglik {} vs {ll}", g.loglik);
+    for (k, got) in [
+        ("mu", g.mu),
+        ("omega", g.omega),
+        ("alpha", g.alpha),
+        ("beta", g.beta),
+    ] {
+        let want = f["fit"][k].as_f64().unwrap();
+        assert!((got - want).abs() < 1e-4, "{k}: {got} vs {want}");
+    }
+    let want = floats(&f["variance_forecast"]);
+    let got = eightball_forecast::garch::variance_forecast(&g, &y, want.len());
+    for (k, (a, b)) in got.iter().zip(&want).enumerate() {
+        assert!((a / b - 1.0).abs() < 1e-4, "lead {}: {a} vs {b}", k + 1);
     }
 }

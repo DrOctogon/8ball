@@ -306,3 +306,11 @@ def test_process_assumption_gbm():
                               "outputs": {"p": {}}})
     assert not bad.ok and any(d["code"] == "E014" for d in bad.validate())
 
+
+def test_forecast_garch_volatility():
+    import pathlib
+    data = pathlib.Path(__file__).resolve().parents[2] / "templates" / "data" / "garch-returns.csv"
+    f = eb.forecast(str(data), horizon=5, methods=["garch"])
+    vols = [row["volatility"] for row in f["forecast"]]
+    assert len(vols) == 5 and all(0.5 < v < 3 for v in vols)
+    assert f["best"]["method"] == "GARCH(1,1)"

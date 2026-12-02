@@ -113,7 +113,7 @@ export type FcMethod =
   | "single_moving_average" | "double_moving_average" | "single_exponential_smoothing" | "double_exponential_smoothing"
   | "damped_trend" | "seasonal_additive" | "seasonal_multiplicative" | "holt_winters_additive"
   | "holt_winters_multiplicative" | "damped_trend_additive" | "damped_trend_multiplicative" | "arima" | "regression"
-  | "chronos_bolt" | "ensemble";
+  | "chronos_bolt" | "ensemble" | "garch";
 export type RegSelection = "standard" | "forward" | "iterative";
 export type RegressionFit = {
   coefficients: { term: string; value: number; std_error: number; t: number; p: number; vif?: number }[];
@@ -152,6 +152,8 @@ export type SeriesAnalysis = {
     period: number | null; filled: number[]; adjusted: number[]; history: number[];
     ranking: FcMethodResult[]; best: FcMethodResult; fitted: number[];
     forecast: number[]; lower: number[]; upper: number[]; interval: number;
+    /** GARCH forecasts: conditional standard deviation per period. */
+    volatility?: number[];
     regression?: { fit: RegressionFit; inputs: { name: string; lag: number; method: string; forecast: number[] }[] };
     events?: { name: string; effect: number[]; relative: number[]; historical_occurrences: number; future_periods: number[] }[];
     notes?: string[];

@@ -11,6 +11,7 @@ pub mod calibrate;
 pub mod classify;
 pub mod ensemble;
 pub mod events;
+pub mod garch;
 pub mod hierarchy;
 mod holdout;
 pub mod intermittent;
@@ -184,6 +185,9 @@ pub struct Forecast {
     /// Pre-fit data-quality findings.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub quality: Vec<quality::Issue>,
+    /// GARCH forecasts: conditional standard deviation per lead.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub volatility: Option<Vec<f64>>,
     /// Simulated future paths of the best method (`opts.paths` of them).
     #[serde(skip)]
     pub paths: Vec<Vec<f64>>,
@@ -485,8 +489,10 @@ fn forecast_core_with_validation(
         })
         .filter_map(|meth| {
             let spec = methods::fit_with(meth, &y, m, arima_order);
-            // A failed ARIMA fit must not masquerade as run()'s naive fallback.
-            if meth == Method::Arima && spec.params.arima.is_none() {
+            // A failed ARIMA or GARCH fit must not masquerade as a successful forecast.
+            if (meth == Method::Arima && spec.params.arima.is_none())
+                || (meth == Method::Garch && spec.params.garch.is_none())
+            {
                 return None;
             }
             let (fit, _) = methods::fit_metrics(&spec, &y);
@@ -884,6 +890,19 @@ fn forecast_core_with_validation(
             d.class, d.adi, d.cv2
         ));
     }
+    let volatility = best.spec.params.garch.map(|g| {
+        let v = garch::variance_forecast(&g, &y, opts.horizon);
+        notes.push(format!(
+            "GARCH(1,1): ω {:.4}, α {:.3}, β {:.3}; next-period volatility {:.4}, long-run volatility {:.4} (persistence α + β = {:.3})",
+            g.omega,
+            g.alpha,
+            g.beta,
+            v.first().map_or(f64::NAN, |x| x.sqrt()),
+            g.long_run_variance().sqrt(),
+            g.alpha + g.beta
+        ));
+        v.iter().map(|x| x.sqrt()).collect()
+    });
     let interval = if best.method == Method::ChronosBolt {
         0.8
     } else {
@@ -910,6 +929,7 @@ fn forecast_core_with_validation(
         calibration,
         ensemble: learned,
         quality: vec![],
+        volatility,
         paths: sims,
     })
 }

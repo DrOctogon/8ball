@@ -1777,26 +1777,35 @@
       ]
     },
     "ForecastMethod": {
-      "type": "string",
-      "enum": [
-        "single_moving_average",
-        "double_moving_average",
-        "single_exponential_smoothing",
-        "double_exponential_smoothing",
-        "damped_trend",
-        "seasonal_additive",
-        "seasonal_multiplicative",
-        "holt_winters_additive",
-        "holt_winters_multiplicative",
-        "damped_trend_additive",
-        "damped_trend_multiplicative",
-        "arima",
-        "sarima",
-        "multiple_linear_regression",
-        "chronos_bolt",
-        "croston",
-        "sba",
-        "tsb"
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "single_moving_average",
+            "double_moving_average",
+            "single_exponential_smoothing",
+            "double_exponential_smoothing",
+            "damped_trend",
+            "seasonal_additive",
+            "seasonal_multiplicative",
+            "holt_winters_additive",
+            "holt_winters_multiplicative",
+            "damped_trend_additive",
+            "damped_trend_multiplicative",
+            "arima",
+            "sarima",
+            "multiple_linear_regression",
+            "chronos_bolt",
+            "croston",
+            "sba",
+            "tsb"
+          ]
+        },
+        {
+          "description": "Constant mean with GARCH(1,1) volatility (return series).",
+          "type": "string",
+          "const": "garch"
+        }
       ]
     },
     "Validation": {

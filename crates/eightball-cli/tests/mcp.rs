@@ -390,3 +390,28 @@ fn optimize_and_decision_table_accept_cvar_via_mcp() {
     );
     assert!(e.contains("cvar needs `risk`"), "{e}");
 }
+
+#[test]
+fn forecast_data_with_garch_reports_volatility() {
+    let mut c = Client::start();
+    c.request(
+        "initialize",
+        json!({ "protocolVersion": "2025-06-18", "capabilities": {} }),
+    );
+    let file = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../templates/data/garch-returns.csv"
+    );
+    let r = c.tool(
+        "forecast_data",
+        json!({ "file": file, "methods": ["garch"], "horizon": 3 }),
+    );
+    assert_eq!(r["best"]["method"], "GARCH(1,1)");
+    let rows = r["forecast"].as_array().unwrap();
+    assert_eq!(rows.len(), 3);
+    assert!(
+        rows.iter()
+            .all(|row| row["volatility"].as_f64().unwrap() > 0.0),
+        "{rows:?}"
+    );
+}

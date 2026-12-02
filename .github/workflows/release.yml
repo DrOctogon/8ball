@@ -85,6 +85,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --locked --release -p eightball-cli
       - name: Package Unix CLI
@@ -141,8 +144,8 @@ jobs:
           working-directory: python
           args: --release --out dist --interpreter 3.12
           sccache: "true"
-          # The OS keychain crate talks to D-Bus on Linux.
-          before-script-linux: yum install -y dbus-devel pkgconfig
+          # D-Bus for the OS keychain; OpenSSL for ort-sys, which downloads ONNX Runtime at build time.
+          before-script-linux: yum install -y dbus-devel openssl-devel pkgconfig
       - name: Upload wheel
         env:
           GH_TOKEN: ${{ github.token }}

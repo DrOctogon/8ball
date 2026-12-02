@@ -438,6 +438,8 @@ pub enum StatKind {
     ZTotal,
     /// Observed defects per million trials outside the spec limits.
     DefectsPpm,
+    /// Conditional VaR (expected shortfall), at the confidence and tail of the output's `risk`.
+    Cvar,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

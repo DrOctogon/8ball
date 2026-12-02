@@ -1,0 +1,31 @@
+story_id: e03s01
+title: CVaR as an optimizer statistic
+spec: e03s01-cvar-stat.md
+status: passing
+bcps: 3
+risk: P1
+tasks:
+  - id: 1
+    description: "eightball-model: StatKind::Cvar; E011 when the output has no risk; regenerate schema"
+    verify: "cargo test -p eightball-model cvar && cargo test -p eightball-cli --test cli committed_schema_matches_generated"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["unit", "schema"] }
+  - id: 2
+    description: "eightball-opt: stat() computes cvar from the output's risk; objective, requirement and Pareto tests against analytic answers. depends-on: 1"
+    verify: "cargo test -p eightball-opt cvar"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["integration", "analytic"] }
+  - id: 3
+    description: "Interfaces: CLI optimize and decision-table, MCP decision_table enum, Python via MCP. depends-on: 2"
+    verify: "cargo test -p eightball-cli --test cli cvar && cargo test -p eightball-cli --test mcp cvar && (cd python && .venv/bin/maturin develop -q && .venv/bin/python -m pytest -q tests -k cvar)"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["integration", "cli", "mcp", "python"] }
+  - id: 4
+    description: "Docs (model-format.md, docs/v2.md, CHANGELOG) and project gates. depends-on: 1-3"
+    verify: "grep -q 'stat: cvar' specs/tech-architecture/model-format.md docs/v2.md && grep -q 'stat: cvar' CHANGELOG.md && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo run -q -p eightball-cli -- validate --strict templates/*.8ball.yaml"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["docs", "gate"] }

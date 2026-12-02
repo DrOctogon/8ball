@@ -353,3 +353,40 @@ fn run_simulation_returns_risk_when_the_output_declares_it() {
     assert!(risk["cvar"].as_f64().unwrap() < risk["var"].as_f64().unwrap());
     assert!(out("plain").get("risk").is_none());
 }
+
+#[test]
+fn optimize_and_decision_table_accept_cvar_via_mcp() {
+    let mut c = Client::start();
+    c.request(
+        "initialize",
+        json!({ "protocolVersion": "2025-06-18", "capabilities": {} }),
+    );
+    let tools = c.request("tools/list", json!({}));
+    let table = tools["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "decision_table")
+        .unwrap();
+    assert!(
+        table["inputSchema"]["properties"]["stat"]["enum"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("cvar"))
+    );
+    let model = "schema: 8ball/v0\nname: Mix\nsettings: { trials: 3000, seed: 5, sampling: latin_hypercube }\nassumptions:\n  a: { dist: { type: normal, mean: 10, sd: 10 } }\n  b: { dist: { type: normal, mean: 10, sd: 20 } }\nformulas:\n  ret: w * a + (1 - w) * b\noutputs:\n  ret: { risk: {} }\ndecisions:\n  w: { type: continuous, min: 0, max: 1 }\noptimize:\n  objectives: [{ maximize: { output: ret, stat: cvar } }]\n  trials_per_candidate: 3000\n  max_candidates: 60\n";
+    let r = c.tool("optimize", json!({ "model": model }));
+    let w = r["best"]["decisions"]["w"].as_f64().unwrap();
+    assert!((w - 0.8).abs() < 0.06, "w {w}");
+    let t = c.tool(
+        "decision_table",
+        json!({ "model": model, "variables": ["w"], "output": "ret", "stat": "cvar", "points": 6 }),
+    );
+    assert_eq!(t["best"]["w"], 0.8);
+    let e = c.tool_error(
+        "decision_table",
+        json!({ "model": model.replace("ret: { risk: {} }", "ret: {}").replace("stat: cvar", "stat: mean"),
+                "variables": ["w"], "output": "ret", "stat": "cvar" }),
+    );
+    assert!(e.contains("cvar needs `risk`"), "{e}");
+}

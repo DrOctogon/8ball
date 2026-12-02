@@ -1457,6 +1457,11 @@
           "description": "Observed defects per million trials outside the spec limits.",
           "type": "string",
           "const": "defects_ppm"
+        },
+        {
+          "description": "Conditional VaR (expected shortfall), at the confidence and tail of the output's `risk`.",
+          "type": "string",
+          "const": "cvar"
         }
       ]
     },

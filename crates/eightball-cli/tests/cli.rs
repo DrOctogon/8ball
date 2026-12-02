@@ -688,3 +688,94 @@ fn run_reports_max_drawdown_for_per_period_outputs() {
     );
     assert!(out("total")["risk"].get("max_drawdown").is_none());
 }
+
+const CVAR_MODEL: &str = "schema: 8ball/v0\nname: Mix\nsettings: { trials: 3000, seed: 5, sampling: latin_hypercube }\nassumptions:\n  a: { dist: { type: normal, mean: 10, sd: 10 } }\n  b: { dist: { type: normal, mean: 10, sd: 20 } }\nformulas:\n  ret: w * a + (1 - w) * b\noutputs:\n  ret: { risk: {} }\ndecisions:\n  w: { type: continuous, min: 0, max: 1 }\noptimize:\n  objectives: [{ maximize: { output: ret, stat: cvar } }]\n  trials_per_candidate: 3000\n  max_candidates: 60\n";
+
+#[test]
+fn optimize_and_decision_table_accept_cvar() {
+    let model = tmp("cvar.8ball.yaml", CVAR_MODEL);
+    let text = bin().arg("optimize").arg(&model).output().unwrap();
+    assert!(
+        text.status.success(),
+        "{}",
+        String::from_utf8_lossy(&text.stderr)
+    );
+    assert!(
+        String::from_utf8(text.stdout)
+            .unwrap()
+            .contains("max cvar(ret)")
+    );
+
+    let json = bin()
+        .args(["--json", "optimize"])
+        .arg(&model)
+        .output()
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    let best = &v["candidates"][v["best"].as_u64().unwrap() as usize];
+    // Equal means, sd 10 and 20: the least risky mix is 80% in the calmer asset.
+    let w = best["decisions"]["w"].as_f64().unwrap();
+    assert!((w - 0.8).abs() < 0.06, "w {w}");
+
+    let table = bin()
+        .args([
+            "--json",
+            "decision-table",
+            "--vars",
+            "w",
+            "--output",
+            "ret",
+            "--stat",
+            "cvar",
+            "--points",
+            "6",
+        ])
+        .arg(&model)
+        .output()
+        .unwrap();
+    assert!(
+        table.status.success(),
+        "{}",
+        String::from_utf8_lossy(&table.stderr)
+    );
+    let t: serde_json::Value = serde_json::from_slice(&table.stdout).unwrap();
+    assert_eq!(t["best"]["w"], 0.8, "{}", t["best"]);
+
+    // Without `risk` on the output there is no confidence level to use: say so.
+    let bad = tmp(
+        "cvar-bad.8ball.yaml",
+        &CVAR_MODEL.replace("ret: { risk: {} }", "ret: {}"),
+    );
+    let out = bin()
+        .args(["--json", "validate"])
+        .arg(&bad)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .contains("cvar needs `risk`")
+    );
+    let bad = tmp(
+        "cvar-bad-table.8ball.yaml",
+        &CVAR_MODEL
+            .replace("ret: { risk: {} }", "ret: {}")
+            .replace("stat: cvar", "stat: mean"),
+    );
+    let out = bin()
+        .args([
+            "decision-table",
+            "--vars",
+            "w",
+            "--output",
+            "ret",
+            "--stat",
+            "cvar",
+        ])
+        .arg(&bad)
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("cvar needs `risk`"));
+}

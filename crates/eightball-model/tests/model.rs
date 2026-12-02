@@ -446,3 +446,23 @@ fn output_risk_is_parsed_defaulted_and_validated() {
     assert!(io::from_yaml_str(&yaml("{ tail: sideways }")).is_err());
     assert!(io::from_yaml_str(&yaml("{ level: 0.9 }")).is_err());
 }
+
+#[test]
+fn cvar_statistic_needs_risk_on_the_output() {
+    let yaml = |risk: &str| {
+        format!(
+            "schema: 8ball/v0\nname: x\nassumptions:\n  a: {{ dist: {{ type: normal, mean: 0, sd: 1 }} }}\nformulas: {{ y: a * d }}\noutputs:\n  y: {{ {risk} }}\ndecisions:\n  d: {{ type: continuous, min: 0, max: 1 }}\noptimize:\n  objectives: [{{ maximize: {{ output: y, stat: cvar }} }}]\n  requirements: [{{ output: y, stat: cvar, op: ge, value: -1 }}]\n"
+        )
+    };
+    assert!(
+        errors(&io::from_yaml_str(&yaml("risk: {}")).unwrap()).is_empty(),
+        "cvar is valid when the output declares risk"
+    );
+    let errs = errors(&io::from_yaml_str(&yaml("label: Y")).unwrap());
+    assert_eq!(errs.len(), 2, "objective and requirement: {errs:?}");
+    assert!(
+        errs.iter()
+            .all(|e| e.contains("E011") && e.contains("cvar needs `risk` on output 'y'")),
+        "{errs:?}"
+    );
+}

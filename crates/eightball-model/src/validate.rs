@@ -529,6 +529,21 @@ fn check_stat(model: &Model, s: &StatRef, path: &str, c: &mut Ctx) {
             format!("{path}.threshold"),
             "prob_above/prob_below require threshold",
         ),
+        StatKind::Cvar
+            if model
+                .outputs
+                .get(&s.output)
+                .is_some_and(|o| o.risk.is_none()) =>
+        {
+            c.err(
+                "E011",
+                format!("{path}.stat"),
+                format!(
+                    "cvar needs `risk` on output '{}' (for example `risk: {{ confidence: 0.95 }}`)",
+                    s.output
+                ),
+            )
+        }
         StatKind::Cpk | StatKind::ZTotal | StatKind::DefectsPpm
             if model.outputs.get(&s.output).is_some_and(|o| {
                 o.spec

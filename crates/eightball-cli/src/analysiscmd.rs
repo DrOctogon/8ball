@@ -317,7 +317,7 @@ pub struct TableArgs {
     vars: Vec<String>,
     #[arg(long)]
     output: String,
-    /// mean, median, std, percentile (with --p), prob_above/prob_below (with --threshold), …
+    /// mean, median, std, percentile (with --p), prob_above/prob_below (with --threshold), cvar, …
     #[arg(long, default_value = "mean")]
     stat: String,
     #[arg(long)]

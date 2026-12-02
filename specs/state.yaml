@@ -3,7 +3,7 @@ phase: v2 development on v2 branch; v1.0.0-rc.1 published as a testing prereleas
 updated: 2026-12-01
 active_epic: null
 active_story: null
-active_branch: feat/e01-risk-measures
+active_branch: v2
 handoff:
   done: "v1.0.0-rc.1 published as a GitHub prerelease (DrOctogon/8ball, 2026-12-02) with CI green on Linux, macOS and Windows; release fixes merged into v2 (#2). Finance pack (e01 risk measures, e03 CVaR optimization, e02 process assumptions + correlated shocks, e05 templates, e04 GARCH) rebased onto v2 for merge"
   next_skill: rerun scripts/bench.py on an idle machine; decide on installer signing and stable v1.0.0
@@ -188,7 +188,7 @@ v11_done:
   - "Model integration: forecasts.*.hierarchy {id+edges | keys, crossed, node, method} backs from_forecast with reconciled node paths; template shop-hierarchy-plan"
   - "Performance: allocation-free single-pass Kalman covariance step (ARIMA-only panel 46.6 s → 27.3 s single-threaded)"
 v2_remaining:
-  - "Panel in-sample all-methods target (< 30 s for 1,000 × 120) still missed at 45 s. Further gains need fewer exact ARIMA refits (e.g. R's approximation: refit only the CSS-best candidate), which changes model selection; not done without a decision"
+  - "Panel in-sample all-methods target (< 30 s for 1,000 × 120) still missed at 45 s. Further gains need fewer exact ARIMA refits (e.g. R's approximation: refit only the CSS-best candidate), which changes model selection; not done without a decision. Profiled 2026-12-02 (200 × 120 panel): auto-ARIMA is 98 % of the time (11.7 of 11.9 s); in it the exact Kalman likelihood is ~77 % of samples, the CSS search ~10 %. Per series: 2 exact refits, ~530 likelihood evaluations in BFGS and ~640 in the Nelder–Mead polish. No result-preserving saving found: computing P − ccᵀ/f once per entry gave byte-identical output and no CPU-time gain. Both cheaper routes change selection: refitting only the CSS-best candidate changes the chosen model for 37–47 % of series (73/199 and 94/199 on two synthetic panels); the polish improves the BFGS likelihood by > 1e-3 in 30 of 800 fits, and its exit status does not predict when"
   - "Non-negative reconciliation (reconciled paths can go below zero for near-zero series)"
 deferred_beyond_v2:
   - "Covariate-aware and additional TSFMs (TimesFM, Granite TTM, Chronos-2; Kronos for OHLCV market data) — each needs the ADR-0014 license gate, an ONNX export and a numerical oracle"

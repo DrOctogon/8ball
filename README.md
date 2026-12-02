@@ -2,7 +2,7 @@
 
 Open-source, local-first software for **Monte Carlo simulation**, **time-series forecasting**, and **optimization under uncertainty**. 8ball provides a Tauri desktop app, one CLI, a Python package, and an MCP server for AI agents.
 
-> **Release status:** `1.0.0-rc.1` is published as a [testing prerelease](https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1) with unsigned installers. Development continues on the unreleased `v2` branch; see the [v2 guide](docs/v2.md) for implemented features and limits. 8ball is not a certified replacement for Oracle Crystal Ball, Predictor or OptQuest, and exact workbook parity remains unverified where source workbooks were unavailable.
+> **Release status: draft v1.** `1.0.0-rc.1` is published as a [testing prerelease](https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1) with unsigned installers; features and file formats may still change before `1.0.0`. Development continues on the unreleased `v2` branch; see the [v2 guide](docs/v2.md) for implemented features and limits. 8ball is not a certified replacement for Oracle Crystal Ball, Predictor or OptQuest, and exact workbook parity remains unverified where source workbooks were unavailable.
 
 - MIT licensed
 - Models are readable `.8ball.yaml` files
@@ -57,13 +57,13 @@ Example models and datasets are in [`templates/`](templates/).
 8ball reconcile REQUEST.json            coherent hierarchy totals (bottom-up, top-down, MinT, …)
 8ball forecast-hierarchy DATA --keys a,b  forecast every level, joint paths, MinT reconciliation
 8ball classify DATA --id sku            ABC/XYZ and demand classes per item
-8ball decision-table MODEL --vars q     output statistic over a grid of decisions
+8ball decision-table MODEL --vars q --output OUT  output statistic over a grid of decisions
 8ball sim2d MODEL --uncertain a,b       uncertainty vs variability (two-dimensional simulation)
 8ball optimize MODEL                    constrained and multi-objective optimization
 8ball fit DATA                          distribution fitting
-8ball prim MODEL                        scenario discovery
-8ball voi MODEL                         EVPI / EVPPI value of information
-8ball bootstrap MODEL                   bootstrap uncertainty estimates
+8ball discover MODEL --output OUT      scenario discovery (PRIM)
+8ball voi MODEL --output OUT           EVPI / EVPPI value of information
+8ball bootstrap MODEL --output OUT     bootstrap uncertainty estimates
 8ball report MODEL -o report.html       self-contained local HTML report
 8ball models status|install|remove      manage local Chronos-Bolt weights
 8ball credentials set|delete|status     manage cloud/data keys in the OS keychain
@@ -83,7 +83,7 @@ Classical methods, ARIMA/SARIMA, regression, events, validation, and intervals r
 8ball forecast observations.csv --methods chronos_bolt --horizon 12
 ```
 
-The downloader pins the upstream revision, verifies SHA-256, and stores the ONNX file in the user cache. TimesFM and Granite TTM are deferred to v1.1; see [ADR-0010](specs/adr/0010-chronos-first-tsfm-scope.md).
+The downloader pins the upstream revision, verifies SHA-256, and stores the ONNX file in the user cache. TimesFM and Granite TTM are deferred beyond v2 (license gate, ADR-0014); see [ADR-0010](specs/adr/0010-chronos-first-tsfm-scope.md).
 
 ## AI assistant
 
@@ -148,7 +148,7 @@ The equivalent MCP call is `forecast_data` with the same arguments (`file` inste
 
 Python: `forecast("stores.csv", id="store", horizon=3, backtest_length=12, stride=2)`; MCP uses the same fields on `forecast_data`. Each origin refits on the raw history available at that point. Only finite observed targets are scored; the last windows truncate at the end of the data. Results include pooled/per-horizon errors and sample counts. CLI JSON retains fold predictions; MCP/Python return compact fold metadata.
 
-This mode is mutually exclusive with holdout, and currently rejects regressors, events, Chronos and ensembles. The older `--validation rolling:N` remains fixed-parameter one-step validation; it is not the new refitting mode. Panel calendar/numeric grids must be regular; resample gaps first. Undefined percentage metrics (such as WAPE for all-zero actuals) cannot select a winner—use RMSE or MAD instead.
+This mode is mutually exclusive with holdout, and currently rejects regressors, events, Chronos and the explicit `ensemble` method (learned ensembles are built from these folds). The older `--validation rolling:N` remains fixed-parameter one-step validation; it is not the new refitting mode. Panel calendar/numeric grids must be regular; resample gaps first. Undefined percentage metrics (such as WAPE for all-zero actuals) cannot select a winner—use RMSE or MAD instead.
 
 ### Hierarchy reconciliation (unreleased v2)
 
@@ -226,7 +226,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development details.
 
 ## Project documentation
 
-- [`INSTALL.md`](INSTALL.md) — source installation and planned release artifacts
+- [`INSTALL.md`](INSTALL.md) — release downloads and source installation
 - [`docs/v2.md`](docs/v2.md) — panels, rolling backtests, bottom-up reconciliation and metrics imports
 - [`CHANGELOG.md`](CHANGELOG.md) — release history
 - [`specs/product/SCOPE_v1.md`](specs/product/SCOPE_v1.md) — v1 scope and success criteria

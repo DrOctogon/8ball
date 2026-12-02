@@ -1,0 +1,6 @@
+# Expected outputs are compared byte-for-byte; keep LF endings on Windows checkouts.
+**/tests/fixtures/** text eol=lf
+**/tests/fixtures/**/*.gz binary
+**/tests/fixtures/**/*.parquet binary
+**/tests/fixtures/**/*.xlsx binary
+**/tests/fixtures/**/*.sqlite binary

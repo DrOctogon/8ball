@@ -4,13 +4,16 @@ description = "Local time-series foundation models for 8ball (Chronos-Bolt ONNX)
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 rust-version.workspace = true
 publish = false
 
 [dependencies]
 eightball-stats = { path = "../eightball-stats" }
 hex.workspace = true
-ort = { version = "=2.0.0-rc.10", default-features = true }
+# Default features minus `copy-dylibs`: the downloaded ONNX Runtime is linked statically, and
+# copying its optional provider DLLs panics on Windows runners before `target/*/examples` exists.
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["std", "ndarray", "tracing", "download-binaries"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

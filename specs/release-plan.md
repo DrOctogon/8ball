@@ -1,6 +1,6 @@
 # Release plan — v1 candidate and unreleased v2
 
-Milestones are vertical slices with runnable checks. Source is versioned `1.0.0-rc.1`; no release/tag/remote is configured. v2 development continues before publication. This document separates implemented source from release gates and future proposals; use [docs/v2.md](../docs/v2.md) for current API workflows.
+Milestones are vertical slices with runnable checks. `v1.0.0-rc.1` is tagged and published as a GitHub prerelease (2026-12-02, https://github.com/DrOctogon/8ball); v2 development continues on `v2`. This document separates implemented source from release gates and future proposals; use [docs/v2.md](../docs/v2.md) for current API workflows.
 
 ## M0 — Foundations ✅ (2026-10-22)
 - Cargo workspace + `apps/desktop` Tauri 2 shell; CI (fmt, clippy, test, cargo-deny, JS lint) on macOS/Windows/Linux.
@@ -56,8 +56,8 @@ Milestones are vertical slices with runnable checks. Source is versioned `1.0.0-
 - **Local evidence (2026-10-29):** v2 working-tree checks recorded 208 Rust executions (including subprocess checks; one optional model test ignored) and 11 Python tests, plus fmt/clippy/MSRV/template/dependency gates. An earlier v2 checkpoint passed 11 browser DOM tests; a historical macOS bundle was built and launched. These are not current cross-platform installer or full accessibility certifications.
 - **Automated gates added (2026-11-02, `v2`):** `scripts/offline-check.sh` runs ten local operations with networking disabled and proves a fetch fails (CI job `offline`); `scripts/bench.py` is the repeatable performance pass (results in [state](state.yaml)).
 - **Local test delivery (2026-10-29):** an ad-hoc-signed Apple Silicon DMG of `master` `b634b38` for user testing; not notarized, not published, and without any `v2` fixes.
-- **Pending:** configure repository/remote, first hosted CI/release workflow run, signing decisions and new installer smoke tests. These need approval or credentials.
-- **Exit:** approved `v1.0.0-rc.1` testing tag with inspected artifacts and honest release notes. Stable `v1.0.0` is a separate approval; neither is published yet.
+- **Done (2026-12-02):** public repository and hosted CI on Linux, macOS and Windows; CI fixed for Rust 1.100 lints, Linux system libraries, RustSec advisories, a Windows ONNX Runtime build panic and the keychain-less Linux assistant; release workflow builds 18 unsigned artifacts; the macOS arm64 CLI and wheel were smoke-tested (Futura Apartments ≈ 90%).
+- **Exit:** `v1.0.0-rc.1` tagged and published as a prerelease with unsigned installers. Signing and stable `v1.0.0` remain separate decisions.
 
 ## Post-v1
 

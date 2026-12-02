@@ -34,6 +34,8 @@ test("runs Futura Apartments and reports the tutorial's ~90% chance of profit", 
   await page.locator('input[placeholder="1000"]').fill("20000");
   await page.locator('input[placeholder="random"]').fill("7");
   await run(page);
+  // Certainty is computed after the statistics appear; wait for a number, not "…".
+  await expect(page.locator(".certainty .big")).toHaveText(/\d/);
   const text = await page.locator(".certainty .big").innerText();
   const value = parseFloat(text);
   expect(value).toBeGreaterThan(88);

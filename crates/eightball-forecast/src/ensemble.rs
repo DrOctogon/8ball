@@ -137,8 +137,7 @@ pub(crate) fn learn(
     let equal = vec![vec![1.0 / members.len() as f64; members.len()]; bt.horizon];
     let evaluate = |w: &[Vec<f64>]| {
         let mut pairs = Pairs::default();
-        for j in test_start..n {
-            let fold = &bt.folds[j];
+        for (j, fold) in bt.folds.iter().enumerate().take(n).skip(test_start) {
             for (k, wk) in w.iter().enumerate().take(fold.horizon) {
                 let t = fold.origin + k;
                 if let Some(a) = values[t].filter(|v| v.is_finite()) {

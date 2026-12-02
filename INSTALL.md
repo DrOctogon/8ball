@@ -32,14 +32,15 @@ Prerequisites:
 - Python 3.9+ only if building the Python package
 
 ```sh
-# Run from the repository root of your local source copy.
+git clone https://github.com/DrOctogon/8ball.git
+cd 8ball
 export PATH="$HOME/.cargo/bin:$PATH" CARGO_INCREMENTAL=0
 cargo build --locked --release -p eightball-cli
 ```
 
 The CLI is `target/release/8ball` (`8ball.exe` on Windows). Add its directory to `PATH` or call it by that path. From the source checkout, verify a bundled model with `8ball validate templates/futura-apartments.8ball.yaml`.
 
-The current branch controls available features; a `1.0.0-rc.1` version string does not mean an unreleased `v2` checkout has been published. A future repository URL should be configured before adding clone/download instructions.
+The current branch controls available features; a `1.0.0-rc.1` version string does not mean an unreleased `v2` checkout has been published.
 
 Desktop:
 

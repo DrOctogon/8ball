@@ -26,7 +26,9 @@ jobs:
             --draft --prerelease \
             --title "8ball ${GITHUB_REF_NAME#v} — testing release candidate" \
             --notes "Public testing release candidate. Installers are unsigned. Verify results before consequential use; see CHANGELOG.md and INSTALL.md for limits and setup."
-          id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq .id)
+          # Drafts are not served by /releases/tags/{tag}; find the draft in the list.
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$GITHUB_REF_NAME\") | .id" | head -1)
+          test -n "$id"
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
   desktop:

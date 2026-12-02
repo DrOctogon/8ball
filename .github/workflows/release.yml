@@ -42,7 +42,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -139,6 +139,8 @@ jobs:
           working-directory: python
           args: --release --out dist --interpreter 3.12
           sccache: "true"
+          # The OS keychain crate talks to D-Bus on Linux.
+          before-script-linux: yum install -y dbus-devel pkgconfig
       - name: Upload wheel
         env:
           GH_TOKEN: ${{ github.token }}

@@ -4,6 +4,7 @@ description = "8ball command-line interface"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 rust-version.workspace = true
 publish = false
 
@@ -22,7 +23,6 @@ eightball-forecast = { path = "../eightball-forecast" }
 eightball-data = { path = "../eightball-data" }
 serde_json.workspace = true
 clap.workspace = true
-anyhow.workspace = true
 rayon = "1.12"
 eightball-opt = { version = "1.0.0-rc.1", path = "../eightball-opt" }
 eightball-mcp = { version = "1.0.0-rc.1", path = "../eightball-mcp" }

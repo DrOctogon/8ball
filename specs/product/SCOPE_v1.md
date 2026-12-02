@@ -29,7 +29,7 @@ This is the intended v1 testing-candidate scope, not a statement that every rele
 
 ## Performance targets (initial proposals, not release guarantees)
 
-These targets are retained for planning. Fresh measurements (`scripts/bench.py`, recorded in `state.yaml`) meet the two simulation rows and miss the multi-series row (92 s for 1,000 × 120, all methods); latency, cold-start and installer rows are not measured.
+These targets are retained for planning. Fresh measurements (`scripts/bench.py`, recorded in `state.yaml`) meet the two simulation rows and miss the multi-series row (45–59 s for 1,000 × 120, all methods). That miss is accepted (state.yaml D21): meeting it would change auto-ARIMA model selection; latency, cold-start and installer rows are not measured.
 
 | Workload | Target |
 |---|---|
@@ -37,7 +37,7 @@ These targets are retained for planning. Fresh measurements (`scripts/bench.py`,
 | 1M trials, same model | < 15 s, streaming first chart < 200 ms |
 | Model edit → re-run preview (10k trials) | < 300 ms |
 | Auto-forecast 1 series × 500 points, all methods incl. auto-ARIMA | < 1 s |
-| Auto-forecast 1,000 series × 120 points | < 30 s |
+| Auto-forecast 1,000 series × 120 points | < 30 s (accepted miss, D21) |
 | Optimization: 200 candidates × 5k trials | < 60 s |
 | App cold start | < 1.5 s; installer < 30 MB (excl. optional ONNX models) |
 

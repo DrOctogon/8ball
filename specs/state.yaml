@@ -55,6 +55,8 @@ decisions:
     what: "Process assumptions (outputs of e02): process: { type: gbm | mean_reverting | jump_diffusion }; per-period parameters (no dt); exact discretization; period 1 = one step after start; jump uniforms are Monte Carlo streams. Per-period correlation is within-period only; mixing per-period and one-draw pairs is an error"
   - id: D20
     what: "GARCH(1,1) is a forecast method (garch), constant mean, normal shocks, arch-compatible backcast; never in automatic selection; results gain a volatility field. Hierarchies with garch use the generic residual bootstrap"
+  - id: D21
+    what: "The 1,000 × 120 all-methods panel target (< 30 s) is accepted as missed (45–59 s): meeting it needs cheaper auto-ARIMA selection (one exact refit, or no Nelder–Mead polish), which changes the chosen model or fit for many series. Accuracy is kept; the v2 panel exit (backtest + reconcile < 5 min) is met. User decision 2026-12-02"
 assumptions_to_confirm:
   - Performance targets in SCOPE_v1.md (user said 'use your best judgement'); new multi-window performance remains unmeasured
   - Additional TSFM licenses/artifacts must pass ADR-0010/0014 gates; their inclusion is not promised

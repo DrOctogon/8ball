@@ -1,14 +1,14 @@
-# Installing 8ball v1.0.0-rc.1
+# Installing 8ball v1.0.0-rc.1 (draft v1)
 
-This is a public testing release candidate. Back up important models and inspect results before making decisions from them.
+This is the draft of v1, a public testing prerelease: [https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1](https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1). Features and file formats may still change. Back up important models and inspect results before making decisions from them.
 
 ## Desktop app
 
-Download the artifact for your operating system from the GitHub release:
+Download the artifact for your operating system from the [release page](https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1):
 
-- macOS: `.dmg`
-- Windows: `.msi` or setup `.exe`
-- Linux: `.AppImage` or `.deb`
+- macOS: `.dmg` (Apple Silicon or Intel) or `.app.tar.gz`
+- Windows: `.msi` (reports version 0.99.1, because MSI versions cannot carry `-rc.1`) or setup `.exe`
+- Linux: `.AppImage`, `.deb` or `.rpm`
 
 Release-candidate artifacts are unsigned unless the release says otherwise. On macOS, Control-click the app and choose **Open** if Gatekeeper blocks it. On Windows, use **More info → Run anyway** only after verifying that the artifact came from the project's release page.
 

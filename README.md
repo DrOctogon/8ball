@@ -2,7 +2,7 @@
 
 Open-source, local-first software for **Monte Carlo simulation**, **time-series forecasting**, and **optimization under uncertainty**. 8ball provides a Tauri desktop app, one CLI, a Python package, and an MCP server for AI agents.
 
-> **v1.0.0-rc.1 is a public testing release candidate.** Use it to evaluate workflows and report defects. It is not a certified replacement for Oracle Crystal Ball, Predictor, or OptQuest, and exact workbook parity remains unverified where source workbooks were unavailable.
+> **Draft v1:** [v1.0.0-rc.1](https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1) is a public testing prerelease with unsigned installers; features and file formats may still change. Use it to evaluate workflows and report defects. It is not a certified replacement for Oracle Crystal Ball, Predictor, or OptQuest, and exact workbook parity remains unverified where source workbooks were unavailable.
 
 - MIT licensed
 - Models are readable `.8ball.yaml` files

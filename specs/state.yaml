@@ -1,12 +1,12 @@
 project: 8ball
-phase: v2 development on v2 branch (v1.1 and v2 spec'ed engine work implemented, uncommitted); v1 testing-candidate publication pending
+phase: v2 development on v2 branch; v1.0.0-rc.1 published as a testing prerelease
 updated: 2026-12-01
 active_epic: null
 active_story: null
 active_branch: feat/e01-risk-measures
 handoff:
-  done: "Finance pack complete on feat/e01-risk-measures (feature commits ecacca5..ad8b581, one per epic, then this specs commit; not merged, waits for the v1.0.0-rc.1 tag): e01 risk measures, e03 CVaR optimization, e02 process assumptions + correlated per-period shocks, e05 finance templates, e04 GARCH(1,1). 283 Rust, 18 Python, 16 Playwright tests, fmt, clippy, MSRV 1.89 check green on 2026-12-01"
-  next_skill: release-branch decision after the v1.0.0-rc.1 tag; rerun scripts/bench.py on an idle machine before merging
+  done: "v1.0.0-rc.1 published as a GitHub prerelease (DrOctogon/8ball, 2026-12-02) with CI green on Linux, macOS and Windows; release fixes merged into v2 (#2). Finance pack (e01 risk measures, e03 CVaR optimization, e02 process assumptions + correlated shocks, e05 templates, e04 GARCH) rebased onto v2 for merge"
+  next_skill: rerun scripts/bench.py on an idle machine; decide on installer signing and stable v1.0.0
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
   - docs/reference/MonteCarloSimulationinCrystal_Ball_7.3_UK.pdf

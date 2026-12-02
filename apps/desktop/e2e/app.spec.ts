@@ -189,6 +189,25 @@ test("time series view ranks methods, charts the forecast and adds it to the mod
   await expect(page.locator(".cm-content")).toContainText("from_forecast");
 });
 
+test("GARCH volatility forecast shows volatility and backs an assumption", async ({ page }) => {
+  await open(page);
+  await page.getByRole("tab", { name: "Time series" }).click();
+  const input = page.getByLabel("Data file path");
+  await input.fill(join(templates, "data/garch-returns.csv"));
+  await input.press("Enter");
+  await expect(page.locator("table.methods tbody tr").first()).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Volatility (GARCH)" }).click();
+  await expect(page.locator(".timeseries .lead-line")).toContainText("GARCH(1,1)", { timeout: 30_000 });
+  await expect(page.locator(".timeseries")).toContainText("long-run volatility");
+  await expect(page.locator("th", { hasText: "Volatility" })).toBeVisible();
+  await page.getByRole("button", { name: "Add to model as assumption" }).click();
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await expect(page.locator(".cm-content")).toContainText("garch");
+  // The model accepts `methods: [garch]` (only the "unused assumption" hint is expected).
+  await expect(page.locator(".problems")).not.toContainText(/E0\d\d/);
+  await expect(page.locator(".problems")).toContainText("W101");
+});
+
 test("regression forecast for Toledo Gas shows coefficients and responds to regressor choices", async ({ page }) => {
   await open(page, "toledo-gas");
   await page.getByRole("tab", { name: "Time series" }).click();

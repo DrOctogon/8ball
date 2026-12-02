@@ -820,6 +820,8 @@ pub enum ForecastMethod {
     Croston,
     Sba,
     Tsb,
+    /// Constant mean with GARCH(1,1) volatility (return series).
+    Garch,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

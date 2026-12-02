@@ -212,3 +212,55 @@ fn hierarchy_forecast_definitions_are_validated() {
     );
     assert!(msgs.iter().any(|m| m.contains("need a tree")), "{msgs:?}");
 }
+
+#[test]
+fn garch_forecast_backs_an_assumption_with_its_volatility() {
+    let dir = templates();
+    let m = io::from_yaml_str(
+        "schema: 8ball/v0\nname: vol\ndata:\n  r: { source: data/garch-returns.csv, time: date, value: ret }\nforecasts:\n  vol: { series: r, horizon: 10, methods: [garch] }\nassumptions:\n  ten_day: { from_forecast: { forecast: vol, aggregate: sum } }\noutputs:\n  ten_day: { risk: {} }\n",
+    )
+    .unwrap();
+    let r = eightball_sim::run(
+        &m,
+        &eightball_sim::RunOptions {
+            trials: Some(20_000),
+            seed: Some(3),
+            base_dir: Some(dir.clone()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        r.notes.iter().any(|n| n.contains("GARCH(1,1)")),
+        "{:?}",
+        r.notes
+    );
+    // Reference: the same forecast directly. Sum of 10 uncorrelated shocks: variance Σ σ²ₖ.
+    let y: Vec<f64> = std::fs::read_to_string(dir.join("data/garch-returns.csv"))
+        .unwrap()
+        .lines()
+        .skip(1)
+        .map(|l| l.split(',').nth(1).unwrap().parse().unwrap())
+        .collect();
+    let g = eightball_forecast::garch::fit(&y).unwrap();
+    let want_sd = eightball_forecast::garch::variance_forecast(&g, &y, 10)
+        .iter()
+        .sum::<f64>()
+        .sqrt();
+    let s = r.output("ten_day").unwrap().summary.as_ref().unwrap();
+    assert!(
+        (s.std / want_sd - 1.0).abs() < 0.03,
+        "sd {} vs {want_sd}",
+        s.std
+    );
+    let mu = g.mu;
+    // The assumption resamples the forecast's 5,000 paths, so their count sets the error.
+    let se = s.std / (eightball_sim::forecasting::PATHS as f64).sqrt();
+    assert!(
+        (s.mean - 10.0 * mu).abs() < 4.0 * se,
+        "mean {} vs {} (se {se})",
+        s.mean,
+        10.0 * mu
+    );
+    assert!(r.output("ten_day").unwrap().risk.as_ref().unwrap().cvar < s.mean);
+}

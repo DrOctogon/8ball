@@ -805,3 +805,45 @@ fn correlated_processes_run_and_mixed_pairs_explain_themselves() {
         "{err}"
     );
 }
+
+#[test]
+fn forecast_garch_prints_volatility_and_writes_it_to_csv() {
+    let data = root().join("templates/data/garch-returns.csv");
+    let csv = std::env::temp_dir().join(format!("8ball-garch-{}.csv", std::process::id()));
+    let out = bin()
+        .args(["forecast", "--methods", "garch", "--horizon", "5", "--out"])
+        .arg(&csv)
+        .arg(&data)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        text.contains("GARCH(1,1)") && text.contains("volatility"),
+        "{text}"
+    );
+    assert!(text.contains("long-run volatility"), "{text}");
+    let written = std::fs::read_to_string(&csv).unwrap();
+    let mut lines = written.lines();
+    assert!(
+        lines
+            .next()
+            .unwrap()
+            .ends_with(",forecast,lower,upper,volatility")
+    );
+    let first: Vec<f64> = lines
+        .next()
+        .unwrap()
+        .split(',')
+        .skip(1)
+        .map(|v| v.parse().unwrap())
+        .collect();
+    assert!(
+        first[3] > 0.5 && first[3] < 3.0,
+        "volatility in percent: {first:?}"
+    );
+}

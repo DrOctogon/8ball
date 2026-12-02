@@ -593,7 +593,7 @@ fn bfgs(f: &impl Fn(&[f64]) -> f64, x0: &[f64], max_iter: usize) -> (Vec<f64>, f
 
 /// Minimize a smooth objective: BFGS, then a short Nelder–Mead polish (which also recovers
 /// when the gradient is unreliable near the stationarity boundary).
-fn minimize(f: impl Fn(&[f64]) -> f64, x0: &[f64]) -> (Vec<f64>, f64) {
+pub(crate) fn minimize(f: impl Fn(&[f64]) -> f64, x0: &[f64]) -> (Vec<f64>, f64) {
     let d = x0.len();
     let (x, v) = bfgs(&f, x0, 200);
     let (x2, v2) = nelder_mead(&f, &x, 0.05, 40 * d.max(1));

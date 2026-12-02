@@ -239,3 +239,113 @@ fn wape_weights_errors_by_volume() {
     assert!((m.wape - 100.0 * 10.0 / 110.0).abs() < 1e-12, "{}", m.wape);
     assert!((m.mape - 50.0).abs() < 1e-12, "{}", m.mape);
 }
+
+fn garch_returns() -> Vec<Option<f64>> {
+    let p = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../oracles/fixtures/garch.json"
+    );
+    let f: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+    f["y"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64())
+        .collect()
+}
+
+#[test]
+fn garch_forecast_reports_volatility_and_simulates_it() {
+    let y = garch_returns();
+    let opts = Options {
+        horizon: 10,
+        methods: Some(vec![Method::Garch]),
+        paths: 20_000,
+        ..Options::default()
+    };
+    let f = forecast(&y, &opts).unwrap();
+    assert_eq!(f.best.method, Method::Garch);
+    assert_eq!(f.best.label, "GARCH(1,1)");
+    let g = f.best.spec.params.garch.expect("fitted parameters");
+    assert!(
+        f.forecast.iter().all(|&v| v == g.mu),
+        "point forecast is the mean"
+    );
+    let vol = f.volatility.as_ref().expect("volatility per lead");
+    assert_eq!(vol.len(), 10);
+    // Volatility moves monotonically toward its long-run level.
+    let long_run = (g.omega / (1.0 - g.alpha - g.beta)).sqrt();
+    let toward = |a: f64, b: f64| (b - long_run).abs() <= (a - long_run).abs() + 1e-12;
+    assert!(
+        vol.windows(2).all(|w| toward(w[0], w[1])),
+        "{vol:?} → {long_run}"
+    );
+    // Paths follow the recursion: their spread at each lead is the analytic volatility.
+    for (k, &v) in vol.iter().enumerate() {
+        let col: Vec<f64> = f.paths.iter().map(|p| p[k]).collect();
+        let m = col.iter().sum::<f64>() / col.len() as f64;
+        let sd = (col.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (col.len() - 1) as f64).sqrt();
+        assert!(
+            (sd / v - 1.0).abs() < 0.03,
+            "lead {}: path sd {sd} vs {v}",
+            k + 1
+        );
+        let se = sd / (col.len() as f64).sqrt();
+        assert!(
+            (m - g.mu).abs() < 4.0 * se,
+            "lead {}: path mean {m} vs μ {} (se {se})",
+            k + 1,
+            g.mu
+        );
+        // 95% interval ≈ μ ± 1.96σ (normal innovations; percentiles of the paths).
+        let half = (f.upper[k] - f.lower[k]) / 2.0;
+        assert!(
+            (half / (1.96 * v) - 1.0).abs() < 0.05,
+            "lead {}: {half} vs {}",
+            k + 1,
+            1.96 * v
+        );
+    }
+    assert!(
+        f.notes
+            .iter()
+            .any(|n| n.contains("GARCH(1,1)") && n.contains("long-run volatility")),
+        "{:?}",
+        f.notes
+    );
+
+    for seed in 1..=5 {
+        let f = forecast(
+            &y,
+            &Options {
+                seed,
+                paths: 5000,
+                ..opts.clone()
+            },
+        )
+        .unwrap();
+        let sums: Vec<f64> = f.paths.iter().map(|p| p.iter().sum()).collect();
+        let m = sums.iter().sum::<f64>() / sums.len() as f64;
+        let sd =
+            (sums.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (sums.len() - 1) as f64).sqrt();
+        let z = (m - 10.0 * g.mu) / (sd / (sums.len() as f64).sqrt());
+        assert!(
+            z.abs() < 4.0,
+            "seed {seed}: summed paths mean {m} ({z:.2} se)"
+        );
+    }
+    // Not part of automatic selection; other forecasts carry no volatility.
+    let auto = forecast(
+        &y,
+        &Options {
+            horizon: 5,
+            ..Options::default()
+        },
+    )
+    .unwrap();
+    assert!(auto.ranking.iter().all(|r| r.method != Method::Garch));
+    assert!(auto.volatility.is_none());
+    // Too short to fit: reported, not a panic.
+    let short = forecast(&y[..20], &opts);
+    assert!(short.is_err(), "{:?}", short.map(|f| f.best.label));
+}

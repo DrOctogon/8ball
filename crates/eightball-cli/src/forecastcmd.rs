@@ -339,11 +339,26 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
     let labels = eightball_data::future_labels(&series.labels, series.frequency, a.horizon);
     if let Some(out) = &a.out {
         let mut csv = format!(
-            "{},forecast,lower,upper\n",
-            a.time.clone().unwrap_or_else(|| "period".into())
+            "{},forecast,lower,upper{}\n",
+            a.time.clone().unwrap_or_else(|| "period".into()),
+            if f.volatility.is_some() {
+                ",volatility"
+            } else {
+                ""
+            }
         );
-        for (((label, fc), lo), hi) in labels.iter().zip(&f.forecast).zip(&f.lower).zip(&f.upper) {
-            let _ = writeln!(csv, "{label},{fc},{lo},{hi}");
+        for (k, (((label, fc), lo), hi)) in labels
+            .iter()
+            .zip(&f.forecast)
+            .zip(&f.lower)
+            .zip(&f.upper)
+            .enumerate()
+        {
+            let vol = f
+                .volatility
+                .as_ref()
+                .map_or(String::new(), |v| format!(",{}", v[k]));
+            let _ = writeln!(csv, "{label},{fc},{lo},{hi}{vol}");
         }
         if let Err(e) = std::fs::write(out, csv) {
             return fail(format!("cannot write {}: {e}", out.display()));
@@ -516,14 +531,29 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         }
     }
     println!(
-        "\n  {:<12}{:>14}{:>14}{:>14}",
+        "\n  {:<12}{:>14}{:>14}{:>14}{}",
         "period",
         "forecast",
         format!("{:.0}% low", f.interval * 100.0),
-        "high"
+        "high",
+        if f.volatility.is_some() {
+            format!("{:>14}", "volatility")
+        } else {
+            String::new()
+        }
     );
-    for (((label, fc), lo), hi) in labels.iter().zip(&f.forecast).zip(&f.lower).zip(&f.upper) {
-        println!("  {label:<12}{fc:>14.4}{lo:>14.4}{hi:>14.4}");
+    for (k, (((label, fc), lo), hi)) in labels
+        .iter()
+        .zip(&f.forecast)
+        .zip(&f.lower)
+        .zip(&f.upper)
+        .enumerate()
+    {
+        let vol = f
+            .volatility
+            .as_ref()
+            .map_or(String::new(), |v| format!("{:>14.4}", v[k]));
+        println!("  {label:<12}{fc:>14.4}{lo:>14.4}{hi:>14.4}{vol}");
     }
     ExitCode::SUCCESS
 }

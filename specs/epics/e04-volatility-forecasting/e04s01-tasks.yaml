@@ -1,0 +1,31 @@
+story_id: e04s01
+title: GARCH(1,1) volatility forecasting
+spec: e04s01-garch.md
+status: passing
+bcps: 8
+risk: P0
+tasks:
+  - id: 1
+    description: "Oracle: oracles/gen_garch.py (arch) → oracles/fixtures/garch.json and templates/data/garch-returns.csv"
+    verify: "test -s oracles/fixtures/garch.json && test -s templates/data/garch-returns.csv && grep -q gen_garch oracles/README.md"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["oracle"] }
+  - id: 2
+    description: "eightball-forecast: garch module (fit, filter, variance forecast, paths), Method::Garch, Forecast.volatility + note. depends-on: 1"
+    verify: "cargo test -p eightball-forecast --test oracle garch && cargo test -p eightball-forecast --test forecast garch"
+    risk: P0
+    status: passing
+    allure: { severity: critical, categories: ["unit", "oracle"] }
+  - id: 3
+    description: "Interfaces: CLI column/note/CSV, MCP volatility, Python test, desktop method list. depends-on: 2"
+    verify: "cargo test -p eightball-cli --test cli garch && cargo test -p eightball-cli --test mcp garch && (cd python && .venv/bin/maturin develop -q && .venv/bin/python -m pytest -q tests -k garch) && (cd apps/desktop && npm run build)"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["integration", "cli", "mcp", "python", "ui"] }
+  - id: 4
+    description: "Docs and gates. depends-on: 1-3"
+    verify: "grep -qi garch docs/v2.md CHANGELOG.md && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace"
+    risk: P0
+    status: passing
+    allure: { severity: critical, categories: ["docs", "gate"] }

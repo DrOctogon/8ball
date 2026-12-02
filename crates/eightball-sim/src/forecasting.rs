@@ -42,6 +42,7 @@ fn method(m: ForecastMethod) -> Result<Method, String> {
         F::Croston => Method::Croston,
         F::Sba => Method::Sba,
         F::Tsb => Method::Tsb,
+        F::Garch => Method::Garch,
     })
 }
 

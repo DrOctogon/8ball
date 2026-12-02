@@ -324,7 +324,7 @@ pub fn tools() -> Vec<Value> {
                 "sheet": { "type": "string", "description": "Worksheet, or SQLite table / SELECT query." },
                 "horizon": { "type": "integer", "minimum": 1, "default": 12 },
                 "measure": { "type": "string", "enum": ["rmse", "mad", "mape", "mase", "crps", "wape", "smape"] },
-                "methods": { "type": "array", "items": { "type": "string" }, "description": "Methods to compare; include `chronos_bolt` to run the local ONNX model and automatically test an ensemble with requested classical methods." },
+                "methods": { "type": "array", "items": { "type": "string" }, "description": "Methods to compare; include `chronos_bolt` to run the local ONNX model and automatically test an ensemble with requested classical methods. `garch` (returns only, never automatic) forecasts volatility: rows gain `volatility`." },
                 "holdout": { "type": "integer", "minimum": 1, "description": "Rank methods on forecasts of the last N points; mutually exclusive with backtest_length." },
                 "backtest_length": { "type": "integer", "minimum": 1, "description": "Tail periods for expanding-window refits; uses horizon and optional stride. Results include fold metadata and pooled/per-horizon errors, not each fold's predictions. Not supported with events, regressors, Chronos or ensembles." },
                 "stride": { "type": "integer", "minimum": 1, "default": 1, "description": "Periods between expanding-window origins; requires backtest_length." },
@@ -1246,7 +1246,13 @@ fn forecast_result(series: &eightball_data::Series, f: &eightball_forecast::Fore
         "seasonal_period": f.period,
         "best": { "method": f.best.label, "fit": f.best.fit, "validation": f.best.validation },
         "ranking": f.ranking.iter().map(|r| json!({ "method": r.label, "score": r.score, "rmse": r.validation.rmse, "mape": r.validation.mape, "wape": r.validation.wape, "smape": r.validation.smape })).collect::<Vec<_>>(),
-        "forecast": labels.iter().enumerate().map(|(k, l)| json!({ "period": l, "forecast": f.forecast[k], "lower": f.lower[k], "upper": f.upper[k] })).collect::<Vec<_>>(),
+        "forecast": labels.iter().enumerate().map(|(k, l)| {
+            let mut row = json!({ "period": l, "forecast": f.forecast[k], "lower": f.lower[k], "upper": f.upper[k] });
+            if let Some(v) = &f.volatility {
+                row["volatility"] = json!(v[k]);
+            }
+            row
+        }).collect::<Vec<_>>(),
         "interval": f.interval,
         "regression": f.regression,
         "events": f.events,

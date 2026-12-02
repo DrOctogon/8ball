@@ -1,0 +1,19 @@
+story_id: e04s02
+title: A GARCH forecast backs an assumption
+spec: e04s02-garch-assumption.md
+status: passing
+bcps: 3
+risk: P1
+tasks:
+  - id: 1
+    description: "ForecastMethod::Garch in the model, mapping in sim forecasting, schema; assumption test"
+    verify: "cargo test -p eightball-sim --test forecast_assumption garch && cargo test -p eightball-cli --test cli committed_schema_matches_generated"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["integration", "schema"] }
+  - id: 2
+    description: "Docs and gates. depends-on: 1"
+    verify: "grep -q 'methods: \\[garch\\]' docs/v2.md && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["docs", "gate"] }

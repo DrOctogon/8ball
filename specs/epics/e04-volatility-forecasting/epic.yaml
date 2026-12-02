@@ -1,0 +1,19 @@
+epic_id: e04
+slug: volatility-forecasting
+title: GARCH(1,1) volatility forecasting
+status: done
+scope_ref: specs/product/SCOPE_LATEST.yaml#e04-volatility-forecasting
+wsjf: { value: 5, time_criticality: 1, risk_reduction: 2, job_size: 11, score: 0.7 }
+depends_on: []
+stories:
+  - id: e04s01
+    title: Fit and forecast GARCH(1,1) volatility from return data, end to end
+    bcps: 8
+    delta: ADDED
+    status: done
+  - id: e04s02
+    title: Volatility forecast backs a simulation assumption, end to end
+    bcps: 3
+    delta: ADDED
+    status: done
+    depends_on: [e04s01]

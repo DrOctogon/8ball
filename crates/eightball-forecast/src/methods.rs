@@ -39,6 +39,8 @@ pub enum Method {
     Tsb,
     /// Per-lead simplex weights fit on earlier rolling-window folds (ADR-0015).
     LearnedEnsemble,
+    /// Constant mean with GARCH(1,1) volatility (returns); only when requested.
+    Garch,
 }
 
 impl Method {
@@ -99,6 +101,7 @@ impl Method {
             Sba => "Syntetos-Boylan approximation",
             Tsb => "Teunter-Syntetos-Babai",
             LearnedEnsemble => "Learned ensemble",
+            Garch => "GARCH(1,1)",
         }
     }
 
@@ -113,6 +116,7 @@ impl Method {
             Arima | Regression => 10,
             ChronosBolt | Ensemble | LearnedEnsemble => 8,
             Croston | Sba | Tsb => 6,
+            Garch => crate::garch::MIN_OBS,
             _ => 2 * m + 2,
         }
     }
@@ -134,6 +138,9 @@ pub struct Params {
     /// Fitted ARIMA coefficients and orders.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub arima: Option<Box<crate::arima::Arima>>,
+    /// Fitted GARCH(1,1) parameters.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub garch: Option<crate::garch::Garch>,
 }
 
 /// A method with concrete parameters and seasonal period.
@@ -444,6 +451,10 @@ pub fn run(spec: &Spec, y: &[f64], h: usize) -> (Vec<f64>, Vec<f64>) {
             (vec![f64::NAN; n], vec![f64::NAN; h])
         }
         Croston | Sba | Tsb => crate::intermittent::run(spec, y, h),
+        Garch => match &spec.params.garch {
+            Some(g) => (vec![g.mu; n], vec![g.mu; h]),
+            None => (vec![f64::NAN; n], vec![f64::NAN; h]),
+        },
         Arima => match &spec.params.arima {
             Some(a) => {
                 let f = crate::arima::forecast(a, y, h);
@@ -565,6 +576,13 @@ pub fn fit_with(
     };
     match method {
         Regression | ChronosBolt | Ensemble | LearnedEnsemble => base,
+        Garch => Spec {
+            params: Params {
+                garch: crate::garch::fit(y),
+                ..Params::default()
+            },
+            ..base
+        },
         Arima => {
             let a = match order {
                 Some(o) => crate::arima::fit(o, y),
@@ -802,6 +820,9 @@ pub fn paths(spec: &Spec, y: &[f64], h: usize, n_paths: usize, seed: u64) -> Vec
     }
     if let Some(a) = &spec.params.arima {
         return crate::arima::paths(a, y, h, n_paths, seed);
+    }
+    if let Some(g) = &spec.params.garch {
+        return crate::garch::paths(g, y, h, n_paths, seed);
     }
     let (fitted, _) = run(spec, y, 0);
     let resid: Vec<f64> = y

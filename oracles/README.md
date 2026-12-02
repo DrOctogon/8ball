@@ -6,6 +6,7 @@ JSON in `fixtures/`; Python is only needed to regenerate them.
 | Script | Library | Fixture | Used by |
 |---|---|---|---|
 | `gen_distributions.py` | SciPy | `fixtures/distributions.json` | `eightball-model` (syntax/coverage), `eightball-stats` (M1: pdf/cdf/ppf/moments) |
+| `gen_garch.py` | arch (GARCH(1,1), constant mean, normal) | `fixtures/garch.json`, `templates/data/garch-returns.csv` | `eightball-forecast` GARCH estimator |
 | `gen_risk.py` | empyrical-reloaded (VaR, CVaR), numpy (max drawdown) | `fixtures/risk.json` | `eightball-stats` tail risk |
 | `gen_reconcile.py` | numpy (dense formulas; shrinkage as R `hts::shrink.estim`) | `fixtures/reconcile.json` | `eightball-forecast` reconciliation methods |
 

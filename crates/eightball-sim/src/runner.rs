@@ -958,6 +958,10 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
             if invalid > 0 {
                 warnings.push(format!("output '{name}': {invalid} trial(s) produced NaN and were excluded from statistics"));
             }
+            let infinite = sorted.iter().filter(|v| v.is_infinite()).count();
+            if infinite > 0 {
+                warnings.push(format!("output '{name}': {infinite} trial(s) were infinite; statistics that average over them (mean, CVaR) are infinite"));
+            }
             let summary = Summary::from_sorted(&sorted);
             let percentiles = if sorted.is_empty() {
                 vec![]

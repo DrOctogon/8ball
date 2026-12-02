@@ -20,6 +20,24 @@ pub const PATHS: usize = 5000;
 pub struct ForecastRun {
     pub paths: Vec<Vec<f64>>,
     pub note: String,
+    pub summary: ForecastSummary,
+}
+
+/// What a model forecast chose and how well its intervals held up, for results and reports.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ForecastSummary {
+    pub name: String,
+    /// Chosen method, or the reconciliation behind a hierarchy node.
+    pub method: String,
+    /// Observations the forecast was fitted on (absent for hierarchy nodes).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub observations: Option<usize>,
+    /// Nominal interval level of the forecast paths.
+    pub interval: f64,
+    /// Backtest coverage of 80%/95% intervals and the interval source; only with
+    /// `validation: { kind: rolling_windows }`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calibration: Option<eightball_forecast::calibrate::Calibration>,
 }
 
 fn method(m: ForecastMethod) -> Result<Method, String> {
@@ -151,6 +169,10 @@ fn selection(
                 ValidationKind::SimpleLead => Validation::SimpleLead(n),
                 ValidationKind::WeightedLead => Validation::WeightedLead(n),
                 ValidationKind::RollingOrigin => Validation::RollingOrigin(n),
+                ValidationKind::RollingWindows => Validation::RollingWindows {
+                    backtest_length: n,
+                    stride: v.stride.unwrap_or(1) as usize,
+                },
             }
         }
     };
@@ -280,6 +302,16 @@ fn hierarchy_run(
             r.reconciliation.series.len(),
             r.reconciliation.method
         ),
+        summary: ForecastSummary {
+            name: name.to_string(),
+            method: format!(
+                "node '{}', {} reconciliation",
+                h.node, r.reconciliation.method
+            ),
+            observations: None,
+            interval: spec.interval.unwrap_or(0.95),
+            calibration: None,
+        },
     })
 }
 
@@ -379,7 +411,21 @@ pub fn run_forecasts(
                 .map(|m| format!(", season {m}"))
                 .unwrap_or_default()
         );
-        out.insert(name.clone(), ForecastRun { paths, note });
+        let summary = ForecastSummary {
+            name: name.clone(),
+            method: f.best.label.clone(),
+            observations: Some(f.history.len()),
+            interval: opts.interval,
+            calibration: f.calibration.clone(),
+        };
+        out.insert(
+            name.clone(),
+            ForecastRun {
+                paths,
+                note,
+                summary,
+            },
+        );
     }
     Ok(out)
 }

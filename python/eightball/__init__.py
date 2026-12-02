@@ -142,6 +142,12 @@ class Result:
         return self.raw.get("warnings", [])
 
     @property
+    def forecasts(self) -> List[dict]:
+        """Forecasts behind ``from_forecast`` assumptions: method, history length and, with
+        ``validation: {kind: rolling_windows}``, backtest interval coverage (``calibration``)."""
+        return self.raw.get("forecasts", [])
+
+    @property
     def receipt(self) -> dict:
         return self.raw["receipt"]
 

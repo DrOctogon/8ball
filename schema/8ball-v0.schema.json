@@ -1815,7 +1815,17 @@
           "$ref": "#/$defs/ValidationKind"
         },
         "size": {
+          "description": "Periods held out (`rolling_windows`: the backtest length).",
           "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "stride": {
+          "description": "`rolling_windows` only: periods between forecast origins (default 1).",
+          "type": [
+            "integer",
+            "null"
+          ],
           "format": "uint32",
           "minimum": 0
         }
@@ -1827,12 +1837,21 @@
       ]
     },
     "ValidationKind": {
-      "type": "string",
-      "enum": [
-        "holdout",
-        "simple_lead",
-        "weighted_lead",
-        "rolling_origin"
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "holdout",
+            "simple_lead",
+            "weighted_lead",
+            "rolling_origin"
+          ]
+        },
+        {
+          "description": "Expanding-window refits over the last `size` periods; also measures how often the\nintervals covered the held-out values and calibrates them (split-conformal).",
+          "type": "string",
+          "const": "rolling_windows"
+        }
       ]
     },
     "ErrorMetric": {

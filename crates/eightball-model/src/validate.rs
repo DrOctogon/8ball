@@ -780,6 +780,33 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
                 "size must be >= 1",
             );
         }
+        if let Some(v) = &f.validation
+            && let Some(stride) = v.stride
+        {
+            if v.kind != ValidationKind::RollingWindows {
+                c.err(
+                    "E012",
+                    format!("{path}.validation.stride"),
+                    "stride applies only to kind 'rolling_windows'",
+                );
+            } else if stride == 0 {
+                c.err(
+                    "E012",
+                    format!("{path}.validation.stride"),
+                    "stride must be >= 1",
+                );
+            }
+        }
+        if let Some(v) = &f.validation
+            && v.kind == ValidationKind::RollingWindows
+            && (!f.regressors.is_empty() || !f.events.is_empty())
+        {
+            c.err(
+                "E012",
+                format!("{path}.validation.kind"),
+                "rolling_windows does not support regressors or events yet",
+            );
+        }
         if let Some(i) = f.interval
             && !(i > 0.0 && i < 1.0)
         {

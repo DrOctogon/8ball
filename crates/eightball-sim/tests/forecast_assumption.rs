@@ -264,3 +264,38 @@ fn garch_forecast_backs_an_assumption_with_its_volatility() {
     );
     assert!(r.output("ten_day").unwrap().risk.as_ref().unwrap().cvar < s.mean);
 }
+
+#[test]
+fn forecasts_report_their_method_and_backtest_coverage() {
+    let dir = setup();
+    let o = RunOptions {
+        trials: Some(2_000),
+        seed: Some(3),
+        base_dir: Some(dir),
+        ..Default::default()
+    };
+    // Without rolling windows the forecast is summarised but its coverage is not measured.
+    let r = run(&io::from_yaml_str(MODEL).unwrap(), &o).unwrap();
+    let f = &r.forecasts[0];
+    assert_eq!((f.name.as_str(), f.observations), ("traffic", Some(144)));
+    assert!(!f.method.is_empty() && f.calibration.is_none());
+
+    let text = MODEL.replace(
+        "traffic: { series: air, horizon: 12 }",
+        "traffic: { series: air, horizon: 12, methods: [holt_winters_multiplicative], validation: { kind: rolling_windows, size: 36, stride: 2 } }",
+    );
+    let r = run(&io::from_yaml_str(&text).unwrap(), &o).unwrap();
+    let c = r.forecasts[0]
+        .calibration
+        .as_ref()
+        .expect("rolling windows measure coverage");
+    let levels: Vec<f64> = c.coverage.iter().map(|v| v.level).collect();
+    assert_eq!(levels, [0.8, 0.95]);
+    for v in &c.coverage {
+        let model = v.model.expect("model coverage");
+        assert!((0.0..=1.0).contains(&model) && v.model_n > 0, "{v:?}");
+    }
+    // Serialised with the result, so CLI JSON, MCP and Python see it too.
+    let json = serde_json::to_value(&r).unwrap();
+    assert!(json["forecasts"][0]["calibration"]["coverage"].is_array());
+}

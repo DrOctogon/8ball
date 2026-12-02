@@ -417,6 +417,7 @@ pub fn render(model: &Model, result: &SimResult, generated_at: &str) -> String {
         );
     }
     h.push_str("</tbody></table>");
+    forecasts_section(&mut h, result);
 
     if !result.warnings.is_empty() {
         h.push_str("<h2>Warnings</h2><ul>");
@@ -438,6 +439,73 @@ pub fn render(model: &Model, result: &SimResult, generated_at: &str) -> String {
         rc.duration_ms
     );
     h
+}
+
+/// Time-series forecasts behind `from_forecast` assumptions, with backtest interval coverage
+/// when the forecast was validated on rolling windows.
+fn forecasts_section(h: &mut String, result: &SimResult) {
+    if result.forecasts.is_empty() {
+        return;
+    }
+    h.push_str(r#"<h2>Forecasts</h2><table><thead><tr><th>Forecast</th><th>Method</th><th class="n">History</th><th>Interval</th><th class="n">80% coverage</th><th class="n">95% coverage</th></tr></thead><tbody>"#);
+    let pct = |v: Option<f64>| v.map_or("—".to_string(), |v| format!("{:.1}%", 100.0 * v));
+    let mut unmeasured = false;
+    for f in &result.forecasts {
+        let history = f.observations.map_or("—".into(), |n| n.to_string());
+        let (source, c80, c95) = match &f.calibration {
+            Some(c) => {
+                // The reported coverage is that of the interval actually used.
+                let conformal = c.interval_method == "conformal";
+                let at = |level: f64| {
+                    c.coverage
+                        .iter()
+                        .find(|v| (v.level - level).abs() < 1e-9)
+                        .map_or("—".to_string(), |v| {
+                            pct(if conformal { v.conformal } else { v.model })
+                        })
+                };
+                (
+                    if conformal { "conformal" } else { "model" },
+                    at(0.8),
+                    at(0.95),
+                )
+            }
+            // Hierarchy nodes: intervals come from reconciled joint paths, not a backtest.
+            None if f.observations.is_none() => ("reconciled", "—".into(), "—".into()),
+            None => {
+                unmeasured = true;
+                ("model", "not measured".into(), "not measured".into())
+            }
+        };
+        let _ = write!(
+            h,
+            r#"<tr><td><code>{}</code></td><td>{}</td><td class="n">{}</td><td>{:.0}% {}</td><td class="n">{}</td><td class="n">{}</td></tr>"#,
+            esc(&f.name),
+            esc(&f.method),
+            history,
+            100.0 * f.interval,
+            source,
+            c80,
+            c95
+        );
+    }
+    h.push_str("</tbody></table>");
+    let notes: Vec<String> = result
+        .forecasts
+        .iter()
+        .filter_map(|f| {
+            let note = f.calibration.as_ref()?.note.as_ref()?;
+            Some(format!("<code>{}</code>: {}", esc(&f.name), esc(note)))
+        })
+        .collect();
+    if !notes.is_empty() {
+        let _ = write!(h, r#"<p class="muted">{}</p>"#, notes.join("<br>"));
+    }
+    h.push_str(r#"<p class="muted">Coverage is the share of backtest values that fell inside the interval; a calibrated 80% interval covers about 80%."#);
+    if unmeasured {
+        h.push_str(r#" To measure it, validate the forecast with <code>validation: { kind: rolling_windows, size: N }</code>."#);
+    }
+    h.push_str("</p>");
 }
 
 /// Today's UTC date as YYYY-MM-DD (civil-from-days; no time-zone database needed).

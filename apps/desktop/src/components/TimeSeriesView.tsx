@@ -32,6 +32,7 @@ const VALIDATIONS: [ValKind, string][] = [
   ["simple_lead", "Simple lead"],
   ["weighted_lead", "Weighted lead"],
   ["rolling_origin", "Rolling origin"],
+  ["rolling_windows", "Rolling windows"],
 ];
 
 /** `name` → valid model identifier (letters, digits, underscores; not a cell reference). */
@@ -68,6 +69,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
   const [horizon, setHorizon] = useState(12);
   const [valKind, setValKind] = useState<ValKind>("in_sample");
   const [valSize, setValSize] = useState(12);
+  const [valStride, setValStride] = useState(1);
   const [measure, setMeasure] = useState<Measure>("rmse");
   const [screen, setScreen] = useState(false);
   const [only, setOnly] = useState<FcMethod | null>(null);
@@ -100,6 +102,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
     setHorizon(spec.horizon);
     setValKind(spec.validation?.kind ?? "in_sample");
     if (spec.validation && "size" in spec.validation) setValSize(spec.validation.size);
+    setValStride(spec.validation?.kind === "rolling_windows" ? spec.validation.stride ?? 1 : 1);
     if (spec.metric && ["rmse", "mad", "mape", "mase", "crps", "wape", "smape"].includes(spec.metric)) setMeasure(spec.metric as Measure);
     setOnly(Array.isArray(spec.methods) && spec.methods.length === 1 ? fromModelMethod(spec.methods[0]) : null);
     setIncludeChronos(Array.isArray(spec.methods) && spec.methods.length > 1 && spec.methods.includes("chronos_bolt" as FcMethod));
@@ -126,7 +129,12 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
         value: value || undefined,
         horizon,
         measure,
-        validation: valKind === "in_sample" ? { kind: "in_sample" } : { kind: valKind, size: valSize },
+        validation:
+          valKind === "in_sample"
+            ? { kind: "in_sample" }
+            : valKind === "rolling_windows"
+              ? { kind: "rolling_windows", size: { backtest_length: valSize, stride: valStride } }
+              : { kind: valKind, size: valSize },
         methods: only ? [only] : includeChronos ? [...CLASSIC_METHODS, ...(regs.length ? ["regression" as FcMethod] : []), "chronos_bolt"] : undefined,
         screen: screen ? 3 : undefined,
         regressors: regs.length ? regs : undefined,
@@ -207,7 +215,13 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
       ...(regEntries.length ? { regressors: regEntries } : {}),
       ...(regEntries.length && (selection !== "standard" || !constant) ? { regression: { selection, constant } } : {}),
       ...(events.length ? { events } : {}),
-      ...(valKind === "in_sample" ? {} : { validation: { kind: valKind, size: valSize } as FcValidation }),
+      ...(valKind === "in_sample"
+        ? {}
+        : {
+            validation: (valKind === "rolling_windows" && valStride > 1
+              ? { kind: valKind, size: valSize, stride: valStride }
+              : { kind: valKind, size: valSize }) as FcValidation,
+          }),
       ...(measure === "rmse" ? {} : { metric: measure }),
     };
     m.assumptions ??= {};
@@ -283,6 +297,12 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
           </label>
           {valKind !== "in_sample" && (
             <input type="number" min={1} value={valSize} onChange={(e) => setValSize(Math.max(1, Number(e.target.value) || 1))} style={{ width: 56 }} aria-label="Validation size" />
+          )}
+          {valKind === "rolling_windows" && (
+            <label className="field inline compact">
+              <span>every</span>
+              <input type="number" min={1} value={valStride} onChange={(e) => setValStride(Math.max(1, Number(e.target.value) || 1))} style={{ width: 44 }} aria-label="Validation stride" />
+            </label>
           )}
           <label className="field inline compact">
             <span>Rank by</span>

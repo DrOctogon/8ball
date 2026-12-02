@@ -128,10 +128,18 @@ export type ArimaFit = {
   order: { p: number; d: number; q: number; sp: number; sd: number; sq: number; m: number; constant: boolean };
   ar: number[]; ma: number[]; sar: number[]; sma: number[]; mean: number; sigma2: number; loglik: number; aicc: number;
 };
-export type FcValidation = { kind: "in_sample" } | { kind: "holdout" | "simple_lead" | "weighted_lead" | "rolling_origin"; size: number };
+/** Validation as written in a model file (`rolling_windows`: size = backtest length). */
+export type FcValidation =
+  | { kind: "in_sample" }
+  | { kind: "holdout" | "simple_lead" | "weighted_lead" | "rolling_origin"; size: number }
+  | { kind: "rolling_windows"; size: number; stride?: number };
+/** Validation as the engine's analysis request takes it (rolling windows carry both settings in `size`). */
+export type FcRequestValidation =
+  | Exclude<FcValidation, { kind: "rolling_windows" }>
+  | { kind: "rolling_windows"; size: { backtest_length: number; stride: number } };
 export type SeriesRequest = {
   file: string; model_path?: string; sheet?: string; time?: string; value?: string; horizon?: number;
-  methods?: FcMethod[]; measure?: "rmse" | "mad" | "mape" | "mase" | "crps" | "wape" | "smape"; validation?: FcValidation; period?: number;
+  methods?: FcMethod[]; measure?: "rmse" | "mad" | "mape" | "mase" | "crps" | "wape" | "smape"; validation?: FcRequestValidation; period?: number;
   screen?: number; interval?: number;
   regressors?: { column: string; lag: number }[];
   regression?: { selection: RegSelection; constant: boolean };

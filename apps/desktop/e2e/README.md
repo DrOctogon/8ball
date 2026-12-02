@@ -36,7 +36,7 @@ Open `http://localhost:1420`. Reuse an existing test server only when it serves 
 
 ## Current coverage
 
-The 12 Playwright tests cover:
+The 17 Playwright tests include:
 
 - no serious/critical axe findings in the main authoring view;
 - Futura simulation/certainty, distribution editing and blocking YAML diagnostics;

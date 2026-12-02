@@ -158,9 +158,9 @@ button.link:hover { color: var(--text); }
 .panel h3 button { margin-left: auto; }
 .results .panel { margin: 0 16px 12px; }
 .output-view .panel { margin: 0; }
-table.sobol { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
-table.sobol th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--line); }
-table.sobol td { padding: 4px 6px; border-bottom: 1px solid var(--line); }
+table.sobol, table.forecasts { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+table.sobol th, table.forecasts th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+table.sobol td, table.forecasts td { padding: 4px 6px; border-bottom: 1px solid var(--line); }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .meter { display: inline-block; height: 6px; border-radius: 3px; background: var(--forecast); margin-right: 8px; vertical-align: middle; }
 .receipt { margin-top: auto; padding: 8px 16px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); }

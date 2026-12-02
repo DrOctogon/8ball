@@ -255,6 +255,50 @@ fn process_parameters_may_be_expressions_and_decisions() {
     );
 }
 
+#[test]
+fn invalid_process_parameters_from_expressions_give_nan_trials() {
+    // Validation refuses these as literals; as expressions they must not run as valid paths.
+    for (process, why) in [
+        (
+            "{ type: mean_reverting, start: 1, mean: 5, speed: k - 1, volatility: 0.4 }",
+            "speed <= 0",
+        ),
+        (
+            "{ type: gbm, start: k - 1, drift: 0, volatility: 0.1 }",
+            "start <= 0",
+        ),
+        (
+            "{ type: gbm, start: 10, drift: 0, volatility: k - 1.1 }",
+            "volatility < 0",
+        ),
+    ] {
+        let m = io::from_yaml_str(&format!(
+            "schema: 8ball/v0\nname: e\ntimeline: {{ periods: 3 }}\ninputs: {{ k: 0.5 }}\nassumptions:\n  p: {{ process: {process} }}\noutputs:\n  p: {{}}\n"
+        ))
+        .unwrap();
+        let r = run(&m, &opts(200)).unwrap();
+        assert!(
+            r.warnings.iter().any(|w| w.contains("NaN")),
+            "{why}: {:?}",
+            r.warnings
+        );
+    }
+}
+
+#[test]
+fn jump_counts_stay_finite_for_large_per_period_rates() {
+    // e^-800 underflows; the normal approximation keeps E[log return] = drift.
+    let m = io::from_yaml_str(
+        "schema: 8ball/v0\nname: j\ntimeline: { periods: 1 }\nassumptions:\n  s: { process: { type: jump_diffusion, start: 1, drift: 0.01, volatility: 0.01, jump_rate: rate, jump_mean: 0.0001, jump_sd: 0.0001 } }\ninputs: { rate: 800 }\nformulas:\n  logs: LN(s)\noutputs:\n  logs: {}\n",
+    )
+    .unwrap();
+    let (mean, _) = mean_var(&final_values(&run(&m, &opts(20_000)).unwrap(), "logs"));
+    // E[log s] = drift − σ²/2 − λk + λμJ, with k = e^(μJ+σJ²/2) − 1.
+    let k = (0.0001f64 + 0.5e-8).exp() - 1.0;
+    let want = 0.01 - 0.00005 - 800.0 * k + 800.0 * 0.0001;
+    assert!((mean - want).abs() < 1e-3, "{mean} vs {want}");
+}
+
 const TWO_ASSETS: &str = "schema: 8ball/v0\nname: two\nsettings: { sampling: latin_hypercube }\ntimeline: { periods: 12 }\nassumptions:\n  a: { process: { type: gbm, start: 100, drift: 0.01, volatility: 0.05 } }\n  b: { process: { type: jump_diffusion, start: 100, drift: 0.01, volatility: 0.08, jump_rate: 0.05, jump_mean: -0.1, jump_sd: 0.05 } }\nformulas:\n  ra: LN(a / PREV(a, 100))\n  rb: LN(b / PREV(b, 100))\n  ra_before: PREV(ra, 0)\n  rb_before: PREV(rb, 0)\noutputs:\n  ra: {}\n  rb: {}\n  ra_before: {}\n  rb_before: {}\n";
 
 #[test]

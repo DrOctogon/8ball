@@ -501,7 +501,7 @@ fn forecasts_section(h: &mut String, result: &SimResult) {
     if !notes.is_empty() {
         let _ = write!(h, r#"<p class="muted">{}</p>"#, notes.join("<br>"));
     }
-    h.push_str(r#"<p class="muted">Coverage is the share of backtest values that fell inside the interval; a calibrated 80% interval covers about 80%."#);
+    h.push_str(r#"<p class="muted">Coverage is the share of backtest values, period by period, that fell inside the interval; a calibrated 80% interval covers about 80%. Sums or means over the horizon are not checked separately."#);
     if unmeasured {
         h.push_str(r#" To measure it, validate the forecast with <code>validation: { kind: rolling_windows, size: N }</code>."#);
     }

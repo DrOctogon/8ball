@@ -415,7 +415,7 @@ pub fn run_forecasts(
             name: name.clone(),
             method: f.best.label.clone(),
             observations: Some(f.history.len()),
-            interval: opts.interval,
+            interval: f.interval,
             calibration: f.calibration.clone(),
         };
         out.insert(

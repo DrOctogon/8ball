@@ -117,7 +117,9 @@ pub struct RiskResult {
     pub var: f64,
     /// Conditional VaR (expected shortfall): the mean of the trials in that tail.
     pub cvar: f64,
-    /// Per-period outputs only: the largest peak-to-later-value decline of each trial's path.
+    /// Per-period outputs only: the largest peak-to-later-value decline of each trial's path,
+    /// measured from the first period's value (the starting value is not part of the path) and
+    /// always downward, whatever the risk tail.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_drawdown: Option<Drawdown>,
 }
@@ -669,18 +671,32 @@ impl Plan<'_> {
                     let a = |j: usize| vals[j].at(t);
                     let x = prev.map_or_else(|| a(0), |v| v.at(t));
                     let z = norm_ppf(uk[t]);
+                    // Expressions can produce what validation refuses as literals.
+                    if prev.is_none() && x <= 0.0 && !matches!(proc, Process::MeanReverting { .. })
+                    {
+                        return f64::NAN;
+                    }
                     match proc {
                         Process::Gbm { .. } => {
                             let s = a(2);
+                            if s < 0.0 {
+                                return f64::NAN;
+                            }
                             x * (a(1) - s * s / 2.0 + s * z).exp()
                         }
                         Process::MeanReverting { .. } => {
                             let (mean, speed, s) = (a(1), a(2), a(3));
+                            if !(speed > 0.0) || s < 0.0 {
+                                return f64::NAN;
+                            }
                             let e = (-speed).exp();
                             mean + (x - mean) * e + s * ((1.0 - e * e) / (2.0 * speed)).sqrt() * z
                         }
                         Process::JumpDiffusion { .. } => {
                             let (mu, s, rate, jm, js) = (a(1), a(2), a(3), a(4), a(5));
+                            if s < 0.0 || js < 0.0 {
+                                return f64::NAN;
+                            }
                             let (un, us) = jumps.as_ref().expect("jump uniforms");
                             let n = poisson_ppf(rate, un[t]);
                             let jump = n * jm + n.sqrt() * js * norm_ppf(us[t]);
@@ -699,10 +715,15 @@ fn poisson_ppf(rate: f64, u: f64) -> f64 {
     if !(rate >= 0.0) || !rate.is_finite() {
         return f64::NAN;
     }
+    if rate > 50.0 {
+        // Summing from 0 underflows (e^−rate) for large rates; use the continuity-corrected
+        // normal approximation, accurate at these rates.
+        return (rate + rate.sqrt() * crate::correlate::norm_ppf(u) + 0.5)
+            .floor()
+            .max(0.0);
+    }
     let (mut n, mut p) = (0.0, (-rate).exp());
     let mut cdf = p;
-    // shortcut: summation from 0 is exact enough for per-period jump rates (< ~50); larger
-    // rates would need a normal approximation.
     while u > cdf && n < 10_000.0 {
         n += 1.0;
         p *= rate / n;

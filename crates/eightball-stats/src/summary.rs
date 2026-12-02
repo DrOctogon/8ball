@@ -74,7 +74,8 @@ pub fn tail_risk(sorted: &[f64], confidence: f64, upper: bool) -> (f64, f64) {
 }
 
 /// Largest decline from a running peak to a later value, in the path's own units (0 when the
-/// path never falls). NaN when the path is empty or contains a NaN.
+/// path never falls). The first value is the first peak. NaN when the path is empty or
+/// contains a NaN.
 pub fn max_drawdown(path: &[f64]) -> f64 {
     if path.is_empty() || path.iter().any(|v| v.is_nan()) {
         return f64::NAN;

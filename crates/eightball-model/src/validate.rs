@@ -807,6 +807,21 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
                 "rolling_windows does not support regressors or events yet",
             );
         }
+        if let (Some(v), MethodSelection::List(l)) = (&f.validation, &f.methods)
+            && v.kind == ValidationKind::RollingWindows
+            && l.iter().any(|m| {
+                matches!(
+                    m,
+                    ForecastMethod::MultipleLinearRegression | ForecastMethod::ChronosBolt
+                )
+            })
+        {
+            c.err(
+                "E012",
+                format!("{path}.methods"),
+                "rolling_windows does not support multiple_linear_regression or chronos_bolt yet",
+            );
+        }
         if let Some(i) = f.interval
             && !(i > 0.0 && i < 1.0)
         {

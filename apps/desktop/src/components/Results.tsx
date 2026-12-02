@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, errorText, type Histogram, type Model, type OutputResult, type SimResult, type SobolResult } from "../api";
+import { api, errorText, type ForecastSummary, type Histogram, type Model, type OutputResult, type SimResult, type SobolResult } from "../api";
 import { fmt, pct } from "../format";
 import { Chart, themeColors } from "./Chart";
 
@@ -50,6 +50,7 @@ export function Results({ model, result, histograms, running, selected, onSelect
           running={running}
         />
       )}
+      {result && !running && !!result.forecasts?.length && <ForecastsPanel forecasts={result.forecasts} />}
       {result && !running && <SobolPanel text={text} path={path} />}
       {result && (
         <footer className="receipt" title={`run ${result.receipt.run_id} · model ${result.receipt.model_sha256.slice(0, 12)}`}>
@@ -307,6 +308,53 @@ function FanChart({ periods, format }: { periods: NonNullable<OutputResult["peri
     <section className="panel">
       <h3>By period <span className="muted">mean and 5–95% band</span></h3>
       <Chart option={option} height={200} />
+    </section>
+  );
+}
+
+/** Mirrors the HTML report's Forecasts section (eightball-report `forecasts_section`). */
+function ForecastsPanel({ forecasts }: { forecasts: ForecastSummary[] }) {
+  const rows = forecasts.map((f) => {
+    const c = f.calibration;
+    // Hierarchy nodes: intervals come from reconciled joint paths, not a backtest.
+    if (!c) return f.observations == null ? { f, source: "reconciled", c80: "—", c95: "—" } : { f, source: "model", c80: "not measured", c95: "not measured" };
+    // The reported coverage is that of the interval actually used.
+    const conformal = c.interval_method === "conformal";
+    const at = (level: number) => {
+      const v = c.coverage.find((x) => Math.abs(x.level - level) < 1e-9);
+      return v ? pct(conformal ? v.conformal : v.model) : "—";
+    };
+    return { f, source: conformal ? "conformal" : "model", c80: at(0.8), c95: at(0.95) };
+  });
+  const notes = forecasts.filter((f) => f.calibration?.note);
+  const unmeasured = forecasts.some((f) => !f.calibration && f.observations != null);
+  return (
+    <section className="panel">
+      <h3>Forecasts <span className="muted">backtest interval coverage</span></h3>
+      <table className="forecasts">
+        <thead>
+          <tr><th>Forecast</th><th>Method</th><th className="num">History</th><th>Interval</th><th className="num">80% coverage</th><th className="num">95% coverage</th></tr>
+        </thead>
+        <tbody>
+          {rows.map(({ f, source, c80, c95 }) => (
+            <tr key={f.name}>
+              <td><code>{f.name}</code></td>
+              <td>{f.method}</td>
+              <td className="num">{f.observations ?? "—"}</td>
+              <td>{(100 * f.interval).toFixed(0)}% {source}</td>
+              <td className="num">{c80}</td>
+              <td className="num">{c95}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {notes.map((f) => (
+        <p key={f.name} className="hint"><code>{f.name}</code>: {f.calibration?.note}</p>
+      ))}
+      <p className="hint">
+        Coverage is the share of backtest values that fell inside the interval; a calibrated 80% interval covers about 80%.
+        {unmeasured && <> To measure it, validate the forecast with <code>validation: {"{ kind: rolling_windows, size: N }"}</code>.</>}
+      </p>
     </section>
   );
 }

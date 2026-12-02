@@ -175,6 +175,11 @@ test("time series view ranks methods, charts the forecast and adds it to the mod
   await page.getByRole("tab", { name: "Forecast", exact: true }).click();
   await run(page);
   await expect(page.getByText("forecast 'demand': Holt-Winters multiplicative")).toBeVisible();
+  // Holdout validation does not measure interval coverage; the panel says how to.
+  const forecasts = page.locator(".panel", { has: page.locator("h3", { hasText: "Forecasts" }) });
+  await expect(forecasts.locator("tbody tr")).toHaveCount(1);
+  await expect(forecasts.locator("tbody tr")).toContainText("not measured");
+  await expect(forecasts).toContainText("kind: rolling_windows");
 
   // An ad-hoc data file can be analyzed and added as a new assumption.
   await open(page);
@@ -187,6 +192,26 @@ test("time series view ranks methods, charts the forecast and adds it to the mod
   await page.getByRole("tab", { name: "YAML" }).click();
   await expect(page.locator(".cm-content")).toContainText("passengers_total");
   await expect(page.locator(".cm-content")).toContainText("from_forecast");
+});
+
+test("rolling-window validation reports forecast interval coverage in Results", async ({ page }) => {
+  await open(page);
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
+  await page.keyboard.insertText(
+    "schema: 8ball/v0\nname: checked\nsettings: { trials: 2000, seed: 3 }\ndata:\n  passengers: { source: data/airline-passengers.csv, time: month, value: passengers }\nforecasts:\n  demand: { series: passengers, horizon: 12, methods: [holt_winters_multiplicative], validation: { kind: rolling_windows, size: 36, stride: 2 } }\nassumptions:\n  total: { from_forecast: { forecast: demand, aggregate: sum } }\noutputs:\n  total: {}\n",
+  );
+  await expect(page.locator(".model-name")).toHaveText("checked");
+  await run(page);
+  const row = page.locator(".panel", { has: page.locator("h3", { hasText: "Forecasts" }) }).locator("tbody tr");
+  await expect(row).toHaveCount(1);
+  const cells = row.locator("td");
+  await expect(cells.nth(0)).toHaveText("demand");
+  await expect(cells.nth(2)).toHaveText("144");
+  await expect(cells.nth(3)).toHaveText(/^\d+% (model|conformal)$/);
+  await expect(cells.nth(4)).toHaveText(/^\d+\.\d%$/);
+  await expect(cells.nth(5)).toHaveText(/^\d+\.\d%$/);
 });
 
 test("GARCH volatility forecast shows volatility and backs an assumption", async ({ page }) => {

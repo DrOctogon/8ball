@@ -78,7 +78,12 @@ export type Receipt = {
   run_id: string; model_sha256: string; engine_version: string; platform: string; seed: number;
   sampling: Sampling; trials_requested: number; trials_run: number; stop_reason: string; duration_ms: number;
 };
-export type SimResult = { receipt: Receipt; outputs: OutputResult[]; warnings: string[]; notes?: string[] };
+export type ForecastCoverage = { level: number; model: number | null; model_n: number; conformal: number | null; conformal_n: number };
+export type ForecastSummary = {
+  name: string; method: string; observations?: number; interval: number;
+  calibration?: { interval_method: "model" | "conformal"; min_windows: number; coverage: ForecastCoverage[]; note?: string };
+};
+export type SimResult = { receipt: Receipt; outputs: OutputResult[]; warnings: string[]; notes?: string[]; forecasts?: ForecastSummary[] };
 export type Histogram = { edges: number[]; counts: number[]; below: number; above: number; total: number };
 export type OutputHistogram = { output: string; histogram: Histogram };
 export type RunResponse = { result: SimResult; histograms: OutputHistogram[] };

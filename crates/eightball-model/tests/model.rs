@@ -466,3 +466,83 @@ fn cvar_statistic_needs_risk_on_the_output() {
         "{errs:?}"
     );
 }
+
+#[test]
+fn process_assumptions_parse_and_validate() {
+    use eightball_model::*;
+    let yaml = |timeline: &str, a: &str| {
+        format!(
+            "schema: 8ball/v0\nname: x\n{timeline}inputs: {{ g: 0.01 }}\nassumptions:\n  p: {a}\noutputs:\n  p: {{}}\n"
+        )
+    };
+    let tl = "timeline: { periods: 12 }\n";
+    let gbm = "{ process: { type: gbm, start: 100, drift: g, volatility: 0.05 } }";
+    let m = io::from_yaml_str(&yaml(tl, gbm)).unwrap();
+    assert!(errors(&m).is_empty(), "{:?}", errors(&m));
+    let p = m.assumptions["p"].process.as_ref().unwrap();
+    assert_eq!(p.kind(), "gbm");
+    assert_eq!(
+        p.params().iter().map(|(k, _)| *k).collect::<Vec<_>>(),
+        ["start", "drift", "volatility"]
+    );
+    assert!(m.assumptions["p"].is_per_period());
+    for ok in [
+        "{ process: { type: mean_reverting, start: 0.03, mean: 0.04, speed: 0.2, volatility: 0.002 } }",
+        "{ process: { type: jump_diffusion, start: 50, drift: 0, volatility: 0.1, jump_rate: 0.1, jump_mean: -0.2, jump_sd: 0.1 } }",
+    ] {
+        let m = io::from_yaml_str(&yaml(tl, ok)).unwrap();
+        assert!(errors(&m).is_empty(), "{ok}: {:?}", errors(&m));
+    }
+    let code = |timeline: &str, a: &str| {
+        let m = io::from_yaml_str(&yaml(timeline, a)).unwrap();
+        validate(&m)
+            .into_iter()
+            .filter(|d| d.severity == Severity::Error)
+            .map(|d| (d.code, d.path))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        code("", gbm),
+        [("E014", "assumptions.p.process".to_string())]
+    );
+    assert_eq!(
+        code(tl, "{ process: { type: gbm, start: 100, drift: 0, volatility: 0.1 }, dist: { type: normal, mean: 0, sd: 1 } }")[0].0,
+        "E006"
+    );
+    assert_eq!(
+        code(tl, "{ process: { type: gbm, start: 100, drift: 0, volatility: 0.1 }, truncate: { min: 0 } }")[0].0,
+        "E006"
+    );
+    for (bad, field) in [
+        (
+            "{ process: { type: gbm, start: 0, drift: 0, volatility: 0.1 } }",
+            "start",
+        ),
+        (
+            "{ process: { type: gbm, start: 1, drift: 0, volatility: -0.1 } }",
+            "volatility",
+        ),
+        (
+            "{ process: { type: mean_reverting, start: 1, mean: 1, speed: 0, volatility: 0.1 } }",
+            "speed",
+        ),
+        (
+            "{ process: { type: jump_diffusion, start: 1, drift: 0, volatility: 0.1, jump_rate: -1, jump_mean: 0, jump_sd: 0.1 } }",
+            "jump_rate",
+        ),
+        (
+            "{ process: { type: jump_diffusion, start: 1, drift: 0, volatility: 0.1, jump_rate: 1, jump_mean: 0, jump_sd: -0.1 } }",
+            "jump_sd",
+        ),
+    ] {
+        assert_eq!(
+            code(tl, bad),
+            [("E005", format!("assumptions.p.process.{field}"))],
+            "{bad}"
+        );
+    }
+    assert!(
+        io::from_yaml_str(&yaml(tl, "{ process: { type: gbm, start: 1, drift: 0 } }")).is_err()
+    );
+    assert!(io::from_yaml_str(&yaml(tl, "{ process: { type: heston, start: 1 } }")).is_err());
+}

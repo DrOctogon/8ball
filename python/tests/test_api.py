@@ -291,3 +291,18 @@ def test_optimize_cvar_objective_and_table():
     assert best["decisions"]["w"] == pytest.approx(0.8, abs=0.06)  # least-risk mix
     assert m.decision_table(["w"], "ret", stat="cvar", points=6)["best"]["w"] == 0.8
 
+
+def test_process_assumption_gbm():
+    m = eb.Model.from_dict({
+        "schema": "8ball/v0", "name": "walk", "timeline": {"periods": 12},
+        "assumptions": {"price": {"process": {"type": "gbm", "start": 100, "drift": 0.01, "volatility": 0.05}}},
+        "outputs": {"price": {}},
+    })
+    assert m.ok
+    r = m.run(trials=20_000, seed=4)
+    assert r["price"].mean == pytest.approx(100 * math.exp(0.12), rel=0.005)
+    bad = eb.Model.from_dict({"schema": "8ball/v0", "name": "x",
+                              "assumptions": {"p": {"process": {"type": "gbm", "start": 100, "drift": 0, "volatility": 0.1}}},
+                              "outputs": {"p": {}}})
+    assert not bad.ok and any(d["code"] == "E014" for d in bad.validate())
+

@@ -109,6 +109,26 @@ test("a per-period output that declares risk shows max drawdown", async ({ page 
   }
   await expect(panel).toContainText("largest fall from a peak");
 });
+
+test("a process assumption is described in the sheet and runs as a fan chart", async ({ page }) => {
+  await open(page);
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
+  await page.keyboard.insertText(
+    "schema: 8ball/v0\nname: walk\nsettings: { trials: 4000, seed: 3 }\ntimeline: { periods: 12 }\nassumptions:\n  price:\n    process: { type: gbm, start: 100, drift: 0.01, volatility: 0.05 }\noutputs:\n  price: {}\n",
+  );
+  await expect(page.locator(".model-name")).toHaveText("walk");
+  await page.getByRole("tab", { name: "Sheet" }).click();
+  const row = page.locator(".sheet tr", { has: page.locator(".name", { hasText: "price" }) }).first();
+  await expect(row).toContainText("GBM process (start 100, drift 0.01, volatility 0.05)");
+  await expect(row.locator(".tag")).toHaveText("per period");
+  await run(page);
+  // Final-period mean ≈ 100·e^0.12 = 112.7.
+  const mean = parseFloat(await page.locator(".stat", { has: page.getByText("Mean", { exact: true }) }).locator("dd").first().innerText());
+  expect(Math.abs(mean - 112.7)).toBeLessThan(1.5);
+});
+
 test("tornado, overlay and scatter views render for Vision Research", async ({ page }) => {
   await open(page, "vision-research");
   await run(page);

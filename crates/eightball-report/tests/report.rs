@@ -102,3 +102,26 @@ fn max_drawdown_is_explained_for_per_period_outputs() {
     );
     assert!(html.contains("Max drawdown (P95)") && html.contains("Max drawdown (P99)"));
 }
+
+#[test]
+fn process_assumptions_are_described() {
+    let m = io::from_yaml_str("schema: 8ball/v0\nname: p\ntimeline: { periods: 3 }\nassumptions:\n  price: { process: { type: gbm, start: 100, drift: 0.01, volatility: 0.05 } }\n  rate: { process: { type: mean_reverting, start: 0.03, mean: 0.04, speed: 0.2, volatility: 0.002 } }\noutputs:\n  price: {}\n").unwrap();
+    let r = run(
+        &m,
+        &RunOptions {
+            trials: Some(500),
+            seed: Some(1),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let html = eightball_report::render(&m, &r, "2026-12-01");
+    assert!(
+        html.contains("GBM process, per period(start 100, drift 0.01, volatility 0.05)"),
+        "{html}"
+    );
+    assert!(html.contains(
+        "mean-reverting process, per period(start 0.03, mean 0.04, speed 0.2, volatility 0.002)"
+    ));
+    assert!(!html.contains("from forecast"));
+}

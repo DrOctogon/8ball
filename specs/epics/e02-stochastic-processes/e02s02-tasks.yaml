@@ -1,0 +1,25 @@
+story_id: e02s02
+title: Correlated per-period shocks
+spec: e02s02-correlated-shocks.md
+status: passing
+bcps: 5
+risk: P1
+tasks:
+  - id: 1
+    description: "eightball-sim: split pairs into one-draw and per-period correlators; per-period uniforms generated and correlated in the period loop with a per-period seed; mixed pairs rejected"
+    verify: "cargo test -p eightball-sim --test timeline correlat"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["integration", "statistical"] }
+  - id: 2
+    description: "Regression: per-period templates bit-identical; CLI test for the mixed-pair error. depends-on: 1"
+    verify: "cargo test -p eightball-cli --test cli correlated_processes && bash specs/epics/e02-stochastic-processes/check-baseline.sh"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["regression", "cli"] }
+  - id: 3
+    description: "Docs and gates. depends-on: 1-2"
+    verify: "grep -qi 'per-period' specs/tech-architecture/model-format.md && grep -qi 'correlat' docs/v2.md && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace"
+    risk: P1
+    status: passing
+    allure: { severity: high, categories: ["docs", "gate"] }

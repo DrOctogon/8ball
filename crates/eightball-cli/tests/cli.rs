@@ -779,3 +779,29 @@ fn optimize_and_decision_table_accept_cvar() {
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("cvar needs `risk`"));
 }
+
+#[test]
+fn correlated_processes_run_and_mixed_pairs_explain_themselves() {
+    let base = "schema: 8ball/v0\nname: Pair\nsettings: { trials: 4000, seed: 2 }\ntimeline: { periods: 6 }\nassumptions:\n  a: { process: { type: gbm, start: 100, drift: 0.01, volatility: 0.05 } }\n  b: { process: { type: gbm, start: 100, drift: 0.01, volatility: 0.05 } }\n  once: { dist: { type: normal, mean: 0, sd: 1 } }\nformulas:\n  total: a + b + once\noutputs:\n  total: {}\n";
+    let ok = tmp(
+        "pair.8ball.yaml",
+        &format!("{base}correlations: {{ pairs: [[a, b, 0.7]] }}\n"),
+    );
+    let out = bin().args(["--json", "run"]).arg(&ok).output().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let bad = tmp(
+        "pair-bad.8ball.yaml",
+        &format!("{base}correlations: {{ pairs: [[a, once, 0.7]] }}\n"),
+    );
+    let out = bin().args(["run"]).arg(&bad).output().unwrap();
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        err.contains("'a' is per-period and 'once' is drawn once per trial"),
+        "{err}"
+    );
+}

@@ -12,12 +12,13 @@
 
 use eightball_model::{CorrelationMethod, Correlations, Distribution};
 use eightball_stats::{Dist, rng::Stream, rng::stream_id};
-use statrs_shim::{norm_cdf, norm_ppf};
+use statrs_shim::norm_cdf;
+pub(crate) use statrs_shim::norm_ppf;
 
 use crate::linalg::{Mat, cholesky, repair_correlation};
 
 /// Normal cdf/ppf via eightball-stats distributions (keeps one numeric source of truth).
-mod statrs_shim {
+pub(crate) mod statrs_shim {
     use std::sync::OnceLock;
 
     use eightball_model::Distribution;

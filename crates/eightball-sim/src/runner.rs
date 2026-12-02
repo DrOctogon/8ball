@@ -213,13 +213,17 @@ pub(crate) struct Sampled {
     per_period: bool,
     /// Sorted empirical sample (forecast-backed assumptions).
     empirical: Option<Vec<f64>>,
+    process: Option<eightball_model::Process>,
 }
 
 pub(crate) struct Plan<'m> {
     model: &'m Model,
     program: Program,
     pub(crate) sampled: Vec<Sampled>,
+    /// Correlation among one-draw assumptions (applied once per block).
     pub(crate) correlator: Option<Correlator>,
+    /// Correlation among per-period assumptions and processes (applied in every period).
+    pub(crate) period_correlator: Option<Correlator>,
     decisions: BTreeMap<String, f64>,
     pub(crate) outputs: Vec<(String, usize)>,
     pub(crate) seed: u64,
@@ -295,11 +299,26 @@ impl<'m> Plan<'m> {
                     truncate: None,
                     per_period: false,
                     empirical: Some(crate::forecasting::aggregate(run, ff)),
+                    process: None,
+                });
+                continue;
+            }
+            if let Some(p) = &a.process {
+                sampled.push(Sampled {
+                    name: name.clone(),
+                    node,
+                    source,
+                    dist: None,
+                    model_dist: None,
+                    truncate: None,
+                    per_period: model.timeline.is_some(),
+                    empirical: None,
+                    process: Some(p.clone()),
                 });
                 continue;
             }
             let Some(d) = &a.dist else {
-                unreachable!("validated: dist or from_forecast")
+                unreachable!("validated: dist, from_forecast or process")
             };
             let dist = if d.params().iter().all(|(_, p)| p.as_number().is_some()) {
                 Some(Dist::from_model(d, a.truncate.as_ref()).map_err(|e| {
@@ -328,14 +347,37 @@ impl<'m> Plan<'m> {
                 truncate: a.truncate.clone(),
                 per_period: a.per_period && model.timeline.is_some(),
                 empirical: None,
+                process: None,
             });
         }
-        let correlator = match &model.correlations {
+        let (correlator, period_correlator) = match &model.correlations {
             Some(c) => {
                 let names: Vec<String> = sampled.iter().map(|s| s.name.clone()).collect();
-                Correlator::new(c, &names).map_err(SimError::Unsupported)?
+                let per = |n: &str| sampled.iter().any(|s| s.name == n && s.per_period);
+                let (mut once, mut each) = (Vec::new(), Vec::new());
+                for pair in &c.pairs {
+                    let (a, b) = (&pair.0, &pair.1);
+                    match (per(a), per(b)) {
+                        (false, false) => once.push(pair.clone()),
+                        (true, true) => each.push(pair.clone()),
+                        (pa, _) => {
+                            let (p, o) = if pa { (a, b) } else { (b, a) };
+                            return Err(SimError::Unsupported(format!(
+                                "'{p}' is per-period and '{o}' is drawn once per trial; only assumptions of the same kind can be correlated"
+                            )));
+                        }
+                    }
+                }
+                let build = |pairs| {
+                    Correlator::new(
+                        &eightball_model::Correlations { pairs, ..c.clone() },
+                        &names,
+                    )
+                    .map_err(SimError::Unsupported)
+                };
+                (build(once)?, build(each)?)
             }
-            None => None,
+            None => (None, None),
         };
         let mut decisions = BTreeMap::new();
         for (name, d) in &model.decisions {
@@ -358,14 +400,6 @@ impl<'m> Plan<'m> {
             .keys()
             .map(|n| (n.clone(), program.index_of(n).expect("output node")))
             .collect();
-        if let Some(c) = &correlator
-            && let Some(&m) = c.members.iter().find(|&&m| sampled[m].per_period)
-        {
-            return Err(SimError::Unsupported(format!(
-                "correlating per_period assumption '{}' is not supported yet",
-                sampled[m].name
-            )));
-        }
         let by_node = sampled
             .iter()
             .enumerate()
@@ -376,6 +410,7 @@ impl<'m> Plan<'m> {
             program,
             sampled,
             correlator,
+            period_correlator,
             decisions,
             outputs,
             seed,
@@ -422,13 +457,42 @@ impl<'m> Plan<'m> {
             let mut mats: Vec<Vec<f64>> =
                 periodic.iter().map(|_| vec![0.0; len * periods]).collect();
             let mut prev = env.clone();
+            // Per-period assumptions draw fresh uniforms each period from their own stream,
+            // correlated within the period when the model asks for it.
+            let fresh: Vec<usize> = (0..self.sampled.len())
+                .filter(|&k| self.sampled[k].per_period)
+                .collect();
+            let mut cur: Vec<Vec<f64>> = if fresh.is_empty() {
+                Vec::new()
+            } else {
+                u.to_vec()
+            };
             for t in 0..periods {
+                let ut: &[Vec<f64>] = if fresh.is_empty() {
+                    u
+                } else {
+                    for &k in &fresh {
+                        let s = &self.sampled[k];
+                        UniformSource {
+                            stream: stream_id(&format!("{}@{}", s.name, t)),
+                            dimension: s.source.dimension + (t * self.sampled.len()) as u32,
+                            ..s.source
+                        }
+                        .fill(start, &mut cur[k]);
+                    }
+                    if let Some(c) = &self.period_correlator {
+                        // A distinct seed per period, so rank pairings do not repeat.
+                        let seed = eightball_stats::rng::mix64(self.seed ^ (t as u64 + 1));
+                        c.apply(seed, start, &mut cur);
+                    }
+                    &cur
+                };
                 for (slot, &i) in periodic.iter().enumerate() {
                     let ctx = Ctx {
                         period: t,
                         prev: (t > 0).then_some(prev.as_slice()),
                     };
-                    let v = self.eval_node(i, &env, u, start, len, ctx);
+                    let v = self.eval_node(i, &env, ut, start, len, ctx);
                     for (trial, x) in v.to_trials(len).into_iter().enumerate() {
                         mats[slot][trial * periods + t] = x;
                     }
@@ -498,21 +562,11 @@ impl<'m> Plan<'m> {
             Def::Assumption { params } => {
                 let k = self.by_node[&i];
                 let s = &self.sampled[k];
-                // per_period assumptions draw fresh uniforms each period from their own stream.
-                let fresh;
-                let uk: &[f64] = if s.per_period {
-                    let mut v = vec![0.0; len];
-                    let src = UniformSource {
-                        stream: stream_id(&format!("{}@{}", s.name, ctx.period)),
-                        dimension: s.source.dimension + (ctx.period * self.sampled.len()) as u32,
-                        ..s.source
-                    };
-                    src.fill(start, &mut v);
-                    fresh = v;
-                    &fresh
-                } else {
-                    &u[k]
-                };
+                // Per-period assumptions: `evaluate` supplies this period's uniforms in `u`.
+                let uk: &[f64] = &u[k];
+                if let Some(proc) = &s.process {
+                    return self.process_step(i, k, proc, params, env, uk, start, len, ctx);
+                }
                 match &s.dist {
                     Some(d) => Val::Trials(uk.iter().map(|&x| d.ppf(x)).collect()),
                     None => {
@@ -553,6 +607,102 @@ impl<'m> Plan<'m> {
             }
         }
     }
+}
+
+impl Plan<'_> {
+    /// One period of a process assumption: step every trial from its previous value (or
+    /// `start` in the first period) with the shock `uk`.
+    #[allow(clippy::too_many_arguments)]
+    fn process_step(
+        &self,
+        i: usize,
+        k: usize,
+        proc: &eightball_model::Process,
+        params: &[Option<eightball_formula::Expr>],
+        env: &[Val],
+        uk: &[f64],
+        start: u64,
+        len: usize,
+        ctx: Ctx,
+    ) -> Val {
+        use crate::correlate::norm_ppf;
+        use eightball_model::Process;
+        let p = &self.program;
+        let vals: Vec<Val> = params
+            .iter()
+            .zip(proc.params())
+            .map(|(e, (_, lit))| match e {
+                Some(e) => p.eval_at(e, env, len, ctx),
+                None => Val::Const(lit.as_number().unwrap_or(f64::NAN)),
+            })
+            .collect();
+        let prev = ctx.prev.map(|pr| &pr[i]);
+        // Jump counts and sizes: independent Monte Carlo streams per period.
+        let jumps = matches!(proc, Process::JumpDiffusion { .. }).then(|| {
+            let src = UniformSource {
+                method: Sampling::MonteCarlo,
+                stream: stream_id(&format!("{}@{}/jumps", self.sampled[k].name, ctx.period)),
+                ..self.sampled[k].source
+            };
+            let (mut n, mut size) = (vec![0.0; len], vec![0.0; len]);
+            src.fill(start, &mut n);
+            UniformSource {
+                dimension: src.dimension + 1,
+                stream: stream_id(&format!(
+                    "{}@{}/jump_sizes",
+                    self.sampled[k].name, ctx.period
+                )),
+                ..src
+            }
+            .fill(start, &mut size);
+            (n, size)
+        });
+        Val::Trials(
+            (0..len)
+                .map(|t| {
+                    let a = |j: usize| vals[j].at(t);
+                    let x = prev.map_or_else(|| a(0), |v| v.at(t));
+                    let z = norm_ppf(uk[t]);
+                    match proc {
+                        Process::Gbm { .. } => {
+                            let s = a(2);
+                            x * (a(1) - s * s / 2.0 + s * z).exp()
+                        }
+                        Process::MeanReverting { .. } => {
+                            let (mean, speed, s) = (a(1), a(2), a(3));
+                            let e = (-speed).exp();
+                            mean + (x - mean) * e + s * ((1.0 - e * e) / (2.0 * speed)).sqrt() * z
+                        }
+                        Process::JumpDiffusion { .. } => {
+                            let (mu, s, rate, jm, js) = (a(1), a(2), a(3), a(4), a(5));
+                            let (un, us) = jumps.as_ref().expect("jump uniforms");
+                            let n = poisson_ppf(rate, un[t]);
+                            let jump = n * jm + n.sqrt() * js * norm_ppf(us[t]);
+                            let comp = rate * ((jm + js * js / 2.0).exp() - 1.0);
+                            x * (mu - s * s / 2.0 - comp + s * z + jump).exp()
+                        }
+                    }
+                })
+                .collect(),
+        )
+    }
+}
+
+/// Smallest n with P(N ≤ n) ≥ u for N ~ Poisson(rate); NaN for an invalid rate.
+fn poisson_ppf(rate: f64, u: f64) -> f64 {
+    if !(rate >= 0.0) || !rate.is_finite() {
+        return f64::NAN;
+    }
+    let (mut n, mut p) = (0.0, (-rate).exp());
+    let mut cdf = p;
+    // shortcut: summation from 0 is exact enough for per-period jump rates (< ~50); larger
+    // rates would need a normal approximation.
+    while u > cdf && n < 10_000.0 {
+        n += 1.0;
+        p *= rate / n;
+        cdf += p;
+    }
+    n
 }
 
 /// Per-trial value used for sensitivity: per-period nodes contribute their mean over periods.
@@ -739,8 +889,10 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
     }
 
     let mut warnings = Vec::new();
-    if let Some(c) = &plan.correlator
-        && c.repaired
+    if [&plan.correlator, &plan.period_correlator]
+        .into_iter()
+        .flatten()
+        .any(|c| c.repaired)
     {
         warnings.push("the correlation matrix was not consistent (not positive definite) and was adjusted to the nearest valid matrix".into());
     }

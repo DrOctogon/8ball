@@ -59,8 +59,8 @@ pub fn tornado(
     if plan.correlator.is_some() {
         warnings.push("correlations are ignored: each assumption moves on its own".into());
     }
-    if model.assumptions.values().any(|a| a.per_period) {
-        warnings.push("per_period assumptions are redrawn each period and cannot be held at their median; they add noise to this chart".into());
+    if model.assumptions.values().any(|a| a.is_per_period()) {
+        warnings.push("per-period assumptions and processes are redrawn each period and cannot be held at their median; they add noise to this chart".into());
     }
     let np = percentiles.len();
     let rows = 1 + k * np;

@@ -91,11 +91,18 @@ impl Provider {
             api_key: None,
         };
         if let Some((url, model)) = spec.split_once('#') {
+            let cloud = local(url, model).is_cloud();
+            // The key is optional. A local server must still work where no keychain service
+            // exists (headless Linux); a remote endpoint reports the keychain problem.
+            let api_key = match eightball_secrets::get("EIGHTBALL_LLM_KEY") {
+                Ok(k) => k,
+                Err(_) if !cloud => None,
+                Err(e) => return Err(AiError::Config(e.to_string())),
+            };
             return Ok(Provider::OpenAiCompatible {
                 base_url: url.into(),
                 model: model.into(),
-                api_key: eightball_secrets::get("EIGHTBALL_LLM_KEY")
-                    .map_err(|e| AiError::Config(e.to_string()))?,
+                api_key,
             });
         }
         let (kind, model) = spec.split_once(':').ok_or_else(|| {

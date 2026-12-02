@@ -47,6 +47,12 @@ pub const TEMPLATES: &[Template] = &[
         "shop-hierarchy-plan",
         "Shop staffing (hierarchical forecast)"
     ),
+    t!(
+        "european-option",
+        "European call option (GBM vs Black–Scholes)"
+    ),
+    t!("portfolio-var", "Portfolio VaR and expected shortfall"),
+    t!("cvar-allocation", "Mean-CVaR allocation (optimization)"),
 ];
 
 /// Data files the templates reference, by path relative to the template.

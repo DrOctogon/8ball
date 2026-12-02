@@ -1,0 +1,51 @@
+# How much to put in a risky asset when the average of the worst 5% of years must not lose
+# more than 5%. Returns are normal: risky N(10%, 10%), bond N(5%, 2%), independent.
+# Oracle: CVaR 95% of a normal is mean − 2.0627 · sd, so the best mix solves
+# 5 + 5w − 2.0627 · √(100w² + 4(1 − w)²) = −5, i.e. w ≈ 0.635 (expected return ≈ 8.2%).
+schema: 8ball/v0
+name: Mean-CVaR allocation
+description: Maximize expected return subject to a floor on expected shortfall (CVaR 95%).
+
+settings:
+  trials: 5000
+  seed: 5
+  sampling: latin_hypercube
+
+assumptions:
+  risky_return:
+    label: Risky asset return (%)
+    dist: { type: normal, mean: 10, sd: 10 }
+    truncate: { min: -100 }   # cannot lose more than everything
+  bond_return:
+    label: Bond return (%)
+    dist: { type: normal, mean: 5, sd: 2 }
+    truncate: { min: -100 }
+
+decisions:
+  risky_share:
+    type: continuous
+    min: 0
+    max: 1
+    initial: 0.5
+
+formulas:
+  portfolio_return: risky_share * risky_return + (1 - risky_share) * bond_return
+
+outputs:
+  portfolio_return:
+    label: Portfolio return (%)
+    risk: { confidence: 0.95 }
+
+optimize:
+  objectives:
+    - maximize: { output: portfolio_return, stat: mean }
+  requirements:
+    # CVaR is in the output's units: the worst 5% of years average no worse than −5%.
+    - { output: portfolio_return, stat: cvar, op: ge, value: -5 }
+  # Tail statistics are noisy: use many trials per candidate. To see the whole trade-off,
+  # replace the requirement with a second objective `maximize: { output: portfolio_return, stat: cvar }`.
+  trials_per_candidate: 5000
+
+meta:
+  created_by: human
+  tags: [template, finance, optimization, risk]

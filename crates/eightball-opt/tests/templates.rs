@@ -93,3 +93,20 @@ fn competitive_pricing_settles_on_matching_the_rival() {
     let (d, _, _) = best("competitive-pricing");
     assert!(d["undercut"].abs() < 2.0, "{d:?}");
 }
+
+#[test]
+fn cvar_allocation_finds_the_analytic_mix() {
+    // 5 + 5w − 2.0627 · √(100w² + 4(1 − w)²) = −5 at w ≈ 0.635.
+    let (d, mean, req) = best("cvar-allocation");
+    let w = d["risky_share"];
+    assert!((w - 0.635).abs() < 0.03, "risky share {w}");
+    assert!(
+        (mean - (5.0 + 5.0 * w)).abs() < 0.2,
+        "expected return {mean}"
+    );
+    assert!(
+        (-5.0..-4.7).contains(&req[0]),
+        "the CVaR floor binds: {}",
+        req[0]
+    );
+}

@@ -1,0 +1,56 @@
+# Ten-day Value at Risk and expected shortfall of a $1M portfolio of three correlated assets.
+# Daily prices follow geometric Brownian motion; daily shocks are correlated.
+# Oracle (delta-normal): P&L ≈ Normal(m, s) with m = value · Σ wᵢ μᵢ · 10 and
+# s = value · √(10 · w'Σw), Σᵢⱼ = ρᵢⱼ σᵢ σⱼ (ρ converted from rank to Pearson). This gives
+# VaR 99% ≈ −$44,600 and CVaR 99% ≈ −$51,400. Simulated prices are lognormal, with a slightly
+# thinner left tail, so the simulation lands a few percent inside these.
+schema: 8ball/v0
+name: Portfolio VaR and expected shortfall
+description: Ten-day 99% VaR, CVaR and maximum drawdown of a three-asset portfolio with correlated daily moves.
+units:
+  currency: USD
+
+settings:
+  trials: 20000
+  seed: 11
+  sampling: latin_hypercube
+
+timeline: { periods: 10 }   # trading days
+
+inputs:
+  value: 1000000
+  w_equity: 0.5
+  w_bonds: 0.3
+  w_gold: 0.2
+
+assumptions:
+  equity:
+    label: Equity index (daily drift 0.03%, volatility 1.2%)
+    process: { type: gbm, start: 100, drift: 0.0003, volatility: 0.012 }
+  bonds:
+    label: Bond index (daily drift 0.01%, volatility 0.4%)
+    process: { type: gbm, start: 100, drift: 0.0001, volatility: 0.004 }
+  gold:
+    label: Gold (daily drift 0.02%, volatility 1.0%)
+    process: { type: gbm, start: 100, drift: 0.0002, volatility: 0.010 }
+
+correlations:
+  method: gaussian_copula
+  pairs:
+    - [equity, bonds, -0.3]
+    - [equity, gold, 0.1]
+    - [bonds, gold, 0.2]
+
+formulas:
+  portfolio: value * (w_equity * equity + w_bonds * bonds + w_gold * gold) / 100
+  pnl: portfolio - value
+
+outputs:
+  pnl:
+    label: Profit or loss (final period = 10 days)
+    format: currency
+    risk: { confidence: 0.99 }   # per-period output: also the largest peak-to-trough fall
+
+meta:
+  created_by: human
+  tags: [template, finance, risk, process]

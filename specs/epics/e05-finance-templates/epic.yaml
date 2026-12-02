@@ -1,0 +1,26 @@
+epic_id: e05
+slug: finance-templates
+title: Worked finance templates with reference answers
+status: done
+scope_ref: specs/product/SCOPE_LATEST.yaml#e05-templates-and-docs
+wsjf: { value: 4, time_criticality: 1, risk_reduction: 2, job_size: 6, score: 1.2 }
+depends_on: [e01, e02, e03]
+stories:
+  - id: e05s01
+    title: European option payoff template checked against the closed-form price
+    bcps: 2
+    delta: ADDED
+    status: done
+    depends_on: [e02s01]
+  - id: e05s02
+    title: Multi-asset portfolio VaR/CVaR template
+    bcps: 2
+    delta: ADDED
+    status: done
+    depends_on: [e01s01, e02s02]
+  - id: e05s03
+    title: Mean-CVaR allocation template
+    bcps: 2
+    delta: ADDED
+    status: done
+    depends_on: [e03s01]

@@ -6,7 +6,7 @@ active_story: null
 active_branch: v2
 handoff:
   done: "v1.0.0-rc.1 published as a GitHub prerelease (DrOctogon/8ball, 2026-12-02) with CI green on Linux, macOS and Windows; release fixes merged into v2 (#2). Finance pack (e01 risk measures, e03 CVaR optimization, e02 process assumptions + correlated shocks, e05 templates, e04 GARCH) rebased onto v2 for merge"
-  next_skill: rerun scripts/bench.py on an idle machine; decide on installer signing and stable v1.0.0
+  next_skill: build the beyond-v2 scope (SCOPE_LATEST.yaml) in WSJF order, e06 first
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
   - docs/reference/MonteCarloSimulationinCrystal_Ball_7.3_UK.pdf
@@ -57,6 +57,12 @@ decisions:
     what: "GARCH(1,1) is a forecast method (garch), constant mean, normal shocks, arch-compatible backcast; never in automatic selection; results gain a volatility field. Hierarchies with garch use the generic residual bootstrap"
   - id: D21
     what: "The 1,000 × 120 all-methods panel target (< 30 s) is accepted as missed (45–59 s): meeting it needs cheaper auto-ARIMA selection (one exact refit, or no Nelder–Mead polish), which changes the chosen model or fit for many series. Accuracy is kept; the v2 panel exit (backtest + reconcile < 5 min) is met. User decision 2026-12-02"
+  - id: D22
+    what: "No stable v1.0.0, installer signing or notarization is planned; v1.0.0-rc.1 stays the published draft v1. User decision 2026-12-02"
+  - id: D23
+    what: "An idle-machine benchmark rerun is not a priority. User decision 2026-12-02"
+  - id: D24
+    what: "Infinite trials count in every statistic (run and optimizer); only NaN trials are excluded, and runs warn about infinite trials. A candidate that sometimes produces infinite outcomes loses. Decided 2026-12-02 (user delegated)"
 assumptions_to_confirm:
   - Performance targets in SCOPE_v1.md (user said 'use your best judgement'); new multi-window performance remains unmeasured
   - Additional TSFM licenses/artifacts must pass ADR-0010/0014 gates; their inclusion is not promised

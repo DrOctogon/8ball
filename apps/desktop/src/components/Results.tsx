@@ -352,7 +352,7 @@ function ForecastsPanel({ forecasts }: { forecasts: ForecastSummary[] }) {
         <p key={f.name} className="hint"><code>{f.name}</code>: {f.calibration?.note}</p>
       ))}
       <p className="hint">
-        Coverage is the share of backtest values that fell inside the interval; a calibrated 80% interval covers about 80%.
+        Coverage is the share of backtest values, period by period, that fell inside the interval; a calibrated 80% interval covers about 80%. Sums or means over the horizon are not checked separately.
         {unmeasured && <> To measure it, validate the forecast with <code>validation: {"{ kind: rolling_windows, size: N }"}</code>.</>}
       </p>
     </section>

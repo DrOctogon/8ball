@@ -1,20 +1,20 @@
-# Installing 8ball v1.0.0-rc.1
+# Installing 8ball v1.0.0-rc.1 (draft v1)
 
-The source is versioned `1.0.0-rc.1`, but no release has been published from this checkout. Use a source build today. Unreleased panel/backtest/reconciliation/metrics features are on `v2`; see the [v2 guide](docs/v2.md). Back up important models and inspect results before using them for decisions.
+`v1.0.0-rc.1` is the draft of v1, published as an unsigned testing prerelease; features and file formats may still change before `1.0.0`: [https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1](https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1). It does not include the unreleased `v2` features (panels, backtests, reconciliation, metrics imports, finance pack); build `v2` from source for those, see the [v2 guide](docs/v2.md). Back up important models and inspect results before using them for decisions.
 
-## Planned desktop artifacts
+## Desktop installers
 
-Once a release is published, the intended download formats are:
+Download from the release page:
 
-- macOS: `.dmg`
-- Windows: `.msi` or setup `.exe`
-- Linux: `.AppImage` or `.deb`
+- macOS: `.dmg` (Apple Silicon or Intel) or `.app.tar.gz`
+- Windows: `.msi` or setup `.exe` (the MSI reports version 0.99.1, because MSI versions cannot carry `-rc.1`; a stable 1.0.0 upgrades over it)
+- Linux: `.AppImage`, `.deb` or `.rpm`
 
 Release-candidate artifacts are unsigned unless the release says otherwise. On macOS, Control-click the app and choose **Open** if Gatekeeper blocks it. On Windows, use **More info → Run anyway** only after verifying that the artifact came from the project's release page.
 
-## Planned CLI archive
+## CLI archive
 
-Once published, extract the archive for your operating system and place `8ball` (`8ball.exe` on Windows) on `PATH`. Until then, use the source build below.
+Download `8ball-1.0.0-rc.1-<platform>` (`linux-x86_64`, `macos-aarch64`, `macos-x86_64` or `windows-x86_64`) from the release page, extract it, and place `8ball` (`8ball.exe` on Windows) on `PATH`.
 
 Verify it:
 
@@ -52,7 +52,13 @@ npm run tauri build
 
 ## Python package
 
-Build and install from source:
+Install a wheel from the release page (abi3, Python ≥ 3.9; Linux wheels need glibc ≥ 2.28):
+
+```sh
+pip install eightball-1.0.0rc1-<tag>.whl
+```
+
+Or build and install from source:
 
 ```sh
 python -m venv .venv

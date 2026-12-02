@@ -138,7 +138,7 @@ outputs:
   next_year_sales: {}
 ```
 
-Model validation checks references and configuration; running this example also needs `data/sales.parquet` with `month`/`units` columns. `chronos_bolt` is opt-in and requires installed weights. Metrics are `rmse`, `mad`, `mape`, `mase`, `crps` and, on `v2`, `wape` and `smape`. Methods also include `croston`, `sba` and `tsb` for intermittent demand (see the `spare-parts` template). Model validation kinds remain `holdout`, `simple_lead`, `weighted_lead`, and legacy `rolling_origin`; the new expanding-window API is separate.
+Model validation checks references and configuration; running this example also needs `data/sales.parquet` with `month`/`units` columns. `chronos_bolt` is opt-in and requires installed weights. Metrics are `rmse`, `mad`, `mape`, `mase`, `crps` and, on `v2`, `wape` and `smape`. Methods also include `croston`, `sba` and `tsb` for intermittent demand (see the `spare-parts` template). Model validation kinds are `holdout`, `simple_lead`, `weighted_lead`, legacy `rolling_origin`, and `rolling_windows` (expanding-window refits over the last `size` periods, optional `stride`; also measures interval coverage, see `docs/v2.md` section 5).
 
 ## Timeline (multi-period models)
 

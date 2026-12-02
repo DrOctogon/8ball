@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes are documented here. This project uses Semantic Versioning; prerelease versions are testing candidates. A version heading records prepared source, not proof of publication. The `v2` work below is unreleased and includes current working-tree reconciliation changes.
+All notable changes are documented here. This project uses Semantic Versioning; prerelease versions are testing candidates. A version heading records prepared source, not proof of publication. The `v2` work below is unreleased.
 
 ## [Unreleased]
 
@@ -28,7 +28,7 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 - Desktop Panel tab: panel backtests, coverage, quality findings and point reconciliation.
 - MCP prompts `forecast_pipeline`, `inventory_plan`, `decision_under_uncertainty`; agent skill `integrations/skills/8ball/SKILL.md`.
 - Report print stylesheet for browser "Save as PDF"; `scripts/offline-check.sh` (CI job `offline`) and `scripts/bench.py`.
-- Bottom-up tree/forest reconciliation via `8ball reconcile`, MCP `reconcile_forecasts` and Python `reconcile()`. Validates complete leaf membership and aligned axes; sums points and supplied joint scenario paths; computes aggregate intervals from summed paths only. Includes an exact-answer shop/region example and deep-hierarchy tests; no inferred cross-series dependence or MinT yet.
+- Bottom-up tree/forest reconciliation via `8ball reconcile`, MCP `reconcile_forecasts` and Python `reconcile()`. Validates complete leaf membership and aligned axes; sums points and supplied joint scenario paths; computes aggregate intervals from summed paths only. Includes an exact-answer shop/region example and deep-hierarchy tests.
 - Panel forecasting: `8ball forecast DATA --id COLUMN` splits long-format data into one series per id, forecasts them in parallel with per-series method selection, and reports pooled WAPE and best-method counts. `--out` writes `id,time,forecast,lower,upper`.
 - Panel access through MCP `forecast_data(file=..., id=...)` and Python `forecast(file, id=...)`, with compact per-series forecasts/intervals or errors and a shared summary. Existing single-series responses are unchanged.
 - Expanding-window backtests: `--backtest-length N --stride K` (or matching MCP/Python arguments), fold-local refits, pooled/per-horizon errors, explicit truncated final windows and observed-only targets. Current support is classical/ARIMA without events or regressors.

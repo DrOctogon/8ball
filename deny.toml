@@ -33,11 +33,9 @@ ignore = [
   # plist is used by Tauri for trusted bundle metadata, not to parse user XML.
   { id = "RUSTSEC-2026-0194", reason = "Affected quick-xml is only reachable through Tauri plist handling of trusted application metadata." },
   { id = "RUSTSEC-2026-0195", reason = "Affected quick-xml is only reachable through Tauri plist handling of trusted application metadata." },
-  # parquet enables zstd's std API only; it does not enable seekable/legacy APIs, reuse
-  # contexts across trust boundaries, or expose decompressed output between users.
-  { id = "RUSTSEC-2026-0391", reason = "Parquet creates isolated decompression contexts; 8ball does not reuse zstd contexts across data owners." },
-  { id = "RUSTSEC-2026-0398", reason = "The affected zstd seekable feature is not enabled by the Parquet dependency." },
-  { id = "RUSTSEC-2026-0403", reason = "The affected zstd legacy streaming decoder is not enabled or called by the Parquet reader." },
+  # No maintained successor yet; both are transitive (parquet, ironcalc_base) and only format dates.
+  { id = "RUSTSEC-2026-0543", reason = "Unmaintained chrono is transitive through parquet and ironcalc_base; no maintained compatible replacement is available." },
+  { id = "RUSTSEC-2026-0555", reason = "Unmaintained chrono-tz is transitive through ironcalc_base; no maintained compatible replacement is available." },
 ]
 
 [sources]

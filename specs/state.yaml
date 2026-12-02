@@ -6,7 +6,7 @@ active_story: null
 active_branch: feat/e01-risk-measures
 handoff:
   done: "Finance pack complete on feat/e01-risk-measures (feature commits ecacca5..ad8b581, one per epic, then this specs commit; not merged, waits for the v1.0.0-rc.1 tag): e01 risk measures, e03 CVaR optimization, e02 process assumptions + correlated per-period shocks, e05 finance templates, e04 GARCH(1,1). 283 Rust, 18 Python, 16 Playwright tests, fmt, clippy, MSRV 1.89 check green on 2026-12-01"
-  next_skill: release-branch decision after the v1.0.0-rc.1 tag; rerun scripts/bench.py before merging
+  next_skill: release-branch decision after the v1.0.0-rc.1 tag; rerun scripts/bench.py on an idle machine before merging
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
   - docs/reference/MonteCarloSimulationinCrystal_Ball_7.3_UK.pdf
@@ -88,6 +88,7 @@ performance_measured:
   machine_note: "Apple M4: 4 performance + 6 efficiency cores; other apps loaded the machine (load average 5–20), so timings vary ±30%"
   not_measured: "Model edit → preview latency, first-chart latency, app cold start, installer size"
   freshness: "Rerun scripts/bench.py before any release; numbers are machine-specific"
+  finance_pack_ab_2026_12_01: "Interleaved A/B of release binaries a091dca vs ad8b581 (medians; load average 17–176 from other jobs, so only ratios are meaningful): sim 100a/500f 100k 0.96×, 1M 0.73×; timeline saas-dcf 1.03×, sq-policy 0.91× (11 runs), competitive-pricing 0.99×; panel 200×120 1.04×, 200×60 backtest 0.83×. No measurable regression. A full bench.py run on HEAD under that load (100k 1.3 s, panel 1000×120 76 s, backtest 330 s) is not comparable with the 2026-11-02 figures and was not recorded as a baseline"
 known_issues:
   - "Memory at 1M trials: per-trial values remain in memory; no bounded-memory t-digest result pipeline"
   - "clayton_copula is exchangeable only: one common positive coefficient for every member pair (clear error otherwise)"

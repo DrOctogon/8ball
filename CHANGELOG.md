@@ -16,6 +16,7 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 - Grouped (cross-classified) reconciliation via `aggregates`.
 - Model forecasts can name a hierarchy node (`forecasts.*.hierarchy`) so its reconciled paths back assumptions; template `shop-hierarchy-plan`.
 - Faster exact ARIMA likelihood (single-pass Kalman covariance step): about 1.7× on single-threaded panels; 1,000 × 120 all-methods now 45 s (was 92 s).
+- Coverage of model forecasts: `forecasts.*.validation: { kind: rolling_windows, size, stride }` backtests a model forecast, uses conformal intervals for its assumption paths when there are enough errors, and reports the method and 80%/95% interval coverage in the results (`forecasts`, also MCP and Python `Result.forecasts`) and in a new HTML report "Forecasts" table.
 - Calibrated intervals (ADR-0011): with `--backtest-length`, split-conformal per-lead intervals when there are enough errors, plus out-of-sample 80%/95% coverage of model and conformal intervals per series and pooled per panel.
 - Intermittent demand (ADR-0012): Syntetos–Boylan classes and Croston, SBA and TSB methods with zero-keeping simulated paths, tried automatically for intermittent/lumpy series. ABC/XYZ classification via `8ball classify`, MCP `classify_items`, Python `classify()`.
 - Learned ensembles (ADR-0015): per-lead weights fit on earlier backtest folds, kept only when they beat the best single method and equal weights on later folds.

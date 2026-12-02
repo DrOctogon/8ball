@@ -125,3 +125,53 @@ fn process_assumptions_are_described() {
     ));
     assert!(!html.contains("from forecast"));
 }
+
+#[test]
+fn forecast_section_shows_method_and_backtest_coverage() {
+    let dir = std::env::temp_dir().join(format!("8ball-report-fc-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut csv = String::from("month,units\n");
+    for t in 0..96 {
+        let v = 200.0 + 2.0 * t as f64 + 30.0 * (t as f64 * std::f64::consts::PI / 6.0).sin();
+        csv.push_str(&format!("{}-{:02}-01,{v:.1}\n", 2015 + t / 12, t % 12 + 1));
+    }
+    std::fs::write(dir.join("units.csv"), csv).unwrap();
+    let m = io::from_yaml_str(
+        "schema: 8ball/v0\nname: demand\ndata:\n  units: { source: units.csv, time: month, value: units }\nforecasts:\n  checked: { series: units, horizon: 6, interval: 0.8, validation: { kind: rolling_windows, size: 24 } }\n  plain: { series: units, horizon: 6 }\nassumptions:\n  a: { from_forecast: { forecast: checked, aggregate: sum } }\n  b: { from_forecast: { forecast: plain, aggregate: sum } }\nformulas:\n  total: a + b\noutputs:\n  total: {}\n",
+    )
+    .unwrap();
+    let r = run(
+        &m,
+        &RunOptions {
+            trials: Some(2_000),
+            seed: Some(1),
+            base_dir: Some(dir.clone()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let html = eightball_report::render(&m, &r, "2026-12-02");
+    std::fs::remove_dir_all(dir).ok();
+    assert!(html.contains("<h2>Forecasts</h2>"));
+    let checked = &r.forecasts.iter().find(|f| f.name == "checked").unwrap();
+    let c = checked.calibration.as_ref().unwrap();
+    // The row reports the coverage of the interval actually used, as a percentage.
+    let first = &c.coverage[0];
+    let used = if c.interval_method == "conformal" {
+        first.conformal
+    } else {
+        first.model
+    };
+    if let Some(v) = used {
+        assert!(
+            html.contains(&format!("{:.1}%", 100.0 * v)),
+            "80% coverage shown"
+        );
+    }
+    if let Some(note) = &c.note {
+        assert!(html.contains(note.as_str()), "calibration note shown");
+    }
+    assert!(html.contains("80% ") && html.contains(&checked.method));
+    // The unvalidated forecast says how to measure coverage.
+    assert!(html.contains("not measured") && html.contains("kind: rolling_windows"));
+}

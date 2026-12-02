@@ -193,6 +193,9 @@ pub struct SimResult {
     /// Informational messages (e.g. which forecasting method was chosen).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
+    /// Time-series forecasts behind `from_forecast` assumptions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub forecasts: Vec<crate::forecasting::ForecastSummary>,
 }
 
 impl SimResult {
@@ -229,6 +232,7 @@ pub(crate) struct Plan<'m> {
     pub(crate) seed: u64,
     by_node: BTreeMap<usize, usize>,
     notes: Vec<String>,
+    forecasts: Vec<crate::forecasting::ForecastSummary>,
 }
 
 pub(crate) struct BlockOut {
@@ -278,6 +282,7 @@ impl<'m> Plan<'m> {
         let forecasts = crate::forecasting::run_forecasts(model, opts.base_dir.as_deref(), seed)
             .map_err(SimError::Unsupported)?;
         let notes: Vec<String> = forecasts.values().map(|f| f.note.clone()).collect();
+        let forecast_summaries: Vec<_> = forecasts.values().map(|f| f.summary.clone()).collect();
         let mut sampled = Vec::new();
         for (dim, (name, a)) in model.assumptions.iter().enumerate() {
             let node = program.index_of(name).expect("assumption node");
@@ -416,6 +421,7 @@ impl<'m> Plan<'m> {
             seed,
             by_node,
             notes,
+            forecasts: forecast_summaries,
         })
     }
 
@@ -1008,6 +1014,7 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
         assumptions: assumption_results,
         warnings,
         notes: plan.notes.clone(),
+        forecasts: plan.forecasts.clone(),
     })
 }
 

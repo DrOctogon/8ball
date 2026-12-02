@@ -828,7 +828,11 @@ pub enum ForecastMethod {
 #[serde(deny_unknown_fields)]
 pub struct Validation {
     pub kind: ValidationKind,
+    /// Periods held out (`rolling_windows`: the backtest length).
     pub size: u32,
+    /// `rolling_windows` only: periods between forecast origins (default 1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stride: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -838,6 +842,9 @@ pub enum ValidationKind {
     SimpleLead,
     WeightedLead,
     RollingOrigin,
+    /// Expanding-window refits over the last `size` periods; also measures how often the
+    /// intervals covered the held-out values and calibrates them (split-conformal).
+    RollingWindows,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

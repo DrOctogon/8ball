@@ -314,3 +314,19 @@ def test_forecast_garch_volatility():
     vols = [row["volatility"] for row in f["forecast"]]
     assert len(vols) == 5 and all(0.5 < v < 3 for v in vols)
     assert f["best"]["method"] == "GARCH(1,1)"
+
+
+def test_forecast_summaries_and_coverage(tmp_path):
+    eb.Model.from_template("airline-capacity", write_to=str(tmp_path))
+    path = next(tmp_path.glob("*.8ball.yaml"))
+    m = eb.Model.load(path)
+    f = m.run(trials=500, seed=1).forecasts[0]
+    assert f["name"] == "demand" and f["observations"] > 100 and "calibration" not in f
+    text = path.read_text().replace(
+        "validation: { kind: holdout, size: 12 }",
+        "methods: [holt_winters_multiplicative]\n    validation: { kind: rolling_windows, size: 24, stride: 2 }",
+    )
+    path.write_text(text)
+    c = eb.Model.load(path).run(trials=500, seed=1).forecasts[0]["calibration"]
+    assert [v["level"] for v in c["coverage"]] == [0.8, 0.95]
+    assert 0 <= c["coverage"][0]["model"] <= 1

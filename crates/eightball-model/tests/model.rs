@@ -294,6 +294,41 @@ fn validation_catches_semantic_errors() {
         ),
         ("E012", Box::new(|m| m.forecasts["sales_fc"].horizon = 0)),
         (
+            "E012",
+            Box::new(|m| {
+                m.forecasts["sales_fc"].validation = Some(Validation {
+                    kind: ValidationKind::Holdout,
+                    size: 6,
+                    stride: Some(2),
+                })
+            }),
+        ),
+        (
+            "E012",
+            Box::new(|m| {
+                m.forecasts["sales_fc"].validation = Some(Validation {
+                    kind: ValidationKind::RollingWindows,
+                    size: 6,
+                    stride: Some(0),
+                })
+            }),
+        ),
+        (
+            "E012",
+            Box::new(|m| {
+                let f = m.forecasts.get_mut("sales_fc").unwrap();
+                f.validation = Some(Validation {
+                    kind: ValidationKind::RollingWindows,
+                    size: 6,
+                    stride: None,
+                });
+                f.events = vec![
+                    serde_json::from_value(serde_json::json!({ "name": "promo", "start": 3 }))
+                        .unwrap(),
+                ];
+            }),
+        ),
+        (
             "E013",
             Box::new(|m| {
                 m.grid

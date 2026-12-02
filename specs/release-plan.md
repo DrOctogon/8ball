@@ -111,8 +111,8 @@ Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Epic capsules: `specs/epi
 
 | Order | Epic | WSJF | Depends on | Status |
 |---|---|---|---|---|
-| 1 | e01 risk measures (VaR, CVaR, max drawdown) | 2.0 | — | implemented on `feat/e01-risk-measures` (2026-12-01), not merged |
-| 2 | e03 CVaR optimization (`stat: cvar`) | 3.7 | e01 | implemented on `feat/e01-risk-measures` (2026-12-01), not merged |
-| 3 | e02 stochastic-process assumptions + correlated shocks | 1.0 | — | implemented on `feat/e01-risk-measures` (2026-12-01), not merged |
-| 4 | e05 finance templates (option, portfolio VaR, CVaR allocation) | 1.2 | e01, e02, e03 | implemented on `feat/e01-risk-measures` (2026-12-01), not merged |
-| 5 | e04 GARCH(1,1) volatility forecasting | 0.7 | — | implemented on `feat/e01-risk-measures` (2026-12-01), not merged |
+| 1 | e01 risk measures (VaR, CVaR, max drawdown) | 2.0 | — | implemented (2026-12-01), merged into `v2` |
+| 2 | e03 CVaR optimization (`stat: cvar`) | 3.7 | e01 | implemented (2026-12-01), merged into `v2` |
+| 3 | e02 stochastic-process assumptions + correlated shocks | 1.0 | — | implemented (2026-12-01), merged into `v2` |
+| 4 | e05 finance templates (option, portfolio VaR, CVaR allocation) | 1.2 | e01, e02, e03 | implemented (2026-12-01), merged into `v2` |
+| 5 | e04 GARCH(1,1) volatility forecasting | 0.7 | — | implemented (2026-12-01), merged into `v2` |

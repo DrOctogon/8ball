@@ -1,0 +1,102 @@
+feature_name: Finance pack (risk measures, price paths, CVaR optimization, volatility forecasting)
+status: implemented (feat/e01-risk-measures, uncommitted, 2026-12-01)
+target: v2.x (after v1.0.0-rc.1 testing tag; must not delay it)
+updated: "2026-12-01"
+slicing_note: Every story is vertical (model file, engine, CLI, report, MCP, Python, desktop and docs together); separate interface and docs stories were folded in. Epic capsules live in specs/epics/.
+source: conversation review of https://github.com/wilsonfreitas/awesome-quant against 8ball scope
+
+core_value: >
+  Let financial analysts answer standard risk questions (VaR, expected shortfall,
+  drawdown, price-path and volatility uncertainty, risk-constrained allocation)
+  inside an 8ball model, offline and reproducibly, without leaving for a
+  separate quant library.
+
+summary: |
+  8ball already covers Monte Carlo simulation, forecasting and optimization under
+  uncertainty for analysts, data scientists and agents. Analysts modeling
+  investments, treasury, commodity exposure or pricing routinely need a small set
+  of finance-standard measures and processes that 8ball does not yet provide:
+  tail-risk statistics on outputs, stochastic price/rate paths over the period
+  timeline, a risk-aware optimization objective, and volatility forecasts.
+
+  This initiative adds exactly that slice, reusing the existing simulation,
+  timeline, optimizer, forecasting and template surfaces. Every new capability is
+  exposed consistently through the model file, CLI, desktop app, MCP and Python,
+  and is checked against an established open-source reference (oracle), following
+  the project's existing oracle practice.
+
+  It deliberately does not turn 8ball into a trading, backtesting or market-data
+  platform. Most of the awesome-quant catalogue (execution, technical indicators,
+  order books, crypto, alternative data, factor research) is excluded below.
+
+in_scope:
+  - id: e01-risk-measures
+    what: Tail-risk and path statistics on simulation outputs — Value at Risk, Conditional VaR / expected shortfall at user-chosen confidence, and maximum drawdown for per-period outputs.
+    why: Expected by financial analysts; extends existing certainty/percentile statistics.
+    stories: [e01s01 VaR and CVaR on any output, e01s02 max drawdown on per-period outputs]
+  - id: e02-stochastic-processes
+    what: Stochastic-process assumptions over the period timeline — geometric Brownian motion, mean-reverting (Ornstein–Uhlenbeck) and jump-diffusion paths, correlatable with other assumptions.
+    why: Price, rate and cost paths are the most common hand-built construct in analyst Monte Carlo models.
+    stories: ["e02s01 process assumptions (GBM, mean-reverting, jump-diffusion)", "e02s02 correlated per-period shocks"]
+  - id: e03-cvar-optimization
+    what: CVaR as an optimization objective and as a constraint, so users can build mean–risk allocations and efficient frontiers with the existing optimizer.
+    why: Delivers portfolio-style optimization without a separate portfolio module.
+    stories: ["e03s01 CVaR as an optimizer statistic (objective, constraint and mean–CVaR frontier)"]
+  - id: e04-volatility-forecasting
+    what: GARCH(1,1) volatility forecasting from return data, whose forecast can back simulation assumptions like existing forecasts.
+    why: The forecaster has no volatility models; analysts need forward volatility for risk models.
+    stories: ["e04s01 fit and forecast GARCH(1,1)", "e04s02 volatility forecast backs an assumption"]
+  - id: e05-templates-and-docs
+    what: Worked templates and documentation — European option payoff checked against the closed-form price, multi-asset portfolio VaR/CVaR, and a mean–CVaR allocation.
+    why: Demonstrates and regression-tests e01–e04 with exact or reference answers.
+    stories: [e05s01 option payoff template, e05s02 portfolio VaR template, e05s03 allocation template]
+
+out_of_scope:
+  - item: Trading/backtesting engines, strategy execution, broker integration, order books, matching engines
+    why: Not valuable for the target users and contradicts the decision-modeling vision; large surface.
+  - item: Technical indicators (RSI, MACD, candles, etc.)
+    why: Trading-specific; not decision modeling.
+  - item: New market-data, crypto or exchange feeds
+    why: Existing FRED, World Bank, SEC EDGAR and BYO-key market connectors are sufficient; more feeds add network surface against local-first goals.
+  - item: Sentiment, news and alternative-data analysis; prediction markets
+    why: Off-mission; mostly hosted services.
+  - item: Factor research, alpha discovery and backtest-overfitting statistics (deflated Sharpe, PBO)
+    why: Quant-research niche; not needed by the target analyst workflow.
+  - item: Deep-learning portfolio optimization, entropy pooling, Black–Litterman
+    why: Deferred — revisit only after e03 ships and users ask; high complexity.
+  - item: Multivariate GARCH, stochastic-volatility (Heston) and other advanced process models
+    why: Deferred — GARCH(1,1) and the e02 processes cover the common cases first.
+  - item: Full derivatives pricing library (Greeks, exotics, lattices, finite differences, curve building)
+    why: Not valuable for the target users at this stage; the option template is a validation example only.
+  - item: Performance/attribution analytics on realized portfolio returns (pyfolio-style tear sheets)
+    why: Deferred — retrospective analytics, not uncertainty modeling.
+
+constraints:
+  - Must not delay the v1.0.0-rc.1 testing tag; work starts on the v2 line after it.
+  - Local-first and offline (ADR-0001, ADR-0009); no telemetry, no hosted services.
+  - Rust core (ADR-0002); deterministic, thread-count-independent results and replay (ADR-0005).
+  - No new runtime dependency unless it passes deny.toml license policy and a research-first check; reference libraries (e.g. Python arch, empyrical, Riskfolio-Lib, PyPortfolioOpt) are used only as test oracles.
+  - Interface parity across model file, CLI, desktop, MCP and Python, consistent with the existing parity test.
+  - Model files stay readable YAML and backward compatible with existing schema 8ball/v0 models.
+  - Performance targets in SCOPE_v1.md must not regress.
+
+success_criteria:
+  - VaR, CVaR and max drawdown match an established reference (empyrical or closed form) to documented tolerance on oracle fixtures.
+  - Each stochastic process reproduces its analytic mean and variance within Monte Carlo error, and runs are bit-identical on replay.
+  - A CVaR optimization on a fixed test problem matches its analytic optimum (or a reference solver) within documented tolerance.
+  - GARCH(1,1) parameters and volatility forecasts match the Python arch package within documented tolerance.
+  - The option template's simulated price matches the closed-form price within its Monte Carlo standard error.
+  - Every new capability is available and parity-tested in CLI, desktop, MCP and Python.
+  - Existing tests, oracles, templates and benchmarks stay green with no performance regression.
+
+references:
+  - specs/product/vision.md
+  - specs/product/SCOPE_v1.md
+  - specs/product/parity-matrix.md
+  - specs/release-plan.md
+  - specs/state.yaml
+  - specs/adr/0002-rust-core-engine.md
+  - specs/adr/0005-counter-based-rng.md
+  - specs/adr/0009-pure-rust-data-readers.md
+  - deny.toml
+  - https://github.com/wilsonfreitas/awesome-quant

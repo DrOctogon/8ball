@@ -105,3 +105,14 @@ Prior art reviewed 2026-10-28: databricks-industry-solutions/many-model-forecast
 
 ### Explicitly out of scope
 Spark/distributed clusters, MLflow/Unity Catalog integration, and GPU-trained global deep-learning models (neuralforecast, Transformer/PatchTST training). They conflict with local-first, lightweight operation.
+
+## Finance pack (proposed v2.x, after the v1.0.0-rc.1 tag)
+Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Epic capsules: `specs/epics/`. Order by WSJF, respecting dependencies:
+
+| Order | Epic | WSJF | Depends on | Status |
+|---|---|---|---|---|
+| 1 | e01 risk measures (VaR, CVaR, max drawdown) | 2.0 | — | implemented on `feat/e01-risk-measures` (2026-12-01), not merged |
+| 2 | e03 CVaR optimization (`stat: cvar`) | 3.7 | e01 | implemented on `feat/e01-risk-measures` (2026-12-01), not merged |
+| 3 | e02 stochastic-process assumptions + correlated shocks | 1.0 | — | implemented on `feat/e01-risk-measures` (2026-12-01), not merged |
+| 4 | e05 finance templates (option, portfolio VaR, CVaR allocation) | 1.2 | e01, e02, e03 | implemented on `feat/e01-risk-measures` (2026-12-01), not merged |
+| 5 | e04 GARCH(1,1) volatility forecasting | 0.7 | — | implemented on `feat/e01-risk-measures` (2026-12-01), not merged |

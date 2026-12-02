@@ -33,7 +33,7 @@ Prerequisites:
 - Python 3.9+ only if building the Python package
 
 ```sh
-git clone <repository-url>
+git clone https://github.com/DrOctogon/8ball.git
 cd 8ball
 export PATH="$HOME/.cargo/bin:$PATH" CARGO_INCREMENTAL=0
 cargo build --release -p eightball-cli

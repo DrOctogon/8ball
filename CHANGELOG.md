@@ -20,6 +20,12 @@ First public testing release candidate.
 - Native OS keychain storage for cloud and connector credentials, with environment-variable override for CI/headless use.
 - Accessibility smoke gate with no serious automated violations in the main authoring view.
 
+### Fixed before tagging
+
+- Security updates: calamine 0.38 (RUSTSEC-2026-0436), rusqlite 0.41 with SQLite from libsqlite3-sys 0.39 (RUSTSEC-2026-0459), url, cookie, parquet and zstd.
+- A custom local LLM endpoint no longer fails when the OS has no keychain service (headless Linux).
+- Builds on every release platform: ONNX Runtime links without copying provider DLLs (Windows), Linux builds install D-Bus and OpenSSL headers, and the Windows MSI uses the numeric version 0.99.1.
+
 ### Known limitations
 
 - This is a testing release candidate, not a certified stable release.
@@ -27,4 +33,5 @@ First public testing release candidate.
 - TimesFM and Granite TTM are deferred to v1.1; see ADR-0010.
 - DuckDB and arbitrary SQL transforms are post-v1.
 - Desktop installers are unsigned unless the GitHub release explicitly says otherwise.
+- Linux Python wheels need glibc 2.28 or newer (manylinux_2_28).
 - A 3B-or-larger local instruct model is recommended for assistant model generation; smaller tested models did not reliably repair YAML.

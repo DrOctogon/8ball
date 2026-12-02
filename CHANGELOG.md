@@ -37,6 +37,7 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ### Fixed
 
+- Optimization statistics now count infinite trials as the run's statistics do (only NaN trials are excluded), so an optimized CVaR or mean is the reported one and candidates that sometimes produce infinite outcomes lose. Runs warn when an output has infinite trials.
 - Undefined validation scores and failed ARIMA fits can no longer become successful best-method selections.
 - Holdout fitting, missing-value handling, seasonality and regression/event preparation now use raw training prefixes, not held-out targets. This can change previously reported rankings (including synthetic Toledo Gas).
 - Seasonal lead validation no longer panics with insufficient prefix lengths; panel WAPE pools actual absolute-error totals, including unequal lead counts.

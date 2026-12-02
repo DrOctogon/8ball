@@ -300,3 +300,38 @@ fn mean_and_cvar_objectives_give_an_efficient_frontier() {
         "reaches the high-return end: {ws:?}"
     );
 }
+
+#[test]
+fn infinite_trials_count_in_the_optimizer_as_in_the_run() {
+    let m = eightball_model::io::from_yaml_str(
+        "schema: 8ball/v0\nname: inf\nassumptions:\n  u: { dist: { type: uniform, min: 0, max: 1 } }\nformulas:\n  x: IF(u < 0.05, LN(0), u)\noutputs:\n  x: { risk: { confidence: 0.9 } }\n",
+    )
+    .unwrap();
+    let r = eightball_sim::run(
+        &m,
+        &eightball_sim::RunOptions {
+            trials: Some(1_000),
+            seed: Some(1),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        r.warnings.iter().any(|w| w.contains("infinite")),
+        "{:?}",
+        r.warnings
+    );
+    let o = r.output("x").unwrap();
+    let reported = o.risk.as_ref().unwrap().cvar;
+    let s = eightball_model::StatRef {
+        output: "x".into(),
+        stat: eightball_model::StatKind::Cvar,
+        p: None,
+        threshold: None,
+    };
+    let optimized = eightball_opt::eval::stat(o, &s, m.outputs.get("x"));
+    assert!(
+        reported == f64::NEG_INFINITY && optimized == reported,
+        "{reported} vs {optimized}"
+    );
+}

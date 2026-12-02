@@ -100,7 +100,9 @@ pub fn violations(
 /// A statistic of an output's trial values.
 /// `decl` is the output's declaration: capability statistics read its `spec`, `cvar` its `risk`.
 pub fn stat(o: &OutputResult, s: &StatRef, decl: Option<&eightball_model::Output>) -> f64 {
-    let mut v: Vec<f64> = o.values.iter().copied().filter(|x| x.is_finite()).collect();
+    // Same rule as the run's statistics: NaN trials are excluded, infinite ones count, so an
+    // optimized number is the reported one and a candidate that sometimes blows up loses.
+    let mut v: Vec<f64> = o.values.iter().copied().filter(|x| !x.is_nan()).collect();
     if v.is_empty() {
         return f64::NAN;
     }

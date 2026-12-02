@@ -98,7 +98,8 @@ pub fn violations(
 }
 
 /// A statistic of an output's trial values.
-pub fn stat(o: &OutputResult, s: &StatRef, spec: Option<&eightball_model::SpecLimits>) -> f64 {
+/// `decl` is the output's declaration: capability statistics read its `spec`, `cvar` its `risk`.
+pub fn stat(o: &OutputResult, s: &StatRef, decl: Option<&eightball_model::Output>) -> f64 {
     let mut v: Vec<f64> = o.values.iter().copied().filter(|x| x.is_finite()).collect();
     if v.is_empty() {
         return f64::NAN;
@@ -131,8 +132,14 @@ pub fn stat(o: &OutputResult, s: &StatRef, spec: Option<&eightball_model::SpecLi
             let t = s.threshold.unwrap_or(0.0);
             frac(&|x| x < t)
         }
+        StatKind::Cvar => decl.and_then(|d| d.risk.as_ref()).map_or(f64::NAN, |r| {
+            let upper = r.tail == eightball_model::Tail::Upper;
+            eightball_stats::tail_risk(&v, r.confidence, upper).1
+        }),
         StatKind::Cpk | StatKind::ZTotal | StatKind::DefectsPpm => {
-            let (lsl, usl) = spec.map_or((None, None), |sp| (sp.lsl, sp.usl));
+            let (lsl, usl) = decl
+                .and_then(|d| d.spec.as_ref())
+                .map_or((None, None), |sp| (sp.lsl, sp.usl));
             match s.stat {
                 StatKind::DefectsPpm => {
                     1e6 * frac(&|x| lsl.is_some_and(|l| x < l) || usl.is_some_and(|u| x > u))
@@ -256,16 +263,8 @@ impl Evaluator<'_> {
             Err(e) => cand.error = Some(e.to_string()),
             Ok(r) => {
                 let get = |s: &StatRef| {
-                    r.output(&s.output).map_or(f64::NAN, |o| {
-                        stat(
-                            o,
-                            s,
-                            self.model
-                                .outputs
-                                .get(&s.output)
-                                .and_then(|x| x.spec.as_ref()),
-                        )
-                    })
+                    r.output(&s.output)
+                        .map_or(f64::NAN, |o| stat(o, s, self.model.outputs.get(&s.output)))
                 };
                 cand.objectives = opt.objectives.iter().map(|o| get(o.stat())).collect();
                 cand.requirements = opt

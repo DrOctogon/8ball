@@ -269,3 +269,25 @@ def test_max_drawdown_for_per_period_outputs():
     assert r["hill"].max_drawdown == {"mean": 4.0, "p50": 4.0, "p95": 4.0, "p99": 4.0}
     assert r["total"].max_drawdown is None and r["total"].var is not None
 
+
+def test_optimize_cvar_objective_and_table():
+    m = eb.Model.from_dict({
+        "schema": "8ball/v0", "name": "mix",
+        "settings": {"trials": 3000, "seed": 5, "sampling": "latin_hypercube"},
+        "assumptions": {
+            "a": {"dist": {"type": "normal", "mean": 10, "sd": 10}},
+            "b": {"dist": {"type": "normal", "mean": 10, "sd": 20}},
+        },
+        "formulas": {"ret": "w * a + (1 - w) * b"},
+        "outputs": {"ret": {"risk": {}}},
+        "decisions": {"w": {"type": "continuous", "min": 0, "max": 1}},
+        "optimize": {
+            "objectives": [{"maximize": {"output": "ret", "stat": "cvar"}}],
+            "trials_per_candidate": 3000, "max_candidates": 60,
+        },
+    })
+    assert m.ok
+    best = m.optimize()["best"]
+    assert best["decisions"]["w"] == pytest.approx(0.8, abs=0.06)  # least-risk mix
+    assert m.decision_table(["w"], "ret", stat="cvar", points=6)["best"]["w"] == 0.8
+

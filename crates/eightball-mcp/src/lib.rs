@@ -387,7 +387,7 @@ pub fn tools() -> Vec<Value> {
                 "model": { "type": "string" }, "path": { "type": "string" }, "base_dir": { "type": "string" },
                 "variables": { "type": "array", "minItems": 1, "maxItems": 2, "items": { "type": "string" } },
                 "output": { "type": "string" },
-                "stat": { "type": "string", "enum": ["mean", "median", "std", "variance", "min", "max", "percentile", "prob_above", "prob_below", "cpk", "z_total", "defects_ppm"], "default": "mean" },
+                "stat": { "type": "string", "enum": ["mean", "median", "std", "variance", "min", "max", "percentile", "prob_above", "prob_below", "cpk", "z_total", "defects_ppm", "cvar"], "default": "mean", "description": "`cvar` needs `risk` on the output; `cpk`, `z_total` and `defects_ppm` need `spec`." },
                 "p": { "type": "number" }, "threshold": { "type": "number" },
                 "points": { "type": "integer", "minimum": 2, "default": 5 },
                 "minimize": { "type": "boolean", "default": false },

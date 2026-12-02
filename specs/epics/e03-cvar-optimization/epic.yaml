@@ -1,0 +1,14 @@
+epic_id: e03
+slug: cvar-optimization
+title: CVaR as an optimization objective and constraint
+status: done
+scope_ref: specs/product/SCOPE_LATEST.yaml#e03-cvar-optimization
+wsjf: { value: 6, time_criticality: 2, risk_reduction: 3, job_size: 3, score: 3.7 }
+depends_on: [e01]
+replan_note: "2026-12-01: three stories merged into one. The optimizer already accepts any output statistic as an objective or a requirement and already returns a Pareto front for two objectives, so adding the statistic delivers the objective, the constraint and the mean-CVaR frontier together."
+stories:
+  - id: e03s01
+    title: CVaR as an optimizer statistic (objective, requirement and mean-CVaR Pareto front), end to end
+    bcps: 3
+    delta: ADDED
+    status: done

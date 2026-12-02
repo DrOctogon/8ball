@@ -99,6 +99,12 @@ pub fn decision_table(
         .outputs
         .get(&s.output)
         .ok_or_else(|| format!("'{}' is not an output", s.output))?;
+    if s.stat == eightball_model::StatKind::Cvar && output.risk.is_none() {
+        return Err(format!(
+            "cvar needs `risk` on output '{}' (for example `risk: {{ confidence: 0.95 }}`)",
+            s.output
+        ));
+    }
     let cols = values.get(1).cloned().unwrap_or_else(|| vec![f64::NAN]);
     let mut cells = Vec::new();
     let (mut best, mut best_value) = (BTreeMap::new(), f64::NAN);
@@ -118,7 +124,7 @@ pub fn decision_table(
                 .iter()
                 .find(|o| o.name == s.output)
                 .ok_or("output missing from results")?;
-            let x = stat(o, s, output.spec.as_ref());
+            let x = stat(o, s, Some(output));
             let better = if maximize {
                 x > best_value
             } else {

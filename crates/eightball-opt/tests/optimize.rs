@@ -191,3 +191,112 @@ fn errors_are_reported() {
             .contains("comparison")
     );
 }
+
+/// Two independent normal assets; `w` is the share in asset `a`.
+fn mix(a: &str, b: &str, risk: &str, optimize_section: &str) -> eightball_model::Model {
+    io::from_yaml_str(&format!(
+        "schema: 8ball/v0\nname: mix\nsettings: {{ trials: 5000, seed: 5, sampling: latin_hypercube }}\nassumptions:\n  a: {{ dist: {{ type: normal, {a} }} }}\n  b: {{ dist: {{ type: normal, {b} }} }}\nformulas:\n  ret: w * a + (1 - w) * b\noutputs:\n  ret: {{ {risk} }}\ndecisions:\n  w: {{ type: continuous, min: 0, max: 1 }}\noptimize:\n{optimize_section}"
+    ))
+    .unwrap()
+}
+
+/// CVaR 95% of N(mean, sd), lower tail: mean − sd·φ(1.6449)/0.05.
+fn normal_cvar95(mean: f64, sd: f64) -> f64 {
+    mean - 2.0627 * sd
+}
+
+#[test]
+fn cvar_objective_finds_the_minimum_risk_mix() {
+    // Equal means, so CVaR is best where variance 100w² + 400(1 − w)² is least: w* = 0.8, sd √80.
+    let m = mix(
+        "mean: 10, sd: 10",
+        "mean: 10, sd: 20",
+        "risk: {}",
+        "  objectives: [{ maximize: { output: ret, stat: cvar } }]\n  trials_per_candidate: 5000\n",
+    );
+    let r = optimize(&m, &OptOptions::default()).unwrap();
+    let best = r.best_candidate().unwrap();
+    let w = best.decisions["w"];
+    assert!((w - 0.8).abs() < 0.03, "w {w}");
+    let want = normal_cvar95(10.0, 80f64.sqrt());
+    assert!(
+        (best.objectives[0] - want).abs() < 0.3,
+        "cvar {} vs {want}",
+        best.objectives[0]
+    );
+    // The optimized number is the reported one.
+    let run = eightball_sim::run(
+        &apply(&m, &best.decisions),
+        &eightball_sim::RunOptions {
+            trials: Some(5_000),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let reported = run.output("ret").unwrap().risk.as_ref().unwrap().cvar;
+    assert!((reported - best.objectives[0]).abs() < 1e-9, "{reported}");
+
+    // Upper tail (cost-like): minimizing CVaR finds the same mix.
+    let m = mix(
+        "mean: 10, sd: 10",
+        "mean: 10, sd: 20",
+        "risk: { tail: upper }",
+        "  objectives: [{ minimize: { output: ret, stat: cvar } }]\n  trials_per_candidate: 5000\n",
+    );
+    let best = optimize(&m, &OptOptions::default()).unwrap();
+    let best = best.best_candidate().unwrap();
+    assert!(
+        (best.decisions["w"] - 0.8).abs() < 0.03,
+        "{:?}",
+        best.decisions
+    );
+    assert!((best.objectives[0] - (20.0 - want)).abs() < 0.3);
+}
+
+#[test]
+fn cvar_requirement_binds() {
+    // a is the better but riskier asset. All-in (w = 1) has CVaR 10 − 20.6 = −10.6, so the floor
+    // of −5 binds: 5 + 5w − 2.0627·√(100w² + 4(1 − w)²) = −5 at w ≈ 0.635.
+    let m = mix(
+        "mean: 10, sd: 10",
+        "mean: 5, sd: 2",
+        "risk: {}",
+        "  objectives: [{ maximize: { output: ret, stat: mean } }]\n  requirements: [{ output: ret, stat: cvar, op: ge, value: -5 }]\n  trials_per_candidate: 5000\n",
+    );
+    let r = optimize(&m, &OptOptions::default()).unwrap();
+    let best = r.best_candidate().unwrap();
+    let w = best.decisions["w"];
+    assert!(best.feasible && (w - 0.635).abs() < 0.03, "w {w}");
+    assert!(
+        best.requirements[0] >= -5.0 && best.requirements[0] < -4.7,
+        "the floor binds: {}",
+        best.requirements[0]
+    );
+}
+
+#[test]
+fn mean_and_cvar_objectives_give_an_efficient_frontier() {
+    // CVaR peaks at w ≈ 0.086; below that a mix has both a lower mean and a lower CVaR.
+    let m = mix(
+        "mean: 10, sd: 10",
+        "mean: 5, sd: 2",
+        "risk: {}",
+        "  objectives:\n    - { maximize: { output: ret, stat: mean } }\n    - { maximize: { output: ret, stat: cvar } }\n  trials_per_candidate: 4000\n  max_candidates: 300\n",
+    );
+    let r = optimize(&m, &OptOptions::default()).unwrap();
+    assert_eq!(r.method, Method::Nsga2);
+    assert!(r.pareto.len() >= 5, "{}", r.pareto.len());
+    let ws: Vec<f64> = r
+        .pareto
+        .iter()
+        .map(|&i| r.candidates[i].decisions["w"])
+        .collect();
+    assert!(
+        ws.iter().all(|&w| w > 0.04),
+        "dominated mixes excluded: {ws:?}"
+    );
+    assert!(
+        ws.iter().any(|&w| w > 0.8),
+        "reaches the high-return end: {ws:?}"
+    );
+}

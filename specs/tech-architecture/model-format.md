@@ -81,6 +81,9 @@ An output that declares `risk:` also reports Value at Risk and Conditional VaR (
 - Per-period outputs (see Timeline) also report **max drawdown**: for each trial, the largest fall from a running peak to a later period, as an absolute amount in the output's units (0 if the path never falls). The result gives its mean, P50, P95 and P99 across trials. Trials whose path contains an undefined value are excluded.
 
 Result field: `risk: { confidence, tail, var, cvar, max_drawdown?: { mean, p50, p95, p99 } }`.
+
+**In optimization.** `stat: cvar` works wherever a statistic is named: `optimize.objectives`, `optimize.requirements` and the decision table. It uses the confidence and tail of that output's `risk`, so the optimized number is the reported one; an output without `risk` gives `E011`. You choose the direction: with `tail: lower`, `maximize` it or require `op: ge`; with `tail: upper`, `minimize` it or require `op: le`. Two objectives such as `maximize mean` and `maximize cvar` return a Pareto front (a mean-CVaR efficient frontier). VaR itself is `stat: percentile`.
+
 ## Optimization example
 
 ```yaml
@@ -107,6 +110,7 @@ optimize:
     - "marketing * 1000 <= 8000"
   requirements:
     - { output: profit, stat: percentile, p: 0.05, op: ge, value: 0 }
+    # - { output: profit, stat: cvar, op: ge, value: -2000 }   # needs `risk:` on the output
   algorithm: auto            # auto | cma_es | nsga2 | bayes
   trials_per_candidate: null # null/omitted = adaptive; otherwise an integer
 ```

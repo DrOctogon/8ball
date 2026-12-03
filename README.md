@@ -200,6 +200,10 @@ eb_forecast("templates/data/store-sales.csv", horizon = 6, id = "store")
 
 A task-pane add-in in [integrations/excel](integrations/excel) runs a model on workbook cells and writes the statistics back. `8ball serve` provides the engine on `https://localhost:4888` (loopback only, per-session token) and serves the task pane; see its README for the certificate, sideloading on Mac and Windows, and security notes.
 
+## LAN sharing (unreleased v2)
+
+`8ball share MODEL` shares a saved model read-only with colleagues on the same network (URL plus a 6-digit pairing code; plain HTTP); `8ball follow URL --code CODE` or the desktop's **Open shared model…** follows it. See [LAN model sharing](docs/v2.md#18-lan-model-sharing) for hand-over and security limits.
+
 ## Monitoring metrics (unreleased v2)
 
 8ball can read Prometheus-compatible range queries, including VictoriaMetrics endpoints. It does not embed or start a database:

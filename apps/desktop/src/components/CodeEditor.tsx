@@ -10,6 +10,8 @@ type Props = {
   onChange: (text: string) => void;
   parseError: ParseError | null;
   diagnostics: Diagnostic[];
+  /** Fixed at mount; remount (React `key`) to change it. */
+  readOnly?: boolean;
 };
 
 /// Find the line of a dotted model path such as `assumptions.cost.dist.sd` (best effort).
@@ -28,7 +30,7 @@ function lineForPath(text: string, path: string): number | null {
   return found;
 }
 
-export function CodeEditor({ value, onChange, parseError, diagnostics }: Props) {
+export function CodeEditor({ value, onChange, parseError, diagnostics, readOnly = false }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const changeRef = useRef(onChange);
@@ -65,6 +67,7 @@ export function CodeEditor({ value, onChange, parseError, diagnostics }: Props) 
           yaml(),
           lintGutter(),
           lint,
+          EditorState.readOnly.of(readOnly),
           EditorView.updateListener.of((u) => u.docChanged && changeRef.current(u.state.doc.toString())),
           EditorView.theme({ "&": { height: "100%" }, ".cm-scroller": { fontFamily: "var(--mono)" } }),
         ],

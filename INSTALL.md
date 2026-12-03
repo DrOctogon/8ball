@@ -83,6 +83,10 @@ Put `8ball` on the `PATH`, or point R at it with `options(eightball.bin = "/path
 
 Build or install the CLI, run `npx office-addin-dev-certs install` once (Node.js), start `8ball serve`, and sideload `integrations/excel/manifest.xml`. See [integrations/excel/README.md](integrations/excel/README.md).
 
+## LAN sharing (unreleased v2)
+
+No setup: `8ball share MODEL` prints a URL and pairing code, and colleagues run `8ball follow URL --code CODE` or use the desktop's **Open shared model…**. Allow the port (default 4889) through the sharer's firewall if asked. See [LAN model sharing](docs/v2.md#18-lan-model-sharing).
+
 ## Optional Chronos-Bolt model
 
 Classical forecasting works offline with no model download. Chronos-Bolt requires an explicit one-time download of about 35 MB:

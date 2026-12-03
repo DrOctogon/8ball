@@ -136,6 +136,63 @@ pub fn write_text(path: &str, text: &str) -> Result<(), UiError> {
         .map_err(|e| err(format!("cannot write {path}: {e}")))
 }
 
+/// The running LAN share (at most one; read-only, e13).
+static SHARE: Mutex<Option<eightball_share::Share>> = Mutex::new(None);
+
+#[derive(Serialize)]
+pub struct ShareInfo {
+    path: String,
+    url: String,
+    code: String,
+    locked: bool,
+}
+
+fn share_info(s: &eightball_share::Share) -> ShareInfo {
+    ShareInfo {
+        path: s.path().display().to_string(),
+        url: s.url.clone(),
+        code: s.code.clone(),
+        locked: s.locked(),
+    }
+}
+
+/// Share the saved file at `path` read-only on the LAN, replacing any running share.
+/// `bind` defaults to this machine's private LAN address.
+pub fn share_start(path: &str, bind: Option<std::net::IpAddr>) -> Result<ShareInfo, UiError> {
+    let mut slot = SHARE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    *slot = None;
+    let path = std::path::Path::new(path);
+    let share = eightball_share::Share::start(path, bind, eightball_share::DEFAULT_PORT)
+        .or_else(|_| eightball_share::Share::start(path, bind, 0))
+        .map_err(err)?;
+    let info = share_info(&share);
+    *slot = Some(share);
+    Ok(info)
+}
+
+pub fn share_status() -> Option<ShareInfo> {
+    SHARE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .as_ref()
+        .map(share_info)
+}
+
+pub fn share_stop() {
+    *SHARE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+}
+
+/// The current text of a model shared by another 8ball (`code`: its pairing code).
+pub fn share_fetch(url: &str, code: &str) -> Result<eightball_share::Snapshot, UiError> {
+    eightball_share::fetch(url, code, None)
+        .map_err(err)?
+        .ok_or_else(|| err("no model received"))
+}
+
 #[derive(Serialize, Clone)]
 pub struct OutputHistogram {
     output: String,
@@ -1082,6 +1139,27 @@ mod commands {
     pub fn write_text(path: String, text: String) -> Result<(), UiError> {
         super::write_text(&path, &text)
     }
+    #[tauri::command]
+    pub fn share_start(path: String) -> Result<ShareInfo, UiError> {
+        super::share_start(&path, None)
+    }
+    #[tauri::command]
+    pub fn share_status() -> Option<ShareInfo> {
+        super::share_status()
+    }
+    #[tauri::command]
+    pub fn share_stop() {
+        super::share_stop()
+    }
+    #[tauri::command]
+    pub async fn share_fetch(
+        url: String,
+        code: String,
+    ) -> Result<eightball_share::Snapshot, UiError> {
+        tauri::async_runtime::spawn_blocking(move || super::share_fetch(&url, &code))
+            .await
+            .map_err(err)?
+    }
     /// The passphrase dialog's answer, used for encrypted files for the rest of the session.
     #[tauri::command]
     pub fn set_passphrase(passphrase: String) {
@@ -1300,6 +1378,10 @@ pub fn run() {
             commands::read_text,
             commands::write_text,
             commands::set_passphrase,
+            commands::share_start,
+            commands::share_status,
+            commands::share_stop,
+            commands::share_fetch,
             run_simulation,
             cancel_simulation,
             certainty,

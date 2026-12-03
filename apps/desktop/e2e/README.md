@@ -36,7 +36,7 @@ Open `http://localhost:1420`. Reuse an existing test server only when it serves 
 
 ## Current coverage
 
-The 18 Playwright tests include:
+The 21 Playwright tests include:
 
 - no serious/critical axe findings in the main authoring view;
 - Futura simulation/certainty, distribution editing and blocking YAML diagnostics;
@@ -45,6 +45,7 @@ The 18 Playwright tests include:
 - regression coefficients/driver selection (regression is pinned explicitly; unbiased holdout may select ARIMA instead);
 - single/multi-objective optimization, applying a solution and the efficient-frontier sweep;
 - assistant authoring/explanation through a scripted local-compatible endpoint;
+- LAN sharing: a second page opens a model shared by the first (the bridge shares on 127.0.0.1), rejects a wrong pairing code, follows a saved edit read-only and makes an editable copy;
 - the Panel view: long-format backtests, pooled coverage, per-series results and top-down reconciliation, with an axe check.
 
 Proof is browser DOM assertions and axe checks, not just screenshots. All 12 passed on 2026-11-02. The Panel view calls an allow-listed `engine_call` command, which the bridge serves the same way.

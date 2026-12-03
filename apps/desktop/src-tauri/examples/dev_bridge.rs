@@ -158,6 +158,21 @@ fn main() {
             "write_text" => app::write_text(&s("path"), &s("text"))
                 .map(|()| Value::Null)
                 .map_err(|e| json!(e)),
+            // Loopback unless the test asks otherwise: CI machines may have no LAN address.
+            "share_start" => app::share_start(
+                &s("path"),
+                Some(arg(&args, "bind").unwrap_or([127, 0, 0, 1].into())),
+            )
+            .map(|v| json!(v))
+            .map_err(|e| json!(e)),
+            "share_status" => Ok(json!(app::share_status())),
+            "share_stop" => {
+                app::share_stop();
+                Ok(Value::Null)
+            }
+            "share_fetch" => app::share_fetch(&s("url"), &s("code"))
+                .map(|v| json!(v))
+                .map_err(|e| json!(e)),
             "set_passphrase" => {
                 eightball_crypt::remember(&s("passphrase"));
                 Ok(Value::Null)

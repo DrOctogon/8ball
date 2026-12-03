@@ -1,9 +1,9 @@
-feature_name: v3 — spreadsheet import, desktop completeness, data preparation and deeper statistics
+feature_name: v3 — data enrichment, spreadsheet import, desktop completeness, data preparation and deeper statistics
 status: draft (2026-12-03); awaiting user approval
 target: v3 (after the v2.0.0-rc.1 draft; unsigned prereleases only, D22)
 updated: "2026-12-03"
 slicing_note: Every story is vertical (engine, CLI, MCP, Python, R where the CLI covers it, desktop) and checked against a reference.
-source: gaps listed in docs/v2.md ("Not yet" desktop rows), specs/product/parity-matrix.md (D rows), and v2 known limits
+source: gaps listed in docs/v2.md ("Not yet" desktop rows), specs/product/parity-matrix.md (D rows), v2 known limits, and the user's request to enrich models from public data (https://github.com/public-apis/public-apis and similar sources)
 
 core_value: >
   Let spreadsheet-native analysts bring the models and data they already have into
@@ -14,15 +14,30 @@ summary: |
   v1 and v2 built the engine breadth (simulation, forecasting at scale, optimization,
   risk, statistics, integrations). The remaining friction is at the edges: analysts
   start from Excel workbooks, need to clean and reshape data before using it, and
-  several v2 capabilities are reachable only from the CLI, MCP or Python.
+  several v2 capabilities are reachable only from the CLI, MCP or Python. Models are
+  also only as good as their inputs: analysts need macro, price, FX, weather, energy
+  and calendar data to set assumptions and to drive forecasts, and today 8ball reaches
+  only FRED, the World Bank, SEC EDGAR and three market-data vendors.
 
-  v3 closes those edges. It imports an Excel model's formulas into an 8ball model,
+  v3 closes those edges. It adds a vetted catalog of public data sources that feed
+  model data, forecast regressors and events, and assumption fitting, with fetched
+  data snapshotted so runs stay reproducible offline. It imports an Excel model's formulas into an 8ball model,
   adds guided data transformations, extends the statistics into the post-hoc and
   regression questions that follow a test, and makes every v2 capability usable from
   the desktop. Forecast intervals also gain coverage checks at the level assumptions
   actually use (sums and means over the horizon).
 
 in_scope:
+  - id: e20
+    item: Public data enrichment — vetted sources for macro statistics, FX, holidays, weather and climate, energy and open-government data, usable as model data, forecast regressors and events, and distribution fitting, with reproducible local snapshots
+    wsjf: 3.4
+    stories:
+      - e20s01 data-source gate and snapshots — a written admission gate for each source (primary publisher, licence/terms allow programmatic use, free or the publisher's own free key, time-series shaped, stable) and model `data:` entries that fetch into a hashed local snapshot, so runs never touch the network unless the user refreshes
+      - e20s02 statistics agencies via SDMX — one connector for Eurostat, OECD, IMF, ECB and BIS series, plus US BLS and US Treasury Fiscal Data
+      - e20s03 FX and calendars — ECB reference rates (Frankfurter) and public holidays (Nager.Date, gov.uk bank holidays) that become forecast `events:` directly
+      - e20s04 weather, climate and energy — NASA POWER and Open-Meteo history/forecasts (Open-Meteo's free tier is non-commercial; a user key is supported), US EIA (free key) and Great Britain grid/carbon-intensity data
+      - e20s05 open-government portals via CKAN — search and download tabular resources from CKAN portals (data.gov, data.gov.uk and the national portals in public-apis), plus Our World in Data and Wikimedia pageviews (a demand proxy)
+      - e20s06 enrichment workflows — templates that use the sources (FX-exposed cash flow, weather-driven demand forecast, holiday-aware sales forecast, CPI-indexed contract), an MCP prompt for agents, and desktop browsing of the catalog
   - id: e14
     item: Desktop completeness — ABC/XYZ classification, decision table, 2D simulation, metrics (Prometheus) import and the islands setting in the desktop app
     wsjf: 3.2
@@ -43,6 +58,12 @@ in_scope:
     wsjf: 1.2
 
 out_of_scope:
+  - item: Commercial market-data resellers and single-purpose wrappers from public-apis (stock, crypto and tax calculators, AI-summarised feeds)
+    why: Fail the data-source gate (not primary publishers, unstable or paid terms); existing Alpha Vantage/Polygon/Tiingo connectors cover market prices with the user's own key.
+  - item: Crypto exchange APIs, social/news sentiment, scraping-based sources (e.g. Google Trends)
+    why: No official stable API or terms forbid automated use; Wikimedia pageviews is the supported demand proxy.
+  - item: Real-time streaming feeds (transit, flights, AIS, live grid prices)
+    why: 8ball models use periodic series; streaming needs a different architecture.
   - item: Crystal Ball workbook (.xls with CB definitions) import
     why: Proprietary format; e15 imports the spreadsheet model and lets the user define uncertainty instead.
   - item: Stable releases, signing, notarization
@@ -63,6 +84,7 @@ constraints:
   - Imported and transformed data never leaves the machine.
 
 success_criteria:
+  - e20 every admitted source has a recorded gate entry (publisher, licence, key, rate limits, attribution); each connector is tested against recorded responses offline and once live; a model with fetched data re-runs bit-identically offline from its snapshot; holidays fetched for a country appear as forecast events.
   - e14 every "Not yet" desktop row in docs/v2.md becomes a working desktop view with a Playwright test.
   - e15 importing the Futura Apartments and Vision Research workbooks (rebuilt as plain .xlsx) reproduces the template models' results.
   - e16 each transformation matches pandas on fixtures, and a model re-runs its recorded steps reproducibly.
@@ -71,6 +93,8 @@ success_criteria:
   - e19 new distributions match scipy densities/quantiles to 1e-10 and work in fitting and correlation.
 
 references:
+  - https://github.com/public-apis/public-apis (candidate list; most entries fail the gate)
+  - crates/eightball-connectors (existing FRED, World Bank, EDGAR, Alpha Vantage, Polygon, Tiingo, Prometheus)
   - docs/v2.md (feature table)
   - specs/product/parity-matrix.md
   - specs/product/SCOPE_beyond-v2.yaml (previous scope)

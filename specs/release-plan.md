@@ -136,9 +136,10 @@ Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_be
 
 | Order | Epic | WSJF | Status |
 |---|---|---|---|
-| 1 | e14 desktop completeness (classify, decision table, 2D simulation, metrics import, islands) | 3.2 | proposed |
-| 2 | e15 Excel model import (workbook formulas → 8ball model) | 2.4 | proposed |
-| 3 | e16 data preparation (compute, recode, filter, sort, aggregate, reshape) | 2.0 | proposed |
-| 4 | e17 statistics follow-ups (Tukey HSD, Dunn, one-sided tests, linear/logistic regression) | 1.8 | proposed |
-| 5 | e18 aggregate interval coverage (sum/mean over the horizon) | 1.5 | proposed |
-| 6 | e19 more distributions (Johnson SU, KDE, mixtures) | 1.2 | proposed |
+| 1 | e20 public data enrichment (gate + snapshots; SDMX: Eurostat/OECD/IMF/ECB/BIS; BLS; US Treasury; FX; holidays → events; NASA POWER, Open-Meteo, EIA, GB grid; CKAN portals; OWID; Wikimedia pageviews) | 3.4 | proposed |
+| 2 | e14 desktop completeness (classify, decision table, 2D simulation, metrics import, islands) | 3.2 | proposed |
+| 3 | e15 Excel model import (workbook formulas → 8ball model) | 2.4 | proposed |
+| 4 | e16 data preparation (compute, recode, filter, sort, aggregate, reshape) | 2.0 | proposed |
+| 5 | e17 statistics follow-ups (Tukey HSD, Dunn, one-sided tests, linear/logistic regression) | 1.8 | proposed |
+| 6 | e18 aggregate interval coverage (sum/mean over the horizon) | 1.5 | proposed |
+| 7 | e19 more distributions (Johnson SU, KDE, mixtures) | 1.2 | proposed |

@@ -32,11 +32,14 @@ class ModelError(ValueError):
     """The model is invalid or an operation failed; the message says why."""
 
 
-def call(tool: str, **args: Any) -> Any:
-    """Run any 8ball operation by its MCP tool name, e.g. ``call("sensitivity", path=..., method="sobol")``."""
+def call(tool: str, passphrase: Optional[str] = None, **args: Any) -> Any:
+    """Run any 8ball operation by its MCP tool name, e.g. ``call("sensitivity", path=..., method="sobol")``.
+
+    ``passphrase`` opens encrypted ``.age`` model and data files (default: the
+    ``EIGHTBALL_PASSPHRASE`` environment variable, then the OS keychain)."""
     args = {k: (os.fspath(v) if isinstance(v, os.PathLike) else v) for k, v in args.items() if v is not None}
     try:
-        return json.loads(_native.call(tool, json.dumps(args)))
+        return json.loads(_native.call(tool, json.dumps(args), passphrase))
     except ValueError as e:  # the native layer raises ValueError with a readable message
         if isinstance(e, json.JSONDecodeError):
             raise
@@ -155,7 +158,9 @@ class Result:
         """Per-trial values (re-simulated with the same seed, so they match these statistics)."""
         if self._values is None:
             args = dict(self._args, seed=self.receipt["seed"], trials=self.receipt["trials_run"])
-            self._values = json.loads(_native.trial_values(json.dumps(self._model._args(**args))))
+            args = self._model._args(**args)
+            passphrase = args.pop("passphrase", None)
+            self._values = json.loads(_native.trial_values(json.dumps(args), passphrase))
         return self._values if name is None else self._values[name]
 
     def to_pandas(self):
@@ -172,10 +177,12 @@ class Result:
 class Model:
     """An 8ball model (``.8ball.yaml``). Build from text, a dict, a file or a template."""
 
-    def __init__(self, text: str, path: Optional[str] = None, base_dir: Optional[str] = None):
+    def __init__(self, text: str, path: Optional[str] = None, base_dir: Optional[str] = None,
+                 passphrase: Optional[str] = None):
         self.text = text
         self.path = path
         self.base_dir = base_dir
+        self._passphrase = passphrase
 
     @classmethod
     def from_yaml(cls, text: str, base_dir: Optional[str] = None) -> "Model":
@@ -186,10 +193,15 @@ class Model:
         return cls(json.dumps(model), base_dir=base_dir)
 
     @classmethod
-    def load(cls, path: Union[str, os.PathLike]) -> "Model":
+    def load(cls, path: Union[str, os.PathLike], passphrase: Optional[str] = None) -> "Model":
+        """Load a model file. Encrypted ``.age`` files are decrypted in memory with ``passphrase``
+        (default: ``EIGHTBALL_PASSPHRASE``, then the OS keychain), which is also used for the
+        encrypted data files the model references and when saving to a ``.age`` path."""
         path = os.fspath(path)
+        if path.lower().endswith(".age"):
+            return cls(_native.read_text(path, passphrase), path=path, passphrase=passphrase)
         with open(path, encoding="utf-8") as f:
-            return cls(f.read(), path=path)
+            return cls(f.read(), path=path, passphrase=passphrase)
 
     @classmethod
     def from_template(cls, template_id: str, write_to: Optional[str] = None) -> "Model":
@@ -203,13 +215,20 @@ class Model:
             a["base_dir"] = os.path.dirname(os.path.abspath(self.path))
         if self.base_dir:
             a["base_dir"] = os.fspath(self.base_dir)
+        if self._passphrase:
+            a["passphrase"] = self._passphrase
         a.update({k: v for k, v in extra.items() if v is not None})
         return a
 
     def save(self, path: Union[str, os.PathLike]) -> None:
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(self.text)
-        self.path = os.fspath(path)
+        """Write the model; a ``.age`` path is written encrypted."""
+        path = os.fspath(path)
+        if path.lower().endswith(".age"):
+            _native.write_text(path, self.text, self._passphrase)
+        else:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(self.text)
+        self.path = path
 
     def validate(self) -> List[dict]:
         """All problems (errors and warnings); empty when the model is clean."""

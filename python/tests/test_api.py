@@ -357,3 +357,30 @@ def test_forecast_summaries_and_coverage(tmp_path):
     c = eb.Model.load(path).run(trials=500, seed=1).forecasts[0]["calibration"]
     assert [v["level"] for v in c["coverage"]] == [0.8, 0.95]
     assert 0 <= c["coverage"][0]["model"] <= 1
+
+
+def test_encrypted_model_and_data_round_trip(tmp_path, monkeypatch):
+    monkeypatch.delenv("EIGHTBALL_PASSPHRASE", raising=False)
+    m = eb.Model.from_template("toledo-gas", write_to=str(tmp_path))
+    plain = m.run(trials=300, seed=5)
+    plain_values = plain.values("purchase_cost")
+    data = tmp_path / "data" / "toledo-gas.csv"
+    eb._native.write_text(str(data) + ".age", data.read_text(), "py pass")
+    data.unlink()
+    os.remove(m.path)
+    enc = eb.Model(m.text.replace("data/toledo-gas.csv", "data/toledo-gas.csv.age"), passphrase="py pass")
+    path = tmp_path / "gas.8ball.yaml.age"
+    enc.save(path)
+    assert path.read_bytes().startswith(b"age-encryption.org/v1")
+    assert not (tmp_path / "gas.8ball.yaml").exists() and not data.exists()
+
+    loaded = eb.Model.load(path, passphrase="py pass")
+    r = loaded.run(trials=300, seed=5)
+    assert r.receipt["outputs_sha256"] == plain.receipt["outputs_sha256"]
+    assert r.values("purchase_cost") == plain_values
+    with pytest.raises(ValueError, match="wrong passphrase"):
+        eb.Model.load(path, passphrase="nope")
+    monkeypatch.setenv("EIGHTBALL_PASSPHRASE", "py pass")
+    assert eb.Model.load(path).text == loaded.text
+    assert eb.call("run_simulation", path=str(path), trials=300, seed=5)["receipt"]["outputs_sha256"] == \
+        plain.receipt["outputs_sha256"]

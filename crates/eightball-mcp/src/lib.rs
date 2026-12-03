@@ -304,7 +304,8 @@ pub fn tools() -> Vec<Value> {
             "description": "Search decision values that optimize output statistics subject to the model's constraints and requirements (chance constraints), with common random numbers. One objective → best solution; several → Pareto front.",
             "inputSchema": with_model(json!({
                 "algorithm": { "type": "string", "enum": ["auto", "cma_es", "nsga2", "bayes"] },
-                "max_candidates": { "type": "integer", "minimum": 1 },
+                "max_candidates": { "type": "integer", "minimum": 1, "description": "Simulated candidates in total (across islands)." },
+                "islands": { "type": "integer", "minimum": 1, "description": "Parallel CMA-ES populations with migration (default: the model's optimize.islands, else 1); same result for a seed on any core count." },
                 "trials": { "type": "integer", "minimum": 1, "description": "Trials per candidate (default adaptive)." },
                 "seed": { "type": "integer", "minimum": 0 },
                 "apply_to": { "type": "string", "description": "Write the model with the best solution applied (as decision defaults) to this path." }
@@ -319,6 +320,7 @@ pub fn tools() -> Vec<Value> {
                 "points": { "type": "integer", "minimum": 2, "default": 10, "description": "Points: the two ends plus evenly spaced bounds." },
                 "max_candidates": { "type": "integer", "minimum": 1, "description": "Simulated candidates per point (default 100)." },
                 "trials": { "type": "integer", "minimum": 1, "description": "Trials per candidate (default: the optimize section, else adaptive)." },
+                "islands": { "type": "integer", "minimum": 1, "description": "Parallel CMA-ES populations per point (default: the model's optimize.islands, else 1)." },
                 "seed": { "type": "integer", "minimum": 0 }
             })),
             "annotations": ro(),
@@ -712,6 +714,7 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
                 seed: u(a, "seed"),
                 trials: u(a, "trials"),
                 max_candidates: u(a, "max_candidates"),
+                islands: u(a, "islands"),
                 algorithm,
                 base_dir: base,
                 ..Default::default()
@@ -745,6 +748,7 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
                 seed: u(a, "seed"),
                 trials: u(a, "trials"),
                 max_candidates: u(a, "max_candidates"),
+                islands: u(a, "islands"),
                 base_dir: base,
                 ..Default::default()
             };

@@ -735,6 +735,34 @@ fn run_reports_max_drawdown_for_per_period_outputs() {
 const CVAR_MODEL: &str = "schema: 8ball/v0\nname: Mix\nsettings: { trials: 3000, seed: 5, sampling: latin_hypercube }\nassumptions:\n  a: { dist: { type: normal, mean: 10, sd: 10 } }\n  b: { dist: { type: normal, mean: 10, sd: 20 } }\nformulas:\n  ret: w * a + (1 - w) * b\noutputs:\n  ret: { risk: {} }\ndecisions:\n  w: { type: continuous, min: 0, max: 1 }\noptimize:\n  objectives: [{ maximize: { output: ret, stat: cvar } }]\n  trials_per_candidate: 3000\n  max_candidates: 60\n";
 
 #[test]
+fn optimize_islands_flag() {
+    let model = tmp("cvar-islands.8ball.yaml", CVAR_MODEL);
+    let json = bin()
+        .args(["--json", "optimize", "--islands", "3"])
+        .arg(&model)
+        .output()
+        .unwrap();
+    assert!(
+        json.status.success(),
+        "{}",
+        String::from_utf8_lossy(&json.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert!(v["evaluations"].as_u64().unwrap() <= 60);
+    let w = v["candidates"][v["best"].as_u64().unwrap() as usize]["decisions"]["w"]
+        .as_f64()
+        .unwrap();
+    assert!((w - 0.8).abs() < 0.06, "w {w}");
+    let bad = bin()
+        .args(["optimize", "--islands", "0"])
+        .arg(&model)
+        .output()
+        .unwrap();
+    assert!(!bad.status.success());
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("islands must be >= 1"));
+}
+
+#[test]
 fn optimize_and_decision_table_accept_cvar() {
     let model = tmp("cvar.8ball.yaml", CVAR_MODEL);
     let text = bin().arg("optimize").arg(&model).output().unwrap();

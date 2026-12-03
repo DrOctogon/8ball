@@ -264,16 +264,20 @@ class Model:
         trials: Optional[int] = None,
         seed: Optional[int] = None,
         apply_to: Optional[str] = None,
+        islands: Optional[int] = None,
     ) -> dict:
-        """Optimize decisions (``best`` for one objective, ``pareto`` for several)."""
-        return call("optimize", **self._args(algorithm=algorithm, max_candidates=max_candidates, trials=trials, seed=seed, apply_to=apply_to))
+        """Optimize decisions (``best`` for one objective, ``pareto`` for several). ``islands`` runs
+        that many CMA-ES populations in parallel; ``max_candidates`` is their total."""
+        return call("optimize", **self._args(algorithm=algorithm, max_candidates=max_candidates, trials=trials, seed=seed,
+                                             apply_to=apply_to, islands=islands))
 
     def frontier(self, points: int = 10, max_candidates: Optional[int] = None,
-                 trials: Optional[int] = None, seed: Optional[int] = None) -> dict:
+                 trials: Optional[int] = None, seed: Optional[int] = None,
+                 islands: Optional[int] = None) -> dict:
         """Efficient frontier: optimize the first objective under evenly spaced bounds on the second
         (the second objective, or the first requirement's statistic). ``max_candidates`` is per point."""
         return call("efficient_frontier", **self._args(points=points, max_candidates=max_candidates,
-                                                        trials=trials, seed=seed))
+                                                        trials=trials, seed=seed, islands=islands))
 
     def discover(self, output: str, below: Optional[float] = None, above: Optional[float] = None,
                  min_coverage: float = 0.5, trials: Optional[int] = None, seed: Optional[int] = None) -> dict:

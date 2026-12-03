@@ -284,7 +284,8 @@ pub fn tools() -> Vec<Value> {
                 "trials": { "type": "integer", "minimum": 1, "description": "Trials (default: model settings)." },
                 "seed": { "type": "integer", "minimum": 0 },
                 "sampling": { "type": "string", "enum": ["monte_carlo", "latin_hypercube", "sobol"] },
-                "decisions": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Decision values to use (default: their initial values)." }
+                "decisions": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Decision values to use (default: their initial values)." },
+                "inputs": { "type": "object", "description": "Replace values of the model's existing `inputs` for this run (e.g. from spreadsheet cells)." }
             })),
             "annotations": ro(),
         }),
@@ -652,7 +653,21 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
             }))
         }
         "run_simulation" => {
-            let (m, base) = load_model(a)?;
+            let (mut m, base) = load_model(a)?;
+            for (k, v) in a
+                .get("inputs")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+            {
+                let slot = m
+                    .inputs
+                    .get_mut(k)
+                    .ok_or_else(|| format!("unknown input '{k}'"))?;
+                *slot = serde_json::from_value(v.clone()).map_err(|_| {
+                    format!("input '{k}': expected a number, list, boolean or text")
+                })?;
+            }
             let decisions = a
                 .get("decisions")
                 .and_then(Value::as_object)

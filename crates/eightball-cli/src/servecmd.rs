@@ -101,6 +101,11 @@ fn run(args: Args) -> Result<(), String> {
     });
     println!("url: {scheme}://localhost:{port}/taskpane.html");
     println!("token: {}", server.token);
+    if server.tls.is_none() && !args.http {
+        eprintln!(
+            "no TLS certificate (run `npx office-addin-dev-certs install` once): serving plain HTTP, which Excel will not load"
+        );
+    }
     eprintln!("8ball engine listening on {scheme}://localhost:{port} (Ctrl-C to stop)");
     for stream in listener.incoming().flatten() {
         let server = server.clone();

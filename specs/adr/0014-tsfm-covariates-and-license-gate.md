@@ -1,6 +1,6 @@
 # ADR-0014 — Covariate-aware TSFMs behind a per-model license gate
 
-- **Status:** proposed; deferred beyond v2 (2026-11-02). No candidate has passed the gate yet
+- **Status:** proposed; deferred beyond v2 (2026-11-02). Chronos-Bolt Small (univariate, Apache-2.0) passed the gate on 2026-12-02 (e09s01); no covariate model has yet (e09s02 findings)
 - **Date:** 2026-10-28
 
 ## Context

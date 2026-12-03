@@ -2,7 +2,7 @@
 
 Open-source, local-first software for **Monte Carlo simulation**, **time-series forecasting**, and **optimization under uncertainty**. 8ball provides a Tauri desktop app, one CLI, a Python package, and an MCP server for AI agents.
 
-> **Release status: draft v1.** `1.0.0-rc.1` is published as a [testing prerelease](https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1) with unsigned installers; features and file formats may still change before `1.0.0`. Development continues on the unreleased `v2` branch; see the [v2 guide](docs/v2.md) for implemented features and limits. 8ball is not a certified replacement for Oracle Crystal Ball, Predictor or OptQuest, and exact workbook parity remains unverified where source workbooks were unavailable.
+> **Release status: draft v2.** `2.0.0-rc.1` is published as a [testing prerelease](https://github.com/DrOctogon/8ball/releases/tag/v2.0.0-rc.1) with unsigned installers; features and file formats may still change. The earlier draft v1 is [`1.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1).
 
 - MIT licensed
 - Models are readable `.8ball.yaml` files
@@ -13,7 +13,7 @@ Open-source, local-first software for **Monte Carlo simulation**, **time-series 
 
 ## Install
 
-Download the CLI, desktop installers or Python wheels from the [1.0.0-rc.1 prerelease](https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1) (unsigned; your OS may warn), or build from source. The prerelease does not include the `v2` features described here; build this branch for those. See [INSTALL.md](INSTALL.md) for CLI/desktop builds, Python, MCP and optional model setup.
+Download the CLI, desktop installers or Python wheels from the [2.0.0-rc.1 prerelease](https://github.com/DrOctogon/8ball/releases/tag/v2.0.0-rc.1) (unsigned; your OS may warn), or build from source. The prerelease does not include the `v2` features described here; build this branch for those. See [INSTALL.md](INSTALL.md) for CLI/desktop builds, Python, MCP and optional model setup.
 
 ## First model
 
@@ -135,7 +135,7 @@ print(result["profit"].summary)
 
 The Python package also exposes forecasting, optimization, connectors, PRIM, VOI, and bootstrap. Optional pandas conversion is available with the `pandas` extra.
 
-On the unreleased `v2` branch, long-format panel files can be forecast through Python or MCP. The [v2 guide](docs/v2.md) provides a runnable CSV, a panel-to-hierarchy workflow, API contracts and validation limits:
+Long-format panel files can be forecast through Python or MCP. The [v2 guide](docs/v2.md) provides a runnable CSV, a panel-to-hierarchy workflow, API contracts and validation limits:
 
 ```python
 from eightball import forecast

@@ -110,6 +110,7 @@ pub fn frontier(model: &Model, points: usize, opts: &OptOptions) -> Result<Front
                 trials: opts.trials,
                 max_candidates: Some(budget),
                 algorithm: Some(algorithm),
+                islands: opts.islands,
                 base_dir: opts.base_dir.clone(),
                 cancel: opts.cancel,
                 progress: opts.progress,

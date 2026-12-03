@@ -6,7 +6,7 @@
 //! (common random numbers), so differences between candidates come from the decisions, not
 //! sampling noise.
 //!
-//! Algorithms: CMA-ES (single objective), NSGA-II (several objectives → Pareto front), Bayesian
+//! Algorithms: CMA-ES (single objective; optionally several islands in lockstep), NSGA-II (several objectives → Pareto front), Bayesian
 //! optimization (Gaussian process + expected improvement, for expensive models), and full
 //! enumeration when every decision is discrete and the grid fits the budget. [`frontier`] sweeps
 //! the trade-off between two objectives (epsilon-constraint).
@@ -46,8 +46,11 @@ pub struct OptOptions<'a> {
     pub seed: Option<u64>,
     /// Trials per candidate (default: the optimize section, else adaptive).
     pub trials: Option<u64>,
+    /// Total simulated candidates (shared by all islands).
     pub max_candidates: Option<u64>,
     pub algorithm: Option<Algorithm>,
+    /// CMA-ES islands (default: the optimize section, else 1).
+    pub islands: Option<u64>,
     pub base_dir: Option<std::path::PathBuf>,
     pub cancel: Option<&'a AtomicBool>,
     /// Called after every evaluated candidate with (candidate, evaluated, budget).
@@ -229,7 +232,21 @@ pub fn optimize(model: &Model, opts: &OptOptions) -> Result<OptResult, OptError>
             Method::Grid => space.grid_size().unwrap_or(1000),
             Method::CmaEs => 300,
         }) as usize;
+    let islands = opts.islands.or(opt.islands).unwrap_or(1);
+    if islands == 0 {
+        return Err(OptError::Setup("islands must be >= 1".into()));
+    }
     let mut warnings = vec![];
+    if islands > 1 && method != Method::CmaEs {
+        warnings.push(format!(
+            "islands apply to CMA-ES only; ignored by {}",
+            match method {
+                Method::Nsga2 => "nsga2",
+                Method::Bayes => "bayes",
+                _ => "grid search",
+            }
+        ));
+    }
     if n_obj > 1 && method != Method::Nsga2 && method != Method::Grid {
         warnings.push(format!(
             "{} objectives with a single-objective method: only the first is optimized",
@@ -269,6 +286,7 @@ pub fn optimize(model: &Model, opts: &OptOptions) -> Result<OptResult, OptError>
                 }
             }
         }
+        Method::CmaEs if islands > 1 => algo::cma_islands(&mut driver, &x0, seed, islands as usize),
         Method::CmaEs => algo::cma_es(&mut driver, &x0, &mut rng),
         Method::Nsga2 => algo::nsga2(&mut driver, &x0, &mut rng),
         Method::Bayes => algo::bayes(&mut driver, &x0, &mut rng),

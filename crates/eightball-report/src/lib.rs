@@ -508,6 +508,97 @@ fn forecasts_section(h: &mut String, result: &SimResult) {
     h.push_str("</p>");
 }
 
+/// An efficient frontier as one self-contained HTML page: an inline-SVG chart (second statistic
+/// across, first up) and a table. `points` are `(decisions, [first, second])`, in sweep order.
+pub fn frontier_html(title: &str, axes: [&str; 2], points: &[(String, [f64; 2])]) -> String {
+    let (w, ht, pad) = (640.0, 320.0, 48.0);
+    let range = |k: usize| {
+        let (lo, hi) = points
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| {
+                (a.min(p.1[k]), b.max(p.1[k]))
+            });
+        let span = if hi > lo { hi - lo } else { 1.0 };
+        (lo - span * 0.05, hi + span * 0.05)
+    };
+    let ((x0, x1), (y0, y1)) = (range(1), range(0));
+    let sx = |x: f64| pad + (x - x0) / (x1 - x0) * (w - 2.0 * pad);
+    let sy = |y: f64| ht - pad - (y - y0) / (y1 - y0) * (ht - 2.0 * pad);
+    let mut h = format!(
+        r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{t} — 8ball frontier</title><style>{CSS} svg .frontier {{ fill: none; stroke: var(--forecast); stroke-width: 2; }} svg circle {{ fill: var(--forecast); }}</style></head><body><h1>{t}</h1><p class="muted">Efficient frontier: {n} feasible, non-dominated points.</p>"#,
+        t = esc(title),
+        n = points.len()
+    );
+    let _ = write!(
+        h,
+        r#"<svg viewBox="0 0 {w} {ht}" role="img" aria-label="Efficient frontier: {} against {}"><line x1="{pad}" x2="{}" y1="{}" y2="{}" class="axis"/><line x1="{pad}" x2="{pad}" y1="{pad}" y2="{}" class="axis"/>"#,
+        esc(axes[0]),
+        esc(axes[1]),
+        w - pad,
+        ht - pad,
+        ht - pad,
+        ht - pad
+    );
+    let path: Vec<String> = points
+        .iter()
+        .map(|p| format!("{:.1},{:.1}", sx(p.1[1]), sy(p.1[0])))
+        .collect();
+    let _ = write!(
+        h,
+        r#"<polyline points="{}" class="frontier"/>"#,
+        path.join(" ")
+    );
+    for p in points {
+        let _ = write!(
+            h,
+            r#"<circle cx="{:.1}" cy="{:.1}" r="4"><title>{}</title></circle>"#,
+            sx(p.1[1]),
+            sy(p.1[0]),
+            esc(&p.0)
+        );
+    }
+    for (k, anchor) in [(0, "start"), (2, "middle"), (4, "end")] {
+        let x = x0 + (x1 - x0) * f64::from(k) / 4.0;
+        let y = y0 + (y1 - y0) * f64::from(k) / 4.0;
+        let _ = write!(
+            h,
+            r#"<text x="{:.1}" y="{}" text-anchor="{anchor}">{}</text><text x="{}" y="{:.1}" text-anchor="end">{}</text>"#,
+            sx(x),
+            ht - pad + 16.0,
+            esc(&num(x, None)),
+            pad - 4.0,
+            sy(y) + 4.0,
+            esc(&num(y, None))
+        );
+    }
+    let _ = write!(
+        h,
+        r#"<text x="{}" y="{}" text-anchor="middle">{}</text><text x="{pad}" y="{}" text-anchor="start">{}</text></svg>"#,
+        w / 2.0,
+        ht - 8.0,
+        esc(axes[1]),
+        pad - 16.0,
+        esc(axes[0])
+    );
+    let _ = write!(
+        h,
+        r#"<table><thead><tr><th class="n">{}</th><th class="n">{}</th><th>Decisions</th></tr></thead><tbody>"#,
+        esc(axes[0]),
+        esc(axes[1])
+    );
+    for p in points {
+        let _ = write!(
+            h,
+            r#"<tr><td class="n">{}</td><td class="n">{}</td><td><code>{}</code></td></tr>"#,
+            esc(&num(p.1[0], None)),
+            esc(&num(p.1[1], None)),
+            esc(&p.0)
+        );
+    }
+    h.push_str("</tbody></table></body></html>");
+    h
+}
+
 /// Today's UTC date as YYYY-MM-DD (civil-from-days; no time-zone database needed).
 pub fn today_utc() -> String {
     let secs = std::time::SystemTime::now()
@@ -535,5 +626,17 @@ mod tests {
         assert_eq!(num(-2.5, None), "−2.50");
         assert_eq!(num(0.123, Some(OutputFormat::Percent)), "12.3%");
         assert_eq!(esc("<a & \"b\">"), "&lt;a &amp; &quot;b&quot;&gt;");
+    }
+
+    #[test]
+    fn frontier_html_is_self_contained() {
+        let h = frontier_html(
+            "Mix <1>",
+            ["max mean(ret)", "max cvar(ret)"],
+            &[("w=1".into(), [10.0, -10.6]), ("w=0.5".into(), [7.5, -2.0])],
+        );
+        assert!(h.contains("<svg") && h.contains("<polyline") && h.contains("Mix &lt;1&gt;"));
+        assert_eq!(h.matches("<circle").count(), 2);
+        assert!(!h.contains("<script") && !h.contains("http"));
     }
 }

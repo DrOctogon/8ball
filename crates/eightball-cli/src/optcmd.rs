@@ -192,7 +192,7 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
     }
 }
 
-fn stat_name(s: eightball_model::StatKind) -> String {
+pub(crate) fn stat_name(s: eightball_model::StatKind) -> String {
     serde_json::to_value(s)
         .ok()
         .and_then(|v| v.as_str().map(str::to_string))

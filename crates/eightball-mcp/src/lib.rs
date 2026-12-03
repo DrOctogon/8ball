@@ -312,6 +312,18 @@ pub fn tools() -> Vec<Value> {
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false },
         }),
         json!({
+            "name": "efficient_frontier",
+            "title": "Efficient frontier",
+            "description": "Trade-off between two objectives (epsilon-constraint): optimize each alone for the range of the second, then optimize the first under evenly spaced bounds on the second. The second is the model's second objective or, with one objective, its first requirement's statistic (ge/gt → maximize, le/lt → minimize); that requirement is replaced by the swept bound and its own value is swept too. Returns feasible, non-dominated points (decisions, both statistics, bound, seed) from the best first objective to the best second.",
+            "inputSchema": with_model(json!({
+                "points": { "type": "integer", "minimum": 2, "default": 10, "description": "Points: the two ends plus evenly spaced bounds." },
+                "max_candidates": { "type": "integer", "minimum": 1, "description": "Simulated candidates per point (default 100)." },
+                "trials": { "type": "integer", "minimum": 1, "description": "Trials per candidate (default: the optimize section, else adaptive)." },
+                "seed": { "type": "integer", "minimum": 0 }
+            })),
+            "annotations": ro(),
+        }),
+        json!({
             "name": "forecast_data",
             "title": "Forecast a time series",
             "description": "Forecast a column of a data file (CSV, TSV, XLSX, ODS, JSON, Parquet, SQLite), or provide `id` for a long-format panel: one best method per series in parallel, per-series errors, method win counts and pooled WAPE. Panel mode requires a file and does not yet support regressors or events. Returns forecasts and intervals without simulation paths or full histories.",
@@ -527,6 +539,19 @@ fn s<'a>(a: &'a Value, k: &str) -> Option<&'a str> {
     a.get(k).and_then(Value::as_str)
 }
 
+fn opt_err(e: eightball_opt::OptError) -> String {
+    match e {
+        eightball_opt::OptError::Invalid(d) => format!(
+            "the model has errors:\n{}",
+            d.iter()
+                .map(|x| format!("{} {}: {}", x.code, x.path, x.message))
+                .collect::<Vec<_>>()
+                .join("\n")
+        ),
+        other => other.to_string(),
+    }
+}
+
 fn u(a: &Value, k: &str) -> Option<u64> {
     a.get(k).and_then(Value::as_u64)
 }
@@ -690,16 +715,7 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
                 base_dir: base,
                 ..Default::default()
             };
-            let r = eightball_opt::optimize(&m, &o).map_err(|e| match e {
-                eightball_opt::OptError::Invalid(d) => format!(
-                    "the model has errors:\n{}",
-                    d.iter()
-                        .map(|x| format!("{} {}: {}", x.code, x.path, x.message))
-                        .collect::<Vec<_>>()
-                        .join("\n")
-                ),
-                other => other.to_string(),
-            })?;
+            let r = eightball_opt::optimize(&m, &o).map_err(opt_err)?;
             let pick = |i: usize| serde_json::to_value(&r.candidates[i]).unwrap_or(Value::Null);
             let mut out = json!({
                 "method": r.method, "seed": r.seed, "evaluations": r.evaluations, "budget": r.budget,
@@ -721,6 +737,19 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
                 out["applied_to"] = json!(p);
             }
             Ok(out)
+        }
+        "efficient_frontier" => {
+            let (m, base) = load_model(a)?;
+            let o = eightball_opt::OptOptions {
+                seed: u(a, "seed"),
+                trials: u(a, "trials"),
+                max_candidates: u(a, "max_candidates"),
+                base_dir: base,
+                ..Default::default()
+            };
+            let points = u(a, "points").unwrap_or(10) as usize;
+            let f = eightball_opt::frontier(&m, points, &o).map_err(opt_err)?;
+            serde_json::to_value(f).map_err(|e| e.to_string())
         }
         "forecast_data" => forecast_data(a),
         "forecast_hierarchy" => forecast_hierarchy(a),

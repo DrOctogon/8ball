@@ -1,8 +1,8 @@
 //! Local time-series foundation models.
 //!
-//! Apache-2.0 Chronos-Bolt ONNX exports (Tiny by default, Small on request). Weights are
-//! downloaded only on explicit use and cached outside the application bundle. No observations
-//! leave the machine.
+//! Apache-2.0 Chronos ONNX exports: Chronos-Bolt Tiny (default) and Small, and Chronos-2 Small
+//! with known-future covariates, on request. Weights are downloaded only on explicit use and
+//! cached outside the application bundle. No observations leave the machine.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,6 +14,9 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 const BLOCK: usize = 64;
+const PATCH: usize = 16;
+/// Largest Chronos-2 horizon that passed the oracle gate (oracles/gen_chronos2_small.py).
+const CHRONOS2_MAX_HORIZON: usize = 672;
 const QUANTILES: [f64; 9] = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
 
 /// A registered foundation model. Tiny is the default and the only one used unless requested.
@@ -24,6 +27,20 @@ pub enum ChronosModel {
     #[serde(alias = "chronos-bolt")]
     ChronosBoltTiny,
     ChronosBoltSmall,
+    #[serde(rename = "chronos-2-small")]
+    Chronos2Small,
+}
+
+/// How an export takes its input and returns quantiles.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// Raw NaN-padded `context` in, `quantile_preds` on the original scale out.
+    Bolt,
+    /// `context`/`mask` normalized by mean and population SD in, normalized `quantiles` out.
+    BoltNormalized,
+    /// `context` [rows, 16k], `group_ids`, `future_covariates` [rows, 16n] (NaN = unknown) in;
+    /// `quantile_preds` [rows, 13, 16n] on the original scale out (oracles/export_chronos2_small.py).
+    Chronos2,
 }
 
 /// Pinned ONNX export of one variant.
@@ -39,10 +56,7 @@ struct Entry {
     bytes: u64,
     file: &'static str,
     context: usize,
-    /// Export expects `context`/`mask` normalized by mean and population SD, and returns
-    /// normalized `quantiles`; otherwise it takes raw NaN-padded `context` and returns
-    /// `quantile_preds` on the original scale.
-    normalized: bool,
+    kind: Kind,
     parity: &'static str,
 }
 
@@ -58,7 +72,7 @@ const TINY: Entry = Entry {
     bytes: 34_801_999,
     file: "chronos-bolt-tiny-a0e552de.onnx",
     context: 512,
-    normalized: false,
+    kind: Kind::Bolt,
     parity: "max abs error 3.1e-5 vs upstream PyTorch (export reference cases)",
 };
 
@@ -74,21 +88,50 @@ const SMALL: Entry = Entry {
     bytes: 191_179_838,
     file: "chronos-bolt-small-772f3d25.onnx",
     context: 2048,
-    normalized: true,
+    kind: Kind::BoltNormalized,
     parity: "max abs error 4.9e-6 x series SD vs chronos-forecasting 2.3.2 (oracles/gen_chronos_bolt_small.py)",
 };
 
+// Our own export: upstream publishes no ONNX graph with a dynamic output patch count.
+const CHRONOS2_SMALL: Entry = Entry {
+    name: "chronos-2-small",
+    label: "Chronos-2 Small",
+    model: "autogluon/chronos-2-small",
+    revision: "ddec01313e50b6bc58ebaa92ede81bc24a3d9f9a",
+    export: "8ball oracles/export_chronos2_small.py",
+    export_revision: "chronos-forecasting 2.3.2, torch 2.15.0, transformers 5.25.1, onnx 1.23.2, onnxscript 0.7.2 (dynamo, opset 18, fp32)",
+    url: "https://github.com/DrOctogon/8ball/releases/download/model-chronos-2-small-ddec0131/chronos-2-small-ddec0131.onnx",
+    sha256: "63b520deedc8e3fa0de55464dc0cd629592918d9798802b1b224998fe7ee8554",
+    bytes: 113_209_056,
+    file: "chronos-2-small-ddec0131.onnx",
+    context: 8192,
+    kind: Kind::Chronos2,
+    parity: "max abs error 9.1e-5 x series SD vs chronos-forecasting 2.3.2 predict_quantiles at h 1 to 672, with and without covariates (oracles/gen_chronos2_small.py)",
+};
+
 impl ChronosModel {
-    pub const ALL: [ChronosModel; 2] = [
+    pub const ALL: [ChronosModel; 3] = [
         ChronosModel::ChronosBoltTiny,
         ChronosModel::ChronosBoltSmall,
+        ChronosModel::Chronos2Small,
     ];
 
     fn entry(self) -> &'static Entry {
         match self {
             ChronosModel::ChronosBoltTiny => &TINY,
             ChronosModel::ChronosBoltSmall => &SMALL,
+            ChronosModel::Chronos2Small => &CHRONOS2_SMALL,
         }
+    }
+
+    /// Whether the model takes known-future covariates (Chronos-2).
+    pub fn covariates(self) -> bool {
+        self.entry().kind == Kind::Chronos2
+    }
+
+    /// Longest supported horizon; `None` when longer horizons are unrolled (Chronos-Bolt).
+    pub fn max_horizon(self) -> Option<usize> {
+        self.covariates().then_some(CHRONOS2_MAX_HORIZON)
     }
 
     /// Registry name, e.g. `chronos-bolt-small`; `chronos-bolt` also selects Tiny.
@@ -132,6 +175,10 @@ pub enum Error {
     Inference(String),
     #[error("need at least 4 finite observations")]
     TooShort,
+    #[error("{0} forecasts at most {1} periods (asked for {2})")]
+    Horizon(&'static str, usize, usize),
+    #[error("{0} does not take covariates")]
+    Covariates(&'static str),
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -262,16 +309,87 @@ fn interpolate(row: &[f64; 9], u: f64) -> f64 {
     row[i] + w * (row[i + 1] - row[i])
 }
 
-/// Run Chronos-Bolt locally. Horizons over 64 are greedily unrolled with the median, matching
-/// the upstream pipeline. The model is downloaded on first explicit use.
+/// Chronos-2 quantiles 0.1..0.9 for `horizon` periods in one pass, as upstream
+/// `Chronos2Pipeline.predict_quantiles(h)`: the target and its covariates form one group, the
+/// context is left-padded with NaN to a multiple of 16, and the future covariates are NaN-padded
+/// to `ceil(h / 16)` output patches. Each covariate holds `values.len() + horizon` values.
+fn chronos2_quantiles(
+    session: &mut Session,
+    entry: &Entry,
+    values: &[f64],
+    covariates: &[Vec<f64>],
+    horizon: usize,
+) -> Result<Vec<[f64; 9]>, Error> {
+    if values.iter().filter(|v| v.is_finite()).count() < 4 {
+        return Err(Error::TooShort);
+    }
+    let n = values.len();
+    let take = n.min(entry.context);
+    let length = take.div_ceil(PATCH) * PATCH;
+    let future_length = horizon.div_ceil(PATCH) * PATCH;
+    let rows = 1 + covariates.len();
+    let mut context = Vec::with_capacity(rows * length);
+    let mut future = Vec::with_capacity(rows * future_length);
+    for series in std::iter::once(values).chain(covariates.iter().map(|c| &c[..n])) {
+        context.extend(std::iter::repeat_n(f32::NAN, length - take));
+        context.extend(series[n - take..].iter().map(|v| *v as f32));
+    }
+    future.extend(std::iter::repeat_n(f32::NAN, future_length));
+    for covariate in covariates {
+        future.extend(covariate[n..n + horizon].iter().map(|v| *v as f32));
+        future.extend(std::iter::repeat_n(f32::NAN, future_length - horizon));
+    }
+    let context = Tensor::from_array(([rows, length], context))
+        .map_err(|e| Error::Inference(e.to_string()))?;
+    let group_ids = Tensor::from_array(([rows], vec![0_i64; rows]))
+        .map_err(|e| Error::Inference(e.to_string()))?;
+    let future = Tensor::from_array(([rows, future_length], future))
+        .map_err(|e| Error::Inference(e.to_string()))?;
+    let outputs = session
+        .run(ort::inputs![
+            "context" => context,
+            "group_ids" => group_ids,
+            "future_covariates" => future
+        ])
+        .map_err(|e| Error::Inference(e.to_string()))?;
+    let (_, data) = outputs["quantile_preds"]
+        .try_extract_tensor::<f32>()
+        .map_err(|e| Error::Inference(e.to_string()))?;
+    // Row 0 is the target; 0.1..0.9 are native quantiles 2..=10 of 0.01, 0.05, 0.1, ..., 0.99.
+    Ok((0..horizon)
+        .map(|k| std::array::from_fn(|q| f64::from(data[(q + 2) * future_length + k])))
+        .collect())
+}
+
+/// Run a Chronos model locally. Chronos-Bolt unrolls horizons over 64 greedily with the median,
+/// matching the upstream pipeline; Chronos-2 forecasts up to [`ChronosModel::max_horizon`] in
+/// one pass and takes known-future `covariates` (past values then `horizon` future values each,
+/// NaN when missing). The model is downloaded on first explicit use.
 pub fn forecast(
     variant: ChronosModel,
     values: &[f64],
+    covariates: &[Vec<f64>],
     horizon: usize,
     paths: usize,
     seed: u64,
 ) -> Result<Forecast, Error> {
     let entry = variant.entry();
+    if let Some(max) = variant.max_horizon().filter(|max| horizon > *max) {
+        return Err(Error::Horizon(entry.label, max, horizon));
+    }
+    if !covariates.is_empty() && !variant.covariates() {
+        return Err(Error::Covariates(entry.label));
+    }
+    if let Some(c) = covariates
+        .iter()
+        .find(|c| c.len() != values.len() + horizon)
+    {
+        return Err(Error::Inference(format!(
+            "a covariate has {} values, expected {} past and {horizon} future",
+            c.len(),
+            values.len()
+        )));
+    }
     let path = install(variant)?;
     let mut session = Session::builder()
         .map_err(|e| Error::Inference(e.to_string()))?
@@ -283,6 +401,9 @@ pub fn forecast(
         .map_err(|e| Error::Inference(e.to_string()))?;
     let mut history = values.to_vec();
     let mut quantiles = Vec::with_capacity(horizon);
+    if entry.kind == Kind::Chronos2 {
+        quantiles = chronos2_quantiles(&mut session, entry, values, covariates, horizon)?;
+    }
     while quantiles.len() < horizon {
         let raw = context(&history, entry.context)?;
         let take = (horizon - quantiles.len()).min(BLOCK);
@@ -291,7 +412,7 @@ pub fn forecast(
                 let mut row = [0.0; 9];
                 for q in 0..9 {
                     row[q] = f64::from(data[q * BLOCK + k]);
-                    if entry.normalized {
+                    if entry.kind == Kind::BoltNormalized {
                         row[q] = row[q] * scale + loc;
                     }
                 }
@@ -299,7 +420,7 @@ pub fn forecast(
                 history.push(row[4]);
             }
         };
-        if entry.normalized {
+        if entry.kind == Kind::BoltNormalized {
             let (loc, scale) = loc_scale(&raw);
             let mask: Vec<f32> = raw
                 .iter()
@@ -375,7 +496,8 @@ pub fn provenance(variant: ChronosModel) -> serde_json::Value {
         "sha256": entry.sha256,
         "bytes": entry.bytes,
         "license": "Apache-2.0",
-        "inputs": "univariate",
+        "inputs": if variant.covariates() { "univariate with past and known-future covariates" } else { "univariate" },
+        "max_horizon": variant.max_horizon(),
         "source": entry.url,
         "parity": entry.parity,
         "installed": installed(variant),
@@ -414,6 +536,21 @@ mod tests {
             Some(ChronosModel::ChronosBoltTiny)
         );
         assert_eq!(ChronosModel::from_name("timesfm"), None);
+    }
+
+    #[test]
+    fn chronos2_refuses_long_horizons_and_bolt_refuses_covariates() {
+        let y = [1.0, 2.0, 3.0, 4.0, 5.0];
+        assert!(matches!(
+            forecast(ChronosModel::Chronos2Small, &y, &[], 673, 10, 1),
+            Err(Error::Horizon("Chronos-2 Small", 672, 673))
+        ));
+        assert!(matches!(
+            forecast(ChronosModel::ChronosBoltTiny, &y, &[vec![0.0; 6]], 1, 10, 1),
+            Err(Error::Covariates("Chronos-Bolt Tiny"))
+        ));
+        assert_eq!(ChronosModel::Chronos2Small.max_horizon(), Some(672));
+        assert_eq!(ChronosModel::ChronosBoltSmall.max_horizon(), None);
     }
 
     #[test]

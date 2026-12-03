@@ -1,0 +1,79 @@
+test_that("a missing binary gives a clear error", {
+  old <- options(eightball.bin = file.path(tempdir(), "no-such-8ball"))
+  on.exit(options(old))
+  expect_error(eb_run("x.8ball.yaml"), "8ball binary not found.*eightball.bin.*EIGHTBALL_BIN")
+})
+
+test_that("CLI flags are built from named arguments", {
+  expect_equal(eightball:::eb_flags(list(max_candidates = 5, log = TRUE, seed = NULL, all = FALSE,
+                                         regressor = c("a", "b:1"))),
+               c("--max-candidates", "5", "--log", "--regressor", "a", "--regressor", "b:1"))
+})
+
+test_that("futura-apartments runs end to end with ~90% certainty of profit", {
+  skip_if_no_8ball()
+  skip_if_no_templates()
+  model <- eb_template("futura-apartments", file.path(tempdir(), "my models"), templates = templates_dir())
+  expect_true(file.exists(model))
+  expect_true(eb_validate(model)$ok)
+
+  r <- eb_run(model, trials = 20000, seed = 42)
+  expect_equal(r$receipt$seed, 42)
+  expect_equal(r$receipt$trials_run, 20000)
+  profit <- r$outputs[r$outputs$name == "profit", ]
+  expect_equal(nrow(profit), 1)
+  expect_equal(profit$certainty, 0.9, tolerance = 0.02)
+  expect_equal(profit$mean, 2500, tolerance = 0.05)
+  expect_true(profit$p5 < profit$p50 && profit$p50 < profit$p95)
+  expect_setequal(r$assumptions$name, c("units_rented", "operating_costs"))
+
+  # A fixed seed reproduces the statistics exactly; YAML text works like a file.
+  again <- eb_run(paste(readLines(model), collapse = "\n"), trials = 20000, seed = 42)
+  expect_identical(again$outputs$mean, r$outputs$mean)
+
+  html <- file.path(tempdir(), "futura report.html")
+  expect_equal(eb_report(model, html, trials = 500, seed = 1), normalizePath(html))
+  expect_true(file.size(html) > 1000)
+})
+
+test_that("CLI errors are surfaced", {
+  skip_if_no_8ball()
+  bad <- "schema: 8ball/v0\nname: bad\nformulas:\n  y: zz\noutputs:\n  y: {}\n"
+  v <- eb_validate(bad)
+  expect_false(v$ok)
+  expect_match(v$diagnostics$message[1], "unknown name 'zz'")
+  expect_error(eb_run(bad), "8ball run failed.*unknown name 'zz'")
+  expect_error(eb_run(file.path(tempdir(), "missing.8ball.yaml")), "model file not found")
+})
+
+test_that("optimize returns candidates and the best one", {
+  skip_if_no_8ball()
+  skip_if_no_templates()
+  o <- eb_optimize(eb_template("inventory-order", templates = templates_dir()), max_candidates = 20,
+                   trials = 200, seed = 1)
+  expect_true(all(c("id", "order_qty", "objective_1", "feasible") %in% names(o$candidates)))
+  expect_equal(nrow(o$best), 1)
+  expect_true(o$best$feasible)
+  expect_true(o$best$id %in% o$candidates$id)
+})
+
+test_that("forecast returns a data frame for a vector, a file and a panel", {
+  skip_if_no_8ball()
+  f <- eb_forecast(c(112, 118, 132, 129, 121, 135, 148, 148, 136, 119, 104, 118), horizon = 3)
+  expect_equal(nrow(f), 3)
+  expect_named(f, c("series", "label", "method", "forecast", "lower", "upper"))
+  expect_true(all(f$lower <= f$forecast & f$forecast <= f$upper))
+
+  skip_if_no_templates()
+  p <- eb_forecast(file.path(templates_dir(), "data", "store-sales.csv"), horizon = 2, id = "store")
+  expect_equal(nrow(p), 2 * length(unique(p$series)))
+  expect_gt(length(unique(p$series)), 1)
+})
+
+test_that("templates that read data are copied with their data folder", {
+  skip_if_no_templates()
+  model <- eb_template("toledo-gas", file.path(tempdir(), "toledo"), templates = templates_dir())
+  expect_true(file.exists(file.path(dirname(model), "data", "toledo-gas.csv")))
+  expect_error(eb_template("nope", templates = templates_dir()), "unknown template 'nope'; available: .*futura-apartments")
+  expect_error(eb_template("futura-apartments", templates = ""), "templates directory not found")
+})

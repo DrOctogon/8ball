@@ -125,7 +125,7 @@ Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Stable v1.0.0 and signing
 | 1 | e06 inferential statistics | 3.0 | — | implemented (2026-12-03), merged into `v2` |
 | 2 | e07 efficient-frontier sweeps | 2.5 | — | implemented (2026-12-03), merged into `v2` |
 | 3 | e08 parallel CMA-ES islands | 1.6 | e07 | implemented (2026-12-03), merged into `v2`: `optimize.islands`, CLI/MCP/Python overrides, ≈ 1.8× at equal budget |
-| 4 | e09 Chronos-Bolt Small, Chronos-2-small | 1.5 | — | e09s01 implemented (2026-12-02) merged into `v2`: Chronos-Bolt Small, oracle vs chronos-forecasting; e09s02 blocked: needs pinning/hosting decision (e09s02-findings.md) |
+| 4 | e09 Chronos-Bolt Small, Chronos-2-small | 1.5 | — | e09s01 implemented (2026-12-02) merged into `v2`: Chronos-Bolt Small, oracle vs chronos-forecasting; e09s02 blocked (2026-12-02 gate): the only chronos-2-small export fixes 672-step output and differs from upstream `predict(h)` by up to 3.3 x SD at h=64; needs our own export with dynamic patch count (hosting decision, e09s02-findings.md) |
 | 5 | e10 R package | 1.4 | — | implemented (2026-12-02), merged into `v2`: `integrations/r/eightball`, R CMD check clean, CI job `r` |
 | 6 | e11 file encryption | 1.2 | — | implemented (2026-12-03), merged into `v2`: `8ball encrypt`/`decrypt`, `.age` models and data across CLI, MCP, Python and desktop (crate `eightball-crypt`, age 0.13) |
 | 7 | e12 Excel add-in | 1.0 | — | implemented (2026-12-03), merged into `v2`; not yet tried in real Excel: `8ball serve` loopback HTTPS endpoint with session token; task-pane add-in `integrations/excel` (headless tests, CI job `excel`; manual Excel check pending) |

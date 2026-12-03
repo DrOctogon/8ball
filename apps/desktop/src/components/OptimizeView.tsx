@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, errorText, type Model, type OptCandidate, type OptimizeView as View } from "../api";
+import { api, errorText, type Frontier, type Model, type OptCandidate, type OptimizeView as View } from "../api";
 import { Chart, themeColors } from "./Chart";
 import { fmt } from "../format";
 
@@ -30,6 +30,7 @@ export function OptimizeView({ text, path, model, errors, onApply }: Props) {
   const [view, setView] = useState<View | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
+  const [frontier, setFrontier] = useState<Frontier | null>(null);
 
   useEffect(() => {
     const un = api.onOptProgress((p) => setProgress((old) => ({ done: p.done, budget: p.budget, best: old?.best })));
@@ -60,6 +61,23 @@ export function OptimizeView({ text, path, model, errors, onApply }: Props) {
     try {
       const v = await api.optimize(text, path, budget ? Number(budget) : undefined, trials ? Number(trials) : undefined);
       setView(v);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  // Epsilon-constraint sweep through the shared engine (max candidates apply per point).
+  const sweep = async () => {
+    setRunning(true);
+    setError(null);
+    setProgress(null);
+    try {
+      const base_dir = path ? path.replace(/[\\/][^\\/]*$/, "") : undefined;
+      setFrontier(await api.engineCall<Frontier>("efficient_frontier", {
+        model: text, base_dir, points: 8, max_candidates: budget ? Number(budget) : undefined, trials: trials ? Number(trials) : undefined,
+      }));
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -104,12 +122,16 @@ export function OptimizeView({ text, path, model, errors, onApply }: Props) {
         {running ? (
           <button className="danger" onClick={() => api.cancel()}>■ Stop</button>
         ) : (
-          <button className="primary" onClick={run} disabled={errors > 0}>▶ Optimize</button>
+          <>
+            <button className="primary" onClick={run} disabled={errors > 0}>▶ Optimize</button>
+            <button onClick={sweep} disabled={errors > 0} title="Trade-off between two objectives, or the objective and the first requirement">Frontier</button>
+          </>
         )}
         {running && <span className="muted">{progress ? `${progress.done} / ${progress.budget} candidates…` : "searching…"}</span>}
       </div>
       {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
-      {!r && !running && !error && <div className="chart-empty">Press Optimize to search the decision space.</div>}
+      {!r && !frontier && !running && !error && <div className="chart-empty">Press Optimize to search the decision space.</div>}
+      {frontier && <FrontierPanel frontier={frontier} />}
 
       {r && view && (
         <>
@@ -168,6 +190,48 @@ export function OptimizeView({ text, path, model, errors, onApply }: Props) {
           <SolutionTable view={view} decisionText={decisionText} onPick={setPicked} picked={picked} />
         </>
       )}
+    </div>
+  );
+}
+
+function FrontierPanel({ frontier }: { frontier: Frontier }) {
+  const c = themeColors();
+  const axis = { type: "value", scale: true, axisLabel: { color: c.muted }, splitLine: { lineStyle: { color: c.line } } };
+  const data = frontier.points.map((p, i) => [p.objectives[1], p.objectives[0], i]);
+  const [first, second] = frontier.objectives.map((o) => {
+    const [dir, s] = Object.entries(o)[0];
+    return `${dir === "maximize" ? "max" : "min"} ${s.stat}(${s.output})`;
+  });
+  const option = {
+    animation: false,
+    grid: { left: 64, right: 16, top: 24, bottom: 40 },
+    tooltip: { trigger: "item" },
+    textStyle: { color: c.muted },
+    xAxis: { ...axis, name: second, nameLocation: "middle", nameGap: 26 },
+    yAxis: { ...axis, name: first },
+    series: [{ name: "Frontier", type: "line", symbolSize: 8, lineStyle: { color: c.forecast, width: 2 }, itemStyle: { color: c.forecast }, data }],
+  };
+  return (
+    <div className="panel frontier">
+      <b>Efficient frontier ({frontier.points.length} points)</b>
+      <span className="muted"> · seed {frontier.seed} · dropped {frontier.infeasible} infeasible, {frontier.dominated} dominated</span>
+      <div className="chart-box">
+        <Chart option={option} height={260} />
+      </div>
+      <table className="sobol">
+        <thead>
+          <tr><th className="num">{first}</th><th className="num">{second}</th><th>Decisions</th></tr>
+        </thead>
+        <tbody>
+          {frontier.points.map((p, i) => (
+            <tr key={i}>
+              <td className="num">{fmt(p.objectives[0])}</td>
+              <td className="num">{fmt(p.objectives[1])}</td>
+              <td>{Object.entries(p.decisions).map(([k, v]) => `${k}=${fmt(v)}`).join(", ")}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

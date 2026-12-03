@@ -239,6 +239,26 @@ test("GARCH volatility forecast shows volatility and backs an assumption", async
   await expect(page.locator(".problems")).toContainText("W101");
 });
 
+test("data test panel runs a correlation test with checks and a plain-language reading", async ({ page }) => {
+  await open(page, "toledo-gas");
+  await page.getByRole("tab", { name: "Time series" }).click();
+  await expect(page.locator(".timeseries .lead-line")).toContainText("observations", { timeout: 30_000 });
+  await page.locator(".stat-test summary").click();
+  await page.getByLabel("Test kind").selectOption("pearson");
+  await page.getByLabel("Test column").selectOption("usage_ft3");
+  await page.getByLabel("Test second column").selectOption("avg_temperature_f");
+  await page.getByRole("button", { name: "Run test" }).click();
+  const result = page.locator(".stat-test-result");
+  await expect(result).toContainText("Pearson correlation test", { timeout: 30_000 });
+  await expect(result).toContainText("usage_ft3: n = 72");
+  await expect(result.locator(".checks li")).toHaveCount(2);
+  await expect(result.locator(".interpretation")).toContainText("negative association");
+  // A grouped test without a group column explains what is missing.
+  await page.getByLabel("Test kind").selectOption("anova");
+  await page.getByRole("button", { name: "Run test" }).click();
+  await expect(page.locator(".stat-test .banner")).toContainText("needs `group`");
+});
+
 test("regression forecast for Toledo Gas shows coefficients and responds to regressor choices", async ({ page }) => {
   await open(page, "toledo-gas");
   await page.getByRole("tab", { name: "Time series" }).click();

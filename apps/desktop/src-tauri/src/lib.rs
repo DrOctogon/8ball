@@ -1040,6 +1040,7 @@ pub const ENGINE_TOOLS: &[&str] = &[
     "classify_items",
     "decision_table",
     "two_dimensional_simulation",
+    "statistical_test",
 ];
 
 pub fn engine_call(tool: &str, args: &serde_json::Value) -> Result<serde_json::Value, UiError> {

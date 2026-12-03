@@ -3,6 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, isTauri, type FcMethod, type FcMethodResult, type EventSpec, type FcValidation, type Model, type RegSelection, type SeriesAnalysis, type SeriesRequest } from "../api";
 import { Chart, themeColors } from "./Chart";
 import { fmt } from "../format";
+import { StatTestPanel } from "./StatTestPanel";
 
 type Props = { model: Model | null; path: string | null; onChange: (m: Model) => void };
 
@@ -411,6 +412,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
       )}
 
       {res && <DataProfile res={res} />}
+      {res && <StatTestPanel key={res.file} file={res.file} columns={res.columns} />}
 
       {res && f && option && (
         <>

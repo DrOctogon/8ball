@@ -83,7 +83,7 @@ fn version_text(
             Ok((h.text(&e).map_err(|e| e.to_string())?, Some(e)))
         }
         None => Ok((
-            std::fs::read_to_string(file)
+            eightball_crypt::read_to_string(file)
                 .map_err(|e| format!("cannot read {}: {e}", file.display()))?,
             None,
         )),
@@ -93,7 +93,7 @@ fn version_text(
 pub fn cmd(action: Action, as_json: bool) -> ExitCode {
     match action {
         Action::Snapshot { file, message } => {
-            let text = match std::fs::read_to_string(&file) {
+            let text = match eightball_crypt::read_to_string(&file) {
                 Ok(t) => t,
                 Err(e) => return fail(format!("cannot read {}: {e}", file.display())),
             };

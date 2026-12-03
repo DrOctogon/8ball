@@ -18,6 +18,7 @@ mod aicmd;
 mod analysiscmd;
 mod classifycmd;
 mod credentialscmd;
+mod cryptcmd;
 mod fetchcmd;
 mod fitcmd;
 mod forecastcmd;
@@ -159,7 +160,11 @@ enum Command {
     /// Download a public time series to CSV: FRED, World Bank, SEC EDGAR, Alpha Vantage,
     /// Polygon or Tiingo.
     Fetch(fetchcmd::Args),
-    /// Store cloud and market-data API keys in the native OS keychain.
+    /// Encrypt a model or data file with a passphrase (writes FILE.age).
+    Encrypt(cryptcmd::Args),
+    /// Decrypt an encrypted (.age) file back to plaintext.
+    Decrypt(cryptcmd::Args),
+    /// Store cloud and market-data API keys and the file passphrase in the native OS keychain.
     Credentials {
         #[command(subcommand)]
         action: credentialscmd::Action,
@@ -256,6 +261,10 @@ enum Command {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    // The MCP server speaks over stdio, so it never prompts.
+    if !matches!(cli.command, Command::Mcp) {
+        eightball_crypt::enable_prompt();
+    }
     match cli.command {
         Command::Validate { files, strict } => cmd_validate(&files, strict, cli.json),
         Command::Schema => {
@@ -303,6 +312,8 @@ fn main() -> ExitCode {
         Command::Optimize(args) => optcmd::cmd(args, cli.json),
         Command::Frontier(args) => frontiercmd::cmd(args, cli.json),
         Command::Fetch(args) => fetchcmd::cmd(args, cli.json),
+        Command::Encrypt(args) => cryptcmd::encrypt(args, cli.json),
+        Command::Decrypt(args) => cryptcmd::decrypt(args, cli.json),
         Command::Credentials { action } => credentialscmd::cmd(action, cli.json),
         Command::Models { action } => modelscmd::cmd(action, cli.json),
         Command::Test(args) => testcmd::cmd(args, cli.json),
@@ -363,7 +374,7 @@ fn cmd_validate(files: &[PathBuf], strict: bool, as_json: bool) -> ExitCode {
     let mut worst = 0u8;
     let mut reports = Vec::new();
     for f in files {
-        match io::load(f) {
+        match eightball_crypt::load_model(f) {
             Err(e) => {
                 worst = worst.max(2);
                 if as_json {
@@ -421,7 +432,7 @@ fn cmd_hash(files: &[PathBuf], as_json: bool) -> ExitCode {
     let mut code = 0u8;
     let mut out = Vec::new();
     for f in files {
-        match io::load(f) {
+        match eightball_crypt::load_model(f) {
             Ok(m) => {
                 let h = content_hash(&m);
                 if as_json {
@@ -450,7 +461,7 @@ fn cmd_fmt(files: &[PathBuf], check: bool, as_json: bool) -> ExitCode {
     let mut code = 0u8;
     let mut out = Vec::new();
     for f in files {
-        let original = match std::fs::read_to_string(f) {
+        let original = match eightball_crypt::read_to_string(f) {
             Ok(t) => t,
             Err(e) => {
                 code = 2;
@@ -477,7 +488,7 @@ fn cmd_fmt(files: &[PathBuf], check: bool, as_json: bool) -> ExitCode {
         }
         if changed
             && !check
-            && let Err(e) = std::fs::write(f, &formatted)
+            && let Err(e) = eightball_crypt::write(f, &formatted)
         {
             code = 2;
             eprintln!("cannot write {}: {e}", f.display());

@@ -37,7 +37,7 @@ enum AlgorithmArg {
 }
 
 pub fn cmd(a: Args, as_json: bool) -> ExitCode {
-    let model = match io::load(&a.file) {
+    let model = match eightball_crypt::load_model(&a.file) {
         Ok(m) => m,
         Err(e) => {
             eprintln!("{e}");
@@ -82,7 +82,7 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
     }
     if let (Some(path), Some(best)) = (&a.apply, r.best_candidate()) {
         let applied = eightball_opt::apply(&model, &best.decisions);
-        if let Err(e) = std::fs::write(path, io::to_yaml_string(&applied)) {
+        if let Err(e) = eightball_crypt::write(path, io::to_yaml_string(&applied)) {
             eprintln!("cannot write {}: {e}", path.display());
             return ExitCode::from(2);
         }

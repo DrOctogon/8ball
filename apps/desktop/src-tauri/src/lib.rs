@@ -124,14 +124,16 @@ pub fn templates() -> Vec<Template> {
         .collect()
 }
 
-#[tauri::command]
-fn read_text(path: String) -> Result<String, UiError> {
-    std::fs::read_to_string(&path).map_err(|e| err(format!("cannot read {path}: {e}")))
+/// Read a model file, decrypting `.age` files in memory.
+pub fn read_text(path: &str) -> Result<String, UiError> {
+    eightball_crypt::read_to_string(std::path::Path::new(path))
+        .map_err(|e| err(format!("cannot read {path}: {e}")))
 }
 
-#[tauri::command]
-fn write_text(path: String, text: String) -> Result<(), UiError> {
-    std::fs::write(&path, text).map_err(|e| err(format!("cannot write {path}: {e}")))
+/// Write a model file, encrypting it again when the path ends in `.age`.
+pub fn write_text(path: &str, text: &str) -> Result<(), UiError> {
+    eightball_crypt::write(std::path::Path::new(path), text)
+        .map_err(|e| err(format!("cannot write {path}: {e}")))
 }
 
 #[derive(Serialize, Clone)]
@@ -1069,6 +1071,19 @@ mod commands {
         super::templates()
     }
     #[tauri::command]
+    pub fn read_text(path: String) -> Result<String, UiError> {
+        super::read_text(&path)
+    }
+    #[tauri::command]
+    pub fn write_text(path: String, text: String) -> Result<(), UiError> {
+        super::write_text(&path, &text)
+    }
+    /// The passphrase dialog's answer, used for encrypted files for the rest of the session.
+    #[tauri::command]
+    pub fn set_passphrase(passphrase: String) {
+        eightball_crypt::remember(&passphrase);
+    }
+    #[tauri::command]
     pub fn dist_preview(
         dist: serde_json::Value,
         truncate: Option<Bounds>,
@@ -1278,8 +1293,9 @@ pub fn run() {
             commands::validate_model,
             commands::model_to_yaml,
             commands::templates,
-            read_text,
-            write_text,
+            commands::read_text,
+            commands::write_text,
+            commands::set_passphrase,
             run_simulation,
             cancel_simulation,
             certainty,

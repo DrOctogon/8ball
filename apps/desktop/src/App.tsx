@@ -74,10 +74,42 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [rightView, setRightView] = useState<"forecast" | "charts" | "tornado" | "timeseries" | "panel" | "optimize" | "history">("forecast");
   const [historyVersion, setHistoryVersion] = useState(0);
+  const passphraseAnswer = useRef<Promise<string | null> | null>(null);
+  const passphraseVersion = useRef(0);
+  const [passphraseAsk, setPassphraseAsk] = useState<{ file: string; message: string; answer: (p: string | null) => void } | null>(null);
 
   const debounced = useDebounced(text, 150);
   const model = validation?.model ?? lastGoodModel;
   const dirty = text !== savedText;
+
+  /** Run a file operation; for an encrypted (.age) file that needs a passphrase, ask and retry. */
+  const withPassphrase = async <T,>(file: string, op: () => Promise<T>): Promise<T> => {
+    for (;;) {
+      const version = passphraseVersion.current;
+      try {
+        return await op();
+      } catch (e) {
+        const message = errorText(e);
+        if (!/\.age$/i.test(file) || !/passphrase/i.test(message)) throw e;
+        // Another operation got a new passphrase while this one ran: just retry.
+        if (version !== passphraseVersion.current) continue;
+        // Concurrent operations share one dialog.
+        passphraseAnswer.current ??= new Promise<string | null>((answer) => setPassphraseAsk({ file, message, answer }))
+          .then(async (p) => {
+            if (p !== null) {
+              passphraseVersion.current += 1;
+              await api.setPassphrase(p);
+            }
+            return p;
+          })
+          .finally(() => {
+            passphraseAnswer.current = null;
+            setPassphraseAsk(null);
+          });
+        if ((await passphraseAnswer.current) === null) throw e;
+      }
+    }
+  };
 
   useEffect(() => {
     if (!hasEngine) return;
@@ -88,7 +120,7 @@ export default function App() {
         setTemplates(t);
         let start = t[0]?.text ?? BLANK;
         if (devPath) {
-          start = await api.readText(devPath).catch(() => start);
+          start = await withPassphrase(devPath, () => api.readText(devPath)).catch(() => start);
           setPath(devPath);
         }
         setText(start);
@@ -162,14 +194,15 @@ export default function App() {
 
   const openFile = async () => {
     if (!isTauri) return;
-    const p = await open({ filters: [{ name: "8ball model", extensions: ["yaml", "yml", "json"] }] });
-    if (typeof p === "string") loadText(await api.readText(p), p);
+    const p = await open({ filters: [{ name: "8ball model", extensions: ["yaml", "yml", "json", "age"] }] });
+    if (typeof p === "string") loadText(await withPassphrase(p, () => api.readText(p)), p);
   };
 
   const saveFile = async (as = false) => {
     if (isBridge && path && !as) {
-      await api.writeText(path, text);
-      await api.historySnapshot(path, text, "save");
+      await withPassphrase(path, () => api.writeText(path, text));
+      // Encrypted models keep no (plaintext) history.
+      await api.historySnapshot(path, text, "save").catch(() => undefined);
       setSavedText(text);
       setHistoryVersion((v) => v + 1);
       return;
@@ -177,11 +210,12 @@ export default function App() {
     if (!isTauri) return;
     let p = path;
     if (!p || as) {
-      const chosen = await save({ defaultPath: `${(model?.name ?? "model").replace(/[^\w-]+/g, "-").toLowerCase()}.8ball.yaml`, filters: [{ name: "8ball model", extensions: ["yaml"] }] });
+      const chosen = await save({ defaultPath: `${(model?.name ?? "model").replace(/[^\w-]+/g, "-").toLowerCase()}.8ball.yaml`, filters: [{ name: "8ball model", extensions: ["yaml"] }, { name: "Encrypted 8ball model", extensions: ["age"] }] });
       if (!chosen) return;
       p = chosen;
     }
-    await api.writeText(p, text);
+    const target = p;
+    await withPassphrase(target, () => api.writeText(target, text));
     await api.historySnapshot(p, text, "save").catch(() => undefined);
     setPath(p);
     setSavedText(text);
@@ -266,12 +300,40 @@ export default function App() {
     ...templates.map((t) => ({ id: `tpl-${t.id}`, label: `Open template: ${t.name}`, action: () => loadText(t.text, null) })),
   ];
 
+  const passphraseDialog = passphraseAsk && (
+    <div className="overlay">
+      <form
+        className="palette passphrase"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="passphrase-title"
+        onSubmit={(e) => {
+          e.preventDefault();
+          passphraseAsk.answer(String(new FormData(e.currentTarget).get("passphrase") ?? ""));
+        }}
+      >
+        <h3 id="passphrase-title">Passphrase for {passphraseAsk.file.split(/[\\/]/).pop()}</h3>
+        <p className="muted">{/wrong/i.test(passphraseAsk.message) ? "Wrong passphrase; try again." : "This file is encrypted."}</p>
+        <input type="password" name="passphrase" aria-label="Passphrase" autoFocus required />
+        <div className="actions">
+          <button type="button" className="ghost" onClick={() => passphraseAsk.answer(null)}>Cancel</button>
+          <button type="submit">Unlock</button>
+        </div>
+      </form>
+    </div>
+  );
+
   if (!hasEngine) {
     return <div className="empty full">The 8ball engine runs inside the desktop app. Start it with <code>npm run tauri dev</code>.</div>;
   }
 
   if (!ready || !validation) {
-    return <div className="empty full muted">Loading…</div>;
+    return (
+      <>
+        <div className="empty full muted">Loading…</div>
+        {passphraseDialog}
+      </>
+    );
   }
 
   return (
@@ -411,6 +473,7 @@ export default function App() {
         />
       )}
       {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
+      {passphraseDialog}
       {assistant && <AssistantPanel text={text} path={path} onUse={(y) => setText(y)} onClose={() => setAssistant(false)} />}
     </div>
   );

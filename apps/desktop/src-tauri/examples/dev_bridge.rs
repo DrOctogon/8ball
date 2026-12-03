@@ -152,12 +152,16 @@ fn main() {
                     .map(|v| json!(v))
                     .map_err(|e| json!(e)),
             },
-            "read_text" => std::fs::read_to_string(s("path"))
+            "read_text" => app::read_text(&s("path"))
                 .map(|t| json!(t))
-                .map_err(|e| json!({ "kind": "error", "message": e.to_string() })),
-            "write_text" => std::fs::write(s("path"), s("text"))
+                .map_err(|e| json!(e)),
+            "write_text" => app::write_text(&s("path"), &s("text"))
                 .map(|()| Value::Null)
-                .map_err(|e| json!({ "kind": "error", "message": e.to_string() })),
+                .map_err(|e| json!(e)),
+            "set_passphrase" => {
+                eightball_crypt::remember(&s("passphrase"));
+                Ok(Value::Null)
+            }
             "tornado" => app::tornado_for(
                 &s("text"),
                 &arg::<Vec<f64>>(&args, "percentiles").unwrap_or_default(),

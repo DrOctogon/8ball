@@ -180,6 +180,19 @@ Optional `paths[scenario][period]` must represent **aligned joint scenarios** ac
 
 With a base forecast for every node (leaves and parents), set `method` to `top_down`, `middle_out` (with `level`), `ols`, `wls_struct`, `wls_var` or `mint_shrink` (the last two need in-sample `residuals`); see the [v2 guide](docs/v2.md#other-reconciliation-methods). Grouped totals (a leaf under several aggregates) use `aggregates` instead of edges. `8ball forecast-hierarchy` (MCP `forecast_hierarchy`, Python `forecast_hierarchy()`) builds every level from leaf data, simulates joint paths that share historical dates across series, and reconciles them; a model forecast can use one node through `hierarchy:`. The desktop Panel tab does both.
 
+## R (unreleased v2)
+
+The `eightball` R package in [integrations/r/eightball](integrations/r/eightball) drives the `8ball` CLI's JSON output and returns lists and data frames. It finds the binary through `options(eightball.bin)`, `EIGHTBALL_BIN` or the `PATH`:
+
+```r
+library(eightball)
+r <- eb_run("templates/futura-apartments.8ball.yaml", trials = 10000, seed = 1)
+r$outputs[, c("name", "mean", "p5", "p95", "certainty")]
+eb_forecast("templates/data/store-sales.csv", horizon = 6, id = "store")
+```
+
+`eb_report`, `eb_optimize`, `eb_validate` and `eb_template` cover reports, optimization, validation and the example models.
+
 ## Monitoring metrics (unreleased v2)
 
 8ball can read Prometheus-compatible range queries, including VictoriaMetrics endpoints. It does not embed or start a database:

@@ -126,7 +126,7 @@ Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Stable v1.0.0 and signing
 | 2 | e07 efficient-frontier sweeps | 2.5 | — | planned |
 | 3 | e08 parallel CMA-ES islands | 1.6 | e07 | planned |
 | 4 | e09 Chronos-Bolt Small, Chronos-2-small | 1.5 | — | planned |
-| 5 | e10 R package | 1.4 | — | planned |
+| 5 | e10 R package | 1.4 | — | implemented (2026-12-02) on `feat/e10`: `integrations/r/eightball`, R CMD check clean, CI job `r` |
 | 6 | e11 file encryption | 1.2 | — | planned |
 | 7 | e12 Excel add-in | 1.0 | — | planned |
 | 8 | e13 LAN model sharing | 0.8 | e12 | planned |

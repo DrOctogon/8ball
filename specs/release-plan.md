@@ -99,7 +99,7 @@ Prior art reviewed 2026-10-28: databricks-industry-solutions/many-model-forecast
 - **Exit:** 1,000 monthly series forecast, backtested, and reconciled with classical methods in under 5 minutes on an 8-core laptop (target to confirm); reconciliation matches a reference implementation on an oracle fixture. **Status:** the reconciliation oracle passes; after the Kalman optimisation, 1,000 × 60 backtest + reconciliation takes 155 s on a loaded 10-core laptop (≈ 3.2 min scaled to 8 cores), meeting the target.
 
 ### Deferred beyond v2 (adjusted 2026-11-02)
-- **More TSFMs** (TimesFM, Granite TTM, Chronos-2 covariates, and Kronos for OHLCV market data as a candidate): each needs the ADR-0014 license gate, a compact ONNX export and a numerical oracle before it can be listed. Chronos-Bolt Small passed (e09s01); the others have not.
+- **More TSFMs** (TimesFM, Granite TTM, Chronos-2 covariates, and Kronos for OHLCV market data as a candidate): each needs the ADR-0014 license gate, a compact ONNX export and a numerical oracle before it can be listed. Chronos-Bolt Small (e09s01) and Chronos-2 Small with covariates (e09s02) passed; the others have not.
 - **LAN collaboration, R package, Excel add-in, SPSS-style inferential statistics, file encryption:** each is a separate product surface; none blocks forecasting or simulation users.
 - **Efficient-frontier sweeps and parallel CMA-ES islands:** post-v1 unless asked.
 
@@ -125,7 +125,7 @@ Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Stable v1.0.0 and signing
 | 1 | e06 inferential statistics | 3.0 | — | implemented (2026-12-03), merged into `v2` |
 | 2 | e07 efficient-frontier sweeps | 2.5 | — | implemented (2026-12-03), merged into `v2` |
 | 3 | e08 parallel CMA-ES islands | 1.6 | e07 | implemented (2026-12-03), merged into `v2`: `optimize.islands`, CLI/MCP/Python overrides, ≈ 1.8× at equal budget |
-| 4 | e09 Chronos-Bolt Small, Chronos-2-small | 1.5 | — | e09s01 implemented (2026-12-02) merged into `v2`: Chronos-Bolt Small, oracle vs chronos-forecasting; e09s02 blocked (2026-12-02 gate): the only chronos-2-small export fixes 672-step output and differs from upstream `predict(h)` by up to 3.3 x SD at h=64; needs our own export with dynamic patch count (hosting decision, e09s02-findings.md) |
+| 4 | e09 Chronos-Bolt Small, Chronos-2-small | 1.5 | — | e09s01 implemented (2026-12-02) merged into `v2`: Chronos-Bolt Small, oracle vs chronos-forecasting; e09s02 implemented (2026-12-02): Chronos-2 Small with regressors as known-future covariates, our own export with a dynamic output patch count hosted as a GitHub release asset, oracle ≤ 9.1e-5 x SD at h 1 to 672 vs chronos-forecasting (e09s02-findings.md) |
 | 5 | e10 R package | 1.4 | — | implemented (2026-12-02), merged into `v2`: `integrations/r/eightball`, R CMD check clean, CI job `r` |
 | 6 | e11 file encryption | 1.2 | — | implemented (2026-12-03), merged into `v2`: `8ball encrypt`/`decrypt`, `.age` models and data across CLI, MCP, Python and desktop (crate `eightball-crypt`, age 0.13) |
 | 7 | e12 Excel add-in | 1.0 | — | implemented (2026-12-03), merged into `v2`; not yet tried in real Excel: `8ball serve` loopback HTTPS endpoint with session token; task-pane add-in `integrations/excel` (headless tests, CI job `excel`; manual Excel check pending) |

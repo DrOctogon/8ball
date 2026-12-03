@@ -10,7 +10,8 @@ JSON in `fixtures/`; Python is only needed to regenerate them.
 | `gen_risk.py` | empyrical-reloaded (VaR, CVaR), numpy (max drawdown) | `fixtures/risk.json` | `eightball-stats` tail risk |
 | `gen_stats.py` | SciPy (t, rank, ANOVA, chi-square, correlation tests; Shapiro-Wilk, Levene) | `fixtures/stats.json` | `eightball-stats` inference |
 | `gen_chronos_bolt_small.py` | chronos-forecasting 2.3.2 (`amazon/chronos-bolt-small@772f3d25`, 64-step `predict_quantiles`) | `fixtures/chronos_bolt_small.json` | `eightball-tsfm` Small export (test skips unless installed); pass an ONNX path to also check the export |
-| `gen_chronos2_small.py` | chronos-forecasting 2.3.2 (`autogluon/chronos-2-small@ddec0131`, `Chronos2Pipeline.predict_quantiles` with and without known-future covariates) | none (gate evidence) | e09s02 gate: compares an ONNX export against upstream at h=64 and at the export's fixed 672 steps; see `specs/epics/e09-more-foundation-models/e09s02-findings.md` |
+| `export_chronos2_small.py` | chronos-forecasting 2.3.2, torch 2.15.0 (`torch.onnx` dynamo, opset 18) | the hosted `chronos-2-small-ddec0131.onnx` (not committed) | `eightball-tsfm` Chronos-2 Small registry entry; one graph whose output patch count follows the length of `future_covariates` |
+| `gen_chronos2_small.py` | chronos-forecasting 2.3.2 (`autogluon/chronos-2-small@ddec0131`, `Chronos2Pipeline.predict_quantiles` with and without known-future covariates) | `fixtures/chronos2_small.json` (h = 12) | `eightball-tsfm` Chronos-2 Small (test skips unless installed); pass an ONNX path to gate the export at h = 1, 12, 64, 200, 672 (and report 1024); see `specs/epics/e09-more-foundation-models/e09s02-findings.md` |
 | `gen_reconcile.py` | numpy (dense formulas; shrinkage as R `hts::shrink.estim`) | `fixtures/reconcile.json` | `eightball-forecast` reconciliation methods |
 
 Regenerate:

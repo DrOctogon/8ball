@@ -1,6 +1,6 @@
 # ADR-0014 — Covariate-aware TSFMs behind a per-model license gate
 
-- **Status:** proposed; deferred beyond v2 (2026-11-02). Chronos-Bolt Small (univariate, Apache-2.0) passed the gate on 2026-12-02 (e09s01); Chronos-2 Small with known-future covariates passed on 2026-12-02 (e09s02) with our own export (dynamic output patch count, GitHub release asset); `OpenSTEF/chronos-2-small-onnx` had failed because its graph fixes 672-step output (e09s02 findings)
+- **Status:** accepted (2026-12-03; previously proposed and deferred beyond v2 on 2026-11-02). Chronos-Bolt Small (univariate, Apache-2.0) passed the gate on 2026-12-02 (e09s01); Chronos-2 Small with known-future covariates passed on 2026-12-02 (e09s02) with our own export (dynamic output patch count, GitHub release asset); `OpenSTEF/chronos-2-small-onnx` had failed because its graph fixes 672-step output (e09s02 findings)
 - **Date:** 2026-10-28
 
 ## Context

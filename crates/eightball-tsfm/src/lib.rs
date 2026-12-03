@@ -375,6 +375,7 @@ pub fn provenance(variant: ChronosModel) -> serde_json::Value {
         "sha256": entry.sha256,
         "bytes": entry.bytes,
         "license": "Apache-2.0",
+        "inputs": "univariate",
         "source": entry.url,
         "parity": entry.parity,
         "installed": installed(variant),

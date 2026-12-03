@@ -29,6 +29,8 @@ Never commit credentials to model files, shell scripts, fixtures, or issue repor
 
 ## Monitoring endpoints (unreleased v2)
 
+`8ball serve` (the Excel add-in's engine) listens on loopback only, requires a random per-session bearer token for every tool call, and answers browser requests only from its own origin or `--allow-origin` origins (never `*`). The token is printed once and not stored by the server; any local process that obtains it can use the MCP tools, which read and write files they are given.
+
 The Prometheus-compatible connector only reads caller-selected range queries. It rejects redirects, embedded URL credentials and incomplete/partial results, with bounds on both compressed and decoded responses. Bearer credentials require HTTPS for remote servers; HTTP is permitted only for literal loopback IPs and those authenticated requests bypass environment proxies. Error messages do not include server bodies or tokens. No metrics database is bundled or started.
 
 ## Model downloads

@@ -128,6 +128,21 @@ jobs:
           grep -Eq "^Status: (OK|[0-9]+ NOTEs?)$" eightball.Rcheck/00check.log
           grep -q "SKIP 0" eightball.Rcheck/tests/testthat.Rout
 
+  excel:
+    # The Excel add-in task pane (integrations/excel) against a debug `8ball serve`, with a mock Office object model.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux deps (OS keychain over D-Bus)
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build -p eightball-cli
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test integrations/excel/taskpane.test.mjs
+
   licenses:
     runs-on: ubuntu-latest
     steps:

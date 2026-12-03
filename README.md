@@ -196,6 +196,10 @@ eb_forecast("templates/data/store-sales.csv", horizon = 6, id = "store")
 
 `eb_report`, `eb_optimize`, `eb_validate` and `eb_template` cover reports, optimization, validation and the example models.
 
+## Excel (unreleased v2)
+
+A task-pane add-in in [integrations/excel](integrations/excel) runs a model on workbook cells and writes the statistics back. `8ball serve` provides the engine on `https://localhost:4888` (loopback only, per-session token) and serves the task pane; see its README for the certificate, sideloading on Mac and Windows, and security notes.
+
 ## Monitoring metrics (unreleased v2)
 
 8ball can read Prometheus-compatible range queries, including VictoriaMetrics endpoints. It does not embed or start a database:

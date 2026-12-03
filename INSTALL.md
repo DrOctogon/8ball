@@ -79,6 +79,10 @@ R CMD INSTALL integrations/r/eightball
 
 Put `8ball` on the `PATH`, or point R at it with `options(eightball.bin = "/path/to/8ball")` or `EIGHTBALL_BIN`. `eb_template()` copies example models from the repository's `templates/` folder; set `options(eightball.templates = "/path/to/8ball/templates")` or `EIGHTBALL_TEMPLATES`. See [integrations/r/eightball/README.md](integrations/r/eightball/README.md).
 
+## Excel add-in (unreleased v2)
+
+Build or install the CLI, run `npx office-addin-dev-certs install` once (Node.js), start `8ball serve`, and sideload `integrations/excel/manifest.xml`. See [integrations/excel/README.md](integrations/excel/README.md).
+
 ## Optional Chronos-Bolt model
 
 Classical forecasting works offline with no model download. Chronos-Bolt requires an explicit one-time download of about 35 MB:

@@ -32,6 +32,8 @@ eightball-ai = { version = "1.0.0-rc.1", path = "../eightball-ai" }
 eightball-secrets = { path = "../eightball-secrets" }
 eightball-tsfm = { path = "../eightball-tsfm" }
 rpassword = "7"
+httparse = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 
 [lints]
 workspace = true

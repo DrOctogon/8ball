@@ -28,6 +28,7 @@ mod modelscmd;
 mod optcmd;
 mod reconcilecmd;
 mod run;
+mod servecmd;
 mod testcmd;
 
 /// Diagnostics printed in human-readable mode before truncating.
@@ -196,6 +197,8 @@ enum Command {
     Elicit(aicmd::ElicitArgs),
     /// Serve the Model Context Protocol over stdio, for AI agents (Claude, Cursor, …).
     Mcp,
+    /// Serve the MCP tool set as JSON over HTTP(S) on loopback, with the Excel add-in's task pane.
+    Serve(servecmd::Args),
     /// Model history: snapshots, branches, diffs and change attribution.
     History {
         #[command(subcommand)]
@@ -261,8 +264,8 @@ enum Command {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    // The MCP server speaks over stdio, so it never prompts.
-    if !matches!(cli.command, Command::Mcp) {
+    // The servers have no terminal to prompt on.
+    if !matches!(cli.command, Command::Mcp | Command::Serve(_)) {
         eightball_crypt::enable_prompt();
     }
     match cli.command {
@@ -335,6 +338,7 @@ fn main() -> ExitCode {
                 }
             }
         }
+        Command::Serve(args) => servecmd::cmd(args),
         Command::Sensitivity {
             file,
             samples,

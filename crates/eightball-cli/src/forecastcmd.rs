@@ -34,7 +34,9 @@ pub struct Args {
     /// Methods to try, comma-separated (e.g. holt_winters_additive,single_moving_average).
     #[arg(long, value_delimiter = ',')]
     methods: Vec<String>,
-    /// Foundation model for `chronos_bolt`: chronos-bolt-tiny (default) or chronos-bolt-small.
+    /// Foundation model for `chronos_bolt`: chronos-bolt-tiny (default), chronos-bolt-small or
+    /// chronos-2-small. Chronos-2 takes --regressor columns as known-future covariates: their
+    /// values in the rows after the last target value must cover the horizon (at most 672).
     #[arg(long, default_value = "chronos-bolt-tiny", value_parser = crate::modelscmd::variant)]
     chronos_model: eightball_tsfm::ChronosModel,
     /// Error measure used to pick the best method.
@@ -340,7 +342,12 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
             return ExitCode::from(1);
         }
     };
-    let labels = eightball_data::future_labels(&series.labels, series.frequency, a.horizon);
+    // Chronos-2 covariate runs end the history at the last target value.
+    let labels = eightball_data::future_labels(
+        &series.labels[..f.history.len()],
+        series.frequency,
+        a.horizon,
+    );
     if let Some(out) = &a.out {
         let mut csv = format!(
             "{},forecast,lower,upper{}\n",
@@ -589,7 +596,9 @@ fn batch_cmd(
     let labels = results
         .iter()
         .find_map(|(_, r)| r.as_ref().ok())
-        .map(|(s, _)| eightball_data::future_labels(&s.labels, s.frequency, opts.horizon))
+        .map(|(s, f)| {
+            eightball_data::future_labels(&s.labels[..f.history.len()], s.frequency, opts.horizon)
+        })
         .unwrap_or_default();
     let failed = results.iter().filter(|(_, r)| r.is_err()).count();
     if let Some(out) = &a.out {

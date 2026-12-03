@@ -621,3 +621,27 @@ fn chronos_model_is_accepted_with_chronos_bolt() {
     });
     assert!(codes.is_empty(), "{codes:?}");
 }
+
+#[test]
+fn chronos_2_small_takes_regressors_and_at_most_672_periods() {
+    let chronos2 = |m: &mut Model, horizon: u32| {
+        let f = m.forecasts.get_mut("sales_fc").unwrap();
+        f.methods = eightball_model::MethodSelection::List(vec![
+            eightball_model::ForecastMethod::ChronosBolt,
+        ]);
+        f.chronos_model = Some(eightball_model::ChronosModel::Chronos2Small);
+        f.regressors =
+            vec![serde_json::from_value(serde_json::json!({ "series": "sales_history" })).unwrap()];
+        f.horizon = horizon;
+    };
+    assert!(codes_after(|m| chronos2(m, 672)).is_empty());
+    assert_eq!(codes_after(|m| chronos2(m, 673)), ["E012"]);
+    let yaml = fixture().replace(
+        "metric: rmse",
+        "metric: rmse\n    chronos_model: chronos-2-small",
+    );
+    assert_eq!(
+        io::from_yaml_str(&yaml).unwrap().forecasts["sales_fc"].chronos_model,
+        Some(eightball_model::ChronosModel::Chronos2Small)
+    );
+}

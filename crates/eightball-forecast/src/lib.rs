@@ -320,7 +320,6 @@ fn validate(
 /// periods are replaced by a baseline before fitting, and event effects are added back to the
 /// forecast wherever the events recur.
 pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, ForecastError> {
-    let issues = quality::check(values, opts);
     // Chronos-2 covariates: rows after the last target value hold the regressors' known future
     // values, so the target ends there and the regressors keep those rows.
     let values = if chronos_covariates_requested(opts) {
@@ -332,6 +331,7 @@ pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, Fore
     } else {
         values
     };
+    let issues = quality::check(values, opts);
     let mut f = if let Validation::Holdout(size) = opts.validation {
         let validation = holdout::validation(values, opts, size);
         let plain = Options {

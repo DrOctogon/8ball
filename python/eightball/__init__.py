@@ -359,7 +359,10 @@ def forecast(
     ``quality`` lists pre-fit data findings.
 
     ``chronos_model`` picks the foundation model behind ``methods=["chronos_bolt"]``:
-    ``"chronos-bolt-tiny"`` (default, ~35 MB) or ``"chronos-bolt-small"`` (~191 MB download).
+    ``"chronos-bolt-tiny"`` (default, ~35 MB), ``"chronos-bolt-small"`` (~191 MB download) or
+    ``"chronos-2-small"`` (~114 MB, horizon at most 672). Chronos-2 takes ``regressors`` as
+    known-future covariates: the file rows after the last target value must give their values
+    for the whole horizon.
     """
     if id is not None and not isinstance(data, (str, os.PathLike)):
         raise ValueError("panel forecasting requires a data file path")

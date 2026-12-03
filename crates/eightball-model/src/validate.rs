@@ -793,6 +793,13 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
                 "chronos_model needs chronos_bolt in methods",
             );
         }
+        if f.chronos_model == Some(ChronosModel::Chronos2Small) && f.horizon > 672 {
+            c.err(
+                "E012",
+                format!("{path}.horizon"),
+                "chronos-2-small forecasts at most 672 periods",
+            );
+        }
         if f.horizon == 0 {
             c.err("E012", format!("{path}.horizon"), "horizon must be >= 1");
         }

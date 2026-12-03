@@ -450,6 +450,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
                 <select value={chronosModel} onChange={(e) => setChronosModel(e.target.value as ChronosModel)} aria-label="Chronos model">
                   <option value="chronos-bolt-tiny">Chronos-Bolt Tiny (~35 MB)</option>
                   <option value="chronos-bolt-small">Chronos-Bolt Small (~191 MB)</option>
+                  <option value="chronos-2-small">Chronos-2 Small, regressors as known-future covariates (~114 MB)</option>
                 </select>
               )}
             </div>

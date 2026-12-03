@@ -1761,7 +1761,7 @@
           ]
         },
         "chronos_model": {
-          "description": "Foundation model run for `chronos_bolt` (default `chronos-bolt-tiny`).",
+          "description": "Foundation model run for `chronos_bolt` (default `chronos-bolt-tiny`). `chronos-2-small`\ntakes `regressors` as known-future covariates: the data rows after the last value of\n`series` must give their values for the whole horizon (at most 672).",
           "anyOf": [
             {
               "$ref": "#/$defs/ChronosModel"
@@ -2120,7 +2120,7 @@
       ]
     },
     "ChronosModel": {
-      "description": "Pinned Chronos-Bolt ONNX export; weights download on first use (`8ball models install`).",
+      "description": "Pinned Chronos ONNX export; weights download on first use (`8ball models install`).",
       "oneOf": [
         {
           "description": "Chronos-Bolt Tiny (~35 MB), the default.",
@@ -2131,6 +2131,11 @@
           "description": "Chronos-Bolt Small (~191 MB).",
           "type": "string",
           "const": "chronos-bolt-small"
+        },
+        {
+          "description": "Chronos-2 Small (~114 MB) with known-future covariates; horizon at most 672.",
+          "type": "string",
+          "const": "chronos-2-small"
         }
       ]
     },

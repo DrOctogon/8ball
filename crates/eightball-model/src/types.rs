@@ -647,12 +647,14 @@ pub struct ForecastSpec {
     /// forecast, joint paths are simulated and reconciled, and this node's paths are used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hierarchy: Option<HierarchySpec>,
-    /// Foundation model run for `chronos_bolt` (default `chronos-bolt-tiny`).
+    /// Foundation model run for `chronos_bolt` (default `chronos-bolt-tiny`). `chronos-2-small`
+    /// takes `regressors` as known-future covariates: the data rows after the last value of
+    /// `series` must give their values for the whole horizon (at most 672).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chronos_model: Option<ChronosModel>,
 }
 
-/// Pinned Chronos-Bolt ONNX export; weights download on first use (`8ball models install`).
+/// Pinned Chronos ONNX export; weights download on first use (`8ball models install`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum ChronosModel {
@@ -660,6 +662,9 @@ pub enum ChronosModel {
     ChronosBoltTiny,
     /// Chronos-Bolt Small (~191 MB).
     ChronosBoltSmall,
+    /// Chronos-2 Small (~114 MB) with known-future covariates; horizon at most 672.
+    #[serde(rename = "chronos-2-small")]
+    Chronos2Small,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

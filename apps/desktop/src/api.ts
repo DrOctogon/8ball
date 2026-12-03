@@ -222,6 +222,7 @@ export const api = {
   templates: () => invoke<Template[]>("templates"),
   readText: (path: string) => invoke<string>("read_text", { path }),
   writeText: (path: string, text: string) => invoke<void>("write_text", { path, text }),
+  setPassphrase: (passphrase: string) => invoke<void>("set_passphrase", { passphrase }),
   run: (text: string, trials?: number, seed?: number, sampling?: Sampling, path?: string | null) =>
     invoke<RunResponse>("run_simulation", { text, trials, seed, sampling, path: path ?? undefined }),
   overlay: (names: string[], bins = 50) => invoke<Overlay>("overlay", { names, bins }),

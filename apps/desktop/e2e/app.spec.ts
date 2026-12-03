@@ -1,4 +1,4 @@
-import { copyFileSync, mkdtempSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -391,4 +391,35 @@ test("panel view backtests many series, reports coverage and reconciles a hierar
   await expect(page.getByTestId("panel-view")).toContainText("ignored");
   const results = await new AxeBuilder({ page }).include('[data-testid="panel-view"]').analyze();
   expect(results.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? ""))).toEqual([]);
+});
+
+test("an encrypted model opens through the passphrase dialog and saves encrypted", async ({ page, request }) => {
+  const bridge = "http://127.0.0.1:1430/invoke";
+  const file = join(mkdtempSync(join(tmpdir(), "8ball-e2e-age-")), "futura.8ball.yaml.age");
+  const text = readFileSync(join(templates, "futura-apartments.8ball.yaml"), "utf8");
+  await request.post(`${bridge}/set_passphrase`, { data: { passphrase: "e2e secret" } });
+  await request.post(`${bridge}/write_text`, { data: { path: file, text } });
+  const sealed = () => readFileSync(file);
+  expect(sealed().subarray(0, 21).toString()).toBe("age-encryption.org/v1");
+  // A different session passphrase is wrong for this file, so the app asks.
+  await request.post(`${bridge}/set_passphrase`, { data: { passphrase: "stale" } });
+  await page.goto(`/?path=${encodeURIComponent(file)}`);
+  const dialog = page.getByRole("dialog", { name: "Passphrase for futura.8ball.yaml.age" });
+  await expect(dialog).toContainText("Wrong passphrase");
+  await dialog.getByLabel("Passphrase").fill("e2e secret");
+  await dialog.getByRole("button", { name: "Unlock" }).click();
+  // Each decryption derives the key with scrypt (about a second by design).
+  await expect(page.locator(".model-name")).toHaveText("Futura Apartments", { timeout: 30_000 });
+  await expect(dialog).toBeHidden();
+  await run(page);
+  const rent = page.locator(".sheet tr", { hasText: "rent_per_unit" }).locator("input.cell");
+  await rent.fill("550");
+  await rent.press("Enter");
+  const before = sealed();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => sealed().equals(before), { timeout: 30_000 }).toBe(false);
+  expect(sealed().subarray(0, 21).toString()).toBe("age-encryption.org/v1");
+  expect(sealed().includes("rent_per_unit")).toBe(false);
+  const saved = await (await request.post(`${bridge}/read_text`, { data: { path: file } })).json();
+  expect(saved).toContain("550");
 });

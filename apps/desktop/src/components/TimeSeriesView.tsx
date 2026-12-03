@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, isTauri, type FcMethod, type FcMethodResult, type EventSpec, type FcValidation, type Model, type RegSelection, type SeriesAnalysis, type SeriesRequest } from "../api";
+import { api, errorText, isTauri, type FcMethod, type FcMethodResult, type ChronosModel, type EventSpec, type FcValidation, type Model, type RegSelection, type SeriesAnalysis, type SeriesRequest } from "../api";
 import { Chart, themeColors } from "./Chart";
 import { fmt } from "../format";
 import { StatTestPanel } from "./StatTestPanel";
@@ -13,6 +13,7 @@ type ForecastSpec = {
   regressors?: { series: string; lag?: number }[];
   regression?: { selection?: RegSelection; constant?: boolean };
   events?: EventSpec[];
+  chronos_model?: ChronosModel;
 };
 type Reg = { column: string; lag: number };
 type Measure = "rmse" | "mad" | "mape" | "mase" | "crps" | "wape" | "smape";
@@ -75,6 +76,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
   const [screen, setScreen] = useState(false);
   const [only, setOnly] = useState<FcMethod | null>(null);
   const [includeChronos, setIncludeChronos] = useState(false);
+  const [chronosModel, setChronosModel] = useState<ChronosModel>("chronos-bolt-tiny");
   const [regs, setRegs] = useState<Reg[]>([]);
   const [selection, setSelection] = useState<RegSelection>("standard");
   const [constant, setConstant] = useState(true);
@@ -107,6 +109,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
     if (spec.metric && ["rmse", "mad", "mape", "mase", "crps", "wape", "smape"].includes(spec.metric)) setMeasure(spec.metric as Measure);
     setOnly(Array.isArray(spec.methods) && spec.methods.length === 1 ? fromModelMethod(spec.methods[0]) : null);
     setIncludeChronos(Array.isArray(spec.methods) && spec.methods.length > 1 && spec.methods.includes("chronos_bolt" as FcMethod));
+    setChronosModel(spec.chronos_model ?? "chronos-bolt-tiny");
     // Regressors map to columns when they come from the same file as the series.
     setRegs(
       (spec.regressors ?? []).flatMap((r) => {
@@ -120,6 +123,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pick, model]);
 
+  const usesChronos = only ? only === "chronos_bolt" : includeChronos;
   const sheet = pick.startsWith("fc:") ? data[forecasts[pick.slice(3)]?.series]?.table ?? undefined : undefined;
   const req: SeriesRequest | null = file
     ? {
@@ -141,6 +145,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
         regressors: regs.length ? regs : undefined,
         regression: regs.length ? { selection, constant } : undefined,
         events: events.filter((e) => e.name && e.start !== "").length ? events.filter((e) => e.name && e.start !== "") : undefined,
+        chronos_model: usesChronos && chronosModel !== "chronos-bolt-tiny" ? chronosModel : undefined,
       }
     : null;
   const key = JSON.stringify(req);
@@ -185,6 +190,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
       setValue("");
       setOnly(null);
       setIncludeChronos(false);
+      setChronosModel("chronos-bolt-tiny");
       setRegs([]);
     }
   };
@@ -213,6 +219,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
         : includeChronos
           ? { methods: [...CLASSIC_METHODS, ...(regEntries.length ? ["regression" as FcMethod] : []), "chronos_bolt" as FcMethod].map(toModelMethod) as FcMethod[] }
           : {}),
+      ...(usesChronos && chronosModel !== "chronos-bolt-tiny" ? { chronos_model: chronosModel } : {}),
       ...(regEntries.length ? { regressors: regEntries } : {}),
       ...(regEntries.length && (selection !== "standard" || !constant) ? { regression: { selection, constant } } : {}),
       ...(events.length ? { events } : {}),
@@ -439,6 +446,12 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
               {!only && <button className="ghost small" onClick={() => setIncludeChronos((v) => !v)}>
                 {includeChronos ? "Exclude Chronos" : "Include local Chronos (~35 MB)"}
               </button>}
+              {usesChronos && (
+                <select value={chronosModel} onChange={(e) => setChronosModel(e.target.value as ChronosModel)} aria-label="Chronos model">
+                  <option value="chronos-bolt-tiny">Chronos-Bolt Tiny (~35 MB)</option>
+                  <option value="chronos-bolt-small">Chronos-Bolt Small (~191 MB)</option>
+                </select>
+              )}
             </div>
             <table className="sobol methods">
               <thead>

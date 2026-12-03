@@ -496,8 +496,13 @@ pub struct Optimize {
     /// Trials per candidate; `None` = adaptive.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trials_per_candidate: Option<u64>,
+    /// Total simulated candidates, shared by all islands.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_candidates: Option<u64>,
+    /// Independent CMA-ES populations searched in lockstep with ring migration; `None` = 1.
+    /// Single-objective CMA-ES only; other methods ignore it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub islands: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

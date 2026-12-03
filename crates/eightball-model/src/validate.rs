@@ -642,6 +642,22 @@ fn check_optimize(model: &Model, c: &mut Ctx) {
     if opt.trials_per_candidate == Some(0) {
         c.err("E011", "optimize.trials_per_candidate", "must be >= 1");
     }
+    if opt.islands == Some(0) {
+        c.err("E011", "optimize.islands", "must be >= 1");
+    }
+    if opt.islands.is_some_and(|n| n > 1)
+        && match opt.algorithm {
+            Algorithm::Nsga2 | Algorithm::Bayes => true,
+            Algorithm::Auto => opt.objectives.len() > 1,
+            Algorithm::CmaEs => false,
+        }
+    {
+        c.warn(
+            "W005",
+            "optimize.islands",
+            "islands apply to CMA-ES only; nsga2 and bayes ignore them",
+        );
+    }
     if opt.objectives.len() > 1 && opt.algorithm == Algorithm::CmaEs {
         c.warn(
             "W005",

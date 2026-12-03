@@ -188,3 +188,42 @@ fn long_format_rejects_duplicate_periods_and_missing_ids() {
     assert_eq!(ps[0].labels, ["1", "2"]);
     assert_eq!(ps[1].values, [Some(5.0)]);
 }
+
+#[test]
+fn encrypted_files_load_like_plaintext() {
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/sales_snappy.parquet");
+    let plain = [
+        tmp("enc.csv", "month,units\n2024-01-01,10\n2024-02-01,12\n"),
+        tmp("enc.json", r#"[{"a": 1, "b": "x"}, {"a": 2}]"#),
+        fixture,
+    ];
+    eightball_crypt::with_passphrase(Some("data pass"), || {
+        for p in &plain {
+            let enc = std::env::temp_dir()
+                .join(format!("8ball-data-{}", std::process::id()))
+                .join(format!("{}.age", p.file_name().unwrap().to_string_lossy()));
+            let bytes = eightball_crypt::encrypt(&std::fs::read(p).unwrap(), "data pass").unwrap();
+            std::fs::write(&enc, bytes).unwrap();
+            let json = |t| serde_json::to_value(t).unwrap();
+            assert_eq!(
+                json(&load(&enc, None).unwrap()),
+                json(&load(p, None).unwrap()),
+                "{}",
+                enc.display()
+            );
+            let sqlite = enc.with_file_name("shop.sqlite.age");
+            std::fs::write(&sqlite, b"x").unwrap();
+            assert!(
+                load(&sqlite, None)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("decrypt it")
+            );
+        }
+    });
+    let wrong = eightball_crypt::with_passphrase(Some("nope"), || {
+        load(&plain[0].with_extension("csv.age"), None).unwrap_err()
+    });
+    assert!(wrong.to_string().contains("wrong passphrase"), "{wrong}");
+}

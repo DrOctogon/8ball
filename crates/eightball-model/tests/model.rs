@@ -399,6 +399,14 @@ fn identifier_and_cell_rules() {
 fn format_from_path() {
     assert_eq!(Format::from_path(Path::new("m.8ball.json")), Format::Json);
     assert_eq!(Format::from_path(Path::new("m.8ball.yaml")), Format::Yaml);
+    assert_eq!(
+        Format::from_path(Path::new("m.8ball.json.age")),
+        Format::Json
+    );
+    assert_eq!(
+        Format::from_path(Path::new("m.8ball.yaml.AGE")),
+        Format::Yaml
+    );
 }
 
 #[test]

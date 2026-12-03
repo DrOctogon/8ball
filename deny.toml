@@ -36,6 +36,7 @@ ignore = [
   # No maintained successor yet; both are transitive (parquet, ironcalc_base) and only format dates.
   { id = "RUSTSEC-2026-0543", reason = "Unmaintained chrono is transitive through parquet and ironcalc_base; no maintained compatible replacement is available." },
   { id = "RUSTSEC-2026-0555", reason = "Unmaintained chrono-tz is transitive through ironcalc_base; no maintained compatible replacement is available." },
+  { id = "RUSTSEC-2026-0374", reason = "basic-toml (unmaintained, no vulnerability) is only used at compile time by age's i18n proc-macros to parse age's bundled i18n.toml; never sees user input." },
 ]
 
 [sources]

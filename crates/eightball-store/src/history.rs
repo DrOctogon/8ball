@@ -31,6 +31,8 @@ pub enum StoreError {
     Unknown(String),
     #[error("branch '{0}' already exists")]
     BranchExists(String),
+    #[error("history stores model text in plaintext, so encrypted (.age) models have no history")]
+    Encrypted,
 }
 
 fn io_err(path: &Path) -> impl FnOnce(std::io::Error) -> StoreError + '_ {
@@ -149,6 +151,13 @@ impl History {
     }
 
     fn ensure(&self) -> Result<(), StoreError> {
+        if self
+            .dir
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("age"))
+        {
+            return Err(StoreError::Encrypted);
+        }
         std::fs::create_dir_all(self.dir.join("objects")).map_err(io_err(&self.dir))
     }
 

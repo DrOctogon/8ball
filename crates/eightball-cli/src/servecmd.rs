@@ -153,6 +153,7 @@ struct Request {
     method: String,
     path: String,
     origin: Option<String>,
+    host: Option<String>,
     authorization: Option<String>,
     body: Vec<u8>,
 }
@@ -206,6 +207,11 @@ impl Server {
     }
 
     fn route(&self, req: &Request) -> Response {
+        // DNS rebinding: a page on another site can resolve its own name to 127.0.0.1, but its
+        // requests still carry that name in Host.
+        if !req.host.as_deref().is_some_and(loopback_host) {
+            return error(403, "host not allowed (use localhost or 127.0.0.1)");
+        }
         let origin_ok = req.origin.as_ref().is_none_or(|o| self.origins.contains(o));
         if !origin_ok {
             return error(403, "origin not allowed (see `8ball serve --allow-origin`)");
@@ -270,6 +276,19 @@ impl Server {
     }
 }
 
+/// `localhost`, `127.0.0.1` or `[::1]`, with or without a port.
+fn loopback_host(h: &str) -> bool {
+    let name = if let Some(rest) = h.strip_prefix('[') {
+        rest.split(']').next().unwrap_or("")
+    } else {
+        h.rsplit_once(':').map_or(h, |(n, _)| n)
+    };
+    matches!(
+        name.to_ascii_lowercase().as_str(),
+        "localhost" | "127.0.0.1" | "::1"
+    )
+}
+
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
@@ -313,6 +332,7 @@ fn read_request(s: &mut impl Read) -> Result<Request, Response> {
                     method: parsed.method.unwrap_or_default().to_string(),
                     path: parsed.path.unwrap_or_default().to_string(),
                     origin: header("origin"),
+                    host: header("host"),
                     authorization: header("authorization"),
                     body: buf[head..].to_vec(),
                 };

@@ -198,6 +198,11 @@ export type OptimizeView = {
   requirements: string[];
   categories: Record<string, string[]>;
 };
+export type FrontierPoint = { decisions: Record<string, number>; objectives: [number, number]; bound?: number | null; feasible: boolean };
+export type Frontier = {
+  seed: number; objectives: Record<"maximize" | "minimize", { output: string; stat: string }>[];
+  points: FrontierPoint[]; infeasible: number; dominated: number;
+};
 export type OptProgress = { done: number; budget: number; candidate: OptCandidate };
 export type AiStatus = { local: [string, string[]][]; provider: string | null; cloud: boolean; error: string | null };
 export type AiBuilt = { yaml: string; ok: boolean; problems: string[]; attempts: number; transcript: { role: string; content: string }[] };

@@ -318,6 +318,17 @@ test("optimization finds a feasible plan and applies it to the model", async ({ 
 });
 
 
+test("frontier sweeps the mean-CVaR trade-off of the allocation template", async ({ page }) => {
+  await open(page, "cvar-allocation");
+  await page.getByRole("tab", { name: "Optimize" }).click();
+  await page.getByLabel("Max candidates").fill("30");
+  await page.getByLabel("Trials per candidate").fill("1000");
+  await page.getByRole("button", { name: "Frontier", exact: true }).click();
+  await expect(page.locator(".optimize .frontier b")).toContainText("Efficient frontier", { timeout: 60_000 });
+  expect(await page.locator(".optimize .frontier tbody tr").count()).toBeGreaterThanOrEqual(4);
+  await expect(page.locator(".optimize .frontier tbody tr").first()).toContainText("risky_share=");
+});
+
 test("assistant builds a model through a (mock) local LLM and the user adopts it", async ({ page }) => {
   // An OpenAI-compatible endpoint scripted like a local model server.
   const model = "schema: 8ball/v0\nname: Coffee shop\ninputs: { rent: 72000 }\nassumptions:\n  customers: { dist: { type: triangular, min: 150, mode: 220, max: 300 } }\n  spend: { dist: { type: normal, mean: 7, sd: 1 } }\nformulas:\n  profit: customers * spend * 360 * 0.35 - rent\noutputs:\n  profit: { certainty: { min: 0 } }\n";

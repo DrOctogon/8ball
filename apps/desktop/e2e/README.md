@@ -36,14 +36,14 @@ Open `http://localhost:1420`. Reuse an existing test server only when it serves 
 
 ## Current coverage
 
-The 17 Playwright tests include:
+The 18 Playwright tests include:
 
 - no serious/critical axe findings in the main authoring view;
 - Futura simulation/certainty, distribution editing and blocking YAML diagnostics;
 - tornado, overlay/scatter views and history/result differences;
 - single-series forecasting, data profiles, events and forecast-backed assumptions;
 - regression coefficients/driver selection (regression is pinned explicitly; unbiased holdout may select ARIMA instead);
-- single/multi-objective optimization and applying a solution;
+- single/multi-objective optimization, applying a solution and the efficient-frontier sweep;
 - assistant authoring/explanation through a scripted local-compatible endpoint;
 - the Panel view: long-format backtests, pooled coverage, per-series results and top-down reconciliation, with an axe check.
 

@@ -199,6 +199,7 @@ fn an_agent_builds_runs_and_reports_a_model_via_mcp() {
         "run_simulation",
         "sensitivity",
         "optimize",
+        "efficient_frontier",
         "forecast_data",
         "fit_distribution",
         "statistical_test",
@@ -255,6 +256,16 @@ fn an_agent_builds_runs_and_reports_a_model_via_mcp() {
     );
     assert_eq!(opt["best"]["feasible"], true);
     assert!(dir.join("applied.yaml").exists());
+    let t = c.tool(
+        "get_template",
+        json!({ "id": "cvar-allocation", "write_to": dir }),
+    );
+    let f = c.tool(
+        "efficient_frontier",
+        json!({ "path": t["path"], "points": 3, "max_candidates": 30, "trials": 1000 }),
+    );
+    assert!(f["points"].as_array().unwrap().len() >= 2, "{f}");
+    assert_eq!(f["objectives"][1]["maximize"]["stat"], "cvar");
     let t = c.tool(
         "get_template",
         json!({ "id": "airline-capacity", "write_to": dir }),

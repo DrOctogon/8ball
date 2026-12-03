@@ -413,6 +413,49 @@ fn optimize_command_finds_and_applies_a_solution() {
 }
 
 #[test]
+fn frontier_command_prints_points_and_writes_html() {
+    let model = root().join("templates/cvar-allocation.8ball.yaml");
+    let html = std::env::temp_dir().join(format!("8ball-frontier-{}.html", std::process::id()));
+    let args = [
+        "--points",
+        "4",
+        "--max-candidates",
+        "40",
+        "--trials",
+        "2000",
+    ];
+    let out = bin()
+        .args(["--json", "frontier"])
+        .args(args)
+        .arg(&model)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let points = v["points"].as_array().unwrap();
+    assert!(points.len() >= 3, "{v}");
+    assert!(points.iter().all(|p| p["feasible"] == true));
+    let out = bin()
+        .args(["frontier", "--html"])
+        .arg(&html)
+        .args(args)
+        .arg(&model)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("max mean(portfolio_return)"), "{text}");
+    assert!(
+        std::fs::read_to_string(&html)
+            .unwrap()
+            .contains("<polyline")
+    );
+}
+
+#[test]
 fn forecast_long_format_panel_by_id() {
     let mut body = String::from("sku,week,units\n");
     for t in 0..30 {

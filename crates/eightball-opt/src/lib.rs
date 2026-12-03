@@ -8,10 +8,12 @@
 //!
 //! Algorithms: CMA-ES (single objective), NSGA-II (several objectives → Pareto front), Bayesian
 //! optimization (Gaussian process + expected improvement, for expensive models), and full
-//! enumeration when every decision is discrete and the grid fits the budget.
+//! enumeration when every decision is discrete and the grid fits the budget. [`frontier`] sweeps
+//! the trade-off between two objectives (epsilon-constraint).
 
 pub mod algo;
 pub mod eval;
+pub mod frontier;
 pub mod space;
 pub mod tools;
 pub mod voi;
@@ -24,6 +26,7 @@ use rayon::prelude::*;
 use serde::Serialize;
 
 pub use eval::Candidate;
+pub use frontier::{Frontier, FrontierPoint, frontier};
 pub use space::Space;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

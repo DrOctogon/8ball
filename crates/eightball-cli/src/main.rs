@@ -21,6 +21,7 @@ mod credentialscmd;
 mod fetchcmd;
 mod fitcmd;
 mod forecastcmd;
+mod frontiercmd;
 mod history;
 mod modelscmd;
 mod optcmd;
@@ -147,6 +148,14 @@ enum Command {
     /// Optimize decision variables under uncertainty (OptQuest): objectives, constraints,
     /// chance constraints; CMA-ES, NSGA-II, Bayesian optimization.
     Optimize(optcmd::Args),
+    /// Efficient frontier between two objectives: optimize the first under evenly spaced bounds
+    /// on the second.
+    ///
+    /// The second objective is the model's second objective or, with one objective, its first
+    /// requirement's statistic (ge/gt → maximize, le/lt → minimize). That requirement is replaced
+    /// by the swept bound and its own value is swept too; other requirements and constraints
+    /// apply to every point. Infeasible and dominated points are dropped.
+    Frontier(frontiercmd::Args),
     /// Download a public time series to CSV: FRED, World Bank, SEC EDGAR, Alpha Vantage,
     /// Polygon or Tiingo.
     Fetch(fetchcmd::Args),
@@ -292,6 +301,7 @@ fn main() -> ExitCode {
         Command::Classify(args) => classifycmd::cmd(args, cli.json),
         Command::ForecastHierarchy(args) => analysiscmd::hierarchy(args, cli.json),
         Command::Optimize(args) => optcmd::cmd(args, cli.json),
+        Command::Frontier(args) => frontiercmd::cmd(args, cli.json),
         Command::Fetch(args) => fetchcmd::cmd(args, cli.json),
         Command::Credentials { action } => credentialscmd::cmd(action, cli.json),
         Command::Models { action } => modelscmd::cmd(action, cli.json),

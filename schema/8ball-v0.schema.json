@@ -1749,6 +1749,17 @@
               "type": "null"
             }
           ]
+        },
+        "chronos_model": {
+          "description": "Foundation model run for `chronos_bolt` (default `chronos-bolt-tiny`).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChronosModel"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -2096,6 +2107,21 @@
         "wls_struct",
         "wls_var",
         "mint_shrink"
+      ]
+    },
+    "ChronosModel": {
+      "description": "Pinned Chronos-Bolt ONNX export; weights download on first use (`8ball models install`).",
+      "oneOf": [
+        {
+          "description": "Chronos-Bolt Tiny (~35 MB), the default.",
+          "type": "string",
+          "const": "chronos-bolt-tiny"
+        },
+        {
+          "description": "Chronos-Bolt Small (~191 MB).",
+          "type": "string",
+          "const": "chronos-bolt-small"
+        }
       ]
     },
     "Grid": {

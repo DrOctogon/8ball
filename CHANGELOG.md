@@ -6,6 +6,7 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ### Added
 
+- R package `eightball` (`integrations/r/eightball`): `eb_run`, `eb_report`, `eb_optimize`, `eb_forecast`, `eb_validate` and `eb_template` drive the `8ball` CLI's JSON output and return lists and data frames. The binary is found through `options(eightball.bin)`, `EIGHTBALL_BIN` or the `PATH`. Passes `R CMD check`; its testthat suite runs `futura-apartments` end to end (CI job `r`).
 - Tail risk: an output that declares `risk: { confidence, tail }` reports Value at Risk and Conditional VaR (expected shortfall) in its own units, through the CLI, HTML report, MCP, Python (`OutputStats.var`, `.cvar`) and the desktop Results view. Checked against `empyrical`. Outputs without `risk` are unchanged. Per-period outputs also report max drawdown (largest fall from a peak, absolute; mean/P50/P95/P99 across trials; Python `OutputStats.max_drawdown`).
 - Process assumptions: `process: { type: gbm | mean_reverting | jump_diffusion, … }` gives a path over the timeline (exact discretization, per-period parameters, expressions allowed). Shown in the report and desktop sheet; checked against analytic moments. Existing models are unchanged (bit-identical outputs).
 - Correlating per-period assumptions and processes: pairs of per-period names are correlated within every period (previously an error). Pairs that mix per-period and one-draw assumptions are refused with an explanation.

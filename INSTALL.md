@@ -69,6 +69,16 @@ maturin develop --release
 python -c "import eightball; print(eightball.__version__)"
 ```
 
+## R package (unreleased v2)
+
+The `eightball` R package (R ≥ 4.0, imports `jsonlite`) runs models through the `8ball` CLI, so install or build the CLI first. From a checkout:
+
+```sh
+R CMD INSTALL integrations/r/eightball
+```
+
+Put `8ball` on the `PATH`, or point R at it with `options(eightball.bin = "/path/to/8ball")` or `EIGHTBALL_BIN`. `eb_template()` copies example models from the repository's `templates/` folder; set `options(eightball.templates = "/path/to/8ball/templates")` or `EIGHTBALL_TEMPLATES`. See [integrations/r/eightball/README.md](integrations/r/eightball/README.md).
+
 ## Optional Chronos-Bolt model
 
 Classical forecasting works offline with no model download. Chronos-Bolt requires an explicit one-time download of about 35 MB:

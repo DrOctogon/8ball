@@ -113,6 +113,8 @@ optimize:
     # - { output: profit, stat: cvar, op: ge, value: -2000 }   # needs `risk:` on the output
   algorithm: auto            # auto | cma_es | nsga2 | bayes
   trials_per_candidate: null # null/omitted = adaptive; otherwise an integer
+  # max_candidates: 300      # total simulated candidates (shared by all islands)
+  # islands: 4               # parallel CMA-ES populations (single objective); omitted = 1
 ```
 
 Several objectives produce a Pareto result; a single objective produces a best solution. The demand equation above is illustrative, not an estimated price-response relationship.

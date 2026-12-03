@@ -1,0 +1,18 @@
+[package]
+name = "eightball-crypt"
+description = "Passphrase encryption of 8ball model and data files at rest (age format, scrypt recipient)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+age = { version = "0.13", default-features = false }
+eightball-model.workspace = true
+eightball-secrets = { path = "../eightball-secrets" }
+rpassword = "7"
+
+[lints]
+workspace = true

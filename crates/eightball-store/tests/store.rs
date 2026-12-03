@@ -133,3 +133,14 @@ fn explain_attributes_the_mean_shift_to_each_change() {
     );
     assert!(rd[0].delta_mean.unwrap() > 1000.0);
 }
+
+#[test]
+fn encrypted_models_have_no_plaintext_history() {
+    let dir = tmpdir("encrypted");
+    let h = History::for_model(&dir.join("cash.8ball.yaml.age"));
+    assert!(matches!(
+        h.snapshot(V1, "first"),
+        Err(eightball_store::StoreError::Encrypted)
+    ));
+    assert!(!dir.join(".8ball").exists());
+}

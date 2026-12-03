@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use calamine::{Data, Reader, open_workbook_auto};
+use calamine::{Data, Reader, Sheets, open_workbook_auto, open_workbook_auto_from_rs};
 use serde::Serialize;
 
 #[derive(Debug, thiserror::Error)]
@@ -173,27 +173,52 @@ fn text_cell(s: &str) -> Cell {
 }
 
 /// Load a table. `sheet` selects a worksheet (spreadsheets) or a table / `SELECT` query
-/// (SQLite); default: the first.
+/// (SQLite); default: the first. Encrypted files (`sales.csv.age`) are decrypted in memory.
 pub fn load(path: &Path, sheet: Option<&str>) -> Result<Table, DataError> {
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
+    let encrypted = eightball_crypt::is_encrypted(path);
+    let ext = (if encrypted {
+        path.with_extension("")
+    } else {
+        path.to_path_buf()
+    })
+    .extension()
+    .and_then(|e| e.to_str())
+    .unwrap_or_default()
+    .to_ascii_lowercase();
     match ext.as_str() {
         "csv" | "tsv" | "txt" => {
             load_delimited(path, if ext == "csv" { None } else { Some(b'\t') })
         }
-        "xlsx" | "xlsm" | "xls" | "xlsb" | "ods" => load_workbook(path, sheet),
+        "xlsx" | "xlsm" | "xls" | "xlsb" | "ods" if encrypted => {
+            let bytes = std::io::Cursor::new(read(path)?);
+            read_workbook(path, open_workbook_auto_from_rs(bytes), sheet)
+        }
+        "xlsx" | "xlsm" | "xls" | "xlsb" | "ods" => {
+            read_workbook(path, open_workbook_auto(path), sheet)
+        }
         "json" => load_json(path),
-        "parquet" | "pq" => load_parquet(path),
+        "parquet" | "pq" if encrypted => read_parquet(path, bytes::Bytes::from(read(path)?)),
+        "parquet" | "pq" => read_parquet(
+            path,
+            std::fs::File::open(path).map_err(|e| read_err(path, e))?,
+        ),
+        // SQLite can only open a file on disk, and plaintext must never be written there.
+        "sqlite" | "sqlite3" | "db" if encrypted => Err(DataError::Invalid(format!(
+            "{}: encrypted SQLite databases cannot be opened in memory; decrypt it with `8ball decrypt` first",
+            path.display()
+        ))),
         "sqlite" | "sqlite3" | "db" => load_sqlite(path, sheet),
         other => Err(DataError::Unsupported(other.to_string())),
     }
 }
 
+/// File bytes, decrypted in memory when the file is encrypted.
+fn read(path: &Path) -> Result<Vec<u8>, DataError> {
+    eightball_crypt::read(path).map_err(|e| read_err(path, e))
+}
+
 fn load_delimited(path: &Path, delimiter: Option<u8>) -> Result<Table, DataError> {
-    let bytes = std::fs::read(path).map_err(|e| read_err(path, e))?;
+    let bytes = read(path)?;
     let text = String::from_utf8_lossy(&bytes);
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
     // Sniff the delimiter from the first line when not given: , ; or tab.
@@ -238,8 +263,12 @@ pub fn excel_serial_to_iso(serial: f64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-fn load_workbook(path: &Path, sheet: Option<&str>) -> Result<Table, DataError> {
-    let mut wb = open_workbook_auto(path).map_err(|e| read_err(path, e))?;
+fn read_workbook<RS: std::io::Read + std::io::Seek>(
+    path: &Path,
+    wb: Result<Sheets<RS>, calamine::Error>,
+    sheet: Option<&str>,
+) -> Result<Table, DataError> {
+    let mut wb = wb.map_err(|e| read_err(path, e))?;
     let names = wb.sheet_names();
     let name = match sheet {
         Some(s) => names
@@ -294,10 +323,12 @@ fn iso_from_millis(ms: i64) -> String {
     }
 }
 
-fn load_parquet(path: &Path) -> Result<Table, DataError> {
+fn read_parquet<R: parquet::file::reader::ChunkReader + 'static>(
+    path: &Path,
+    file: R,
+) -> Result<Table, DataError> {
     use parquet::file::reader::{FileReader, SerializedFileReader};
     use parquet::record::Field;
-    let file = std::fs::File::open(path).map_err(|e| read_err(path, e))?;
     let reader = SerializedFileReader::new(file).map_err(|e| read_err(path, e))?;
     let header: Vec<String> = reader
         .metadata()
@@ -392,8 +423,8 @@ fn load_sqlite(path: &Path, table: Option<&str>) -> Result<Table, DataError> {
 }
 
 fn load_json(path: &Path) -> Result<Table, DataError> {
-    let text = std::fs::read_to_string(path).map_err(|e| read_err(path, e))?;
-    let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| read_err(path, e))?;
+    let v: serde_json::Value =
+        serde_json::from_slice(&read(path)?).map_err(|e| read_err(path, e))?;
     // Accept [ {..}, {..} ] or { "data": [ ... ] }.
     let records = v
         .as_array()

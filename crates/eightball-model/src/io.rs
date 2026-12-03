@@ -13,9 +13,15 @@ pub enum Format {
 }
 
 impl Format {
-    /// Infer from a file extension (`.json` → JSON, everything else → YAML).
+    /// Infer from a file extension (`.json` → JSON, everything else → YAML). An encrypted
+    /// file's inner extension counts (`model.8ball.json.age` → JSON).
     pub fn from_path(path: &Path) -> Format {
-        match path.extension().and_then(|e| e.to_str()) {
+        let ext = |p: &Path| p.extension().and_then(|e| e.to_str()).map(str::to_owned);
+        let ext = match ext(path) {
+            Some(e) if e.eq_ignore_ascii_case("age") => ext(&path.with_extension("")),
+            other => other,
+        };
+        match ext.as_deref() {
             Some(e) if e.eq_ignore_ascii_case("json") => Format::Json,
             _ => Format::Yaml,
         }

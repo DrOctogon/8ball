@@ -1,0 +1,87 @@
+id: e20
+title: Public data enrichment
+status: sliced
+wsjf: 3.4
+depends_on: []
+goal: Analysts pull macro statistics, FX, holidays, weather, energy and open data into a model as data,
+  forecast regressors and events, with reproducible, unit-aware local snapshots, from the model file, CLI,
+  MCP, Python, R (via CLI) and desktop.
+spike: spike-2026-12-03.md
+design_notes:
+- A model `data:` entry gains an optional `fetch:` holding an existing serde-tagged `eightball_connectors::Request`
+  (e.g. `{source: fred, series: CPIAUCSL}`); `source:` stays the local file and is the snapshot path. Runs only
+  read the file; `8ball data refresh MODEL [NAME...]` fetches and rewrites it.
+- The snapshot metadata lives in a sidecar `<source>.meta.json`: request (no keys), URL without credentials,
+  fetched_at (UTC), sha256 of the CSV, units, adjustment (sa|nsa|unknown), currency, frequency, attribution,
+  licence, update cadence. A missing file with a `fetch:` is a validation error that names the refresh command.
+- New connectors live in their own modules (like prometheus.rs) and build results with the `fetched()` helper;
+  lib.rs only gains enum variants and match arms. MCP `fetch_data` and Python `fetch()` take the Request JSON
+  and need no per-source code.
+- Every connector is unit-tested on recorded responses under tests/fixtures (offline) and has one `#[ignore]`
+  live test run by hand.
+wave_plan:
+- A (parallel): e20s01+e20s08 (snapshots, gate doc, politeness); e20s02 (SDMX, BLS, Treasury)
+- B (parallel, after A): e20s03+e20s06 (FX, holidays → events, ALFRED vintages); e20s04+e20s05 (weather/energy,
+  URL source, pageviews); then e20s07 (resample, as-of join)
+- C: e20s09 (templates, MCP prompt, desktop catalog)
+stories:
+- id: e20s01
+  title: Admission gate and reproducible snapshots
+  what: docs/data-sources.md with the gate criteria and one row per admitted source (publisher, terms URL, key,
+    rate limit, attribution, cadence) — existing sources included; `fetch:` on data entries; sidecar metadata;
+    `8ball data refresh` (CLI), MCP `refresh_data`, Python `Model.refresh_data()`, desktop Refresh button on
+    the data entry; staleness warning on run/validate when fetched_at is older than the source cadence x 2 or the
+    entry's `max_age_days`.
+- id: e20s02
+  title: Statistics agencies via SDMX, BLS and US Treasury
+  what: '`Request::Sdmx {agency: ecb|eurostat|imf|bis, flow, key, start?, end?}` with one SDMX-CSV parser (period
+    normalisation for 2024-M01, 2024-Q1, 2024-W01, 2024); `Request::Bls {series}` (optional BLS_API_KEY);
+    `Request::Treasury {dataset, field, filter?}` for Fiscal Data; `8ball fetch sdmx|bls|treasury`. OECD excluded
+    (spike).'
+- id: e20s03
+  title: FX and holiday calendars
+  what: '`Request::Fx {base, quote, from, to}` via Frankfurter (ECB reference rates); `Request::Holidays {country,
+    years, provider: nager|govuk}`; a forecast may declare `events_from: <data entry>` so the fetched holiday
+    dates become EventSpec occurrences (mapped to the series periods).'
+- id: e20s04
+  title: Weather, climate and energy
+  what: '`Request::NasaPower {lat, lon, parameter, start, end}`, `Request::OpenMeteo {lat, lon, variable, start,
+    end}` (archive and forecast; optional OPEN_METEO_API_KEY uses the customer endpoint; the gate row states the
+    non-commercial free tier), `Request::Eia {route, series_facets, frequency}` (EIA_API_KEY), `Request::GbCarbon
+    {from, to}` aggregated to daily mean.'
+- id: e20s05
+  title: Generic URL source and pageviews
+  what: '`Request::Url {url, format: csv|json, json_path?, time, value}` (https only; no credentials in the URL;
+    size cap) covering portals, Our World in Data and one-off files; `Request::Pageviews {project, article, from,
+    to}` (Wikimedia, daily).'
+- id: e20s06
+  title: As-known-then data (ALFRED vintages)
+  what: '`Request::Fred` gains `vintage: YYYY-MM-DD` (ALFRED keyless CSV); forecast `backtest`/`rolling_windows`
+    can use `vintages: true` on a FRED-backed series so each window is fitted on the values published before its
+    cut-off (vintage list fetched once and snapshotted); reports flag series backtested on revised data.'
+- id: e20s07
+  title: Frequency alignment
+  what: 'Data entry `resample: {to: daily|weekly|monthly|quarterly|yearly, how: sum|mean|last|first|max|min}`
+    (calendar-aware, weeks end Sunday unless `week_end` set); regressors from a different data entry are aligned
+    by date with an as-of join instead of requiring identical rows; validation warns when joined series mix
+    units or SA/NSA (from the snapshot metadata).'
+- id: e20s08
+  title: Keys, attribution and politeness
+  what: Keys only from eightball-secrets/env (never written to snapshots, metadata, model files or error text);
+    identifying User-Agent on every request (existing EIGHTBALL_CONTACT); per-source minimum interval between
+    requests and retry with backoff on 429/503 honouring Retry-After; attribution of every fetched source printed
+    in the HTML report and `8ball run` output footer.
+- id: e20s09
+  title: Enrichment workflows
+  what: Templates fx-exposed-cash-flow, weather-driven-demand, holiday-aware-sales and cpi-indexed-contract (each
+    ships its snapshot so it runs offline); MCP prompt `enrich_model`; desktop source catalog (browse admitted
+    sources, fill a request form, preview, add as data entry).
+acceptance:
+- Every admitted source has a row in docs/data-sources.md
+- Each connector passes offline tests on recorded responses; live tests pass once by hand
+- A model with fetched data re-runs bit-identically offline from its snapshot; a stale snapshot warns
+- An ALFRED vintage backtest uses as-of values (checked against ALFRED directly)
+- Resampling matches pandas on fixtures
+- Holidays fetched for a country appear as forecast events
+- No API key appears in any snapshot, metadata file, model file, log or error message
+- Existing models give bit-identical results

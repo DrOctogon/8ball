@@ -86,14 +86,17 @@ pub struct Options {
     pub regression: regression::Settings,
     /// Known events; their periods are excluded from fitting and their effects re-applied.
     pub events: Vec<events::Event>,
-    /// Foundation model run for `Method::ChronosBolt` (default Chronos-Bolt Tiny).
+    /// Foundation model run for `Method::ChronosBolt` (default Chronos-Bolt Tiny). Chronos-2
+    /// takes the regressors as known-future covariates.
     pub chronos_model: eightball_tsfm::ChronosModel,
 }
 
-/// An independent variable for regression, forecast with its own best method.
+/// An independent variable for regression, forecast with its own best method. For Chronos-2 it
+/// is a known-future covariate whose future values are the rows after the last target value.
 #[derive(Debug, Clone, Serialize)]
 pub struct RegressorInput {
     pub name: String,
+    /// Same rows as the dependent series (including rows after its last value).
     pub values: Vec<Option<f64>>,
     /// Periods by which the regressor leads the dependent series.
     pub lag: usize,
@@ -318,6 +321,17 @@ fn validate(
 /// forecast wherever the events recur.
 pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, ForecastError> {
     let issues = quality::check(values, opts);
+    // Chronos-2 covariates: rows after the last target value hold the regressors' known future
+    // values, so the target ends there and the regressors keep those rows.
+    let values = if chronos_covariates_requested(opts) {
+        let n = values
+            .iter()
+            .rposition(|v| v.is_some_and(f64::is_finite))
+            .map_or(0, |i| i + 1);
+        &values[..n]
+    } else {
+        values
+    };
     let mut f = if let Validation::Holdout(size) = opts.validation {
         let validation = holdout::validation(values, opts, size);
         let plain = Options {
@@ -428,6 +442,32 @@ fn forecast_with_validation(
     f.history = actual;
     f.events = eff;
     Ok(f)
+}
+
+fn chronos_covariates_requested(opts: &Options) -> bool {
+    opts.chronos_model.covariates()
+        && !opts.regressors.is_empty()
+        && opts
+            .methods
+            .as_ref()
+            .is_some_and(|methods| methods.contains(&Method::ChronosBolt))
+}
+
+/// The regressors as Chronos-2 covariates over `len` rows, shifted by their lag; NaN when
+/// missing.
+fn chronos_covariates(opts: &Options, len: usize) -> Vec<Vec<f64>> {
+    opts.regressors
+        .iter()
+        .map(|r| {
+            (0..len)
+                .map(|t| {
+                    t.checked_sub(r.lag)
+                        .and_then(|i| r.values.get(i).copied().flatten())
+                        .unwrap_or(f64::NAN)
+                })
+                .collect()
+        })
+        .collect()
 }
 
 fn forecast_core(values: &[Option<f64>], opts: &Options) -> Result<Forecast, ForecastError> {
@@ -562,11 +602,42 @@ fn forecast_core_with_validation(
                 opts.chronos_model.label()
             )));
         }
+        let covariates = if opts.chronos_model.covariates() {
+            chronos_covariates(opts, y.len() + opts.horizon)
+        } else {
+            vec![]
+        };
+        for (r, c) in opts.regressors.iter().zip(&covariates) {
+            let known = c[y.len()..].iter().filter(|v| v.is_finite()).count();
+            if known < opts.horizon {
+                return Err(ForecastError::Regressor(
+                    r.name.clone(),
+                    format!(
+                        "{} needs its known future values for all {} forecast periods in the rows after the last target value (found {known})",
+                        opts.chronos_model.label(),
+                        opts.horizon
+                    ),
+                ));
+            }
+        }
+        // The full forecast first: it refuses horizons the model cannot reach.
+        let full = eightball_tsfm::forecast(
+            opts.chronos_model,
+            &y,
+            &covariates,
+            opts.horizon,
+            opts.paths.max(10),
+            opts.seed,
+        )
+        .map_err(|e| ForecastError::Tsfm(e.to_string()))?;
         let validation_size = tsfm_validation_size(y.len(), opts.validation);
         let split = y.len() - validation_size;
+        let history_covariates: Vec<Vec<f64>> =
+            covariates.iter().map(|c| c[..y.len()].to_vec()).collect();
         let validation = eightball_tsfm::forecast(
             opts.chronos_model,
             &y[..split],
+            &history_covariates,
             validation_size,
             10,
             opts.seed,
@@ -595,14 +666,6 @@ fn forecast_core_with_validation(
             validation: validation_metrics,
             score: score(&validation_metrics, opts.measure),
         };
-        let full = eightball_tsfm::forecast(
-            opts.chronos_model,
-            &y,
-            opts.horizon,
-            opts.paths.max(10),
-            opts.seed,
-        )
-        .map_err(|e| ForecastError::Tsfm(e.to_string()))?;
         let mut fitted = vec![f64::NAN; y.len()];
         fitted[split..].copy_from_slice(&validation.median);
         ranking.push(result.clone());
@@ -787,9 +850,16 @@ fn forecast_core_with_validation(
                 reg_out.map(|r| r.detail),
                 Some((t.full.p10, t.full.p90)),
                 vec![format!(
-                    "{} @ {} ran locally; interval is the model's P10–P90 band",
+                    "{} @ {} ran locally{}; interval is the model's P10–P90 band",
                     t.full.model,
-                    t.full.revision
+                    t.full.revision,
+                    if opts.chronos_model.covariates() && !opts.regressors.is_empty() {
+                        let names: Vec<&str> =
+                            opts.regressors.iter().map(|r| r.name.as_str()).collect();
+                        format!(" with known-future covariates {}", names.join(", "))
+                    } else {
+                        String::new()
+                    }
                 )],
             ),
             _ => match reg_out {
@@ -999,7 +1069,9 @@ fn prepare_inputs(n: usize, opts: &Options) -> Result<Vec<PreparedInput>, Foreca
         .iter()
         .enumerate()
         .map(|(i, r)| {
-            if r.values.len() != n {
+            // Chronos-2 runs keep the regressors' known future rows; regression uses the history.
+            let longer = r.values.len() > n && opts.chronos_model.covariates();
+            if r.values.len() != n && !longer {
                 return Err(ForecastError::Regressor(
                     r.name.clone(),
                     format!(
@@ -1018,7 +1090,7 @@ fn prepare_inputs(n: usize, opts: &Options) -> Result<Vec<PreparedInput>, Foreca
                 ),
                 ..opts.clone()
             };
-            let f = forecast(&r.values, &xo)
+            let f = forecast(&r.values[..n], &xo)
                 .map_err(|e| ForecastError::Regressor(r.name.clone(), e.to_string()))?;
             Ok(PreparedInput {
                 reg: regression::Regressor {

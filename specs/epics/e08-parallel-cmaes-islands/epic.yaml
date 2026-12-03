@@ -1,6 +1,6 @@
 id: e08
 title: Parallel CMA-ES islands
-status: planned
+status: implemented
 wsjf: 1.6
 depends_on:
 - e07
@@ -14,3 +14,10 @@ acceptance:
 - Same best candidate for a seed whatever the thread count
 - Default settings bit-identical to today
 - Wall-clock speedup measured on a multi-core machine
+evidence:
+  tests: crates/eightball-opt/tests/islands.rs (default bit-identical fingerprints of segment-pricing and
+    cvar-allocation recorded before the change; 1-thread vs 8-thread pools give identical candidates; newsvendor and
+    cvar-allocation optima with 4 islands; validation), CLI/MCP/Python islands tests.
+  speedup: 'Release CLI, 10-core Apple M4, load average 84-93 during the runs (uptime), 300 candidates, 3 runs each:
+    cvar-allocation 1.26 s (1 island) vs 0.69 s (4 islands), 1.8x; segment-pricing ~0.70 s vs 0.38 s, 1.8x
+    (first cold run excluded). Same candidates and best on every repeat.'

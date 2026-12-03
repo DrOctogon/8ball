@@ -14,7 +14,11 @@ struct Client {
 
 impl Client {
     fn start() -> Client {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_8ball"))
+        Client::start_with(Command::new(env!("CARGO_BIN_EXE_8ball")))
+    }
+
+    fn start_with(mut command: Command) -> Client {
+        let mut child = command
             .arg("mcp")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -473,4 +477,47 @@ fn statistical_test_reports_chi_square_and_clear_errors() {
         json!({ "file": file, "kind": "pearson", "value": "score" }),
     );
     assert!(e.contains("needs `value2`"), "{e}");
+}
+
+#[test]
+fn encrypted_model_and_data_open_through_mcp_with_env_passphrase() {
+    let dir = std::env::temp_dir().join(format!("8ball-mcp-age-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("data")).unwrap();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates");
+    let model = std::fs::read_to_string(root.join("toledo-gas.8ball.yaml")).unwrap();
+    let csv = std::fs::read(root.join("data/toledo-gas.csv")).unwrap();
+    let pass = "mcp passphrase";
+    let seal = |name: &str, plain: &[u8]| {
+        std::fs::write(
+            dir.join(name),
+            eightball_crypt::encrypt(plain, pass).unwrap(),
+        )
+        .unwrap();
+    };
+    seal("data/toledo-gas.csv.age", &csv);
+    seal(
+        "gas.8ball.yaml.age",
+        model
+            .replace("data/toledo-gas.csv", "data/toledo-gas.csv.age")
+            .as_bytes(),
+    );
+    let run = json!({ "path": dir.join("gas.8ball.yaml.age"), "trials": 200, "seed": 3 });
+
+    let mut c = Client::start();
+    let plain = c.tool(
+        "run_simulation",
+        json!({ "model": model, "base_dir": root, "trials": 200, "seed": 3 }),
+    );
+    let mut command = Command::new(env!("CARGO_BIN_EXE_8ball"));
+    command.env("EIGHTBALL_PASSPHRASE", pass);
+    let encrypted = Client::start_with(command).tool("run_simulation", run.clone());
+    assert_eq!(
+        encrypted["receipt"]["outputs_sha256"],
+        plain["receipt"]["outputs_sha256"]
+    );
+
+    let mut command = Command::new(env!("CARGO_BIN_EXE_8ball"));
+    command.env("EIGHTBALL_PASSPHRASE", "wrong");
+    let e = Client::start_with(command).tool_error("run_simulation", run);
+    assert!(e.contains("wrong passphrase"), "{e}");
 }

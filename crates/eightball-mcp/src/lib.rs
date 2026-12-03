@@ -226,7 +226,7 @@ fn get_prompt(params: &Value) -> Result<Value, (i64, String)> {
 fn model_props() -> Value {
     json!({
         "model": { "type": "string", "description": "Model text (YAML or JSON, schema 8ball/v0). Give this or `path`." },
-        "path": { "type": "string", "description": "Path to a .8ball.yaml / .json model file. Give this or `model`." },
+        "path": { "type": "string", "description": "Path to a .8ball.yaml / .json model file (or an encrypted .age one; the passphrase comes from EIGHTBALL_PASSPHRASE or the OS keychain). Give this or `model`." },
         "base_dir": { "type": "string", "description": "Folder that relative data paths resolve against (default: the model file's folder)." },
     })
 }
@@ -573,7 +573,7 @@ fn load_model(a: &Value) -> Result<(Model, Option<PathBuf>), String> {
             Ok((m, base_arg.or_else(eightball_templates::data_dir)))
         }
         (None, Some(p)) => {
-            let m = io::load(Path::new(p)).map_err(|e| e.to_string())?;
+            let m = eightball_crypt::load_model(Path::new(p)).map_err(|e| e.to_string())?;
             let base = base_arg.or_else(|| Path::new(p).parent().map(Path::to_path_buf));
             Ok((m, base))
         }
@@ -729,8 +729,8 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
                 out["pareto"] = json!(r.pareto.iter().map(|&i| pick(i)).collect::<Vec<_>>());
             }
             if let (Some(p), Some(b)) = (s(a, "apply_to"), r.best_candidate()) {
-                std::fs::write(
-                    p,
+                eightball_crypt::write(
+                    Path::new(p),
                     io::to_yaml_string(&eightball_opt::apply(&m, &b.decisions)),
                 )
                 .map_err(|e| format!("cannot write {p}: {e}"))?;

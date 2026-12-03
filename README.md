@@ -66,7 +66,8 @@ Example models and datasets are in [`templates/`](templates/).
 8ball bootstrap MODEL --output OUT     bootstrap uncertainty estimates
 8ball report MODEL -o report.html       self-contained local HTML report
 8ball models status|install|remove      manage local Chronos-Bolt weights
-8ball credentials set|delete|status     manage cloud/data keys in the OS keychain
+8ball credentials set|delete|status     manage cloud/data keys and the file passphrase in the OS keychain
+8ball encrypt|decrypt FILE              passphrase-protect model and data files (.age)
 8ball ask|explain|review|elicit          local-first AI assistance
 8ball mcp                               MCP server over stdio
 8ball schema                            JSON Schema for the model format
@@ -210,6 +211,8 @@ Endpoint prefixes (for example VictoriaMetrics `/select/0/prometheus`) are suppo
 ## Credentials and privacy
 
 `8ball credentials set openai` stores supported cloud and market-data keys in the native OS credential store. Environment variables override keychain entries for CI and headless systems. Secret values are never shown by `credentials status`.
+
+`8ball encrypt FILE` protects a model or data file at rest with a passphrase (age format, `FILE.age`); every surface opens `.age` files in memory. Outputs, reports and run receipts are still written in plaintext. See [encrypted files](docs/v2.md#13-encrypted-model-and-data-files).
 
 Models, datasets and simulation results are processed locally by default. AI content goes to the configured endpoint: loopback stays on the device, but LAN/cloud or custom URLs may leave it. Connectors make only explicit requests. See [SECURITY.md](SECURITY.md) for reporting status and the trust boundary.
 

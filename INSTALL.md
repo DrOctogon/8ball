@@ -115,7 +115,7 @@ Store a key in the OS credential store:
 8ball credentials status
 ```
 
-The command reads the secret without echoing it. Environment variables such as `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, and connector-specific API keys override stored values for CI/headless use.
+The command reads the secret without echoing it. Environment variables such as `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, and connector-specific API keys override stored values for CI/headless use. `8ball credentials set passphrase` stores the passphrase for encrypted (`.age`) model and data files; `EIGHTBALL_PASSPHRASE` overrides it.
 
 ## MCP server
 

@@ -576,6 +576,9 @@ pub struct SeriesRequest {
     pub regression: eightball_forecast::regression::Settings,
     #[serde(default)]
     pub events: Vec<eightball_model::EventSpec>,
+    /// Foundation model behind `chronos_bolt` (default Chronos-Bolt Tiny).
+    #[serde(default)]
+    pub chronos_model: eightball_forecast::ChronosModel,
 }
 
 #[derive(Debug, Deserialize)]
@@ -714,6 +717,7 @@ pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
             .map_err(err)?,
         regression: req.regression,
         events: eightball_sim::forecasting::resolve_events(&req.events, &series).map_err(err)?,
+        chronos_model: req.chronos_model,
         ..Default::default()
     };
     let forecast = eightball_forecast::forecast(&series.values, &opts).map_err(err)?;

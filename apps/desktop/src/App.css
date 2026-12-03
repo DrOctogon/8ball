@@ -243,7 +243,10 @@ button.primary.small { padding: 2px 10px; }
 .reg-chip { display: inline-flex; align-items: center; gap: 4px; }
 .events-editor { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .event-row { gap: 8px; }
-.data-profile summary { cursor: pointer; }
+.data-profile summary, .stat-test summary { cursor: pointer; }
+.stat-test .checks { margin: 6px 0; padding-left: 18px; }
+.stat-test .checks .warn { color: var(--warn); }
+.stat-test .interpretation { margin: 6px 0 0; }
 .data-profile .preview-table { overflow-x: auto; margin-top: 6px; }
 .data-profile .preview-table td, .data-profile .preview-table th { white-space: nowrap; }
 .optimize table.solutions tbody tr { cursor: pointer; }

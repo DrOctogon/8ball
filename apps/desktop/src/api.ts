@@ -173,6 +173,18 @@ export type SeriesAnalysis = {
   };
   event_marks: [number, number, string][];
 };
+export type StatTestKind =
+  | "t" | "paired_t" | "one_sample_t" | "mann_whitney" | "wilcoxon" | "anova" | "kruskal"
+  | "chi_square" | "pearson" | "spearman" | "kendall";
+/** `statistical_test` result (crates/eightball-stats/src/inference.rs `TestReport`). */
+export type StatTestReport = {
+  kind: StatTestKind; test: string; statistic_name: string; statistic: number; df?: number; df2?: number;
+  p_value: number; method?: "exact" | "permutation" | "asymptotic"; effect_size: number; effect_size_name: string;
+  effect_magnitude: string; samples: { name: string; n: number; mean?: number; sd?: number; median?: number }[];
+  missing: number; table?: { rows: string[]; columns: string[]; counts: number[][] };
+  checks: { check: string; method: string; sample?: string; statistic: number; p_value?: number; passed: boolean; message: string }[];
+  interpretation: string;
+};
 export type OptCandidate = {
   id: number; decisions: Record<string, number>; objectives: number[]; requirements: number[];
   violations: number[]; feasible: boolean; trials: number; refined?: boolean; error?: string;

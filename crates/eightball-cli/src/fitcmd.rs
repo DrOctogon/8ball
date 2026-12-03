@@ -9,7 +9,7 @@ use serde_json::json;
 /// Minimal delimited-text reader (header row, optional double quotes).
 /// Full format support (XLSX, Parquet, …) arrives with the data layer in M3.
 fn read_column(path: &Path, column: Option<&str>) -> Result<(String, Vec<f64>), String> {
-    let text = std::fs::read_to_string(path)
+    let text = eightball_crypt::read_to_string(path)
         .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
     let delim = if path
         .extension()

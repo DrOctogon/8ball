@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::process::ExitCode;
 
-use eightball_model::{Sampling, content_hash, io};
+use eightball_model::{Sampling, content_hash};
 use eightball_sim::{RunOptions, SimError, SimResult, run};
 
 /// Folder that relative data paths in a model are resolved against.
@@ -274,7 +274,7 @@ pub fn cmd_run(file: &Path, args: RunArgs, as_json: bool) -> ExitCode {
         record,
     } = args;
     let out = out.as_deref();
-    let model = match io::load(file) {
+    let model = match eightball_crypt::load_model(file) {
         Ok(m) => m,
         Err(e) => {
             eprintln!("{e}");
@@ -331,7 +331,7 @@ pub fn cmd_replay(receipt_path: &Path, model_path: &Path, as_json: bool) -> Exit
             return ExitCode::from(2);
         }
     };
-    let model = match io::load(model_path) {
+    let model = match eightball_crypt::load_model(model_path) {
         Ok(m) => m,
         Err(e) => {
             eprintln!("{e}");
@@ -390,7 +390,7 @@ pub fn cmd_replay(receipt_path: &Path, model_path: &Path, as_json: bool) -> Exit
 }
 
 pub fn cmd_sensitivity(file: &Path, samples: u64, seed: Option<u64>, as_json: bool) -> ExitCode {
-    let model = match io::load(file) {
+    let model = match eightball_crypt::load_model(file) {
         Ok(m) => m,
         Err(e) => {
             eprintln!("{e}");
@@ -441,7 +441,7 @@ pub fn cmd_sensitivity(file: &Path, samples: u64, seed: Option<u64>, as_json: bo
 }
 
 fn load_or_exit(file: &Path) -> Result<eightball_model::Model, ExitCode> {
-    io::load(file).map_err(|e| {
+    eightball_crypt::load_model(file).map_err(|e| {
         eprintln!("{e}");
         ExitCode::from(2)
     })

@@ -52,7 +52,7 @@ pub fn ask(a: AskArgs, as_json: bool) -> ExitCode {
         Err(e) => return fail(e),
     };
     let current = match &a.edit {
-        Some(f) => match std::fs::read_to_string(f) {
+        Some(f) => match eightball_crypt::read_to_string(f) {
             Ok(t) => Some(t),
             Err(e) => return fail(format!("cannot read {}: {e}", f.display())),
         },
@@ -69,7 +69,7 @@ pub fn ask(a: AskArgs, as_json: bool) -> ExitCode {
     let target = a.out.clone().or(a.edit.clone());
     match &target {
         Some(path) if b.ok => {
-            if let Err(e) = std::fs::write(path, &b.yaml) {
+            if let Err(e) = eightball_crypt::write(path, &b.yaml) {
                 return fail(format!("cannot write {}: {e}", path.display()));
             }
             eprintln!("wrote {} ({} attempt(s))", path.display(), b.attempts);
@@ -110,7 +110,7 @@ pub struct ExplainArgs {
 }
 
 pub fn explain(a: ExplainArgs) -> ExitCode {
-    let model = match eightball_model::io::load(&a.file) {
+    let model = match eightball_crypt::load_model(&a.file) {
         Ok(m) => m,
         Err(e) => return fail(e),
     };
@@ -145,7 +145,7 @@ pub struct ReviewArgs {
 }
 
 pub fn review(a: ReviewArgs, as_json: bool) -> ExitCode {
-    let text = match std::fs::read_to_string(&a.file) {
+    let text = match eightball_crypt::read_to_string(&a.file) {
         Ok(t) => t,
         Err(e) => return fail(e),
     };

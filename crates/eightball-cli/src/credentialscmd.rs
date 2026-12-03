@@ -12,6 +12,8 @@ pub enum Credential {
     Alphavantage,
     Polygon,
     Tiingo,
+    /// Passphrase for encrypted (`.age`) model and data files.
+    Passphrase,
 }
 
 impl Credential {
@@ -24,6 +26,7 @@ impl Credential {
             Credential::Alphavantage => "ALPHAVANTAGE_API_KEY",
             Credential::Polygon => "POLYGON_API_KEY",
             Credential::Tiingo => "TIINGO_API_KEY",
+            Credential::Passphrase => eightball_crypt::PASSPHRASE_VAR,
         }
     }
 }
@@ -89,6 +92,7 @@ pub fn cmd(action: Action, as_json: bool) -> ExitCode {
                 Credential::Alphavantage,
                 Credential::Polygon,
                 Credential::Tiingo,
+                Credential::Passphrase,
             ]
             .into_iter()
             .map(|credential| {

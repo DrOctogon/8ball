@@ -24,6 +24,7 @@ pub mod regression;
 
 use serde::Serialize;
 
+pub use eightball_tsfm::ChronosModel;
 pub use methods::{Method, Metrics, Params, Spec};
 pub use prep::{OutlierRule, Seasonality};
 
@@ -85,6 +86,8 @@ pub struct Options {
     pub regression: regression::Settings,
     /// Known events; their periods are excluded from fitting and their effects re-applied.
     pub events: Vec<events::Event>,
+    /// Foundation model run for `Method::ChronosBolt` (default Chronos-Bolt Tiny).
+    pub chronos_model: eightball_tsfm::ChronosModel,
 }
 
 /// An independent variable for regression, forecast with its own best method.
@@ -128,6 +131,7 @@ impl Default for Options {
             regressors: vec![],
             regression: regression::Settings::default(),
             events: vec![],
+            chronos_model: eightball_tsfm::ChronosModel::default(),
         }
     }
 }
@@ -553,14 +557,21 @@ fn forecast_core_with_validation(
         .is_some_and(|methods| methods.contains(&Method::ChronosBolt))
     {
         if y.len() < Method::ChronosBolt.min_obs(m) {
-            return Err(ForecastError::Tsfm(
-                "Chronos-Bolt needs at least 8 observations".into(),
-            ));
+            return Err(ForecastError::Tsfm(format!(
+                "{} needs at least 8 observations",
+                opts.chronos_model.label()
+            )));
         }
         let validation_size = tsfm_validation_size(y.len(), opts.validation);
         let split = y.len() - validation_size;
-        let validation = eightball_tsfm::forecast(&y[..split], validation_size, 10, opts.seed)
-            .map_err(|e| ForecastError::Tsfm(e.to_string()))?;
+        let validation = eightball_tsfm::forecast(
+            opts.chronos_model,
+            &y[..split],
+            validation_size,
+            10,
+            opts.seed,
+        )
+        .map_err(|e| ForecastError::Tsfm(e.to_string()))?;
         let prev = &y[split - 1..y.len() - 1];
         let metrics = scaled(
             methods::metrics(&y[split..], &validation.median, prev),
@@ -574,7 +585,7 @@ fn forecast_core_with_validation(
         });
         let result = MethodResult {
             method: Method::ChronosBolt,
-            label: Method::ChronosBolt.label().into(),
+            label: opts.chronos_model.label().into(),
             spec: Spec {
                 method: Method::ChronosBolt,
                 params: Params::default(),
@@ -584,8 +595,14 @@ fn forecast_core_with_validation(
             validation: validation_metrics,
             score: score(&validation_metrics, opts.measure),
         };
-        let full = eightball_tsfm::forecast(&y, opts.horizon, opts.paths.max(10), opts.seed)
-            .map_err(|e| ForecastError::Tsfm(e.to_string()))?;
+        let full = eightball_tsfm::forecast(
+            opts.chronos_model,
+            &y,
+            opts.horizon,
+            opts.paths.max(10),
+            opts.seed,
+        )
+        .map_err(|e| ForecastError::Tsfm(e.to_string()))?;
         let mut fitted = vec![f64::NAN; y.len()];
         fitted[split..].copy_from_slice(&validation.median);
         ranking.push(result.clone());
@@ -757,8 +774,8 @@ fn forecast_core_with_validation(
             None,
             vec![format!(
                 "equal-weight local ensemble: {} @ {} + {}",
-                eightball_tsfm::MODEL_ID,
-                eightball_tsfm::REVISION,
+                opts.chronos_model.model_id(),
+                opts.chronos_model.revision(),
                 e.classical
             )],
         ),
@@ -771,8 +788,8 @@ fn forecast_core_with_validation(
                 Some((t.full.p10, t.full.p90)),
                 vec![format!(
                     "{} @ {} ran locally; interval is the model's P10–P90 band",
-                    eightball_tsfm::MODEL_ID,
-                    eightball_tsfm::REVISION
+                    t.full.model,
+                    t.full.revision
                 )],
             ),
             _ => match reg_out {

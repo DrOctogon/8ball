@@ -1,5 +1,8 @@
-//! Upstream export oracle: TSFM-ai/chronos-bolt-tiny-onnx-browser/reference-cases.json.
+//! Numerical oracles for the pinned Chronos-Bolt ONNX exports.
 
+use eightball_tsfm::ChronosModel;
+
+/// Upstream export oracle: TSFM-ai/chronos-bolt-tiny-onnx-browser/reference-cases.json.
 #[test]
 #[ignore = "downloads ~35 MB; run for release validation"]
 fn seasonal_case_matches_export_reference() {
@@ -20,8 +23,52 @@ fn seasonal_case_matches_export_reference() {
         158.4408721923828,
         157.70787048339844,
     ];
-    let forecast = eightball_tsfm::forecast(&input, expected.len(), 10, 1).unwrap();
+    let forecast =
+        eightball_tsfm::forecast(ChronosModel::ChronosBoltTiny, &input, expected.len(), 10, 1)
+            .unwrap();
     for (actual, expected) in forecast.median.iter().zip(expected) {
         assert!((actual - expected).abs() < 5e-5, "{actual} != {expected}");
+    }
+}
+
+/// chronos-forecasting `predict_quantiles` at the pinned revision (oracles/gen_chronos_bolt_small.py).
+/// Skips unless `8ball models install chronos-bolt-small` has been run.
+#[test]
+fn small_matches_chronos_forecasting() {
+    if !eightball_tsfm::installed(ChronosModel::ChronosBoltSmall) {
+        eprintln!("skipped: chronos-bolt-small is not installed");
+        return;
+    }
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../oracles/fixtures/chronos_bolt_small.json"
+    ))
+    .unwrap();
+    let horizon = fixture["horizon"].as_u64().unwrap() as usize;
+    for (name, case) in fixture["cases"].as_object().unwrap() {
+        let input: Vec<f64> = case["input"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap_or(f64::NAN))
+            .collect();
+        let observed: Vec<f64> = input.iter().copied().filter(|v| v.is_finite()).collect();
+        let mean = observed.iter().sum::<f64>() / observed.len() as f64;
+        let sd = (observed.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / observed.len() as f64)
+            .sqrt();
+        let forecast =
+            eightball_tsfm::forecast(ChronosModel::ChronosBoltSmall, &input, horizon, 10, 1)
+                .unwrap();
+        let mut worst = 0.0_f64;
+        for (row, expected) in forecast
+            .quantiles
+            .iter()
+            .zip(case["quantiles"].as_array().unwrap())
+        {
+            for (actual, expected) in row.iter().zip(expected.as_array().unwrap()) {
+                worst = worst.max((actual - expected.as_f64().unwrap()).abs() / sd);
+            }
+        }
+        eprintln!("{name}: max |8ball - upstream| / sd = {worst:.2e}");
+        assert!(worst < 5e-5, "{name}: {worst:.2e} x SD");
     }
 }

@@ -332,6 +332,7 @@ def forecast(
     methods: Optional[Iterable[str]] = None,
     regressors: Optional[Iterable[dict]] = None,
     events: Optional[Iterable[dict]] = None,
+    chronos_model: Optional[str] = None,
 ) -> dict:
     """Forecast values, a pandas Series, or a data file.
 
@@ -352,6 +353,9 @@ def forecast(
     ``measure`` is one of rmse, mad, mape, mase, crps, wape, smape. Non-negative
     intermittent/lumpy series also try Croston, SBA and TSB (see ``demand``).
     ``quality`` lists pre-fit data findings.
+
+    ``chronos_model`` picks the foundation model behind ``methods=["chronos_bolt"]``:
+    ``"chronos-bolt-tiny"`` (default, ~35 MB) or ``"chronos-bolt-small"`` (~191 MB download).
     """
     if id is not None and not isinstance(data, (str, os.PathLike)):
         raise ValueError("panel forecasting requires a data file path")
@@ -374,6 +378,7 @@ def forecast(
         methods=list(methods) if methods else None,
         regressors=list(regressors) if regressors else None,
         events=list(events) if events else None,
+        chronos_model=chronos_model,
     )
 
 

@@ -130,3 +130,15 @@ Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Stable v1.0.0 and signing
 | 6 | e11 file encryption | 1.2 | — | implemented (2026-12-03), merged into `v2`: `8ball encrypt`/`decrypt`, `.age` models and data across CLI, MCP, Python and desktop (crate `eightball-crypt`, age 0.13) |
 | 7 | e12 Excel add-in | 1.0 | — | implemented (2026-12-03), merged into `v2`; not yet tried in real Excel: `8ball serve` loopback HTTPS endpoint with session token; task-pane add-in `integrations/excel` (headless tests, CI job `excel`; manual Excel check pending) |
 | 8 | e13 LAN model sharing | 0.8 | e12 | implemented (2026-12-03), merged into `v2`; not yet tried across two machines: `8ball share`/`follow` (read-only, pairing code, plain HTTP on private addresses, lockout after 10 wrong codes, `.age` refused; no mDNS); desktop Share on LAN / Open shared model…; tested on one machine (loopback), not between two machines |
+
+## v3 (draft scope, 2026-12-03; awaiting approval)
+Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_beyond-v2.yaml](product/SCOPE_beyond-v2.yaml), released as draft v2 `2.0.0-rc.1`.
+
+| Order | Epic | WSJF | Status |
+|---|---|---|---|
+| 1 | e14 desktop completeness (classify, decision table, 2D simulation, metrics import, islands) | 3.2 | proposed |
+| 2 | e15 Excel model import (workbook formulas → 8ball model) | 2.4 | proposed |
+| 3 | e16 data preparation (compute, recode, filter, sort, aggregate, reshape) | 2.0 | proposed |
+| 4 | e17 statistics follow-ups (Tukey HSD, Dunn, one-sided tests, linear/logistic regression) | 1.8 | proposed |
+| 5 | e18 aggregate interval coverage (sum/mean over the horizon) | 1.5 | proposed |
+| 6 | e19 more distributions (Johnson SU, KDE, mixtures) | 1.2 | proposed |

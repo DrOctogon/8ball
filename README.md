@@ -65,7 +65,7 @@ Example models and datasets are in [`templates/`](templates/).
 8ball voi MODEL --output OUT           EVPI / EVPPI value of information
 8ball bootstrap MODEL --output OUT     bootstrap uncertainty estimates
 8ball report MODEL -o report.html       self-contained local HTML report
-8ball models status|install|remove      manage local Chronos-Bolt weights
+8ball models status|install|remove      manage local Chronos-Bolt weights (tiny, small)
 8ball credentials set|delete|status     manage cloud/data keys and the file passphrase in the OS keychain
 8ball encrypt|decrypt FILE              passphrase-protect model and data files (.age)
 8ball ask|explain|review|elicit          local-first AI assistance
@@ -83,6 +83,8 @@ Classical methods, ARIMA/SARIMA, regression, events, validation, and intervals r
 8ball models install chronos-bolt
 8ball forecast observations.csv --methods chronos_bolt --horizon 12
 ```
+
+Chronos-Bolt Tiny (~35 MB) is the default. Chronos-Bolt Small (~191 MB, Apache-2.0, pinned third-party ONNX export checked against `chronos-forecasting`) is opt-in: `8ball models install chronos-bolt-small`, then add `--chronos-model chronos-bolt-small`. `8ball models status` lists each model's license, size and SHA-256.
 
 The downloader pins the upstream revision, verifies SHA-256, and stores the ONNX file in the user cache. TimesFM and Granite TTM are deferred beyond v2 (license gate, ADR-0014); see [ADR-0010](specs/adr/0010-chronos-first-tsfm-scope.md).
 

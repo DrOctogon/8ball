@@ -1,16 +1,18 @@
 id: e09
 title: More foundation models behind the license gate
-status: planned
+status: in_progress
 wsjf: 1.5
 depends_on: []
 goal: Offer stronger local foundation-model forecasts under ADR-0014.
 stories:
 - id: e09s01
   title: Chronos-Bolt Small
+  status: implemented
   what: Registry entry with pinned revision, SHA-256, license; same export path as Tiny; numerical oracle against
     chronos-forecasting.
 - id: e09s02
   title: Chronos-2-small with covariates
+  status: 'blocked: needs pinning/hosting decision (see e09s02-findings.md)'
   what: Fixed-shape ONNX export; past and known-future covariates from regressor columns; oracle against the upstream
     library.
 acceptance:

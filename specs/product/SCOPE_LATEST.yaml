@@ -29,33 +29,45 @@ summary: |
 
 in_scope:
   - id: e20
-    item: Public data enrichment — vetted sources for macro statistics, FX, holidays, weather and climate, energy and open-government data, usable as model data, forecast regressors and events, and distribution fitting, with reproducible local snapshots
+    item: Public data enrichment — vetted sources for macro statistics, FX, holidays, weather and climate, energy and open data, usable as model data, forecast regressors and events, and distribution fitting, with reproducible, unit-aware local snapshots
     wsjf: 3.4
     stories:
-      - e20s01 data-source gate and snapshots — a written admission gate for each source (primary publisher, licence/terms allow programmatic use, free or the publisher's own free key, time-series shaped, stable) and model `data:` entries that fetch into a hashed local snapshot, so runs never touch the network unless the user refreshes
+      - e20s01 data-source gate and snapshots — a written admission gate for each source (primary publisher, terms allow programmatic use, free or the publisher's own free key, time-series shaped, stable); model `data:` entries that fetch into a hashed local snapshot so runs never touch the network unless the user runs `8ball data refresh`; each snapshot records fetch time, source, query, units, adjustment (SA/NSA), currency and frequency; runs warn when a snapshot is older than its source's update cadence or a model-set limit
       - e20s02 statistics agencies via SDMX — one connector for Eurostat, OECD, IMF, ECB and BIS series, plus US BLS and US Treasury Fiscal Data
       - e20s03 FX and calendars — ECB reference rates (Frankfurter) and public holidays (Nager.Date, gov.uk bank holidays) that become forecast `events:` directly
       - e20s04 weather, climate and energy — NASA POWER and Open-Meteo history/forecasts (Open-Meteo's free tier is non-commercial; a user key is supported), US EIA (free key) and Great Britain grid/carbon-intensity data
-      - e20s05 open-government portals via CKAN — search and download tabular resources from CKAN portals (data.gov, data.gov.uk and the national portals in public-apis), plus Our World in Data and Wikimedia pageviews (a demand proxy)
-      - e20s06 enrichment workflows — templates that use the sources (FX-exposed cash flow, weather-driven demand forecast, holiday-aware sales forecast, CPI-indexed contract), an MCP prompt for agents, and desktop browsing of the catalog
+      - e20s05 generic URL source — fetch any CSV or JSON URL (with a JSON path) into a snapshot; covers government portals, Our World in Data and one-off files without per-portal connectors; Wikimedia pageviews as an optional demand-proxy connector
+      - e20s06 as-known-then (vintage) data — where the publisher keeps revision history (ALFRED for FRED; OECD/Eurostat vintages where available, checked in the spike), backtests use the values known at each cut-off instead of today's revised values; series without vintages are flagged in the backtest report
+      - e20s07 frequency alignment — resample (sum, mean, last; calendar-aware) and as-of join by date, so daily FX, monthly CPI and weekly sales line up; mismatched units or SA/NSA mixes produce a validation warning
+      - e20s08 keys, attribution and politeness — keys only via eightball-secrets (never in snapshots, URLs in logs, or model files); each source's attribution printed in the HTML report; identifying User-Agent (required by SEC) and per-source rate limits with backoff
+      - e20s09 enrichment workflows — templates that use the sources (FX-exposed cash flow, weather-driven demand forecast, holiday-aware sales forecast, CPI-indexed contract), an MCP prompt for agents, and desktop browsing of the catalog
+    note: Starts with a short spike checking vintage coverage (ALFRED, OECD, Eurostat) for the series the templates use; e20s06 is cut to ALFRED-only if the others are thin.
   - id: e14
     item: Desktop completeness — ABC/XYZ classification, decision table, 2D simulation, metrics (Prometheus) import and the islands setting in the desktop app
     wsjf: 3.2
   - id: e15
     item: Excel model import — turn a workbook's formulas into an 8ball model (cells become named inputs, formulas and outputs; the user marks which inputs are uncertain)
     wsjf: 2.4
+    stories:
+      - e15s00 spike (time-boxed) — translate the formulas of several real workbooks and measure the share of cells converted; decides the supported function list before the epic is sliced
+      - e15s01 import with a conversion report — every unsupported or approximated cell is listed with its address, formula and reason; import never silently drops a cell
   - id: e16
-    item: Data preparation — compute, recode, filter, sort, aggregate and reshape (wide/long) data files, recorded as reproducible steps in the model
+    item: Data preparation — compute, recode, filter, sort, aggregate and reshape (wide/long) data files, recorded as reproducible steps in the model (resample and as-of join live in e20s07 and are reused here)
     wsjf: 2.0
   - id: e17
     item: Statistics follow-ups — post-hoc comparisons (Tukey HSD, Dunn), one-sided tests, and linear and logistic regression with inference
     wsjf: 1.8
   - id: e18
-    item: Aggregate interval coverage — backtest coverage of the sum or mean over the horizon that forecast-backed assumptions sample
+    item: Forecast and distribution quality — aggregate interval coverage (backtest coverage of the sum or mean over the horizon that forecast-backed assumptions sample) and new distributions (Johnson SU, kernel density from data, mixtures) in the gallery and in fitting (merges the former e18 and e19)
     wsjf: 1.5
-  - id: e19
-    item: More distributions — Johnson SU, kernel density from data, and mixtures, in the gallery and in distribution fitting
-    wsjf: 1.2
+  - id: e21
+    item: v2 follow-ups — extra oracle coverage for e06 tests (Mann-Whitney ties with n <= 8, Wilcoxon branches, Kendall n > 33) and progress/cancel for the desktop frontier
+    wsjf: 1.3
+
+release_cadence: >
+  A draft prerelease (v3.0.0-rc.N, unsigned, D22) after every two finished epics, using
+  the same throwaway-tag dry run as v1/v2, instead of one large release at the end.
+  Planned cuts — rc.1 after e20 + e14, rc.2 after e15 + e16, rc.3 after e17 + e18 + e21.
 
 out_of_scope:
   - item: Commercial market-data resellers and single-purpose wrappers from public-apis (stock, crypto and tax calculators, AI-summarised feeds)
@@ -81,16 +93,16 @@ constraints:
   - Core stays pure Rust and offline; Python libraries are oracles only; new dependencies pass deny.toml.
   - Existing models keep bit-identical results.
   - Every capability reachable from the model file, CLI, MCP, Python and desktop.
-  - Imported and transformed data never leaves the machine.
+  - Imported and transformed data never leaves the machine; the only network traffic is an explicit fetch or refresh.
 
 success_criteria:
-  - e20 every admitted source has a recorded gate entry (publisher, licence, key, rate limits, attribution); each connector is tested against recorded responses offline and once live; a model with fetched data re-runs bit-identically offline from its snapshot; holidays fetched for a country appear as forecast events.
+  - e20 every admitted source has a recorded gate entry (publisher, licence, key, rate limits, attribution); each connector is tested against recorded responses offline and once live; a model with fetched data re-runs bit-identically offline from its snapshot; stale snapshots warn; a vintage backtest on an ALFRED series uses as-of values (checked against ALFRED directly); resampling matches pandas; holidays fetched for a country appear as forecast events; no key appears in any snapshot, model file or log.
   - e14 every "Not yet" desktop row in docs/v2.md becomes a working desktop view with a Playwright test.
-  - e15 importing the Futura Apartments and Vision Research workbooks (rebuilt as plain .xlsx) reproduces the template models' results.
+  - e15 the spike's converted-cell share is recorded; importing the Futura Apartments and Vision Research workbooks (rebuilt as plain .xlsx) reproduces the template models' results; every unconverted cell appears in the conversion report.
   - e16 each transformation matches pandas on fixtures, and a model re-runs its recorded steps reproducibly.
   - e17 Tukey HSD, Dunn and regression coefficients, standard errors and p-values match statsmodels/scipy to 1e-8.
-  - e18 aggregate coverage is reported next to per-period coverage and matches a direct backtest of the aggregate.
-  - e19 new distributions match scipy densities/quantiles to 1e-10 and work in fitting and correlation.
+  - e18 aggregate coverage is reported next to per-period coverage and matches a direct backtest of the aggregate; new distributions match scipy densities/quantiles to 1e-10 and work in fitting and correlation.
+  - e21 the listed oracle cases pass at 1e-8; the desktop frontier shows progress and stops within one candidate after Cancel.
 
 references:
   - https://github.com/public-apis/public-apis (candidate list; most entries fail the gate)

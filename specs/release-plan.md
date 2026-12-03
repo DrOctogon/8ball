@@ -136,10 +136,10 @@ Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_be
 
 | Order | Epic | WSJF | Status |
 |---|---|---|---|
-| 1 | e20 public data enrichment (gate + snapshots; SDMX: Eurostat/OECD/IMF/ECB/BIS; BLS; US Treasury; FX; holidays → events; NASA POWER, Open-Meteo, EIA, GB grid; CKAN portals; OWID; Wikimedia pageviews) | 3.4 | proposed |
-| 2 | e14 desktop completeness (classify, decision table, 2D simulation, metrics import, islands) | 3.2 | proposed |
-| 3 | e15 Excel model import (workbook formulas → 8ball model) | 2.4 | proposed |
-| 4 | e16 data preparation (compute, recode, filter, sort, aggregate, reshape) | 2.0 | proposed |
+| 1 | e20 public data enrichment (gate + unit-aware snapshots with staleness warnings; SDMX: Eurostat/OECD/IMF/ECB/BIS; BLS; US Treasury; FX; holidays → events; NASA POWER, Open-Meteo, EIA, GB grid; generic CSV/JSON URL source; vintage data via ALFRED; resample + as-of join; keys/attribution/rate limits) | 3.4 | proposed |
+| 2 | e14 desktop completeness (classify, decision table, 2D simulation, metrics import, islands) | 3.2 | proposed — **rc.1 after e20 + e14** |
+| 3 | e15 Excel model import (spike first; conversion report of unsupported cells) | 2.4 | proposed |
+| 4 | e16 data preparation (compute, recode, filter, sort, aggregate, reshape; reuses e20 resample/join) | 2.0 | proposed — **rc.2 after e15 + e16** |
 | 5 | e17 statistics follow-ups (Tukey HSD, Dunn, one-sided tests, linear/logistic regression) | 1.8 | proposed |
-| 6 | e18 aggregate interval coverage (sum/mean over the horizon) | 1.5 | proposed |
-| 7 | e19 more distributions (Johnson SU, KDE, mixtures) | 1.2 | proposed |
+| 6 | e18 forecast and distribution quality (aggregate coverage; Johnson SU, KDE, mixtures) | 1.5 | proposed |
+| 7 | e21 v2 follow-ups (e06 oracle gaps; desktop frontier progress/cancel) | 1.3 | proposed — **rc.3 after e17 + e18 + e21** |

@@ -1,12 +1,12 @@
 project: 8ball
-phase: v2 development on v2 branch; v1.0.0-rc.1 published as a testing prerelease
+phase: draft v2 2.0.0-rc.1 published (main == v2); v3 scope drafted, awaiting approval
 updated: 2026-12-01
 active_epic: null
 active_story: null
 active_branch: v2
 handoff:
   done: "Beyond-v2 scope implemented and merged into v2 (2026-12-03): e06 statistics, e07 frontier, e08 CMA-ES islands, e09 Chronos-Bolt Small and Chronos-2 Small (own export, release asset model-chronos-2-small-ddec0131), e10 R package, e11 encryption, e12 Excel add-in, e13 LAN sharing; decisions D22-D24"
-  next_skill: user to try the Excel add-in in real Excel and LAN sharing across two machines; then decide on a v2 release
+  next_skill: user approves or edits the v3 scope (SCOPE_LATEST.yaml), then slice and build e14 first
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
   - docs/reference/MonteCarloSimulationinCrystal_Ball_7.3_UK.pdf

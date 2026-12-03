@@ -1,0 +1,100 @@
+feature_name: Beyond v2 — statistics, optimizer extensions, foundation models, R, encryption, Excel and LAN sharing
+status: implemented (2026-12-03), merged into v2; manual checks pending for the Excel add-in (real Excel) and LAN sharing (two machines)
+target: v2.x (unreleased; no stable v1.0.0 or installer signing is planned, D22)
+updated: "2026-12-02"
+slicing_note: Every story is vertical (engine, CLI, MCP, Python, and desktop or docs where the surface applies) and is checked against an established reference. Epic capsules live in specs/epics/.
+source: release-plan "Deferred beyond v2" list; user request 2026-12-02 ("scope them and get going")
+
+core_value: >
+  Close the remaining gaps between 8ball and the desktop analytics suites it
+  replaces (Crystal Ball, Predictor, OptQuest, SPSS), and meet analysts where they
+  already work (R, Excel, their own network), without giving up local-first,
+  offline, reproducible operation.
+
+summary: |
+  The v2 branch completed forecasting at scale, reconciliation, calibrated intervals
+  and the finance pack. Eight items were deferred: SPSS-style inferential statistics,
+  efficient-frontier sweeps, parallel CMA-ES islands, more time-series foundation
+  models, an R package, file encryption, an Excel add-in and LAN collaboration.
+
+  This initiative delivers each as a bounded vertical slice, highest value per cost
+  first. Analytical items (statistics, frontier, islands, foundation models) extend
+  the Rust core and every existing surface. Integration items (R, Excel) wrap the
+  existing engine instead of duplicating it. Encryption and LAN sharing protect and
+  share model files without any hosted service.
+
+  Foundation models are admitted only through the ADR-0014 gate: permissive weight
+  license, compact pinned ONNX file, numerical reference. Research of 2026-12-02
+  (research-tsfm-2026-12-02.md) passes Chronos-Bolt Small and Chronos-2-small.
+
+in_scope:
+  - id: e06
+    item: Inferential statistics on data files — t-tests, ANOVA, chi-square, correlation tests and nonparametric tests with effect sizes
+    wsjf: 3.0
+  - id: e07
+    item: Efficient-frontier sweeps — trade-off curve between two objectives (e.g. mean vs CVaR) as a table and chart
+    wsjf: 2.5
+  - id: e08
+    item: Parallel CMA-ES islands — faster single-objective optimization on many cores, still reproducible from the seed
+    wsjf: 1.6
+  - id: e09
+    item: More foundation models behind the license gate — Chronos-Bolt Small, then Chronos-2-small (with known-future covariates)
+    wsjf: 1.5
+  - id: e10
+    item: R package — run, optimize, forecast and statistics from R with data frames in and out
+    wsjf: 1.4
+  - id: e11
+    item: File encryption — passphrase-protected model and data files that every surface can open
+    wsjf: 1.2
+  - id: e12
+    item: Excel add-in — run an 8ball model on workbook ranges and write results back to the sheet
+    wsjf: 1.0
+  - id: e13
+    item: LAN model sharing — publish a model on the local network so colleagues can open it and see updates, no internet or server
+    wsjf: 0.8
+
+out_of_scope:
+  - item: Stable v1.0.0, installer signing and notarization
+    why: User decision D22 (2026-12-02); rc.1 stays the published draft v1.
+  - item: Idle-machine benchmark rerun
+    why: User decision D23; not important.
+  - item: TimesFM 2.5
+    why: Deferred — ONNX export needs an unmerged transformers patch and the model is ~925 MB fp32, against the compact-artifact rule. Revisit when the export lands upstream.
+  - item: Granite TTM-r2
+    why: Deferred — passes the license gate but gives point forecasts only and needs long dense histories; weak on typical monthly business series in published comparisons.
+  - item: Kronos
+    why: Fails ADR-0014 — autoregressive token sampler (tokenizer + decoder), not one compact graph with a fixed reference.
+  - item: SPSS .sav/.sps compatibility, GLM/mixed models, factor analysis
+    why: Not valuable enough for the cost; e06 covers the common tests on CSV/Excel/Parquet data.
+  - item: Google Sheets add-in
+    why: Needs a hosted HTTPS backend, which contradicts local-first operation.
+  - item: Real-time multi-writer editing, internet relays, accounts
+    why: e13 shares over the LAN with one editor at a time; conflict-free merging and anything off the local network need a server or CRDT stack.
+  - item: Crystal Ball workbook import
+    why: Unchanged from SCOPE_v1; proprietary format.
+
+constraints:
+  - The core stays pure Rust and offline; Python libraries are test oracles only.
+  - New dependencies must pass deny.toml; foundation-model weights must pass ADR-0014.
+  - Existing models keep bit-identical results.
+  - Each capability is exposed where its surface applies (model/CLI/MCP/Python/desktop); R and Excel reuse the engine rather than reimplementing it.
+  - No network access unless the user explicitly asks (model download, LAN sharing).
+  - Disk on the development machine is limited; avoid duplicate build trees.
+
+success_criteria:
+  - e06 matches scipy/statsmodels statistics and p-values to 1e-8 on oracle fixtures.
+  - e07 frontier points are each feasible and non-dominated; the mean-CVaR frontier of cvar-allocation contains the known analytic optimum.
+  - e08 gives the same best candidate for a given seed regardless of core count, and is faster than one island on a multi-core machine.
+  - e09 models reproduce reference outputs from the upstream library to tolerance, install only on explicit request, and are listed with license and SHA-256.
+  - e10 passes R CMD check and its testthat suite runs a template end to end.
+  - e11 encrypted files round-trip through CLI, MCP, Python and desktop; a wrong passphrase gives a clear error and no plaintext touches disk.
+  - e12 the add-in runs a model from workbook ranges in Excel for Mac and writes statistics back.
+  - e13 a second desktop instance on the same LAN opens a shared model and sees edits within seconds; sharing is off by default and needs a pairing code.
+
+references:
+  - specs/release-plan.md (Deferred beyond v2)
+  - specs/adr/0006-collaboration-deferred-yjs.md
+  - specs/adr/0010-chronos-first-tsfm-scope.md
+  - specs/adr/0014-tsfm-covariates-and-license-gate.md
+  - specs/product/research-tsfm-2026-12-02.md
+  - specs/product/SCOPE_finance-pack.yaml (previous scope, implemented)

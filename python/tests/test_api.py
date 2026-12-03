@@ -239,7 +239,7 @@ def test_interface_parity_with_mcp():
     covered = {
         "model_schema": eb.schema, "list_templates": eb.templates, "get_template": eb.Model.from_template,
         "validate_model": eb.Model.validate, "run_simulation": eb.Model.run, "sensitivity": eb.Model.tornado,
-        "optimize": eb.Model.optimize, "forecast_data": eb.forecast, "fit_distribution": eb.fit,
+        "optimize": eb.Model.optimize, "efficient_frontier": eb.Model.frontier, "forecast_data": eb.forecast, "fit_distribution": eb.fit,
         "reconcile_forecasts": eb.reconcile, "classify_items": eb.classify,
         "forecast_hierarchy": eb.forecast_hierarchy,
         "decision_table": eb.Model.decision_table, "two_dimensional_simulation": eb.Model.simulate_2d,
@@ -307,6 +307,16 @@ def test_optimize_cvar_objective_and_table():
     best = m.optimize()["best"]
     assert best["decisions"]["w"] == pytest.approx(0.8, abs=0.06)  # least-risk mix
     assert m.decision_table(["w"], "ret", stat="cvar", points=6)["best"]["w"] == 0.8
+
+
+def test_frontier_of_cvar_allocation():
+    m = eb.Model.from_template("cvar-allocation")
+    f = m.frontier(points=4, max_candidates=40, trials=2000)
+    pts = f["points"]
+    assert len(pts) >= 3 and all(p["feasible"] for p in pts)
+    means = [p["objectives"][0] for p in pts]
+    assert means == sorted(means, reverse=True)  # best mean first, then safer mixes
+    assert f == m.frontier(points=4, max_candidates=40, trials=2000)  # deterministic for a seed
 
 
 def test_process_assumption_gbm():

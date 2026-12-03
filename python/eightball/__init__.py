@@ -249,6 +249,13 @@ class Model:
         """Optimize decisions (``best`` for one objective, ``pareto`` for several)."""
         return call("optimize", **self._args(algorithm=algorithm, max_candidates=max_candidates, trials=trials, seed=seed, apply_to=apply_to))
 
+    def frontier(self, points: int = 10, max_candidates: Optional[int] = None,
+                 trials: Optional[int] = None, seed: Optional[int] = None) -> dict:
+        """Efficient frontier: optimize the first objective under evenly spaced bounds on the second
+        (the second objective, or the first requirement's statistic). ``max_candidates`` is per point."""
+        return call("efficient_frontier", **self._args(points=points, max_candidates=max_candidates,
+                                                        trials=trials, seed=seed))
+
     def discover(self, output: str, below: Optional[float] = None, above: Optional[float] = None,
                  min_coverage: float = 0.5, trials: Optional[int] = None, seed: Optional[int] = None) -> dict:
         """Scenario discovery (PRIM): assumption ranges where ``output`` is below/above a threshold."""

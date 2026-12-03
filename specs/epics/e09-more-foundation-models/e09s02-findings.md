@@ -1,11 +1,57 @@
 # e09s02 Chronos-2-small with covariates: findings (2026-12-02)
 
-Status: blocked. The only chronos-2-small export, `OpenSTEF/chronos-2-small-onnx`, failed the
-oracle gate (below) because its graph fixes the output at 672 steps. The story needs our own
-export with a dynamic output patch count, which is a hosting decision. Nothing was exported,
-hosted or wired in.
+Status: resolved (2026-12-02). The only third-party chronos-2-small export,
+`OpenSTEF/chronos-2-small-onnx`, failed the oracle gate (first section) because its graph fixes
+the output at 672 steps. We exported `autogluon/chronos-2-small` @ `ddec0131` ourselves with a
+dynamic output patch count, it passed the gate (second section), and it is hosted as a GitHub
+release asset and wired in as `chronos-2-small`.
 
-## Oracle gate (2026-12-02)
+## Our export (2026-12-02)
+
+`uv run oracles/export_chronos2_small.py chronos-2-small-ddec0131.onnx`: chronos-forecasting
+2.3.2, torch 2.15.0 CPU, transformers 5.25.1, onnx 1.23.2, onnxscript 0.7.2, einops 0.8.2,
+numpy 2.5.5, Python 3.12; `torch.onnx.export(dynamo=True)`, opset 18, fp32. Two fresh runs gave
+identical bytes.
+
+- Wrapper: `Chronos2Model.forward` reusing the model's own context patching, instance
+  normalization (with arcsinh), encoder and output head, without the data-dependent checks; the
+  number of output patches is `future_covariates.shape[1] / 16`, so one graph serves every
+  horizon with exactly the patch count `Chronos2Pipeline.predict(h)` uses (`ceil(h / 16)`). The
+  group-time mask's bool × float einsum (invalid in ONNX) is a float broadcast product with the
+  same values. In PyTorch the wrapper is bit-identical to upstream (difference 0.0).
+- Interface: `context` [rows, 16k ≤ 8192] raw, NaN = missing (left-pad with NaN);
+  `group_ids` [rows] int64; `future_covariates` [rows, 16n], n ≤ 64, NaN = unknown (always for
+  the target row) → `quantile_preds` [rows, 13, 16n] on the original scale.
+- File `chronos-2-small-ddec0131.onnx`, 113,209,056 bytes, SHA-256
+  `63b520deedc8e3fa0de55464dc0cd629592918d9798802b1b224998fe7ee8554`, hosted at
+  `https://github.com/DrOctogon/8ball/releases/download/model-chronos-2-small-ddec0131/chronos-2-small-ddec0131.onnx`
+  (prerelease `model-chronos-2-small-ddec0131`, not latest).
+
+Gate: `uv run oracles/gen_chronos2_small.py chronos-2-small-ddec0131.onnx` (onnxruntime 1.32.0),
+9 quantiles 0.1 to 0.9, max |ONNX − `predict_quantiles(h)`| / series SD, pass ≤ 1e-4:
+
+| Case | h=1 | h=12 | h=64 | h=200 | h=672 | h=1024 (not gated) |
+|---|---|---|---|---|---|---|
+| seasonal (512) | 1.90e-06 | 2.86e-06 | 2.86e-06 | 3.81e-06 | 1.52e-05 | 2.48e-05 |
+| short (12) | 3.37e-06 | 9.64e-06 | 4.24e-05 | 4.63e-05 | 9.06e-05 | 1.46e-04 |
+| gappy (300, 4 NaN) | 1.08e-06 | 2.16e-06 | 2.16e-06 | 2.16e-06 | 5.40e-06 | 5.40e-06 |
+| negative_long (3000) | 3.46e-06 | 3.46e-06 | 2.77e-06 | 3.46e-06 | 3.46e-06 | 4.15e-06 |
+| one_covariate (price) | 9.01e-07 | 1.80e-06 | 3.60e-06 | 2.70e-06 | 5.40e-06 | 7.20e-06 |
+| two_covariates (promo, temperature) | 9.02e-07 | 1.80e-06 | 3.61e-06 | 3.61e-06 | 4.51e-06 | 6.32e-06 |
+| **worst** | **3.46e-06** | **9.64e-06** | **4.24e-05** | **4.63e-05** | **9.06e-05** | **1.46e-04** |
+
+The residual is fp32 ONNX Runtime kernels (the same with graph optimizations off), amplified by
+`sinh` on the 12-point series' long extrapolation. h = 1024 (64 patches, the model's single-pass
+maximum) exceeds 1e-4 on that case, so 8ball's horizon limit is **672** (refused above;
+model files fail validation). The Rust pre-processing reproduces the fixture
+(`oracles/fixtures/chronos2_small.json`, h = 12) within 4.8e-6 × SD
+(`eightball-tsfm` test `chronos2_small_matches_chronos_forecasting`).
+
+Covariates: regressor columns (after their lag) are past and known-future covariates in one
+group with the target. Their future values are the data rows after the last target value; a
+regressor without values for the whole horizon is refused with a message naming it.
+
+## Rejected: the OpenSTEF export (oracle gate 2026-12-02)
 
 Decision under test: use `OpenSTEF/chronos-2-small-onnx` @ `d7743f16…`, `chronos-2-small.onnx`,
 only if our own oracle shows parity with `autogluon/chronos-2-small` @ `ddec0131` (target
@@ -23,7 +69,7 @@ only if our own oracle shows parity with `autogluon/chronos-2-small` @ `ddec0131
   tokens in the same encoder. The upstream pipeline uses `ceil(h / 16)` patches (up to 64), so
   the export reproduces `Chronos2Pipeline.predict` only for horizons 657 to 672.
 
-`uv run oracles/gen_chronos2_small.py <onnx>` (chronos-forecasting 2.3.2, torch 2.15.0 CPU,
+The first version of `oracles/gen_chronos2_small.py` (commit `3a76339`; chronos-forecasting 2.3.2, torch 2.15.0 CPU,
 transformers 5.25.1, onnxruntime 1.32.0),
 h = 64, 9 quantiles 0.1 to 0.9, max |ONNX − upstream| / series SD:
 
@@ -42,9 +88,7 @@ at ordinary horizons the export is not the upstream forecast (left column). Reje
 alternative: always run one 672-step pass and truncate; it differs from upstream `predict(h)`
 by up to 3.3 × SD, so it is not the model we would claim to ship.
 
-Next step if resumed: export `chronos-2-small` @ `ddec0131` ourselves with a dynamic output
-patch count (or one fixed-shape graph per patch count), decide where to host it, then rerun
-the oracle against it (the script takes any ONNX path with this interface).
+This led to our own export above.
 
 ## Upstream
 
@@ -62,14 +106,3 @@ the oracle against it (the script takes any ONNX path with this interface).
 | `sktime/chronos2-onnx`, `kashif/chronos-2-onnx`, `machineandfolk/…`, web variants | chronos-2 (base) or unknown | not inspected in detail | Not small. |
 
 No fixed-shape chronos-2-small export with a pinned upstream revision exists.
-
-## What s02 still needs
-
-1. **Decision:** where to host our own `ddec0131` export with a dynamic output patch count
-   (the OpenSTEF export was tested and rejected, see the gate above).
-2. Covariate plumbing: map regressor columns (past values plus known future values) to
-   `group_ids`/`future_covariates`, including how future regressor values are supplied in the
-   CLI/MCP/Python/model file (today regressors are forecast by their own best method).
-3. Oracle: `oracles/gen_chronos2_small.py` covers the upstream side (with and without
-   covariates); it still needs a fixture and a Rust test that skips when the weights are absent
-   (as for e09s01) once an export passes.

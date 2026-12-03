@@ -97,11 +97,12 @@ Classical forecasting works offline with no model download. Chronos-Bolt require
 8ball models status
 ```
 
-8ball verifies the pinned file's SHA-256 before installing it in the user cache. The larger Chronos-Bolt Small (~191 MB) is optional: `8ball models install chronos-bolt-small`. Remove a model with:
+8ball verifies the pinned file's SHA-256 before installing it in the user cache. The larger Chronos-Bolt Small (~191 MB) and Chronos-2 Small (~114 MB, with known-future covariates) are optional: `8ball models install chronos-bolt-small` or `chronos-2-small`. Remove a model with:
 
 ```sh
 8ball models remove chronos-bolt
 8ball models remove chronos-bolt-small
+8ball models remove chronos-2-small
 ```
 
 ## Local AI
@@ -157,4 +158,4 @@ LLM downloads are managed by the local server/operator. 8ball does not implicitl
 
 ## Uninstall
 
-Remove the application or binary normally. Optional cached Chronos weights and credentials are not deleted automatically; remove them first with `8ball models remove chronos-bolt` (and `chronos-bolt-small`) and `8ball credentials delete <provider>`.
+Remove the application or binary normally. Optional cached Chronos weights and credentials are not deleted automatically; remove them first with `8ball models remove chronos-bolt` (and `chronos-bolt-small`, `chronos-2-small`) and `8ball credentials delete <provider>`.

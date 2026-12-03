@@ -295,3 +295,18 @@ fn too_small_groups_give_clear_errors() {
     let e = inference::pearson(&[1.0, 2.0], &[2.0, 1.0]).unwrap_err();
     assert!(e.to_string().contains("at least 3"), "{e}");
 }
+
+#[test]
+fn edge_cases_found_in_review() {
+    use eightball_stats::inference::*;
+    // Constant groups whose values are not exactly representable are still constant.
+    assert!(t_test(&[0.1; 3], &[0.2; 3], false).is_err());
+    assert!(one_sample_t(&[0.1; 3], 0.0).is_err());
+    assert!(anova(&[&[0.1; 3], &[0.2; 3]]).is_err());
+    // One value per group: no within-group information.
+    assert!(kruskal(&[&[1.0], &[2.0], &[3.0]]).is_err());
+    // Differences below 1e-162 must not underflow into ties: perfect concordance.
+    let x = [0.0, 1e-170, 2e-170, 3e-170];
+    let r = kendall(&x, &x).unwrap();
+    assert!((r.statistic - 1.0).abs() < 1e-12, "{}", r.statistic);
+}

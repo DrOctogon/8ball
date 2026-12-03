@@ -187,7 +187,8 @@ pub fn t_test(x: &[f64], y: &[f64], equal_var: bool) -> Result<TestStat, TestErr
     need(y, 2, "the second group")?;
     let (nx, ny) = (x.len() as f64, y.len() as f64);
     let (vx, vy) = (var(x), var(y));
-    if vx == 0.0 && vy == 0.0 {
+    // Exact constancy: rounding leaves a tiny nonzero variance for e.g. [0.1, 0.1, 0.1].
+    if constant(x) && constant(y) {
         return Err(invalid(
             "both groups are constant; the t statistic is undefined",
         ));
@@ -217,7 +218,7 @@ pub fn t_test(x: &[f64], y: &[f64], equal_var: bool) -> Result<TestStat, TestErr
 pub fn one_sample_t(x: &[f64], mu: f64) -> Result<TestStat, TestError> {
     need(x, 2, "the sample")?;
     let sd = var(x).sqrt();
-    if sd == 0.0 {
+    if constant(x) {
         return Err(invalid(
             "the sample is constant; the t statistic is undefined",
         ));
@@ -280,6 +281,10 @@ pub fn mann_whitney(x: &[f64], y: &[f64]) -> Result<TestStat, TestError> {
     let mut s = stat(u1, None, p, effect);
     s.method = Some(method);
     Ok(s)
+}
+
+fn constant(x: &[f64]) -> bool {
+    x.iter().all(|v| *v == x[0])
 }
 
 fn sign(v: f64) -> f64 {
@@ -416,7 +421,7 @@ pub fn anova(groups: &[&[f64]]) -> Result<TestStat, TestError> {
         .sum();
     let ss_within = ss_total - ss_between;
     let (k, n) = (groups.len() as f64, all.len() as f64);
-    if ss_within <= 0.0 {
+    if ss_within <= 0.0 || groups.iter().all(|g| constant(g)) {
         return Err(invalid(
             "every group is constant; the F statistic is undefined",
         ));
@@ -453,6 +458,11 @@ pub fn kruskal(groups: &[&[f64]]) -> Result<TestStat, TestError> {
     }
     let h = (12.0 / (n * (n + 1.0)) * sum - 3.0 * (n + 1.0)) / correction;
     let k = groups.len() as f64;
+    if n <= k {
+        return Err(too_small(
+            "every group has one value; the Kruskal-Wallis test needs more values than groups",
+        ));
+    }
     Ok(stat(
         h,
         Some(k - 1.0),
@@ -573,7 +583,8 @@ pub fn kendall(x: &[f64], y: &[f64]) -> Result<TestStat, TestError> {
     let (mut con, mut dis) = (0i64, 0i64);
     for i in 0..n {
         for j in i + 1..n {
-            let s = (x[i] - x[j]) * (y[i] - y[j]);
+            // Signs, not the product: tiny differences would underflow to a false tie.
+            let s = sign(x[i] - x[j]) * sign(y[i] - y[j]);
             if s > 0.0 {
                 con += 1;
             } else if s < 0.0 {

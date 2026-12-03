@@ -29,6 +29,7 @@ mod optcmd;
 mod reconcilecmd;
 mod run;
 mod servecmd;
+mod sharecmd;
 mod testcmd;
 
 /// Diagnostics printed in human-readable mode before truncating.
@@ -199,6 +200,10 @@ enum Command {
     Mcp,
     /// Serve the MCP tool set as JSON over HTTP(S) on loopback, with the Excel add-in's task pane.
     Serve(servecmd::Args),
+    /// Share one saved model read-only on the local network (pairing code; plain HTTP).
+    Share(sharecmd::ShareArgs),
+    /// Keep a read-only local copy of a model shared with `8ball share`.
+    Follow(sharecmd::FollowArgs),
     /// Model history: snapshots, branches, diffs and change attribution.
     History {
         #[command(subcommand)]
@@ -339,6 +344,8 @@ fn main() -> ExitCode {
             }
         }
         Command::Serve(args) => servecmd::cmd(args),
+        Command::Share(args) => sharecmd::share(args),
+        Command::Follow(args) => sharecmd::follow(args),
         Command::Sensitivity {
             file,
             samples,

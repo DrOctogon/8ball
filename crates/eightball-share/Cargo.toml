@@ -1,0 +1,20 @@
+[package]
+name = "eightball-share"
+description = "Read-only LAN sharing of one 8ball model file (pairing code, long-poll updates)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+httparse = "1"
+getrandom = "0.3"
+
+[lints]
+workspace = true

@@ -1,8 +1,12 @@
 # Changelog
 
-All notable changes are documented here. This project uses Semantic Versioning; prerelease versions are testing candidates. A version heading records prepared source, not proof of publication. The `v2` work below is unreleased.
+All notable changes are documented here. This project uses Semantic Versioning; prerelease versions are testing candidates. A version heading records prepared source, not proof of publication. 
 
 ## [Unreleased]
+
+## [2.0.0-rc.1] - 2026-12-03
+
+Draft v2, published as an unsigned testing prerelease. Known limits: the Excel add-in has not been tried in real Excel, and LAN sharing has not been tried across two machines.
 
 ### Added
 

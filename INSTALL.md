@@ -1,20 +1,20 @@
-# Installing 8ball v1.0.0-rc.1 (draft v1)
+# Installing 8ball v2.0.0-rc.1 (draft v2)
 
-`v1.0.0-rc.1` is the draft of v1, published as an unsigned testing prerelease; features and file formats may still change before `1.0.0`: [https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1](https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1). It does not include the unreleased `v2` features (panels, backtests, reconciliation, metrics imports, finance pack); build `v2` from source for those, see the [v2 guide](docs/v2.md). Back up important models and inspect results before using them for decisions.
+`v2.0.0-rc.1` is the draft of v2, published as an unsigned testing prerelease; features and file formats may still change: [https://github.com/DrOctogon/8ball/releases/tag/v2.0.0-rc.1](https://github.com/DrOctogon/8ball/releases/tag/v2.0.0-rc.1).
 
 ## Desktop installers
 
 Download from the release page:
 
 - macOS: `.dmg` (Apple Silicon or Intel) or `.app.tar.gz`
-- Windows: `.msi` or setup `.exe` (the MSI reports version 0.99.1, because MSI versions cannot carry `-rc.1`; a stable 1.0.0 upgrades over it)
+- Windows: `.msi` or setup `.exe` (the MSI reports version 1.99.1, because MSI versions cannot carry `-rc.1`; it upgrades over the v1 draft (0.99.1))
 - Linux: `.AppImage`, `.deb` or `.rpm`
 
 Release-candidate artifacts are unsigned unless the release says otherwise. On macOS, Control-click the app and choose **Open** if Gatekeeper blocks it. On Windows, use **More info → Run anyway** only after verifying that the artifact came from the project's release page.
 
 ## CLI archive
 
-Download `8ball-1.0.0-rc.1-<platform>` (`linux-x86_64`, `macos-aarch64`, `macos-x86_64` or `windows-x86_64`) from the release page, extract it, and place `8ball` (`8ball.exe` on Windows) on `PATH`.
+Download `8ball-2.0.0-rc.1-<platform>` (`linux-x86_64`, `macos-aarch64`, `macos-x86_64` or `windows-x86_64`) from the release page, extract it, and place `8ball` (`8ball.exe` on Windows) on `PATH`.
 
 Verify it:
 
@@ -40,7 +40,7 @@ cargo build --locked --release -p eightball-cli
 
 The CLI is `target/release/8ball` (`8ball.exe` on Windows). Add its directory to `PATH` or call it by that path. From the source checkout, verify a bundled model with `8ball validate templates/futura-apartments.8ball.yaml`.
 
-The current branch controls available features; a `1.0.0-rc.1` version string does not mean an unreleased `v2` checkout has been published.
+A source build of the default branch matches the published draft v2; later commits may add unreleased features.
 
 Desktop:
 
@@ -55,7 +55,7 @@ npm run tauri build
 Install a wheel from the release page (abi3, Python ≥ 3.9; Linux wheels need glibc ≥ 2.28):
 
 ```sh
-pip install eightball-1.0.0rc1-<tag>.whl
+pip install eightball-2.0.0rc1-<tag>.whl
 ```
 
 Or build and install from source:

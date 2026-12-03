@@ -67,10 +67,14 @@ pub fn stored_passphrase() -> io::Result<Option<String>> {
 }
 
 fn resolve(path: &Path, confirm: bool) -> io::Result<String> {
-    if let Some(p) = stored_passphrase()? {
-        return Ok(p);
+    let can_prompt = PROMPT.load(Ordering::Relaxed) && io::stdin().is_terminal();
+    match stored_passphrase() {
+        Ok(Some(p)) => return Ok(p),
+        // An unavailable keychain (e.g. a headless Linux box) still leaves the prompt.
+        Err(e) if !can_prompt => return Err(e),
+        _ => {}
     }
-    if PROMPT.load(Ordering::Relaxed) && io::stdin().is_terminal() {
+    if can_prompt {
         let p = rpassword::prompt_password(format!("passphrase for {}: ", path.display()))?;
         if p.is_empty() {
             return Err(io::Error::other("the passphrase cannot be empty"));

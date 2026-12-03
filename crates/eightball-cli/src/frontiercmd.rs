@@ -20,6 +20,9 @@ pub struct Args {
     /// Trials per candidate (default: the optimize section, else adaptive).
     #[arg(long)]
     trials: Option<u64>,
+    /// Parallel CMA-ES populations per point (default: the model's optimize.islands, else 1).
+    #[arg(long)]
+    islands: Option<u64>,
     #[arg(long)]
     seed: Option<u64>,
     /// Write a self-contained HTML page with the frontier chart and table.
@@ -48,6 +51,7 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         seed: a.seed,
         trials: a.trials,
         max_candidates: a.max_candidates,
+        islands: a.islands,
         base_dir: crate::run::base_dir(&a.file),
         ..Default::default()
     };

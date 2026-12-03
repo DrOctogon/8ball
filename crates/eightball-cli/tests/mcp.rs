@@ -394,6 +394,11 @@ fn optimize_and_decision_table_accept_cvar_via_mcp() {
     let r = c.tool("optimize", json!({ "model": model }));
     let w = r["best"]["decisions"]["w"].as_f64().unwrap();
     assert!((w - 0.8).abs() < 0.06, "w {w}");
+    let r = c.tool("optimize", json!({ "model": model, "islands": 3 }));
+    let w = r["best"]["decisions"]["w"].as_f64().unwrap();
+    assert!((w - 0.8).abs() < 0.06, "islands w {w}");
+    let e = c.tool_error("optimize", json!({ "model": model, "islands": 0 }));
+    assert!(e.contains("islands must be >= 1"), "{e}");
     let t = c.tool(
         "decision_table",
         json!({ "model": model, "variables": ["w"], "output": "ret", "stat": "cvar", "points": 6 }),

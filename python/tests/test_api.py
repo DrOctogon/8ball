@@ -308,6 +308,9 @@ def test_optimize_cvar_objective_and_table():
     assert m.ok
     best = m.optimize()["best"]
     assert best["decisions"]["w"] == pytest.approx(0.8, abs=0.06)  # least-risk mix
+    r = m.optimize(islands=3)
+    assert r["best"]["decisions"]["w"] == pytest.approx(0.8, abs=0.06)
+    assert r == m.optimize(islands=3)  # deterministic for a seed
     assert m.decision_table(["w"], "ret", stat="cvar", points=6)["best"]["w"] == 0.8
 
 

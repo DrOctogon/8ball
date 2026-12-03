@@ -12,9 +12,12 @@ pub struct Args {
     /// Search method (default: the model's optimize.algorithm).
     #[arg(long, value_enum)]
     algorithm: Option<AlgorithmArg>,
-    /// Simulated candidates to try at most.
+    /// Simulated candidates to try at most (in total, across islands).
     #[arg(long)]
     max_candidates: Option<u64>,
+    /// Parallel CMA-ES populations with migration (default: the model's optimize.islands, else 1).
+    #[arg(long)]
+    islands: Option<u64>,
     /// Trials per candidate (default: adaptive — search with up to 1,000, refine the leaders).
     #[arg(long)]
     trials: Option<u64>,
@@ -54,6 +57,7 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         seed: a.seed,
         trials: a.trials,
         max_candidates: a.max_candidates,
+        islands: a.islands,
         algorithm: a.algorithm.map(|x| match x {
             AlgorithmArg::Auto => Algorithm::Auto,
             AlgorithmArg::CmaEs => Algorithm::CmaEs,

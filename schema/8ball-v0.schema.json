@@ -1463,6 +1463,16 @@
           "minimum": 0
         },
         "max_candidates": {
+          "description": "Total simulated candidates, shared by all islands.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "islands": {
+          "description": "Independent CMA-ES populations searched in lockstep with ring migration; `None` = 1.\nSingle-objective CMA-ES only; other methods ignore it.",
           "type": [
             "integer",
             "null"

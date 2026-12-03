@@ -31,7 +31,14 @@ fn ok(out: &Output) -> String {
 fn listing(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = walk(dir)
         .iter()
-        .map(|p| p.strip_prefix(dir).unwrap().display().to_string())
+        // Forward slashes on every OS, so the expected listings are portable.
+        .map(|p| {
+            p.strip_prefix(dir)
+                .unwrap()
+                .display()
+                .to_string()
+                .replace('\\', "/")
+        })
         .collect();
     names.sort();
     names

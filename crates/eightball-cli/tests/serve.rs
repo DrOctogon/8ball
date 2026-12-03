@@ -291,3 +291,31 @@ fn serve_rejects_unreadable_tls_files() {
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("cannot read certificate"));
 }
+
+#[test]
+fn serve_refuses_foreign_host_headers() {
+    // A rebinding page reaches 127.0.0.1 under its own name, which shows in Host.
+    let s = serve(&["--http"]);
+    let auth = format!("Bearer {}", s.token);
+    for (host, want) in [
+        ("evil.example:4888", 403),
+        ("127.0.0.1.evil.example", 403),
+        ("127.0.0.1:1", 200),
+        ("[::1]:1", 200),
+    ] {
+        let mut tcp = TcpStream::connect(("127.0.0.1", s.port)).unwrap();
+        let body = r#"{"id": "futura-apartments"}"#;
+        write!(
+            tcp,
+            "POST /v1/tools/get_template HTTP/1.1\r\nHost: {host}\r\nAuthorization: {auth}\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+        let mut resp = String::new();
+        let _ = tcp.read_to_string(&mut resp);
+        assert!(
+            resp.starts_with(&format!("HTTP/1.1 {want}")),
+            "{host}: {resp}"
+        );
+    }
+}

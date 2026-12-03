@@ -209,6 +209,8 @@ export type OptProgress = { done: number; budget: number; candidate: OptCandidat
 export type AiStatus = { local: [string, string[]][]; provider: string | null; cloud: boolean; error: string | null };
 export type AiBuilt = { yaml: string; ok: boolean; problems: string[]; attempts: number; transcript: { role: string; content: string }[] };
 export type AiFinding = { severity: string; path: string; issue: string; suggestion: string };
+export type ShareInfo = { path: string; url: string; code: string; locked: boolean };
+export type SharedModel = { text: string; sha256: string; version: number };
 export type UiError = { kind: "invalid"; diagnostics: Diagnostic[] } | { kind: "error"; message: string };
 
 export function errorText(e: unknown): string {
@@ -225,6 +227,11 @@ export const api = {
   readText: (path: string) => invoke<string>("read_text", { path }),
   writeText: (path: string, text: string) => invoke<void>("write_text", { path, text }),
   setPassphrase: (passphrase: string) => invoke<void>("set_passphrase", { passphrase }),
+  /** LAN sharing (read-only, pairing code): serve the saved file at `path`. */
+  shareStart: (path: string) => invoke<ShareInfo>("share_start", { path }),
+  shareStatus: () => invoke<ShareInfo | null>("share_status"),
+  shareStop: () => invoke<void>("share_stop"),
+  shareFetch: (url: string, code: string) => invoke<SharedModel>("share_fetch", { url, code }),
   run: (text: string, trials?: number, seed?: number, sampling?: Sampling, path?: string | null) =>
     invoke<RunResponse>("run_simulation", { text, trials, seed, sampling, path: path ?? undefined }),
   overlay: (names: string[], bins = 50) => invoke<Overlay>("overlay", { names, bins }),

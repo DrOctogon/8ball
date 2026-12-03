@@ -9,6 +9,7 @@ import {
   type Histogram,
   type Model,
   type Sampling,
+  type ShareInfo,
   type SimResult,
   type Template,
   type Validation,
@@ -76,6 +77,11 @@ export default function App() {
   const [historyVersion, setHistoryVersion] = useState(0);
   const passphraseAnswer = useRef<Promise<string | null> | null>(null);
   const passphraseVersion = useRef(0);
+  const [sharing, setSharing] = useState<ShareInfo | null>(null);
+  const [following, setFollowing] = useState<{ url: string; code: string; host: string } | null>(null);
+  const [followError, setFollowError] = useState<string | null>(null);
+  const followedSha = useRef("");
+  const [followAsk, setFollowAsk] = useState<{ error: string | null } | null>(null);
   const [passphraseAsk, setPassphraseAsk] = useState<{ file: string; message: string; answer: (p: string | null) => void } | null>(null);
 
   const debounced = useDebounced(text, 150);
@@ -155,7 +161,43 @@ export default function App() {
     };
   }, []);
 
+  // Following: re-fetch the shared model every 2 s; saved edits replace the read-only text.
+  useEffect(() => {
+    if (!following) return;
+    let live = true;
+    const t = setInterval(async () => {
+      try {
+        const m = await api.shareFetch(following.url, following.code);
+        if (!live) return;
+        setFollowError(null);
+        if (m.sha256 !== followedSha.current) {
+          followedSha.current = m.sha256;
+          setText(m.text);
+          setSavedText(m.text);
+        }
+      } catch (e) {
+        if (!live) return;
+        const message = errorText(e);
+        setFollowError(message);
+        // Retrying a wrong code would count towards (or keep) the share's lockout.
+        if (/pairing code|locked/i.test(message)) clearInterval(t);
+      }
+    }, 2000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [following]);
+
+  // Sharing: notice a lockout (too many wrong codes).
+  useEffect(() => {
+    if (!sharing || sharing.locked) return;
+    const t = setInterval(() => api.shareStatus().then((s) => s && setSharing(s)), 3000);
+    return () => clearInterval(t);
+  }, [sharing]);
+
   const loadText = (t: string, p: string | null) => {
+    setFollowing(null);
     setText(t);
     setSavedText(t);
     setPath(p);
@@ -222,6 +264,41 @@ export default function App() {
     setHistoryVersion((v) => v + 1);
   };
 
+  /** Editing a followed model starts from an unsaved copy. */
+  const makeCopy = () => {
+    setFollowing(null);
+    setSavedText("");
+    if (isTauri) void saveFile(true);
+  };
+  const saveOrCopy = (as = false) => (following ? makeCopy() : saveFile(as));
+
+  const shareLan = async () => {
+    setError(null);
+    if (!path) {
+      setError("Save the model to a file first: sharing serves the saved file.");
+      return;
+    }
+    try {
+      setSharing(await api.shareStart(path));
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+  const stopSharing = () => api.shareStop().then(() => setSharing(null));
+
+  const openShared = async (url: string, code: string) => {
+    try {
+      const m = await api.shareFetch(url, code);
+      loadText(m.text, null);
+      followedSha.current = m.sha256;
+      setFollowError(null);
+      setFollowing({ url, code, host: url.replace(/^https?:\/\//, "").replace(/\/.*$/, "") });
+      setFollowAsk(null);
+    } catch (e) {
+      setFollowAsk({ error: errorText(e) });
+    }
+  };
+
   const exportReport = async () => {
     if (!isTauri) return;
     const base = (model?.name ?? "model").replace(/[^\w-]+/g, "-").toLowerCase();
@@ -234,7 +311,12 @@ export default function App() {
     }
   };
 
+  const editText = (t: string) => {
+    if (!following) setText(t);
+  };
+
   const editModel = async (m: Model) => {
+    if (following) return;
     try {
       setText(await api.toYaml(m));
     } catch (e) {
@@ -250,7 +332,7 @@ export default function App() {
       run();
     } else if (mod && e.key.toLowerCase() === "s") {
       e.preventDefault();
-      saveFile(e.shiftKey);
+      saveOrCopy(e.shiftKey);
     } else if (mod && e.key.toLowerCase() === "o") {
       e.preventDefault();
       openFile();
@@ -283,8 +365,10 @@ export default function App() {
     { id: "run", label: "Run simulation", hint: "⌘↵", action: run },
     { id: "stop", label: "Stop simulation", hint: "Esc", action: stop },
     { id: "open", label: "Open model…", hint: "⌘O", action: openFile },
-    { id: "save", label: "Save", hint: "⌘S", action: () => saveFile() },
-    { id: "saveas", label: "Save as…", hint: "⇧⌘S", action: () => saveFile(true) },
+    { id: "save", label: "Save", hint: "⌘S", action: () => saveOrCopy() },
+    { id: "saveas", label: "Save as…", hint: "⇧⌘S", action: () => saveOrCopy(true) },
+    { id: "share", label: "Share on LAN", action: shareLan },
+    { id: "follow", label: "Open shared model…", action: () => setFollowAsk({ error: null }) },
     { id: "new", label: "New model", action: () => loadText(BLANK, null) },
     { id: "report", label: "Export HTML report…", action: exportReport },
     { id: "v-forecast", label: "Show forecast", action: () => setRightView("forecast") },
@@ -359,7 +443,9 @@ export default function App() {
           ))}
         </select>
         <button className="ghost" onClick={openFile} title="Open (⌘O)">Open</button>
-        <button className="ghost" onClick={() => saveFile()} title="Save (⌘S)">Save</button>
+        <button className="ghost" onClick={() => saveOrCopy()} title="Save (⌘S)">Save</button>
+        <button className="ghost" onClick={shareLan} title="Share the saved model read-only on the local network">Share on LAN</button>
+        <button className="ghost" onClick={() => setFollowAsk({ error: null })} title="Follow a model shared on the local network">Open shared model…</button>
         <button className="ghost" onClick={exportReport} title="Export an HTML report" disabled={!isTauri || errors > 0}>Report</button>
         <div className="spacer" />
         <label className="field inline compact">
@@ -389,6 +475,27 @@ export default function App() {
         <div style={{ width: running && progress ? `${(100 * progress.done) / progress.total}%` : running ? "8%" : "0%" }} />
       </div>
 
+      {sharing && (
+        <div className={`banner share ${sharing.locked ? "bad" : ""}`} role="status">
+          {sharing.locked ? (
+            <span>Sharing locked after too many wrong pairing codes. Stop and share again for a new code.</span>
+          ) : (
+            <span>
+              Sharing <b>{sharing.path.split(/[\\/]/).pop()}</b> on LAN at <code className="share-url">{sharing.url}</code>, code <b className="share-code">{sharing.code}</b>. Followers see each save, read-only; plain HTTP, the code is the only guard.
+            </span>
+          )}
+          <button className="ghost small" onClick={stopSharing}>Stop sharing</button>
+        </div>
+      )}
+      {following && (
+        <div className="banner share warn" role="status">
+          <span>
+            Following {following.host} — read-only.{followError ? ` ${followError}` : ""}
+          </span>
+          <button className="ghost small" onClick={makeCopy}>Make a copy</button>
+        </div>
+      )}
+
       <main className="split">
         <section className="pane left">
           <nav className="tabs">
@@ -402,18 +509,20 @@ export default function App() {
           </nav>
           <div className="pane-body">
             {view === "code" ? (
-              <CodeEditor value={text} onChange={setText} parseError={validation?.parse_error ?? null} diagnostics={validation?.diagnostics ?? []} />
+              <CodeEditor key={following ? "read-only" : "editable"} readOnly={!!following} value={text} onChange={editText} parseError={validation?.parse_error ?? null} diagnostics={validation?.diagnostics ?? []} />
             ) : model ? (
               <>
                 {!validation?.model && <div className="banner warn">The YAML has a syntax error; showing the last valid model. Fix it in the YAML tab.</div>}
-                <ModelSheet
-                  model={model}
-                  means={means}
-                  onChange={editModel}
-                  onEditAssumption={setEditing}
-                  selectedOutput={selected}
-                  onSelectOutput={setSelected}
-                />
+                <fieldset className="read-only-guard" disabled={!!following}>
+                  <ModelSheet
+                    model={model}
+                    means={means}
+                    onChange={editModel}
+                    onEditAssumption={(a) => !following && setEditing(a)}
+                    selectedOutput={selected}
+                    onSelectOutput={setSelected}
+                  />
+                </fieldset>
               </>
             ) : (
               <div className="empty">Fix the YAML to use the sheet.</div>
@@ -452,9 +561,9 @@ export default function App() {
           {rightView === "tornado" && errors > 0 && <div className="empty muted">Fix the model's errors to compute the tornado.</div>}
           {rightView === "timeseries" && <TimeSeriesView model={model} path={path} onChange={editModel} />}
           {rightView === "panel" && <PanelView />}
-          {rightView === "optimize" && <OptimizeView text={text} path={path} model={model} errors={errors} onApply={setText} />}
+          {rightView === "optimize" && <OptimizeView text={text} path={path} model={model} errors={errors} onApply={editText} />}
           {rightView === "history" && (
-            <HistoryPanel path={path} text={text} model={model} selected={selected} version={historyVersion} onLoadText={(t) => setText(t)} />
+            <HistoryPanel path={path} text={text} model={model} selected={selected} version={historyVersion} onLoadText={editText} />
           )}
         </section>
       </main>
@@ -474,7 +583,32 @@ export default function App() {
       )}
       {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
       {passphraseDialog}
-      {assistant && <AssistantPanel text={text} path={path} onUse={(y) => setText(y)} onClose={() => setAssistant(false)} />}
+      {followAsk && (
+        <div className="overlay">
+          <form
+            className="palette passphrase"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="follow-title"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              openShared(String(f.get("url") ?? "").trim(), String(f.get("code") ?? "").trim());
+            }}
+          >
+            <h3 id="follow-title">Open shared model</h3>
+            <p className="muted">Opens read-only and follows the sharer's saves. To edit, make a copy; to hand over, share your copy.</p>
+            <input name="url" aria-label="Share URL" placeholder="http://192.168.1.20:4889" autoFocus required />
+            <input name="code" aria-label="Pairing code" placeholder="6-digit code" inputMode="numeric" required />
+            {followAsk.error && <p className="banner bad" role="alert">{followAsk.error}</p>}
+            <div className="actions">
+              <button type="button" className="ghost" onClick={() => setFollowAsk(null)}>Cancel</button>
+              <button type="submit">Open</button>
+            </div>
+          </form>
+        </div>
+      )}
+      {assistant && <AssistantPanel text={text} path={path} onUse={editText} onClose={() => setAssistant(false)} />}
     </div>
   );
 }

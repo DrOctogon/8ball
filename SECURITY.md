@@ -31,6 +31,8 @@ Never commit credentials to model files, shell scripts, fixtures, or issue repor
 
 `8ball serve` (the Excel add-in's engine) listens on loopback only, requires a random per-session bearer token for every tool call, and answers browser requests only from its own origin or `--allow-origin` origins (never `*`). The token is printed once and not stored by the server; any local process that obtains it can use the MCP tools, which read and write files they are given.
 
+`8ball share` and the desktop's Share on LAN (off unless started) serve one model file read-only over **plain HTTP** to the local network: they bind only private, link-local or (explicitly chosen) loopback addresses, drop peers outside those ranges, have no write endpoint, require a random 6-digit pairing code (constant-time compare; the share locks after 10 wrong codes) and refuse encrypted `.age` models. Anyone who can observe the network traffic can read the shared model and the code.
+
 The Prometheus-compatible connector only reads caller-selected range queries. It rejects redirects, embedded URL credentials and incomplete/partial results, with bounds on both compressed and decoded responses. Bearer credentials require HTTPS for remote servers; HTTP is permitted only for literal loopback IPs and those authenticated requests bypass environment proxies. Error messages do not include server bodies or tokens. No metrics database is bundled or started.
 
 ## Model downloads

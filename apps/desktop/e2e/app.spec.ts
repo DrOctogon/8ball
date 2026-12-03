@@ -1,4 +1,4 @@
-import { copyFileSync, mkdtempSync, readFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -422,4 +422,41 @@ test("an encrypted model opens through the passphrase dialog and saves encrypted
   expect(sealed().includes("rent_per_unit")).toBe(false);
   const saved = await (await request.post(`${bridge}/read_text`, { data: { path: file } })).json();
   expect(saved).toContain("550");
+});
+
+test("a model shared on the LAN opens read-only in a second window and follows saves", async ({ page, context }) => {
+  const file = join(mkdtempSync(join(tmpdir(), "8ball-e2e-share-")), "futura.8ball.yaml");
+  copyFileSync(join(templates, "futura-apartments.8ball.yaml"), file);
+  await page.goto(`/?path=${encodeURIComponent(file)}`);
+  await expect(page.locator(".sheet table")).toBeVisible();
+  // The dev bridge shares on 127.0.0.1 (CI may have no LAN address); the app uses the LAN address.
+  await page.getByRole("button", { name: "Share on LAN" }).click();
+  await expect(page.locator(".share-code")).toHaveText(/^\d{6}$/);
+  const url = await page.locator(".share-url").innerText();
+  const code = await page.locator(".share-code").innerText();
+
+  const follower = await context.newPage();
+  await follower.goto("/");
+  await expect(follower.locator(".sheet table")).toBeVisible();
+  await follower.getByRole("button", { name: "Open shared model…" }).click();
+  await follower.getByLabel("Share URL").fill(url);
+  await follower.getByLabel("Pairing code").fill(code === "000000" ? "000001" : "000000");
+  await follower.getByRole("dialog").getByRole("button", { name: "Open" }).click();
+  await expect(follower.getByRole("alert")).toContainText("pairing code");
+  await follower.getByLabel("Pairing code").fill(code);
+  await follower.getByRole("dialog").getByRole("button", { name: "Open" }).click();
+  await expect(follower.getByText(/Following 127\.0\.0\.1:\d+ — read-only/)).toBeVisible();
+  await expect(follower.locator(".model-name")).toHaveText("Futura Apartments");
+  await expect(follower.locator(".sheet tr", { hasText: "rent_per_unit" }).locator("input.cell")).toBeDisabled();
+
+  // The sharer saves an edit; the follower sees it within seconds.
+  writeFileSync(file, readFileSync(file, "utf8").replace(/^name: .*$/m, "name: Futura Shared"));
+  await expect(follower.locator(".model-name")).toHaveText("Futura Shared", { timeout: 10_000 });
+
+  // Editing starts from a copy, which stops following.
+  await follower.getByRole("button", { name: "Make a copy" }).click();
+  await expect(follower.getByText(/Following/)).toHaveCount(0);
+  await expect(follower.locator(".sheet tr", { hasText: "rent_per_unit" }).locator("input.cell")).toBeEnabled();
+  await page.getByRole("button", { name: "Stop sharing" }).click();
+  await expect(page.locator(".share-code")).toHaveCount(0);
 });

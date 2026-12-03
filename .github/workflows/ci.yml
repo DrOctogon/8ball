@@ -101,6 +101,33 @@ jobs:
           maturin develop
           python -m pytest -q tests
 
+  r:
+    # The `eightball` R package (integrations/r) against a debug CLI: R CMD check with its testthat suite.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux deps (OS keychain over D-Bus)
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build -p eightball-cli
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - name: R dependencies
+        run: Rscript -e 'install.packages(c("jsonlite", "testthat"))'
+      - name: R CMD check
+        working-directory: integrations/r
+        env:
+          EIGHTBALL_BIN: ${{ github.workspace }}/target/debug/8ball
+          _R_CHECK_FORCE_SUGGESTS_: "true"
+        run: |
+          R CMD build eightball
+          R CMD check --no-manual eightball_*.tar.gz
+          # No errors or warnings; notes are allowed.
+          grep -Eq "^Status: (OK|[0-9]+ NOTEs?)$" eightball.Rcheck/00check.log
+          grep -q "SKIP 0" eightball.Rcheck/tests/testthat.Rout
+
   licenses:
     runs-on: ubuntu-latest
     steps:

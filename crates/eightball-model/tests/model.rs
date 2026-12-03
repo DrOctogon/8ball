@@ -341,6 +341,14 @@ fn validation_catches_semantic_errors() {
             }),
         ),
         (
+            "E012",
+            Box::new(|m| {
+                let f = m.forecasts.get_mut("sales_fc").unwrap();
+                f.methods = MethodSelection::default();
+                f.chronos_model = Some(eightball_model::ChronosModel::ChronosBoltSmall);
+            }),
+        ),
+        (
             "E013",
             Box::new(|m| {
                 m.grid
@@ -600,4 +608,16 @@ fn process_assumptions_parse_and_validate() {
         io::from_yaml_str(&yaml(tl, "{ process: { type: gbm, start: 1, drift: 0 } }")).is_err()
     );
     assert!(io::from_yaml_str(&yaml(tl, "{ process: { type: heston, start: 1 } }")).is_err());
+}
+
+#[test]
+fn chronos_model_is_accepted_with_chronos_bolt() {
+    let codes = codes_after(|m| {
+        let f = m.forecasts.get_mut("sales_fc").unwrap();
+        f.methods = eightball_model::MethodSelection::List(vec![
+            eightball_model::ForecastMethod::ChronosBolt,
+        ]);
+        f.chronos_model = Some(eightball_model::ChronosModel::ChronosBoltSmall);
+    });
+    assert!(codes.is_empty(), "{codes:?}");
 }

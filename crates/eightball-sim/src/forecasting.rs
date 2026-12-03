@@ -384,6 +384,14 @@ pub fn run_forecasts(
             regressors,
             regression,
             events: resolve_events(&spec.events, &series)?,
+            chronos_model: match spec.chronos_model {
+                Some(eightball_model::ChronosModel::ChronosBoltSmall) => {
+                    eightball_forecast::ChronosModel::ChronosBoltSmall
+                }
+                Some(eightball_model::ChronosModel::ChronosBoltTiny) | None => {
+                    eightball_forecast::ChronosModel::ChronosBoltTiny
+                }
+            },
             arima: spec
                 .arima
                 .as_ref()

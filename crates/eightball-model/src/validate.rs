@@ -768,6 +768,15 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
                 );
             }
         }
+        if f.chronos_model.is_some()
+            && !matches!(&f.methods, MethodSelection::List(l) if l.contains(&ForecastMethod::ChronosBolt))
+        {
+            c.err(
+                "E012",
+                format!("{path}.chronos_model"),
+                "chronos_model needs chronos_bolt in methods",
+            );
+        }
         if f.horizon == 0 {
             c.err("E012", format!("{path}.horizon"), "horizon must be >= 1");
         }

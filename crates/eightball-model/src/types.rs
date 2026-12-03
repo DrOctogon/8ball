@@ -642,6 +642,19 @@ pub struct ForecastSpec {
     /// forecast, joint paths are simulated and reconciled, and this node's paths are used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hierarchy: Option<HierarchySpec>,
+    /// Foundation model run for `chronos_bolt` (default `chronos-bolt-tiny`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chronos_model: Option<ChronosModel>,
+}
+
+/// Pinned Chronos-Bolt ONNX export; weights download on first use (`8ball models install`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum ChronosModel {
+    /// Chronos-Bolt Tiny (~35 MB), the default.
+    ChronosBoltTiny,
+    /// Chronos-Bolt Small (~191 MB).
+    ChronosBoltSmall,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

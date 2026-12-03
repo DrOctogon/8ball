@@ -24,7 +24,7 @@ __version__ = _native.__version__
 
 __all__ = [
     "Model", "Result", "OutputStats", "ModelError", "call", "tools", "templates",
-    "forecast", "forecast_hierarchy", "reconcile", "classify", "fit", "fetch", "schema",
+    "forecast", "forecast_hierarchy", "reconcile", "classify", "fit", "fetch", "schema", "test",
 ]
 
 
@@ -451,3 +451,28 @@ def fetch(source: str, output: Union[str, os.PathLike], **request: Any) -> dict:
 def fit(values: Iterable[float], rank_by: Optional[str] = None) -> List[dict]:
     """Rank distributions for observed values; each fit has a ready-to-use ``dist``."""
     return call("fit_distribution", values=[float(v) for v in values], rank_by=rank_by)["fits"]
+
+
+def test(
+    file: Union[str, os.PathLike],
+    kind: str,
+    value: str,
+    *,
+    group: Optional[str] = None,
+    value2: Optional[str] = None,
+    mu: float = 0.0,
+    equal_var: bool = False,
+    sheet: Optional[str] = None,
+) -> dict:
+    """Two-sided hypothesis test on columns of a data file.
+
+    ``kind``: t (Welch; ``equal_var=True`` for Student), paired_t, one_sample_t, mann_whitney,
+    wilcoxon, anova, kruskal, chi_square, pearson, spearman or kendall. Groups come from
+    ``group``; paired tests and correlations use ``value`` and ``value2``. Returns the
+    statistic, df, p_value, effect size, n per sample, rows dropped as ``missing``, assumption
+    ``checks`` (information only) and a plain-language ``interpretation``.
+
+    >>> eb.test("trial.csv", "t", "score", group="arm")["p_value"]
+    """
+    return call("statistical_test", file=file, kind=kind, value=value, group=group, value2=value2,
+                mu=mu, equal_var=equal_var, sheet=sheet)

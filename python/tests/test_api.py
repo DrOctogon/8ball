@@ -217,6 +217,23 @@ def test_fit():
     assert fits[0]["dist"]["type"]
 
 
+def test_statistical_test_on_data_columns(tmp_path):
+    p = tmp_path / "trial.csv"
+    p.write_text("arm,score,before,after\nA,5.1,10,11.2\nA,4.9,12,12.5\nA,5.6,9,10.1\nA,,11,12.0\n"
+                 "A,5.8,13,13.9\nB,6.2,10,10.8\nB,6.8,14,15.1\nB,7.1,8,9.6\nB,6.5,12,12.2\nB,7.4,11,12.9\n")
+    r = eb.test(p, "t", "score", group="arm")
+    assert r["test"] == "Welch two-sample t-test" and r["missing"] == 1
+    assert [s["n"] for s in r["samples"]] == [4, 5]
+    assert r["p_value"] < 0.05 and r["effect_size_name"] == "cohens_d"
+    assert {c["check"] for c in r["checks"]} == {"normality", "equal_variances"}
+    s = eb.test(p, "t", "score", group="arm", equal_var=True)
+    assert s["df"] == 7 and s["test"].startswith("Student")
+    c = eb.test(p, "spearman", "before", value2="after")
+    assert c["statistic"] > 0.9 and c["df"] == 8
+    with pytest.raises(eb.ModelError, match="needs `value2`"):
+        eb.test(p, "pearson", "before")
+
+
 def test_interface_parity_with_mcp():
     """Every MCP tool is reachable from the Python API (by a method or eb.call)."""
     covered = {
@@ -228,7 +245,7 @@ def test_interface_parity_with_mcp():
         "decision_table": eb.Model.decision_table, "two_dimensional_simulation": eb.Model.simulate_2d,
         "write_report": eb.Model.report, "scenario_discovery": eb.Model.discover,
         "value_of_information": eb.Model.value_of_information, "fetch_data": eb.fetch,
-        "bootstrap": eb.Model.bootstrap,
+        "bootstrap": eb.Model.bootstrap, "statistical_test": eb.test,
     }
     assert {t["name"] for t in eb.tools()} == set(covered)
 

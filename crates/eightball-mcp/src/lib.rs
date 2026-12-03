@@ -338,6 +338,7 @@ pub fn tools() -> Vec<Value> {
                 "horizon": { "type": "integer", "minimum": 1, "default": 12 },
                 "measure": { "type": "string", "enum": ["rmse", "mad", "mape", "mase", "crps", "wape", "smape"] },
                 "methods": { "type": "array", "items": { "type": "string" }, "description": "Methods to compare; include `chronos_bolt` to run the local ONNX model and automatically test an ensemble with requested classical methods. `garch` (returns only, never automatic) forecasts volatility: rows gain `volatility`." },
+                "chronos_model": { "type": "string", "enum": ["chronos-bolt-tiny", "chronos-bolt-small"], "description": "Foundation model for `chronos_bolt` (default chronos-bolt-tiny, ~35 MB; chronos-bolt-small downloads ~191 MB)." },
                 "holdout": { "type": "integer", "minimum": 1, "description": "Rank methods on forecasts of the last N points; mutually exclusive with backtest_length." },
                 "backtest_length": { "type": "integer", "minimum": 1, "description": "Tail periods for expanding-window refits; uses horizon and optional stride. Results include fold metadata and pooled/per-horizon errors, not each fold's predictions. Not supported with events, regressors, Chronos or ensembles." },
                 "stride": { "type": "integer", "minimum": 1, "default": 1, "description": "Periods between expanding-window origins; requires backtest_length." },
@@ -1153,6 +1154,11 @@ fn forecast_options(a: &Value, horizon: usize) -> Result<eightball_forecast::Opt
                 .collect::<Result<Vec<_>, String>>()
         })
         .transpose()?;
+    let chronos_model = match s(a, "chronos_model") {
+        None => eightball_forecast::ChronosModel::default(),
+        Some(name) => eightball_forecast::ChronosModel::from_name(name)
+            .ok_or_else(|| format!("unknown chronos_model '{name}'"))?,
+    };
     let positive_count = |key: &str| -> Result<Option<usize>, String> {
         a.get(key)
             .map(|v| {
@@ -1181,6 +1187,7 @@ fn forecast_options(a: &Value, horizon: usize) -> Result<eightball_forecast::Opt
         methods,
         measure,
         validation,
+        chronos_model,
         ..Options::default()
     })
 }

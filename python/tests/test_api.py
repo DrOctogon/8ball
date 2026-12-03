@@ -86,6 +86,8 @@ def test_forecast_panel(tmp_path):
             eb.forecast(data, id=invalid_id)
     with pytest.raises(ValueError, match="file"):
         eb.forecast([1, 2, 3, 4], id="store")
+    with pytest.raises(eb.ModelError, match="chronos_model"):
+        eb.forecast([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0], methods=["chronos_bolt"], chronos_model="timesfm")
     data.write_text("store,month,sales\n")
     with pytest.raises(eb.ModelError, match="no rows"):
         eb.forecast(data, id="store", time="month", value="sales")

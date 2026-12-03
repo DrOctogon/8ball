@@ -34,6 +34,9 @@ pub struct Args {
     /// Methods to try, comma-separated (e.g. holt_winters_additive,single_moving_average).
     #[arg(long, value_delimiter = ',')]
     methods: Vec<String>,
+    /// Foundation model for `chronos_bolt`: chronos-bolt-tiny (default) or chronos-bolt-small.
+    #[arg(long, default_value = "chronos-bolt-tiny", value_parser = crate::modelscmd::variant)]
+    chronos_model: eightball_tsfm::ChronosModel,
     /// Error measure used to pick the best method.
     #[arg(long, value_enum, default_value = "rmse")]
     measure: MeasureArg,
@@ -321,6 +324,7 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         regressors,
         regression,
         events,
+        chronos_model: a.chronos_model,
         ..Options::default()
     };
     if let Some(p) = &panel {

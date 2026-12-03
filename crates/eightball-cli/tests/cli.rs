@@ -953,3 +953,40 @@ fn test_runs_hypothesis_tests_on_data_columns() {
         String::from_utf8_lossy(&small.stderr)
     );
 }
+
+#[test]
+fn models_status_lists_registry_and_rejects_unknown_models() {
+    let cache = std::env::temp_dir().join(format!("8ball-models-test-{}", std::process::id()));
+    let out = bin()
+        .env("EIGHTBALL_MODEL_DIR", &cache)
+        .args(["--json", "models", "status"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let names: Vec<&str> = v["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| {
+            assert_eq!(m["license"], "Apache-2.0");
+            assert_eq!(m["installed"], false);
+            assert_eq!(m["sha256"].as_str().unwrap().len(), 64);
+            assert!(m["bytes"].as_u64().unwrap() > 1_000_000);
+            m["name"].as_str().unwrap()
+        })
+        .collect();
+    assert_eq!(names, ["chronos-bolt-tiny", "chronos-bolt-small"]);
+    let out = bin()
+        .env("EIGHTBALL_MODEL_DIR", &cache)
+        .args(["models", "install", "timesfm"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("chronos-bolt-small"));
+    let out = bin()
+        .args(["forecast", "x.csv", "--chronos-model", "nope"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+}

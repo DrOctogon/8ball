@@ -21,8 +21,9 @@ const INSTRUCTIONS: &str = "8ball is a local Monte Carlo simulation, forecasting
 (YAML) → validate_model → run_simulation → sensitivity → optimize (if the model has decisions) → \
 write_report. Models are YAML text in `model` or a file in `path`. Assumptions are uncertain \
 inputs (distributions), formulas are Excel-like expressions over names, outputs are tracked \
-results. Use forecast_data to forecast a time series in a CSV/Excel/Parquet/SQLite file and \
-fit_distribution to choose a distribution for observed data.";
+results. Use forecast_data to forecast a time series in a CSV/Excel/Parquet/SQLite file, \
+fit_distribution to choose a distribution for observed data and statistical_test for hypothesis \
+tests on data columns.";
 
 /// Serve until stdin closes.
 pub fn serve(input: impl BufRead, mut output: impl Write) -> std::io::Result<()> {
@@ -439,6 +440,22 @@ pub fn tools() -> Vec<Value> {
             "annotations": ro(),
         }),
         json!({
+            "name": "statistical_test",
+            "title": "Hypothesis test on data columns",
+            "description": "Run a two-sided hypothesis test on columns of a data file (CSV/Excel/Parquet/SQLite/JSON). Kinds: t (Welch by default; equal_var for Student), paired_t, one_sample_t, mann_whitney, wilcoxon, anova, kruskal (numeric `value` split by a `group` column; t/mann_whitney also take two columns `value` and `value2`), paired_t/wilcoxon/pearson/spearman/kendall (row-aligned `value` and `value2`), one_sample_t/wilcoxon against `mu` (only `value`), chi_square (two categorical columns `value` and `group`). Returns the statistic, df, p-value, effect size (Cohen's d, rank-biserial, eta squared, Cramér's V or the correlation), n per sample, rows dropped as missing, assumption checks (Shapiro-Wilk normality, Levene equal variances, expected counts) as information, and a plain-language reading at the 5% level. Rank tests use exact p-values for small samples as SciPy does.",
+            "inputSchema": { "type": "object", "properties": {
+                "file": { "type": "string" },
+                "kind": { "type": "string", "enum": ["t", "paired_t", "one_sample_t", "mann_whitney", "wilcoxon", "anova", "kruskal", "chi_square", "pearson", "spearman", "kendall"] },
+                "value": { "type": "string", "description": "Numeric column (categorical for chi_square)." },
+                "group": { "type": "string", "description": "Grouping column (second categorical column for chi_square)." },
+                "value2": { "type": "string", "description": "Second column: paired measurement, correlation partner, or the second sample of t/mann_whitney." },
+                "mu": { "type": "number", "default": 0, "description": "Hypothesised mean/location for one-sample tests." },
+                "equal_var": { "type": "boolean", "default": false, "description": "Student's t-test instead of Welch's." },
+                "sheet": { "type": "string" }
+            }, "required": ["file", "kind", "value"], "additionalProperties": false },
+            "annotations": ro(),
+        }),
+        json!({
             "name": "scenario_discovery",
             "title": "Scenario discovery (PRIM)",
             "description": "Find the ranges of assumptions where an outcome of interest concentrates, e.g. where profit < 0. Returns a trajectory of boxes (coverage vs density) and a suggested box with at most 3 restricted assumptions.",
@@ -829,6 +846,7 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
             let fits = eightball_stats::fit::fit(&values, None, rank).map_err(|e| e.to_string())?;
             Ok(json!({ "n": values.len(), "fits": fits.iter().take(8).collect::<Vec<_>>() }))
         }
+        "statistical_test" => statistical_test(a),
         "scenario_discovery" => {
             let (m, base) = load_model(a)?;
             let output = s(a, "output").ok_or("`output` is required")?;
@@ -1235,6 +1253,139 @@ fn forecast_hierarchy(a: &Value) -> Result<Value, String> {
         }
     }
     Ok(v)
+}
+
+/// Extract the samples a test needs from a data file, dropping rows with missing values.
+fn statistical_test(a: &Value) -> Result<Value, String> {
+    use eightball_data::{Cell, Column};
+    use eightball_stats::inference::{self, Sample, TestData, TestKind as K, TestOptions};
+    let file = s(a, "file").ok_or("statistical_test needs `file`")?;
+    let kind: K = serde_json::from_value(a.get("kind").cloned().unwrap_or_default()).map_err(|_| {
+        "`kind` must be one of t, paired_t, one_sample_t, mann_whitney, wilcoxon, anova, kruskal, chi_square, pearson, spearman, kendall".to_string()
+    })?;
+    let table = eightball_data::load(Path::new(file), s(a, "sheet")).map_err(|e| e.to_string())?;
+    let col = |k: &str| -> Result<Option<&Column>, String> {
+        s(a, k)
+            .map(|n| table.column(n).map_err(|e| e.to_string()))
+            .transpose()
+    };
+    let (value, group, value2) = (col("value")?, col("group")?, col("value2")?);
+    let x = value.ok_or("statistical_test needs `value` (a column name)")?;
+    let num = |c: &Cell| c.number().filter(|v| v.is_finite());
+    let cat = |c: &Cell| (*c != Cell::Empty).then(|| c.text());
+    let name = serde_json::to_value(kind).unwrap_or_default();
+    let name = name.as_str().unwrap_or_default();
+    let rows = 0..table.rows();
+    let mut missing = 0;
+    let data = match (kind, group, value2) {
+        (K::ChiSquare, Some(g), _) => {
+            let (mut av, mut bv) = (Vec::new(), Vec::new());
+            for i in rows {
+                match (cat(&x.cells[i]), cat(&g.cells[i])) {
+                    (Some(p), Some(q)) => {
+                        av.push(p);
+                        bv.push(q);
+                    }
+                    _ => missing += 1,
+                }
+            }
+            TestData::Categories([(x.name.clone(), av), (g.name.clone(), bv)])
+        }
+        (K::ChiSquare, None, _) => {
+            return Err("chi_square needs `value` and `group` (two categorical columns)".into());
+        }
+        (K::T | K::MannWhitney | K::Anova | K::Kruskal, Some(g), _) => {
+            let mut groups: Vec<Sample> = Vec::new();
+            for i in rows {
+                match (num(&x.cells[i]), cat(&g.cells[i])) {
+                    (Some(v), Some(k)) => match groups.iter_mut().find(|s| s.name == k) {
+                        Some(s) => s.values.push(v),
+                        None => groups.push(Sample {
+                            name: k,
+                            values: vec![v],
+                        }),
+                    },
+                    _ => missing += 1,
+                }
+            }
+            if matches!(kind, K::T | K::MannWhitney) && groups.len() != 2 {
+                return Err(format!(
+                    "{name} compares two groups but '{}' has {} ({}); use anova or kruskal for more",
+                    g.name,
+                    groups.len(),
+                    groups
+                        .iter()
+                        .map(|s| s.name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ));
+            }
+            TestData::Samples(groups)
+        }
+        (K::T | K::MannWhitney, None, Some(y)) => {
+            let mut one = |c: &Column| {
+                let v: Vec<f64> = c.cells.iter().filter_map(num).collect();
+                missing += c.cells.len() - v.len();
+                Sample {
+                    name: c.name.clone(),
+                    values: v,
+                }
+            };
+            TestData::Samples(vec![one(x), one(y)])
+        }
+        (K::T | K::MannWhitney | K::Anova | K::Kruskal, None, _) => {
+            return Err(format!(
+                "{name} needs `group` (a grouping column){}",
+                if matches!(kind, K::T | K::MannWhitney) {
+                    " or `value2` (a second sample column)"
+                } else {
+                    ""
+                }
+            ));
+        }
+        (K::PairedT | K::Pearson | K::Spearman | K::Kendall | K::Wilcoxon, _, Some(y)) => {
+            let (mut av, mut bv) = (Vec::new(), Vec::new());
+            for i in rows {
+                match (num(&x.cells[i]), num(&y.cells[i])) {
+                    (Some(p), Some(q)) => {
+                        av.push(p);
+                        bv.push(q);
+                    }
+                    _ => missing += 1,
+                }
+            }
+            TestData::Samples(vec![
+                Sample {
+                    name: x.name.clone(),
+                    values: av,
+                },
+                Sample {
+                    name: y.name.clone(),
+                    values: bv,
+                },
+            ])
+        }
+        (K::PairedT | K::Pearson | K::Spearman | K::Kendall, _, None) => {
+            return Err(format!(
+                "{name} needs `value2` (the second, row-aligned column)"
+            ));
+        }
+        (K::OneSampleT | K::Wilcoxon, _, _) => {
+            let v: Vec<f64> = x.cells.iter().filter_map(num).collect();
+            missing = x.cells.len() - v.len();
+            TestData::Samples(vec![Sample {
+                name: x.name.clone(),
+                values: v,
+            }])
+        }
+    };
+    let opts = TestOptions {
+        mu: a.get("mu").and_then(Value::as_f64).unwrap_or(0.0),
+        equal_var: a.get("equal_var").and_then(Value::as_bool).unwrap_or(false),
+    };
+    let mut report = inference::run(kind, &data, opts).map_err(|e| e.to_string())?;
+    report.missing = missing;
+    serde_json::to_value(report).map_err(|e| e.to_string())
 }
 
 fn forecast_result(series: &eightball_data::Series, f: &eightball_forecast::Forecast) -> Value {

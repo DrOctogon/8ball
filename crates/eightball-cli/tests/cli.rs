@@ -1004,7 +1004,10 @@ fn models_status_lists_registry_and_rejects_unknown_models() {
             m["name"].as_str().unwrap()
         })
         .collect();
-    assert_eq!(names, ["chronos-bolt-tiny", "chronos-bolt-small"]);
+    assert_eq!(
+        names,
+        ["chronos-bolt-tiny", "chronos-bolt-small", "chronos-2-small"]
+    );
     let out = bin()
         .env("EIGHTBALL_MODEL_DIR", &cache)
         .args(["models", "install", "timesfm"])
@@ -1017,4 +1020,48 @@ fn models_status_lists_registry_and_rejects_unknown_models() {
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+fn forecast_chronos2_needs_future_regressor_rows_for_the_horizon() {
+    let mut csv = String::from("month,demand,price\n");
+    for t in 0..30 {
+        let price = 10 + 2 * (t / 6 % 3);
+        let demand = if t < 26 {
+            (200 - 6 * price).to_string()
+        } else {
+            String::new()
+        };
+        csv.push_str(&format!("{t},{demand},{price}\n"));
+    }
+    let p = tmp("chronos2-covariates.csv", &csv);
+    let out = bin()
+        .env(
+            "EIGHTBALL_MODEL_DIR",
+            std::env::temp_dir().join("8ball-no-models"),
+        )
+        .args([
+            "forecast",
+            "--time",
+            "month",
+            "--value",
+            "demand",
+            "--methods",
+            "chronos_bolt",
+            "--chronos-model",
+            "chronos-2-small",
+            "--regressor",
+            "price",
+            "--horizon",
+            "6",
+        ])
+        .arg(&p)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        err.contains("regressor 'price': Chronos-2 Small needs its known future values for all 6 forecast periods") && err.contains("(found 4)"),
+        "{err}"
+    );
 }

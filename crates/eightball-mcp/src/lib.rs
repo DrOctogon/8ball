@@ -341,11 +341,11 @@ pub fn tools() -> Vec<Value> {
                 "horizon": { "type": "integer", "minimum": 1, "default": 12 },
                 "measure": { "type": "string", "enum": ["rmse", "mad", "mape", "mase", "crps", "wape", "smape"] },
                 "methods": { "type": "array", "items": { "type": "string" }, "description": "Methods to compare; include `chronos_bolt` to run the local ONNX model and automatically test an ensemble with requested classical methods. `garch` (returns only, never automatic) forecasts volatility: rows gain `volatility`." },
-                "chronos_model": { "type": "string", "enum": ["chronos-bolt-tiny", "chronos-bolt-small"], "description": "Foundation model for `chronos_bolt` (default chronos-bolt-tiny, ~35 MB; chronos-bolt-small downloads ~191 MB)." },
+                "chronos_model": { "type": "string", "enum": ["chronos-bolt-tiny", "chronos-bolt-small", "chronos-2-small"], "description": "Foundation model for `chronos_bolt` (default chronos-bolt-tiny, ~35 MB; chronos-bolt-small downloads ~191 MB; chronos-2-small ~114 MB, horizon at most 672, takes `regressors` as known-future covariates)." },
                 "holdout": { "type": "integer", "minimum": 1, "description": "Rank methods on forecasts of the last N points; mutually exclusive with backtest_length." },
                 "backtest_length": { "type": "integer", "minimum": 1, "description": "Tail periods for expanding-window refits; uses horizon and optional stride. Results include fold metadata and pooled/per-horizon errors, not each fold's predictions. Not supported with events, regressors, Chronos or ensembles." },
                 "stride": { "type": "integer", "minimum": 1, "default": 1, "description": "Periods between expanding-window origins; requires backtest_length." },
-                "regressors": { "type": "array", "items": { "type": "object", "properties": { "column": { "type": "string" }, "lag": { "type": "integer", "minimum": 0 } }, "required": ["column"] } },
+                "regressors": { "type": "array", "description": "Regressor columns for regression. With chronos_model chronos-2-small they are known-future covariates: the rows after the last value of the target must give their values for the whole horizon.", "items": { "type": "object", "properties": { "column": { "type": "string" }, "lag": { "type": "integer", "minimum": 0 } }, "required": ["column"] } },
                 "events": { "type": "array", "description": "Known events: { name, start (date label or 1-based period), duration, every }.", "items": { "type": "object" } }
             } },
             "annotations": ro(),
@@ -1444,7 +1444,12 @@ fn statistical_test(a: &Value) -> Result<Value, String> {
 }
 
 fn forecast_result(series: &eightball_data::Series, f: &eightball_forecast::Forecast) -> Value {
-    let labels = eightball_data::future_labels(&series.labels, series.frequency, f.forecast.len());
+    // Chronos-2 covariate runs end the history at the last target value.
+    let labels = eightball_data::future_labels(
+        &series.labels[..f.history.len().min(series.labels.len())],
+        series.frequency,
+        f.forecast.len(),
+    );
     let mut result = json!({
         "series": series.name,
         "frequency": series.frequency,

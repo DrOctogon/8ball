@@ -388,6 +388,9 @@ pub fn run_forecasts(
                 Some(eightball_model::ChronosModel::ChronosBoltSmall) => {
                     eightball_forecast::ChronosModel::ChronosBoltSmall
                 }
+                Some(eightball_model::ChronosModel::Chronos2Small) => {
+                    eightball_forecast::ChronosModel::Chronos2Small
+                }
                 Some(eightball_model::ChronosModel::ChronosBoltTiny) | None => {
                     eightball_forecast::ChronosModel::ChronosBoltTiny
                 }

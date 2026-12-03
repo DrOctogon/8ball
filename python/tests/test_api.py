@@ -2,6 +2,8 @@
 
 import math
 import os
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -389,3 +391,44 @@ def test_encrypted_model_and_data_round_trip(tmp_path, monkeypatch):
     assert eb.Model.load(path).text == loaded.text
     assert eb.call("run_simulation", path=str(path), trials=300, seed=5)["receipt"]["outputs_sha256"] == \
         plain.receipt["outputs_sha256"]
+
+
+def _chronos2_installed():
+    if os.environ.get("EIGHTBALL_MODEL_DIR"):
+        cache = Path(os.environ["EIGHTBALL_MODEL_DIR"])
+    elif sys.platform == "darwin":
+        cache = Path.home() / "Library/Caches/8ball/models"
+    elif sys.platform == "win32":
+        cache = Path(os.environ.get("LOCALAPPDATA", "")) / "8ball/models"
+    else:
+        cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "8ball/models"
+    # shortcut: checks the file exists, not its SHA-256; the Rust loader verifies it.
+    return (cache / "chronos-2-small-ddec0131.onnx").exists()
+
+
+def _demand_file(tmp_path, future):
+    rows = ["month,demand,price"]
+    for t in range(48 + future):
+        price = 10 + 2 * (t // 6 % 3)
+        demand = "" if t >= 48 else 200 - 6 * price
+        rows.append(f"{2020 + t // 12}-{1 + t % 12:02d}-01,{demand},{price}")
+    path = tmp_path / "demand.csv"
+    path.write_text("\n".join(rows) + "\n")
+    return path
+
+
+CHRONOS2 = dict(value="demand", time="month", horizon=6, methods=["chronos_bolt"],
+                chronos_model="chronos-2-small", regressors=[{"column": "price"}])
+
+
+def test_chronos2_needs_future_regressor_values(tmp_path):
+    with pytest.raises(eb.ModelError, match="known future values for all 6 forecast periods"):
+        eb.forecast(_demand_file(tmp_path, 3), **CHRONOS2)
+
+
+@pytest.mark.skipif(not _chronos2_installed(), reason="chronos-2-small is not installed")
+def test_chronos2_forecasts_with_known_future_covariates(tmp_path):
+    f = eb.forecast(_demand_file(tmp_path, 6), **CHRONOS2)
+    assert f["best"]["method"] == "Chronos-2 Small"
+    assert f["observations"] == 48
+    assert [row["period"] for row in f["forecast"]][:2] == ["2024-01-01", "2024-02-01"]

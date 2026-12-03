@@ -778,6 +778,10 @@ pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
         ..Default::default()
     };
     let forecast = eightball_forecast::forecast(&series.values, &opts).map_err(err)?;
+    // Chronos-2 covariate runs end the history at the last target value.
+    let mut series = series;
+    series.labels.truncate(forecast.history.len());
+    series.values.truncate(forecast.history.len());
     let future = eightball_data::future_labels(&series.labels, series.frequency, opts.horizon);
     let mut event_marks: Vec<(usize, usize, String)> = Vec::new();
     if let Ok(lay) =

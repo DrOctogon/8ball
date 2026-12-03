@@ -146,7 +146,7 @@ export type SeriesRequest = {
   events?: EventSpec[];
   chronos_model?: ChronosModel;
 };
-export type ChronosModel = "chronos-bolt-tiny" | "chronos-bolt-small";
+export type ChronosModel = "chronos-bolt-tiny" | "chronos-bolt-small" | "chronos-2-small";
 export type EventSpec = { name: string; start: string | number; duration?: number; every?: number; dates?: (string | number)[] };
 export type FcMetrics = { rmse: number; mad: number; mape: number; theils_u: number; durbin_watson: number; mase: number; crps: number; wape: number; smape: number; n: number };
 export type FcMethodResult = {

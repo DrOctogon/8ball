@@ -128,7 +128,9 @@ pub fn check(values: &[Option<f64>], opts: &Options) -> Vec<Issue> {
         ));
     }
     for r in &opts.regressors {
-        if r.values.len() != values.len() {
+        // Chronos-2 covariates continue past the target with their known future values.
+        let longer = r.values.len() > values.len() && opts.chronos_model.covariates();
+        if r.values.len() != values.len() && !longer {
             out.push(issue(
                 "regressor_length",
                 Error,
@@ -140,8 +142,7 @@ pub fn check(values: &[Option<f64>], opts: &Options) -> Vec<Issue> {
                 ),
             ));
         } else {
-            let gaps = r
-                .values
+            let gaps = r.values[..values.len()]
                 .iter()
                 .filter(|v| !v.is_some_and(f64::is_finite))
                 .count();

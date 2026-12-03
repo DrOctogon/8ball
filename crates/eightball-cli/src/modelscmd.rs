@@ -8,7 +8,8 @@ use eightball_tsfm::ChronosModel;
 pub enum Action {
     /// Show every model's pinned revisions, license, size, SHA-256, cache path and install state.
     Status,
-    /// Download and verify a model: chronos-bolt-tiny (default, ~35 MB) or chronos-bolt-small (~191 MB).
+    /// Download and verify a model: chronos-bolt-tiny (default, ~35 MB), chronos-bolt-small
+    /// (~191 MB) or chronos-2-small (~114 MB).
     Install {
         #[arg(default_value = "chronos-bolt-tiny", value_parser = variant)]
         model: ChronosModel,
@@ -21,8 +22,9 @@ pub enum Action {
 }
 
 pub(crate) fn variant(name: &str) -> Result<ChronosModel, String> {
-    ChronosModel::from_name(name)
-        .ok_or_else(|| format!("unknown model '{name}' (chronos-bolt-tiny, chronos-bolt-small)"))
+    ChronosModel::from_name(name).ok_or_else(|| {
+        format!("unknown model '{name}' (chronos-bolt-tiny, chronos-bolt-small, chronos-2-small)")
+    })
 }
 
 fn print(value: &serde_json::Value) {

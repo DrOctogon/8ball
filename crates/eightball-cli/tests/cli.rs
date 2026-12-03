@@ -847,3 +847,66 @@ fn forecast_garch_prints_volatility_and_writes_it_to_csv() {
         "volatility in percent: {first:?}"
     );
 }
+
+#[test]
+fn test_runs_hypothesis_tests_on_data_columns() {
+    let p = tmp(
+        "trial.csv",
+        "arm,score,before,after\nA,5.1,10,11.2\nA,4.9,12,12.5\nA,5.6,9,10.1\nA,,11,12.0\nA,5.8,13,13.9\n\
+         B,6.2,10,10.8\nB,6.8,14,15.1\nB,7.1,8,9.6\nB,6.5,12,12.2\nB,7.4,11,12.9\n",
+    );
+    let json = |args: &[&str]| -> serde_json::Value {
+        let out = bin()
+            .args(["--json", "test"])
+            .arg(&p)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+    let t = json(&["--kind", "t", "--value", "score", "--group", "arm"]);
+    assert_eq!(t["test"], "Welch two-sample t-test");
+    assert_eq!(t["missing"], 1);
+    assert_eq!(
+        (t["samples"][0]["n"].as_u64(), t["samples"][1]["n"].as_u64()),
+        (Some(4), Some(5))
+    );
+    assert!(t["p_value"].as_f64().unwrap() < 0.05);
+    assert_eq!(t["effect_size_name"], "cohens_d");
+    assert_eq!(t["checks"].as_array().unwrap().len(), 3, "{t}");
+    let w = json(&[
+        "--kind", "wilcoxon", "--value", "before", "--value2", "after",
+    ]);
+    assert_eq!(w["samples"][0]["n"], 10);
+    assert_eq!(w["method"], "permutation", "tied differences, n ≤ 13");
+
+    let human = bin()
+        .args([
+            "test", "--kind", "paired_t", "--value", "before", "--value2", "after",
+        ])
+        .arg(&p)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&human.stdout);
+    assert!(
+        text.starts_with("paired t-test\n  t = ") && text.contains("df = 9"),
+        "{text}"
+    );
+
+    let small = bin()
+        .args(["test", "--kind", "one_sample_t", "--value", "arm"])
+        .arg(&p)
+        .output()
+        .unwrap();
+    assert_eq!(small.status.code(), Some(2));
+    assert!(
+        String::from_utf8_lossy(&small.stderr).contains("needs at least 2"),
+        "{}",
+        String::from_utf8_lossy(&small.stderr)
+    );
+}

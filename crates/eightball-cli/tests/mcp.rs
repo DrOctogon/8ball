@@ -201,6 +201,7 @@ fn an_agent_builds_runs_and_reports_a_model_via_mcp() {
         "optimize",
         "forecast_data",
         "fit_distribution",
+        "statistical_test",
         "write_report",
     ] {
         assert!(names.contains(&t), "{t} missing from {names:?}");
@@ -414,4 +415,51 @@ fn forecast_data_with_garch_reports_volatility() {
             .all(|row| row["volatility"].as_f64().unwrap() > 0.0),
         "{rows:?}"
     );
+}
+
+#[test]
+fn statistical_test_reports_chi_square_and_clear_errors() {
+    let dir = std::env::temp_dir().join(format!("8ball-mcp-stats-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("survey.csv");
+    let mut csv = String::from("region,answer,score\n");
+    for i in 0..60 {
+        let region = ["north", "south", "east"][i % 3];
+        let answer = if (i * 7) % 5 < 2 + i % 3 { "yes" } else { "no" };
+        csv.push_str(&format!(
+            "{region},{answer},{}\n",
+            (i * 37 % 11) as f64 / 2.0
+        ));
+    }
+    csv.push_str("west,,1.5\n");
+    std::fs::write(&file, csv).unwrap();
+    let mut c = Client::start();
+    c.request(
+        "initialize",
+        json!({ "protocolVersion": "2025-06-18", "capabilities": {} }),
+    );
+    let r = c.tool(
+        "statistical_test",
+        json!({ "file": file, "kind": "chi_square", "value": "region", "group": "answer" }),
+    );
+    assert_eq!(r["statistic_name"], "chi2");
+    assert_eq!(r["df"], 2.0);
+    assert_eq!(r["missing"], 1);
+    assert_eq!(r["table"]["rows"], json!(["north", "south", "east"]));
+    assert_eq!(r["effect_size_name"], "cramers_v");
+    let k = c.tool(
+        "statistical_test",
+        json!({ "file": file, "kind": "kruskal", "value": "score", "group": "region" }),
+    );
+    assert_eq!(k["samples"].as_array().unwrap().len(), 4, "{k}");
+    let e = c.tool_error(
+        "statistical_test",
+        json!({ "file": file, "kind": "anova", "value": "score", "group": "region" }),
+    );
+    assert!(e.contains("group 'west' has 1 value"), "{e}");
+    let e = c.tool_error(
+        "statistical_test",
+        json!({ "file": file, "kind": "pearson", "value": "score" }),
+    );
+    assert!(e.contains("needs `value2`"), "{e}");
 }

@@ -26,6 +26,7 @@ mod modelscmd;
 mod optcmd;
 mod reconcilecmd;
 mod run;
+mod testcmd;
 
 /// Diagnostics printed in human-readable mode before truncating.
 pub(crate) const MAX_SHOWN: usize = 25;
@@ -159,6 +160,8 @@ enum Command {
         #[command(subcommand)]
         action: modelscmd::Action,
     },
+    /// Hypothesis tests on data columns: t-tests, rank tests, ANOVA, chi-square, correlations.
+    Test(testcmd::Args),
     /// Scenario discovery (PRIM): which assumption ranges produce an outcome (e.g. a loss).
     Discover(analysiscmd::DiscoverArgs),
     /// Bootstrap: standard errors and confidence intervals for an output's statistics.
@@ -292,6 +295,7 @@ fn main() -> ExitCode {
         Command::Fetch(args) => fetchcmd::cmd(args, cli.json),
         Command::Credentials { action } => credentialscmd::cmd(action, cli.json),
         Command::Models { action } => modelscmd::cmd(action, cli.json),
+        Command::Test(args) => testcmd::cmd(args, cli.json),
         Command::Discover(args) => analysiscmd::discover(args, cli.json),
         Command::Bootstrap(args) => analysiscmd::bootstrap(args, cli.json),
         Command::DecisionTable(args) => analysiscmd::table(args, cli.json),

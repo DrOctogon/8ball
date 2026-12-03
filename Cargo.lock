@@ -1564,6 +1564,7 @@ name = "eightball-desktop"
 version = "1.0.0-rc.1"
 dependencies = [
  "eightball-ai",
+ "eightball-crypt",
  "eightball-data",
  "eightball-forecast",
  "eightball-formula",
@@ -1658,6 +1659,7 @@ dependencies = [
 name = "eightball-py"
 version = "1.0.0-rc.1"
 dependencies = [
+ "eightball-crypt",
  "eightball-mcp",
  "pyo3",
  "serde_json",

@@ -123,7 +123,7 @@ Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Stable v1.0.0 and signing
 | Order | Epic | WSJF | Depends on | Status |
 |---|---|---|---|---|
 | 1 | e06 inferential statistics | 3.0 | — | implemented (2026-12-03), merged into `v2` |
-| 2 | e07 efficient-frontier sweeps | 2.5 | — | planned |
+| 2 | e07 efficient-frontier sweeps | 2.5 | — | implemented (2026-12-03), merged into `v2` |
 | 3 | e08 parallel CMA-ES islands | 1.6 | e07 | planned |
 | 4 | e09 Chronos-Bolt Small, Chronos-2-small | 1.5 | — | planned |
 | 5 | e10 R package | 1.4 | — | implemented (2026-12-02), merged into `v2`: `integrations/r/eightball`, R CMD check clean, CI job `r` |

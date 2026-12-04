@@ -7,7 +7,7 @@ import { StatTestPanel } from "./StatTestPanel";
 
 type Props = { model: Model | null; path: string | null; onChange: (m: Model) => void };
 
-type DataSource = { source: string; table?: string | null; time?: string | null; value?: string | null };
+type DataSource = { source: string; table?: string | null; time?: string | null; value?: string | null; fetch?: { source: string } };
 type ForecastSpec = {
   series: string; horizon: number; methods?: "auto" | FcMethod[]; validation?: FcValidation | null; metric?: string;
   regressors?: { series: string; lag?: number }[];
@@ -84,6 +84,9 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
   const [res, setRes] = useState<SeriesAnalysis | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [refreshNote, setRefreshNote] = useState<string | null>(null);
 
   // Follow the model: pick its first forecast when nothing (or a vanished forecast) is selected.
   const fcKey = fcNames.join("\u0000");
@@ -178,7 +181,26 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
       clearTimeout(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, refreshTick]);
+
+  // Data entries of the picked model forecast that are fetched (`fetch:`) rather than files.
+  const pickedSpec = pick.startsWith("fc:") ? forecasts[pick.slice(3)] : undefined;
+  const fetched = pickedSpec ? [pickedSpec.series, ...(pickedSpec.regressors ?? []).map((r) => r.series)].filter((n) => data[n]?.fetch) : [];
+  const refresh = async () => {
+    if (!model || !path) return;
+    setRefreshing(true);
+    setRefreshNote(null);
+    try {
+      const r = await api.refreshData(JSON.stringify(model), path, fetched);
+      setRefreshNote(r.refreshed.map((e) => `${e.name}: ${e.values} values, fetched ${e.meta.fetched_at} — ${e.meta.attribution}`).join("\n"));
+      setError(null);
+      setRefreshTick((t) => t + 1);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const chooseFile = async () => {
     if (!isTauri) return;
@@ -275,8 +297,12 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
             }}
           />
         )}
+        {fetched.length > 0 && path && (
+          <button className="ghost small" onClick={refresh} disabled={refreshing} title="Download the data again and rewrite the snapshot files">{refreshing ? "Refreshing…" : "Refresh data"}</button>
+        )}
         {busy && <span className="muted">fitting…</span>}
       </div>
+      {refreshNote && <div className="banner" role="status"><pre>{refreshNote}</pre></div>}
 
       {res && (
         <div className="certainty-bar">

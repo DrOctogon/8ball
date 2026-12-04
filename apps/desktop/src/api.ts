@@ -256,6 +256,9 @@ export const api = {
     invoke<SobolResult>("sensitivity", { text, samples, path: path ?? undefined }),
   analyzeSeries: (req: SeriesRequest) => invoke<SeriesAnalysis>("analyze_series", { req }),
   /** Read-only analysis tools shared with the CLI/MCP/Python (allow-listed in the backend). */
+  /** Fetch `fetch:`-backed data entries and rewrite their snapshots (network; writes files). */
+  refreshData: (text: string, modelPath: string, names: string[]) =>
+    invoke<{ refreshed: { name: string; values: number; meta: { attribution: string; fetched_at: string } }[] }>("refresh_data", { text, modelPath, names }),
   engineCall: <T,>(tool: string, args: Record<string, unknown>) => invoke<T>("engine_call", { tool, args }),
   optimize: (text: string, path?: string | null, maxCandidates?: number, trials?: number) =>
     invoke<OptimizeView>("optimize", { text, path: path ?? undefined, maxCandidates, trials }),

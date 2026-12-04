@@ -184,6 +184,12 @@ fn report(r: &SimResult) -> String {
     for w in &r.warnings {
         let _ = writeln!(o, "\nwarning: {w}");
     }
+    if !r.attribution.is_empty() {
+        let _ = writeln!(o, "\ndata sources:");
+        for a in &r.attribution {
+            let _ = writeln!(o, "  {a}");
+        }
+    }
     o
 }
 
@@ -281,6 +287,19 @@ pub fn cmd_run(file: &Path, args: RunArgs, as_json: bool) -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    // The engine reports missing snapshots too; here the refresh hint can name the file.
+    let missing: Vec<_> = eightball_model::snapshot::check(
+        &model,
+        base_dir(file).as_deref(),
+        &file.display().to_string(),
+        eightball_model::snapshot::now_unix(),
+    )
+    .into_iter()
+    .filter(|d| d.severity == eightball_model::Severity::Error)
+    .collect();
+    if !missing.is_empty() {
+        return print_sim_error(&SimError::Invalid(missing), as_json);
+    }
     let opts = RunOptions {
         base_dir: base_dir(file),
         trials,

@@ -676,6 +676,15 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
                 "source must not be empty",
             );
         }
+        if let Some(f) = &d.fetch
+            && !f.get("source").is_some_and(serde_json::Value::is_string)
+        {
+            c.err(
+                "E015",
+                format!("data.{name}.fetch"),
+                "fetch must be a request with a `source`, e.g. `{source: fred, series: CPIAUCSL}`",
+            );
+        }
     }
     for (name, f) in &model.forecasts {
         let path = format!("forecasts.{name}");

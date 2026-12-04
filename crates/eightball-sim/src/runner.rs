@@ -9,7 +9,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use eightball_formula::{Ctx, Def, Phase, Program, Val};
-use eightball_model::{Decision, Diagnostic, Model, Sampling, Severity, content_hash, validate};
+use eightball_model::{
+    Decision, Diagnostic, Model, Sampling, Severity, content_hash, snapshot, validate,
+};
 use eightball_stats::{
     Dist, Summary, UniformSource, certainty, max_drawdown, percentile, rng::stream_id,
     sampling::LHS_BLOCK, sort_finite, tail_risk,
@@ -198,6 +200,9 @@ pub struct SimResult {
     /// Time-series forecasts behind `from_forecast` assumptions.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub forecasts: Vec<crate::forecasting::ForecastSummary>,
+    /// Source attribution of every fetch-backed data entry (from its snapshot metadata).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attribution: Vec<String>,
 }
 
 impl SimResult {
@@ -235,6 +240,8 @@ pub(crate) struct Plan<'m> {
     by_node: BTreeMap<usize, usize>,
     notes: Vec<String>,
     forecasts: Vec<crate::forecasting::ForecastSummary>,
+    /// Stale or edited data snapshots.
+    snapshot_warnings: Vec<String>,
 }
 
 pub(crate) struct BlockOut {
@@ -266,9 +273,20 @@ fn now_ms() -> u128 {
 
 impl<'m> Plan<'m> {
     pub(crate) fn new(model: &'m Model, opts: &RunOptions) -> Result<Plan<'m>, SimError> {
+        // Snapshot checks only read files: runs never fetch.
+        let (snapshot_warnings, snapshot_errors): (Vec<Diagnostic>, Vec<Diagnostic>) =
+            snapshot::check(
+                model,
+                opts.base_dir.as_deref(),
+                "MODEL",
+                snapshot::now_unix(),
+            )
+            .into_iter()
+            .partition(|d| d.severity == Severity::Warning);
         let errors: Vec<Diagnostic> = validate(model)
             .into_iter()
             .filter(|d| d.severity == Severity::Error)
+            .chain(snapshot_errors)
             .collect();
         if !errors.is_empty() {
             return Err(SimError::Invalid(errors));
@@ -424,6 +442,10 @@ impl<'m> Plan<'m> {
             by_node,
             notes,
             forecasts: forecast_summaries,
+            snapshot_warnings: snapshot_warnings
+                .into_iter()
+                .map(|d| format!("{}: {}", d.path, d.message))
+                .collect(),
         })
     }
 
@@ -915,7 +937,7 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
         round_blocks = (round_blocks * 2).min(ROUND_BLOCKS);
     }
 
-    let mut warnings = Vec::new();
+    let mut warnings = plan.snapshot_warnings.clone();
     if [&plan.correlator, &plan.period_correlator]
         .into_iter()
         .flatten()
@@ -1040,6 +1062,7 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
         warnings,
         notes: plan.notes.clone(),
         forecasts: plan.forecasts.clone(),
+        attribution: snapshot::attributions(model, opts.base_dir.as_deref()),
     })
 }
 

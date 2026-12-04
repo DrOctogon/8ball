@@ -274,6 +274,10 @@ fn parse(body: &str, start: f64, end: f64) -> Result<Fetched, ConnError> {
         values: Vec::with_capacity(rows.len()),
         series_ids: Some(Vec::with_capacity(rows.len())),
         url: String::new(),
+        units: None,
+        adjustment: None,
+        currency: None,
+        frequency: None,
     };
     for (id, timestamp, value) in rows {
         result.series_ids.as_mut().expect("long format").push(id);

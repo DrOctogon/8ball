@@ -4,6 +4,12 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ## [Unreleased]
 
+### Added
+
+- Data source admission gate (e20s01): `docs/data-sources.md` states the gate (primary publisher, terms allow programmatic use, free or the publisher's own free key, time-series shaped, stable API) and lists every admitted source with publisher, terms, key, rate limit, attribution, licence and update cadence; `eightball_connectors::catalog()` holds the same rows (tests keep the two and the request types in step).
+- Reproducible fetched-data snapshots (e20s01): a data entry can carry `fetch:` (a connector request such as `{source: fred, series: CPIAUCSL}`) with optional `max_age_days`, `units`, `adjustment` (`sa`/`nsa`/`unknown`), `currency` and `frequency`; its `source` file is the snapshot. `8ball data refresh MODEL [NAME...]` (`--json`), MCP `refresh_data`, Python `Model.refresh_data(names=None)` and a desktop **Refresh data** button (Time series view) fetch and rewrite the CSV plus a `<source>.meta.json` sidecar (request without keys, URL without credentials, `fetched_at` UTC, SHA-256 of the CSV, units, adjustment, currency, frequency, attribution, licence, cadence). Runs and validation never fetch: a missing snapshot is error `E015` naming the refresh command, a snapshot older than `max_age_days` (else twice the source cadence) warns `W008`, and a CSV that no longer matches its metadata warns `W009`. Models without `fetch:` give bit-identical results.
+- Attribution of fetched data (e20s08): the attribution of every fetch-backed data entry (from its snapshot metadata) is printed in the `8ball run` footer (`data sources:`), in the HTML report (**Data sources**) and as an `attribution` array in run JSON (CLI `--json`, MCP `run_simulation`, Python `Result.attribution`); present only for models with fetch-backed entries.
+
 ## [2.0.0-rc.1] - 2026-12-03
 
 Draft v2, published as an unsigned testing prerelease. Known limits: the Excel add-in has not been tried in real Excel, and LAN sharing has not been tried across two machines.

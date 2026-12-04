@@ -17,8 +17,10 @@
 
 mod catalog;
 mod prometheus;
+mod refresh;
 
 pub use catalog::{SourceInfo, catalog, source_info};
+pub use refresh::{Refreshed, refresh, snapshot_meta};
 
 use std::time::Duration;
 
@@ -143,6 +145,16 @@ pub struct Fetched {
     pub series_ids: Option<Vec<String>>,
     /// URL without credentials.
     pub url: String,
+    /// Units, seasonal adjustment, currency and frequency when the connector knows them
+    /// (copied into snapshot metadata; a data entry's own fields override them).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub units: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub adjustment: Option<eightball_model::Adjustment>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub currency: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub frequency: Option<String>,
 }
 
 impl Fetched {
@@ -405,6 +417,10 @@ fn fetched(
         values,
         series_ids: None,
         url: String::new(),
+        units: None,
+        adjustment: None,
+        currency: None,
+        frequency: None,
     }
 }
 

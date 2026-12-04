@@ -85,7 +85,7 @@ Build or install the CLI, run `npx office-addin-dev-certs install` once (Node.js
 
 ## LAN sharing (unreleased v2)
 
-No setup: `8ball share MODEL` prints a URL and pairing code, and colleagues run `8ball follow URL --code CODE` or use the desktop's **Open shared model…**. Allow the port (default 4889) through the sharer's firewall if asked. See [LAN model sharing](docs/v2.md#18-lan-model-sharing).
+No setup: `8ball share MODEL` prints a URL and pairing code, and colleagues run `8ball follow URL --code CODE` or use the desktop's **File → Open shared model…**. Allow the port (default 4889) through the sharer's firewall if asked. See [LAN model sharing](docs/v2.md#18-lan-model-sharing).
 
 ## Optional Chronos-Bolt model
 

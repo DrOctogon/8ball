@@ -188,7 +188,7 @@ The MCP tool is `reconcile_forecasts`. Input is leaf records, not the complete r
 
 Optional `paths[scenario][period]` must represent **aligned joint scenarios** across every leaf. Parents sum each scenario row, and intervals are empirical quantiles of those totals—not sums of marginal bounds. Dependence is not estimated, and independently sorted marginal quantiles must not be treated as joint scenarios. With points only, no aggregate intervals are invented. Point totals are sums of leaf points, not necessarily aggregate medians. Output is capped at 16 million numeric values (including paths and bounds) to prevent deep hierarchies from amplifying a small input into unbounded memory use.
 
-With a base forecast for every node (leaves and parents), set `method` to `top_down`, `middle_out` (with `level`), `ols`, `wls_struct`, `wls_var` or `mint_shrink` (the last two need in-sample `residuals`); see the [v2 guide](docs/v2.md#other-reconciliation-methods). Grouped totals (a leaf under several aggregates) use `aggregates` instead of edges. `8ball forecast-hierarchy` (MCP `forecast_hierarchy`, Python `forecast_hierarchy()`) builds every level from leaf data, simulates joint paths that share historical dates across series, and reconciles them; a model forecast can use one node through `hierarchy:`. The desktop Panel tab does both.
+With a base forecast for every node (leaves and parents), set `method` to `top_down`, `middle_out` (with `level`), `ols`, `wls_struct`, `wls_var` or `mint_shrink` (the last two need in-sample `residuals`); see the [v2 guide](docs/v2.md#other-reconciliation-methods). Grouped totals (a leaf under several aggregates) use `aggregates` instead of edges. `8ball forecast-hierarchy` (MCP `forecast_hierarchy`, Python `forecast_hierarchy()`) builds every level from leaf data, simulates joint paths that share historical dates across series, and reconciles them; a model forecast can use one node through `hierarchy:`. The desktop **Forecasting → Many series (panel)** view does both.
 
 ## R (unreleased v2)
 
@@ -209,7 +209,7 @@ A task-pane add-in in [integrations/excel](integrations/excel) runs a model on w
 
 ## LAN sharing (unreleased v2)
 
-`8ball share MODEL` shares a saved model read-only with colleagues on the same network (URL plus a 6-digit pairing code; plain HTTP); `8ball follow URL --code CODE` or the desktop's **Open shared model…** follows it. See [LAN model sharing](docs/v2.md#18-lan-model-sharing) for hand-over and security limits.
+`8ball share MODEL` shares a saved model read-only with colleagues on the same network (URL plus a 6-digit pairing code; plain HTTP); `8ball follow URL --code CODE` or the desktop's **File → Open shared model…** follows it. See [LAN model sharing](docs/v2.md#18-lan-model-sharing) for hand-over and security limits.
 
 ## Monitoring metrics (unreleased v2)
 

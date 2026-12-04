@@ -4,6 +4,10 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ## [Unreleased]
 
+### Changed
+
+- Desktop usability (audit: `specs/ux/AUDIT-2026-12.md`). The nine flat analysis tabs are grouped by task: **Results** (Distribution, formerly “Forecast”; Tornado; Overlay & scatter), **Forecasting** (Time series; Many series (panel), formerly “Panel”), **Decisions** (Optimize; Decision table · 2D), **Data** (Classify (ABC/XYZ); Data sources, formerly only **Data sources…** in the Time series view, which now opens it) and **History**, with arrow-key navigation and each group remembering its last view. The header keeps Templates, Open, Save, Trials and Run/Stop; **Share on LAN**, **Open shared model…**, **Export HTML report…**, New, Save as and the welcome screen move to a **File** menu, and Sampling and Seed to a **Run settings** popover with a plain explanation of each. Templates open in a gallery with search, categories and each template's description instead of a drop-down. First launch shows a welcome screen (browse templates, open a file, new blank model, three-step “how it works”), shown once. Problems read as a sentence with the place in words and the code last (“Error: Normal: must be > 0 (got -20) — assumption customers (dist.sd) E005”); selecting one goes to its row in the Sheet or its line in the YAML. Empty views say what to do next (Run button, data hints, forecasting templates), results edited since the last run are flagged with **Run again**, and “?” buttons explain certainty, Sobol indices, tornado charts, islands and conformal intervals. Command palette entries use the new names. Engine results are unchanged.
+
 ## [3.0.0-rc.1] - 2026-12-04
 
 First draft of v3, published as an unsigned testing prerelease: public data enrichment (e20) and desktop completeness (e14). Known limits: keyed BLS, FRED and Open-Meteo paths were not tried with real keys (EIA only with the public demo key); the IMF, BLS and BIS terms pages could not be re-read from the command line; the desktop's native save dialogs for the new views were not tried; the Excel add-in and two-machine LAN sharing remain untried (see 2.0.0-rc.1).

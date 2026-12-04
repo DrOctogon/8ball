@@ -26,6 +26,7 @@ import { TimeSeriesView } from "./components/TimeSeriesView";
 import { OptimizeView } from "./components/OptimizeView";
 import { PanelView } from "./components/PanelView";
 import { ClassifyView } from "./components/ClassifyView";
+import { WhatIfView } from "./components/WhatIfView";
 import { AssistantPanel } from "./components/AssistantPanel";
 import "./App.css";
 
@@ -74,7 +75,7 @@ export default function App() {
   const [palette, setPalette] = useState(false);
   const [assistant, setAssistant] = useState(false);
   const [ready, setReady] = useState(false);
-  const [rightView, setRightView] = useState<"forecast" | "charts" | "tornado" | "timeseries" | "panel" | "classify" | "optimize" | "history">("forecast");
+  const [rightView, setRightView] = useState<"forecast" | "charts" | "tornado" | "timeseries" | "panel" | "classify" | "optimize" | "whatif" | "history">("forecast");
   const [historyVersion, setHistoryVersion] = useState(0);
   const passphraseAnswer = useRef<Promise<string | null> | null>(null);
   const passphraseVersion = useRef(0);
@@ -379,6 +380,7 @@ export default function App() {
     { id: "v-panel", label: "Show panel forecasting (many series, backtests, reconciliation)", action: () => setRightView("panel") },
     { id: "v-classify", label: "Show ABC/XYZ classification", action: () => setRightView("classify") },
     { id: "v-optimize", label: "Show optimization (OptQuest)", action: () => setRightView("optimize") },
+    { id: "v-whatif", label: "Show decision table and 2D simulation", action: () => setRightView("whatif") },
     { id: "v-history", label: "Show history", action: () => setRightView("history") },
     { id: "assistant", label: "Open assistant (build, explain, review with AI)", action: () => setAssistant(true) },
     { id: "sheet", label: "Show sheet", action: () => setView("sheet") },
@@ -548,9 +550,9 @@ export default function App() {
 
         <section className="pane right">
           <nav className="tabs view-tabs" role="tablist" aria-label="Analysis">
-            {(["forecast", "charts", "tornado", "timeseries", "panel", "classify", "optimize", "history"] as const).map((v) => (
+            {(["forecast", "charts", "tornado", "timeseries", "panel", "classify", "optimize", "whatif", "history"] as const).map((v) => (
               <button key={v} role="tab" aria-selected={rightView === v} className={rightView === v ? "active" : ""} onClick={() => setRightView(v)}>
-                {{ forecast: "Forecast", charts: "Overlay & scatter", tornado: "Tornado", timeseries: "Time series", panel: "Panel", classify: "Classify", optimize: "Optimize", history: "History" }[v]}
+                {{ forecast: "Forecast", charts: "Overlay & scatter", tornado: "Tornado", timeseries: "Time series", panel: "Panel", classify: "Classify", optimize: "Optimize", whatif: "Decision table · 2D", history: "History" }[v]}
               </button>
             ))}
           </nav>
@@ -565,6 +567,7 @@ export default function App() {
           {rightView === "panel" && <PanelView />}
           {rightView === "classify" && <ClassifyView />}
           {rightView === "optimize" && <OptimizeView text={text} path={path} model={model} errors={errors} onApply={editText} />}
+          {rightView === "whatif" && <WhatIfView text={text} path={path} model={model} errors={errors} />}
           {rightView === "history" && (
             <HistoryPanel path={path} text={text} model={model} selected={selected} version={historyVersion} onLoadText={editText} />
           )}

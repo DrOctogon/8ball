@@ -332,3 +332,26 @@ pre.example { text-align: left; display: inline-block; background: var(--panel);
 .palette .how-it-works li { display: list-item; padding: 0; cursor: default; }
 .welcome-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .chart-empty p { margin: 0 0 10px; }
+
+/* File → Import Excel… */
+.import-excel { width: min(720px, 92vw); max-height: 80vh; display: flex; flex-direction: column; }
+.import-head { display: grid; gap: 8px; padding: 16px 16px 8px; border-bottom: 1px solid var(--line); }
+.import-head h2 { margin: 0; font-size: 16px; }
+.import-head form { display: flex; gap: 8px; align-items: flex-end; }
+.import-head .field { flex: 1; }
+.palette .import-head input { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+.import-body { flex: 1; overflow: auto; padding: 10px 16px; }
+.import-body h3 { margin: 14px 0 6px; font-size: 13px; }
+.import-body .banner { margin: 0 0 8px; }
+.sheet-cells { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 10px; padding: 4px 10px 6px; }
+.sheet-cells legend { font-weight: 600; padding: 0 4px; }
+.sheet-cells .check { margin: 4px 0; color: var(--text); }
+.sheet-cells code { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell-ref { font-family: var(--mono); font-size: 12px; }
+.import-summary { font-weight: 600; margin: 0 0 4px; }
+.reason-group { border-bottom: 1px solid var(--line); padding: 4px 0; }
+.reason-group summary { cursor: pointer; }
+.palette .reason-group ul { max-height: 200px; padding: 4px 0 4px 18px; list-style: disc; }
+.palette .reason-group li { display: list-item; padding: 2px 0; cursor: default; }
+.import-inputs .actions-cell { text-align: right; white-space: nowrap; }
+.import-excel .actions { display: flex; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }

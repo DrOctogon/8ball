@@ -33,6 +33,7 @@ import { MenuButton } from "./components/MenuButton";
 import { RunSettings } from "./components/RunSettings";
 import { TemplateGallery, type Category } from "./components/TemplateGallery";
 import { WELCOME_KEY, Welcome } from "./components/Welcome";
+import { ImportExcel } from "./components/ImportExcel";
 import "./App.css";
 
 const BLANK = `schema: 8ball/v0
@@ -111,6 +112,7 @@ export default function App() {
   // The view last shown in each group, so switching groups returns to it.
   const [lastViews, setLastViews] = useState<Partial<Record<Group, View>>>({});
   const [gallery, setGallery] = useState<{ category?: Category } | null>(null);
+  const [importing, setImporting] = useState<{ path: string | null } | null>(null);
   const [welcome, setWelcome] = useState(() => !localStorage.getItem(WELCOME_KEY));
   const [jump, setJump] = useState<{ line: number } | null>(null);
   const [flash, setFlash] = useState<{ node: string; path: string } | null>(null);
@@ -280,6 +282,13 @@ export default function App() {
     if (!isTauri) return;
     const p = await open({ filters: [{ name: "8ball model", extensions: ["yaml", "yml", "json", "age"] }] });
     if (typeof p === "string") loadText(await withPassphrase(p, () => api.readText(p)), p);
+  };
+
+  /** File → Import Excel…: the native dialog picks the workbook; the dev bridge types its path. */
+  const importExcel = async () => {
+    if (!isTauri) return setImporting({ path: null });
+    const p = await open({ filters: [{ name: "Spreadsheet", extensions: ["xlsx", "xlsm", "xls", "ods"] }] });
+    if (typeof p === "string") setImporting({ path: p });
   };
 
   const saveFile = async (as = false) => {
@@ -452,6 +461,7 @@ export default function App() {
     { id: "run", label: "Run simulation", hint: "⌘↵", action: run },
     { id: "stop", label: "Stop simulation", hint: "Esc", action: stop },
     { id: "open", label: "Open model…", hint: "⌘O", action: openFile },
+    { id: "import-excel", label: "Import Excel…", action: importExcel },
     { id: "save", label: "Save", hint: "⌘S", action: () => saveOrCopy() },
     { id: "saveas", label: "Save as…", hint: "⇧⌘S", action: () => saveOrCopy(true) },
     { id: "share", label: "Share on LAN", action: shareLan },
@@ -529,6 +539,7 @@ export default function App() {
             { label: "New blank model", action: () => loadText(BLANK, null) },
             { label: "Templates…", action: () => setGallery({}) },
             { label: "Open…", hint: "⌘O", action: openFile },
+            { label: "Import Excel…", action: importExcel },
             { label: "Save", hint: "⌘S", action: () => saveOrCopy() },
             { label: "Save as…", hint: "⇧⌘S", action: () => saveOrCopy(true) },
             "separator",
@@ -731,6 +742,16 @@ export default function App() {
             setGallery(null);
           }}
           onClose={() => setGallery(null)}
+        />
+      )}
+      {importing && (
+        <ImportExcel
+          initialPath={importing.path}
+          onLoad={(yaml) => {
+            loadText(yaml, null);
+            setImporting(null);
+          }}
+          onClose={() => setImporting(null)}
         />
       )}
       {welcome && (

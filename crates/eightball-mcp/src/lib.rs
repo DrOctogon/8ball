@@ -1122,7 +1122,7 @@ fn import_excel(a: &Value) -> Result<Value, String> {
         );
     }
     options.sheet = s(a, "sheet").map(String::from);
-    if let Some(u) = a.get("uncertain") {
+    if let Some(u) = a.get("uncertain").filter(|u| !u.is_null()) {
         options.uncertain = serde_json::from_value(u.clone())
             .map_err(|e| format!("invalid list of uncertain cells: {e}"))?;
     }

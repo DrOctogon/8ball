@@ -1207,6 +1207,25 @@ pub fn fetch_save(request: &serde_json::Value, output: &str) -> Result<serde_jso
     .map_err(err)
 }
 
+/// Every formula cell of a workbook, the default outputs flagged (File → Import Excel…).
+pub fn excel_cells(path: &str) -> Result<Vec<eightball_excel::FormulaCell>, UiError> {
+    eightball_excel::formula_cells(std::path::Path::new(path)).map_err(err)
+}
+
+/// Import a workbook as MCP `import_excel` does, without writing files: `{model, report}`.
+/// `uncertain`: `[{cell, name, dist, truncate?}]`.
+pub fn import_excel(
+    path: &str,
+    outputs: &[String],
+    uncertain: &serde_json::Value,
+) -> Result<serde_json::Value, UiError> {
+    eightball_mcp::call(
+        "import_excel",
+        &serde_json::json!({ "path": path, "outputs": outputs, "uncertain": uncertain }),
+    )
+    .map_err(err)
+}
+
 /// Tauri entry points for the plain functions above (kept in a module: the command macro
 /// cannot wrap `pub` functions at the crate root).
 mod commands {
@@ -1294,6 +1313,24 @@ mod commands {
     ) -> Result<serde_json::Value, UiError> {
         tauri::async_runtime::spawn_blocking(move || {
             super::refresh_data(&text, &model_path, &names)
+        })
+        .await
+        .map_err(err)?
+    }
+    #[tauri::command]
+    pub async fn excel_cells(path: String) -> Result<Vec<eightball_excel::FormulaCell>, UiError> {
+        tauri::async_runtime::spawn_blocking(move || super::excel_cells(&path))
+            .await
+            .map_err(err)?
+    }
+    #[tauri::command]
+    pub async fn import_excel(
+        path: String,
+        outputs: Vec<String>,
+        uncertain: serde_json::Value,
+    ) -> Result<serde_json::Value, UiError> {
+        tauri::async_runtime::spawn_blocking(move || {
+            super::import_excel(&path, &outputs, &uncertain)
         })
         .await
         .map_err(err)?
@@ -1518,6 +1555,8 @@ pub fn run() {
             commands::engine_call,
             commands::refresh_data,
             commands::data_sources,
+            commands::excel_cells,
+            commands::import_excel,
             commands::fetch_preview,
             commands::fetch_save,
             commands::apply_solution,

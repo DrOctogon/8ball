@@ -15,6 +15,9 @@ const SHOWN_PER_REASON: usize = 5;
 is given; the report goes next to the model as <model stem>.import.json and lists every cell
 that is not converted exactly, with its formula and reason, plus the cell → node map. Refused
 cells are not an error: the exit status is non-zero only for unreadable files or bad options.
+Circular references are refused unless --iterate is given; then they are solved per trial by
+iteration (the workbook's iteration count and max change, Excel's 100 and 0.001 by default)
+and reported as approximated.
 
 A distribution parameter may name another cell (`mean: Model!B4`, or `mean: B4` on the
 marked cell's sheet); that cell is imported as an input. The name you give is the
@@ -32,7 +35,8 @@ Examples:
   8ball import-excel futura.xlsx --force \\
     --uncertain 'Model!C5=units_rented:{type: uniform_discrete, min: 30, max: 40}' \\
     --uncertain 'Model!C7=operating_costs:{type: normal, mean: 15000, sd: 1000}'
-  8ball import-excel vision.xlsx --mark uncertain.yaml --force"
+  8ball import-excel vision.xlsx --mark uncertain.yaml --force
+  8ball import-excel valuation.xlsx --iterate   # solve circular references (interest <-> debt)"
 )]
 pub struct Args {
     /// Workbook: .xlsx, .xlsm, .xls or .ods.
@@ -54,6 +58,10 @@ pub struct Args {
     /// Model file to write (default: next to the workbook, `<workbook stem>.8ball.yaml`).
     #[arg(short = 'o', long = "out", value_name = "MODEL")]
     out: Option<PathBuf>,
+    /// Import circular references as formulas solved by iteration, with the workbook's
+    /// iteration settings (`settings.iteration`); without it, cycles are refused.
+    #[arg(long)]
+    iterate: bool,
     /// Overwrite the model and report files if they exist.
     #[arg(long)]
     force: bool,
@@ -94,6 +102,7 @@ fn run(a: Args, as_json: bool) -> Result<(), String> {
     options.outputs = a.outputs;
     options.sheet = a.sheet;
     options.uncertain = a.uncertain;
+    options.iterate = a.iterate;
     if let Some(f) = &a.mark {
         let text =
             std::fs::read_to_string(f).map_err(|e| format!("cannot read {}: {e}", f.display()))?;

@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use eightball_model::{Diagnostic, InputValue, Model, NodeKind, Param, Severity};
+use eightball_model::{Diagnostic, InputValue, Iteration, Model, NodeKind, Param, Severity};
 
 use crate::ast::{self, BinOp, Expr, LowerError, Resolver, UnOp};
 use crate::func::Func;
@@ -100,6 +100,14 @@ pub struct Program {
     pub deps: Vec<Vec<usize>>,
     /// Number of periods (1 without a timeline).
     pub periods: usize,
+    /// Circular references solved by iteration (`settings.iteration`): each cycle's members,
+    /// sorted by name, which is also their (contiguous) place in `order`. Evaluate a cycle with
+    /// [`Program::iterate_cycle`] at its first member and skip the others.
+    pub cycles: Vec<Vec<usize>>,
+    /// The cycle each node is on, if any.
+    pub cycle_of: Vec<Option<usize>>,
+    /// Iteration settings (Excel's defaults when the model has none).
+    pub iteration: Iteration,
 }
 
 /// Evaluation context inside the period loop.
@@ -202,6 +210,9 @@ impl Program {
             cells,
             deps: vec![],
             periods,
+            cycles: vec![],
+            cycle_of: vec![],
+            iteration: model.settings.iteration.unwrap_or_default(),
         };
         let mut errors = Vec::new();
 
@@ -277,6 +288,13 @@ impl Program {
                 }
             }
         }
+        program.cycle_of = vec![None; n];
+        if program.order.len() < n && model.settings.iteration.is_some() {
+            program.order_with_cycles(&mut errors);
+            if !errors.is_empty() {
+                return Err(errors);
+            }
+        }
         if program.order.len() < n {
             let stuck: Vec<&str> = (0..n)
                 .filter(|&i| indegree[i] > 0)
@@ -294,11 +312,149 @@ impl Program {
         }
 
         program.assign_phases(model, &mut errors);
+        for members in &program.cycles {
+            if let Some(&i) = members
+                .iter()
+                .find(|&&i| program.nodes[i].phase != Phase::Pre)
+            {
+                errors.push(diag(
+                    "E022",
+                    format!("formulas.{}", program.nodes[i].name),
+                    format!(
+                        "circular reference among: {} is evaluated per period; iteration solves circular references only outside the period loop",
+                        program.cycle_names(members)
+                    ),
+                ));
+            }
+        }
         if errors.is_empty() {
             Ok(program)
         } else {
             Err(errors)
         }
+    }
+
+    /// Topological order of the strongly connected components (iteration on): a cycle's
+    /// members go together, sorted by name; components are taken in declaration order of their
+    /// first node when several are ready, as in the plain order.
+    fn order_with_cycles(&mut self, errors: &mut Vec<Diagnostic>) {
+        let n = self.nodes.len();
+        let comps = sccs(&self.deps);
+        let mut comp_of = vec![0; n];
+        for (c, members) in comps.iter().enumerate() {
+            for &i in members {
+                comp_of[i] = c;
+            }
+        }
+        let mut indegree = vec![0usize; comps.len()];
+        let mut dependents = vec![Vec::new(); comps.len()];
+        for (i, ds) in self.deps.iter().enumerate() {
+            for &d in ds {
+                if comp_of[d] != comp_of[i] {
+                    indegree[comp_of[i]] += 1;
+                    dependents[comp_of[d]].push(comp_of[i]);
+                }
+            }
+        }
+        let first = |c: usize| comps[c].iter().copied().min().expect("non-empty component");
+        let mut ready: std::collections::BTreeMap<usize, usize> = (0..comps.len())
+            .filter(|&c| indegree[c] == 0)
+            .map(|c| (first(c), c))
+            .collect();
+        self.order.clear();
+        while let Some((_, c)) = ready.pop_first() {
+            let mut members = comps[c].clone();
+            if members.len() > 1 || self.deps[members[0]].contains(&members[0]) {
+                members.sort_by(|&a, &b| self.nodes[a].name.cmp(&self.nodes[b].name));
+                for &i in &members {
+                    if self.nodes[i].kind != NodeKind::Formula {
+                        errors.push(diag(
+                            "E022",
+                            format!("{}.{}", section(self.nodes[i].kind), self.nodes[i].name),
+                            format!(
+                                "circular reference among: {} goes through {}; only formulas can be iterated",
+                                self.cycle_names(&members),
+                                self.nodes[i].name
+                            ),
+                        ));
+                    }
+                    self.cycle_of[i] = Some(self.cycles.len());
+                }
+                self.cycles.push(members.clone());
+            }
+            self.order.extend(&members);
+            for &d in &dependents[c] {
+                indegree[d] -= 1;
+                if indegree[d] == 0 {
+                    ready.insert(first(d), d);
+                }
+            }
+        }
+    }
+
+    /// Member names of a cycle, comma-separated.
+    pub fn cycle_names(&self, members: &[usize]) -> String {
+        members
+            .iter()
+            .map(|&i| self.nodes[i].name.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
+    /// Solve cycle `c` over a block of `n` trials by Gauss–Seidel iteration, writing its members'
+    /// values into `env` (their precedents must already be there). Like Excel: members start at
+    /// 0; each sweep evaluates them in order, each reading the newest values; a trial has
+    /// converged when no member changed by more than `max_change` in a sweep, and keeps those
+    /// values while other trials go on; at most `max_iterations` sweeps. Each trial's result
+    /// depends only on that trial. Returns the number of trials that did not converge.
+    pub fn iterate_cycle(&self, c: usize, env: &mut [Val], n: usize) -> usize {
+        let members = &self.cycles[c];
+        for &i in members {
+            env[i] = Val::Const(0.0);
+        }
+        let mut done = vec![false; n];
+        let mut open = n;
+        for _ in 0..self.iteration.max_iterations {
+            let mut change = vec![0.0f64; n];
+            for &i in members {
+                let Def::Formula(e) = &self.nodes[i].def else {
+                    unreachable!("compile: cycles hold formulas only")
+                };
+                let new = self.eval(e, env, n);
+                let old = std::mem::replace(&mut env[i], Val::Const(0.0));
+                for (t, ch) in change.iter_mut().enumerate() {
+                    if !done[t] {
+                        let (a, b) = (old.at(t), new.at(t));
+                        // Equal (incl. the same infinity) or both NaN is no change.
+                        let d = if a == b || (a.is_nan() && b.is_nan()) {
+                            0.0
+                        } else {
+                            (a - b).abs()
+                        };
+                        *ch = if d.is_nan() { f64::INFINITY } else { ch.max(d) };
+                    }
+                }
+                env[i] = if open == n {
+                    new
+                } else {
+                    Val::Trials(
+                        (0..n)
+                            .map(|t| if done[t] { old.at(t) } else { new.at(t) })
+                            .collect(),
+                    )
+                };
+            }
+            for t in 0..n {
+                if !done[t] && change[t] <= self.iteration.max_change {
+                    done[t] = true;
+                    open -= 1;
+                }
+            }
+            if open == 0 {
+                break;
+            }
+        }
+        open
     }
 
     /// Classify each node as before / inside / after the period loop.
@@ -555,6 +711,59 @@ impl Program {
             }
         }
     }
+}
+
+/// Tarjan's strongly connected components of the graph `i → deps[i]`, iterative.
+fn sccs(deps: &[Vec<usize>]) -> Vec<Vec<usize>> {
+    const UNSEEN: usize = usize::MAX;
+    let n = deps.len();
+    let (mut index, mut low) = (vec![UNSEEN; n], vec![0; n]);
+    let mut on_stack = vec![false; n];
+    let (mut stack, mut out, mut next) = (Vec::new(), Vec::new(), 0);
+    for root in 0..n {
+        if index[root] != UNSEEN {
+            continue;
+        }
+        let mut calls = vec![(root, 0)];
+        index[root] = next;
+        low[root] = next;
+        next += 1;
+        stack.push(root);
+        on_stack[root] = true;
+        while let Some(&(v, k)) = calls.last() {
+            if let Some(&w) = deps[v].get(k) {
+                calls.last_mut().expect("non-empty").1 += 1;
+                if index[w] == UNSEEN {
+                    index[w] = next;
+                    low[w] = next;
+                    next += 1;
+                    stack.push(w);
+                    on_stack[w] = true;
+                    calls.push((w, 0));
+                } else if on_stack[w] {
+                    low[v] = low[v].min(index[w]);
+                }
+                continue;
+            }
+            calls.pop();
+            if let Some(&(u, _)) = calls.last() {
+                low[u] = low[u].min(low[v]);
+            }
+            if low[v] == index[v] {
+                let mut comp = Vec::new();
+                loop {
+                    let w = stack.pop().expect("v is on the stack");
+                    on_stack[w] = false;
+                    comp.push(w);
+                    if w == v {
+                        break;
+                    }
+                }
+                out.push(comp);
+            }
+        }
+    }
+    out
 }
 
 fn section(kind: NodeKind) -> &'static str {

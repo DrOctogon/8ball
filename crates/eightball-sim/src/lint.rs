@@ -1,6 +1,6 @@
 //! Model linter: problems that are valid YAML and valid math but probably mistakes.
 //!
-//! Warnings only (codes W1xx); a model with lint warnings still runs.
+//! Warnings (codes W1xx) and notes (I1xx); a model with lint warnings still runs.
 
 use std::collections::HashSet;
 
@@ -167,6 +167,19 @@ pub fn lint(model: &Model) -> Vec<Diagnostic> {
             }
         }
     }
+    for members in &p.cycles {
+        out.push(Diagnostic {
+            severity: Severity::Info,
+            code: "I101",
+            path: format!("formulas.{}", p.nodes[members[0]].name),
+            message: format!(
+                "circular reference among {} is solved by iteration (at most {} iterations, max change {})",
+                p.cycle_names(members),
+                p.iteration.max_iterations,
+                p.iteration.max_change
+            ),
+        });
+    }
     out
 }
 
@@ -197,6 +210,23 @@ mod tests {
             .into_iter()
             .map(|d| (d.code, d.path))
             .collect()
+    }
+
+    #[test]
+    fn iterated_cycles_are_noted() {
+        let d = lint(
+            &eightball_model::io::from_yaml_str(
+                "schema: 8ball/v0\nname: t\nsettings: { iteration: { max_iterations: 20 } }\nformulas:\n  b: a / 2\n  a: b + 1\noutputs: { a: {} }\n",
+            )
+            .unwrap(),
+        );
+        let note = d.iter().find(|d| d.code == "I101").expect("note");
+        assert_eq!(note.severity, Severity::Info);
+        assert_eq!(note.path, "formulas.a");
+        assert_eq!(
+            note.message,
+            "circular reference among a, b is solved by iteration (at most 20 iterations, max change 0.001)"
+        );
     }
 
     #[test]

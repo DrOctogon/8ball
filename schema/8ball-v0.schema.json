@@ -188,6 +188,17 @@
               "type": "null"
             }
           ]
+        },
+        "iteration": {
+          "description": "Iterative calculation: when set, formulas may form circular references, solved per trial\nby fixed-point iteration. Without it a circular reference is an error.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Iteration"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -266,6 +277,26 @@
         "std",
         "percentile"
       ]
+    },
+    "Iteration": {
+      "description": "Excel's iterative calculation settings (names and defaults as in Excel's options).",
+      "type": "object",
+      "properties": {
+        "max_iterations": {
+          "description": "Sweeps over a circular reference before giving up (Excel default: 100).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 100
+        },
+        "max_change": {
+          "description": "Converged when no member changes by more than this between sweeps (Excel default: 0.001).",
+          "type": "number",
+          "format": "double",
+          "default": 0.001
+        }
+      },
+      "additionalProperties": false
     },
     "Timeline": {
       "description": "Time axis for multi-period models. Formulas that reference per-period values are\nevaluated once per period; `PREV(x, initial)` reads the previous period and `PERIOD()`\nis the 1-based period number. Inside aggregates (SUM, NPV, IRR, …) a per-period name means\nthe whole row of periods, like a spreadsheet range.",

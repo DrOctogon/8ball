@@ -16,6 +16,8 @@ use crate::types::*;
 pub enum Severity {
     Error,
     Warning,
+    /// A note that needs no action (e.g. a circular reference solved by iteration).
+    Info,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -33,6 +35,7 @@ impl std::fmt::Display for Diagnostic {
         let sev = match self.severity {
             Severity::Error => "error",
             Severity::Warning => "warning",
+            Severity::Info => "info",
         };
         write!(f, "{sev}[{}] {}: {}", self.code, self.path, self.message)
     }
@@ -248,6 +251,22 @@ fn check_settings(model: &Model, c: &mut Ctx) {
     let s = &model.settings;
     if s.trials == 0 {
         c.err("E009", "settings.trials", "trials must be >= 1");
+    }
+    if let Some(it) = &s.iteration {
+        if it.max_iterations == 0 {
+            c.err(
+                "E009",
+                "settings.iteration.max_iterations",
+                "max_iterations must be >= 1",
+            );
+        }
+        if !(it.max_change >= 0.0 && it.max_change.is_finite()) {
+            c.err(
+                "E009",
+                "settings.iteration.max_change",
+                "max_change must be a finite number >= 0",
+            );
+        }
     }
     if let Some(p) = &s.precision {
         if !(p.confidence > 0.0 && p.confidence < 1.0) {

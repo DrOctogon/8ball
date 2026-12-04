@@ -263,6 +263,24 @@ fn validation_catches_semantic_errors() {
         ),
         ("E009", Box::new(|m| m.settings.trials = 0)),
         (
+            "E009",
+            Box::new(|m| {
+                m.settings.iteration = Some(Iteration {
+                    max_iterations: 0,
+                    max_change: 0.001,
+                })
+            }),
+        ),
+        (
+            "E009",
+            Box::new(|m| {
+                m.settings.iteration = Some(Iteration {
+                    max_iterations: 100,
+                    max_change: f64::NAN,
+                })
+            }),
+        ),
+        (
             "E010",
             Box::new(|m| {
                 m.decisions.insert(

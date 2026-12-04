@@ -622,7 +622,7 @@ export default function App() {
                   {problems.slice(0, 6).map((p, i) => (
                     <li key={i} className={p.severity}>
                       <button className="problem" onClick={() => jumpToProblem(p)}>
-                        <span className="sev">{p.severity === "error" ? "Error" : "Warning"}:</span> {p.message.charAt(0).toUpperCase() + p.message.slice(1)}
+                        <span className="sev">{p.severity === "error" ? "Error" : p.severity === "info" ? "Note" : "Warning"}:</span> {p.message.charAt(0).toUpperCase() + p.message.slice(1)}
                         <span className="where"> — {p.code === "YAML" ? `YAML ${p.path}` : describeLocation(p.path)} <code>{p.code}</code></span>
                       </button>
                     </li>

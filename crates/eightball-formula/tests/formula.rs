@@ -191,3 +191,108 @@ fn templates_and_fixture_compile() {
         Program::compile(&m).unwrap_or_else(|e| panic!("{f}: {e:?}"));
     }
 }
+
+/// Compile with iteration on and solve every cycle over `env` (inputs filled by the caller).
+fn solve(p: &Program, env: &mut [Val], n: usize) -> Vec<usize> {
+    let mut unconverged = vec![];
+    for &i in &p.order {
+        match (p.cycle_of[i], &p.nodes[i].def) {
+            (Some(c), _) if p.cycles[c][0] == i => unconverged.push(p.iterate_cycle(c, env, n)),
+            (Some(_), _) => {}
+            (None, Def::Formula(e)) => env[i] = p.eval(e, env, n),
+            _ => {}
+        }
+    }
+    unconverged
+}
+
+#[test]
+fn iterated_cycle_reaches_the_fixed_point() {
+    let p = program(
+        "schema: 8ball/v0\nname: t\nsettings: { iteration: { max_change: 1.0e-12 } }\ninputs: { a: 1 }\nformulas:\n  y: 0.5 * x + 1\n  x: 0.5 * y + a\n  z: x + y\n",
+    );
+    let names: Vec<&str> = p.cycles[0]
+        .iter()
+        .map(|&i| p.nodes[i].name.as_str())
+        .collect();
+    assert_eq!(names, ["x", "y"], "members sorted by name");
+    let pos = |n: &str| {
+        p.order
+            .iter()
+            .position(|&i| i == p.index_of(n).unwrap())
+            .unwrap()
+    };
+    assert!(pos("a") < pos("x") && pos("x") + 1 == pos("y") && pos("y") < pos("z"));
+
+    let mut env = vec![Val::Const(f64::NAN); p.nodes.len()];
+    env[p.index_of("a").unwrap()] = Val::Const(1.0);
+    assert_eq!(solve(&p, &mut env, 1), [0]);
+    let at = |env: &[Val], n: &str, t: usize| env[p.index_of(n).unwrap()].at(t);
+    assert!((at(&env, "x", 0) - 2.0).abs() < 1e-11 && (at(&env, "y", 0) - 2.0).abs() < 1e-11);
+    assert!((at(&env, "z", 0) - 4.0).abs() < 1e-11);
+
+    // Per trial: x = (0.5 + a) / 0.75. A trial's result does not depend on its block.
+    let a = [1.0, 3.0, -7.5, 1.0e6];
+    let mut block = vec![Val::Const(f64::NAN); p.nodes.len()];
+    block[p.index_of("a").unwrap()] = Val::Trials(a.to_vec());
+    assert_eq!(solve(&p, &mut block, a.len()), [0]);
+    for (t, &at_t) in a.iter().enumerate() {
+        let want = (0.5 + at_t) / 0.75;
+        assert!((at(&block, "x", t) - want).abs() < 1e-9 * want.abs().max(1.0));
+        let mut single = vec![Val::Const(f64::NAN); p.nodes.len()];
+        single[p.index_of("a").unwrap()] = Val::Trials(vec![at_t]);
+        solve(&p, &mut single, 1);
+        assert_eq!(at(&single, "x", 0).to_bits(), at(&block, "x", t).to_bits());
+    }
+}
+
+#[test]
+fn iteration_stops_at_max_change_like_excel() {
+    // A self-reference halving the distance to 2 each sweep: 1, 1.5, 1.75, …
+    let p = program(
+        "schema: 8ball/v0\nname: t\nsettings: { iteration: {} }\nformulas:\n  x: x / 2 + 1\n",
+    );
+    assert_eq!(
+        (p.iteration.max_iterations, p.iteration.max_change),
+        (100, 0.001)
+    );
+    let mut env = vec![Val::Const(f64::NAN); p.nodes.len()];
+    assert_eq!(solve(&p, &mut env, 1), [0]);
+    // Stops at the first sweep that changes it by at most 0.001: 2 - 2^-10.
+    assert_eq!(env[0].at(0), 2.0 - 2f64.powi(-10));
+}
+
+#[test]
+fn non_converging_trials_are_counted() {
+    let p = program(
+        "schema: 8ball/v0\nname: t\nsettings: { iteration: { max_iterations: 50 } }\ninputs: { g: 1 }\nformulas:\n  x: y * g + 1\n  y: x\n",
+    );
+    let mut env = vec![Val::Const(f64::NAN); p.nodes.len()];
+    // g = 0.5 converges, g = 1 grows by 1 per sweep, g = -1 oscillates.
+    env[p.index_of("g").unwrap()] = Val::Trials(vec![0.5, 1.0, -1.0]);
+    assert_eq!(solve(&p, &mut env, 3), [2]);
+    assert!((env[p.index_of("x").unwrap()].at(0) - 2.0).abs() < 0.01);
+    assert_eq!(env[p.index_of("x").unwrap()].at(1), 50.0);
+}
+
+#[test]
+fn cycles_without_iteration_or_through_non_formulas_are_errors() {
+    let errs = |yaml: &str| Program::compile(&from_yaml_str(yaml).unwrap()).unwrap_err();
+    let e = errs(
+        "schema: 8ball/v0\nname: t\nsettings: { iteration: {} }\nformulas: { m: a + 1 }\nassumptions: { a: { dist: { type: normal, mean: m, sd: 1 } } }\n",
+    );
+    assert!(
+        e.iter().any(|d| d.code == "E022"
+            && d.path == "assumptions.a"
+            && d.message.contains("only formulas")),
+        "{e:?}"
+    );
+    let e = errs(
+        "schema: 8ball/v0\nname: t\nsettings: { iteration: {} }\ntimeline: { periods: 3 }\nformulas:\n  x: y + PERIOD()\n  y: x / 2\n",
+    );
+    assert!(
+        e.iter()
+            .any(|d| d.code == "E022" && d.message.contains("per period")),
+        "{e:?}"
+    );
+}

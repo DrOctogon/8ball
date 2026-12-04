@@ -1,0 +1,133 @@
+# Beauty trade promotion ROI: should we run a temporary price reduction on our hero mascara at a
+# drugstore chain, how deep and for how many weeks? Over a 12-week window (promotion from week
+# 3) the promotion lifts units, but every unit sold during it, including the ones we would have
+# sold anyway, gets the brand-funded part of the discount; shoppers stock up and buy less
+# afterwards (pantry loading); some extra units come from our sister mascaras (cannibalization);
+# and the retailer forward-buys at the deal price. Outputs the incremental gross profit versus not
+# promoting (same trial, same baseline weeks) and the ROI on trade spend, with VaR and CVaR.
+#
+# Uplift per promotion week = (1 − depth)^(−elasticity) × (1 + display lift if the retailer
+# executes the display) × fatigue^(week of the promotion − 1). Pantry loading: a share of the
+# extra units is stock-up, which comes out of the following weeks at drawdown_rate per week.
+#
+# The optimizer (an exhaustive grid of 5 depths × 4 durations) maximizes expected incremental
+# profit with a floor on CVaR 95% (the worst 5% of outcomes average no worse than −$20,000).
+# With these inputs it picks 25% off for two weeks (about +$14,000): 30% for two weeks earns a
+# little more on average but has a worse tail, 40% about breaks even (the subsidy on baseline
+# units and the cannibalization grow faster than the lift), and a shallow one-week event has the
+# best ROI but less profit. Tabulate the whole grid with
+# `8ball decision-table MODEL --vars promo_depth,promo_weeks --output incremental_profit`
+# (add `--stat cvar` for the tail).
+#
+# Where the numbers come from: every number (baseline volume, prices, margins, elasticity,
+# display lift and compliance, pantry loading, cannibalization, forward buying, retailer funding
+# and fees) is an illustrative, industry-typical assumption; none is fetched or taken from a
+# market study. Calibrate them with your own scan data and past-event post-mortems.
+schema: 8ball/v0
+name: Beauty trade promotion ROI
+description: Incremental profit and ROI of a mascara price promotion by depth and duration, with tail risk.
+units:
+  currency: USD
+
+settings:
+  trials: 4000
+  seed: 3030
+
+timeline: { periods: 12, start: 1 }   # weeks
+
+inputs:
+  baseline_weekly_units: 6000   # chain-wide consumer units of the hero SKU without promotion
+  shelf_price: 13.99
+  brand_margin: 6.40            # list price to the retailer minus COGS, per unit
+  sister_margin: 5.90           # per unit of the sister mascaras that lose volume
+  retailer_funding: 0.50        # share of the discount the retailer funds from its margin
+  display_fee_per_week: 4000    # feature ad and secondary display placement
+  promo_start_week: 3
+  drawdown_rate: 0.35           # share of the pantry stock consumed (not bought) each week
+
+assumptions:
+  weekly_noise:
+    label: Baseline week-to-week variation (1 = average week)
+    dist: { type: normal, mean: 1, sd: 0.08 }
+    truncate: { min: 0.6, max: 1.4 }
+    per_period: true
+  elasticity:
+    label: Promotional price elasticity (magnitude)
+    dist: { type: triangular, min: 2.0, mode: 3.0, max: 4.5 }
+  display_executed:
+    label: Retailer executes the secondary display (1 = yes)
+    dist: { type: yes_no, p: 0.75 }
+  display_lift:
+    label: Extra uplift when the display is executed
+    dist: { type: triangular, min: 0.20, mode: 0.50, max: 0.80 }
+  fatigue:
+    label: Uplift kept from one promotion week to the next
+    dist: { type: triangular, min: 0.70, mode: 0.85, max: 0.95 }
+  pantry_share:
+    label: Share of extra units that are stock-up (pulled forward)
+    dist: { type: triangular, min: 0.10, mode: 0.25, max: 0.40 }
+  cannibal_share:
+    label: Share of extra units taken from sister mascaras
+    dist: { type: beta_pert, min: 0.05, mode: 0.20, max: 0.35 }
+  forward_buy_share:
+    label: Retailer forward buy at the deal price, per promotion week (share of a normal week)
+    dist: { type: triangular, min: 0, mode: 0.25, max: 0.60 }
+
+correlations:
+  method: iman_conover
+  pairs:
+    # Deal-prone shoppers both respond to the price and stock up.
+    - [elasticity, pantry_share, 0.3]
+
+decisions:
+  promo_depth:
+    type: discrete
+    values: [0.15, 0.20, 0.25, 0.30, 0.40]
+  promo_weeks:
+    type: integer
+    min: 1
+    max: 4
+    initial: 2
+
+formulas:
+  baseline: baseline_weekly_units * weekly_noise
+  on_promo: IF(AND(PERIOD() >= promo_start_week, PERIOD() < promo_start_week + promo_weeks), 1, 0)
+  lift: (1 - promo_depth) ^ (-elasticity) * (1 + display_executed * display_lift) * fatigue ^ (PERIOD() - promo_start_week)
+  extra_units: on_promo * baseline * (lift - 1)
+  # Pantry stock built during the promotion is consumed afterwards instead of bought.
+  pantry_dip: (1 - on_promo) * PREV(pantry_stock, 0) * drawdown_rate
+  pantry_stock: PREV(pantry_stock, 0) + pantry_share * extra_units - pantry_dip
+  scanback: (1 - retailer_funding) * promo_depth * shelf_price
+  forward_buy: on_promo * forward_buy_share * baseline_weekly_units
+  trade_spend_week: on_promo * ((baseline + extra_units + forward_buy) * scanback + display_fee_per_week)
+  weekly_effect: (extra_units - pantry_dip) * brand_margin - cannibal_share * extra_units * sister_margin - trade_spend_week
+  incremental_profit: SUM(weekly_effect)
+  trade_spend: SUM(trade_spend_week)
+  roi: incremental_profit / trade_spend
+  incremental_units: SUM(extra_units) - SUM(pantry_dip)
+
+outputs:
+  incremental_profit:
+    label: Incremental gross profit after trade spend (12 weeks)
+    format: currency
+    certainty: { min: 0 }
+    risk: { confidence: 0.95 }
+  roi:
+    label: Return on trade spend (incremental profit / trade spend)
+  incremental_units:
+    label: Net extra units of the hero SKU (after the pantry dip)
+  trade_spend:
+    label: Trade spend (brand-funded discount and fees)
+    format: currency
+
+optimize:
+  objectives:
+    - maximize: { output: incremental_profit, stat: mean }
+  requirements:
+    - { output: incremental_profit, stat: cvar, op: ge, value: -20000 }
+  # Tail statistics are noisy: every cell gets the model's 4,000 trials.
+  trials_per_candidate: 4000
+
+meta:
+  created_by: human
+  tags: [template, beauty, cpg, pricing, promotion, timeline, risk, optimization]

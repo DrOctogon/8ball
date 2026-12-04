@@ -80,3 +80,16 @@ fn beauty_holiday_gift_sets_runs_its_initial_build() {
     let profit = mean(&run, "profit");
     assert!((750e3..900e3).contains(&profit), "profit {profit}");
 }
+
+#[test]
+fn beauty_trade_promotion_roi_reports_tail_risk_of_incremental_profit() {
+    let run = clean_run("beauty-trade-promotion-roi");
+    let profit = output(&run, "incremental_profit");
+    let m = profit["summary"]["mean"].as_f64().unwrap();
+    assert!((5e3..20e3).contains(&m), "incremental profit {m}");
+    let (var, cvar) = (
+        profit["risk"]["var"].as_f64().unwrap(),
+        profit["risk"]["cvar"].as_f64().unwrap(),
+    );
+    assert!(cvar < var && var < 0.0, "VaR {var} CVaR {cvar}");
+}

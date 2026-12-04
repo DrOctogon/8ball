@@ -1,0 +1,95 @@
+# Beauty holiday gift sets: how many fragrance gift sets (eau de parfum, body lotion, travel
+# spray) should we build for the Q4 season, and is a keepsake box worth its cost? Components are
+# committed in spring, so there is one order and no re-order. Retailers return unsold sets in
+# January (a common term for seasonal beauty sets); we sell them to off-price liquidators for a
+# fraction of wholesale. Retailers also deduct compliance chargebacks (late or mislabelled
+# shipments) as a share of the invoice. A newsvendor problem: maximize expected profit while
+# limiting off-price exposure, which erodes a prestige brand: at most a 10% chance that less
+# than 70% of the build sells through at full price.
+#
+# Checks. Without the requirement (standard carton, mean rates): underage cost
+# Cu = 38 − 11.50 − 1.75% · 38 = 25.84, overage cost Co = 11.50 + 1.75% · 38 − 25% · 38 + 1.50
+# = 4.17, critical ratio Cu / (Cu + Co) = 0.861, so the best build is the 86th percentile of
+# demand, about 52,700 sets; the keepsake box's ~15% uplift roughly pays for its cost (the two
+# are within 1% of each other). The requirement binds: the build can be at most the 10th
+# percentile of demand divided by 0.7, about 43,000 keepsake sets. The optimizer picks about
+# 42,000 keepsake sets and gives up roughly $60,000 of expected profit for brand protection;
+# `8ball decision-table MODEL --vars build_qty,packaging --output profit` shows the whole grid.
+#
+# Where the numbers come from: every number (prices, costs, demand, uplift, recovery and
+# chargeback rates) is an illustrative, industry-typical assumption for a mid-size prestige
+# fragrance brand; none is fetched or taken from a market study. No holiday-calendar data is
+# used: the season is fixed by the calendar, so dated holidays would not change a single order.
+schema: 8ball/v0
+name: Beauty holiday gift sets
+description: Q4 fragrance gift-set build quantity and box choice, with returns, liquidation and chargebacks.
+units:
+  currency: USD
+
+settings:
+  trials: 4000
+  seed: 1224
+
+inputs:
+  wholesale_price: 38          # per set to the retailer (about $72 at retail)
+  unit_cost_standard: 11.50    # juice, components, assembly, inbound freight
+  keepsake_extra_cost: 1.80    # rigid keepsake box instead of a folding carton
+  tooling_standard: 60000      # design, artwork, print plates
+  tooling_keepsake: 90000
+  return_handling: 1.50        # reverse logistics and sorting per returned set
+
+assumptions:
+  demand:
+    label: Consumer demand for the set at the retailers, standard box (sets)
+    dist: { type: lognormal, mean: 40000, sd: 12000 }
+  keepsake_uplift:
+    label: Extra demand with the keepsake box
+    dist: { type: triangular, min: 0.05, mode: 0.15, max: 0.25 }
+  liquidation_recovery:
+    label: Off-price liquidation price as a share of wholesale
+    dist: { type: triangular, min: 0.15, mode: 0.25, max: 0.35 }
+  chargeback_rate:
+    label: Compliance chargebacks as a share of the invoice
+    dist: { type: beta_pert, min: 0.005, mode: 0.015, max: 0.04 }
+
+decisions:
+  build_qty:
+    type: integer
+    min: 20000
+    max: 80000
+    step: 1000
+    initial: 40000
+  packaging:
+    type: categorical
+    values: [standard_carton, keepsake_box]
+
+formulas:
+  keepsake: IF(packaging = 2, 1, 0)
+  season_demand: demand * (1 + keepsake * keepsake_uplift)
+  sold_through: MIN(season_demand, build_qty)
+  returned: build_qty - sold_through
+  unit_cost: unit_cost_standard + keepsake * keepsake_extra_cost
+  tooling: IF(keepsake = 1, tooling_keepsake, tooling_standard)
+  sell_through_rate: sold_through / build_qty
+  profit: wholesale_price * sold_through - unit_cost * build_qty - tooling - chargeback_rate * wholesale_price * build_qty + (liquidation_recovery * wholesale_price - return_handling) * returned
+
+outputs:
+  profit:
+    label: Gift-set program profit
+    format: currency
+    certainty: { min: 0 }
+    risk: { confidence: 0.95 }
+  sell_through_rate:
+    label: Share of the build sold through at full price
+  returned:
+    label: Sets returned and liquidated
+
+optimize:
+  objectives:
+    - maximize: { output: profit, stat: mean }
+  requirements:
+    - { output: sell_through_rate, stat: prob_below, threshold: 0.7, op: le, value: 0.1 }
+
+meta:
+  created_by: human
+  tags: [template, beauty, cpg, inventory, optimization, newsvendor]

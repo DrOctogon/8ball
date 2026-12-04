@@ -73,3 +73,10 @@ fn beauty_shade_range_inventory_runs_its_initial_plan() {
     let fill = mean(&run, "fill_rate");
     assert!((0.85..0.97).contains(&fill), "fill rate {fill}");
 }
+
+#[test]
+fn beauty_holiday_gift_sets_runs_its_initial_build() {
+    let run = clean_run("beauty-holiday-gift-sets");
+    let profit = mean(&run, "profit");
+    assert!((750e3..900e3).contains(&profit), "profit {profit}");
+}

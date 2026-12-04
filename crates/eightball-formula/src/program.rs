@@ -17,6 +17,8 @@ pub enum Val {
     Trials(Vec<f64>),
     /// A constant list (vector input); only valid as an aggregate argument.
     List(Arc<Vec<f64>>),
+    /// A constant table (rows); only valid as the table argument of VLOOKUP/HLOOKUP.
+    Table(Arc<Vec<Vec<f64>>>),
     /// One row of `periods` values per trial (row-major): a per-period node after the period loop.
     Matrix { periods: usize, data: Arc<Vec<f64>> },
 }
@@ -27,7 +29,7 @@ impl Val {
         match self {
             Val::Const(c) => *c,
             Val::Trials(v) => v[t],
-            Val::List(_) | Val::Matrix { .. } => f64::NAN,
+            Val::List(_) | Val::Table(_) | Val::Matrix { .. } => f64::NAN,
         }
     }
 
@@ -47,6 +49,7 @@ impl Val {
 pub enum Shape {
     Scalar,
     List,
+    Table,
     Text,
 }
 
@@ -152,6 +155,7 @@ impl Program {
                 InputValue::Number(x) => (Shape::Scalar, Val::Const(*x)),
                 InputValue::Bool(b) => (Shape::Scalar, Val::Const(f64::from(u8::from(*b)))),
                 InputValue::Vector(xs) => (Shape::List, Val::List(Arc::new(xs.clone()))),
+                InputValue::Table(rows) => (Shape::Table, Val::Table(Arc::new(rows.clone()))),
                 InputValue::Text(_) => (Shape::Text, Val::Const(f64::NAN)),
             };
             push(name, NodeKind::Input, shape, Def::Const(val));
@@ -410,6 +414,13 @@ impl Program {
                             n.name
                         ),
                     }),
+                    Shape::Table => Err(LowerError {
+                        code: "E024",
+                        message: format!(
+                            "'{}' is a table; use it as the table of VLOOKUP or HLOOKUP",
+                            n.name
+                        ),
+                    }),
                     Shape::Text => Err(LowerError {
                         code: "E024",
                         message: format!(
@@ -424,6 +435,15 @@ impl Program {
                 self.check_shapes(a, false)?;
                 self.check_shapes(b, false)
             }
+            Expr::Call(f @ (Func::Vlookup | Func::Hlookup), args) => {
+                self.check_lookup(*f, args)?;
+                for (i, a) in args.iter().enumerate() {
+                    if i != 1 {
+                        self.check_shapes(a, false)?;
+                    }
+                }
+                Ok(())
+            }
             Expr::Call(f, args) => {
                 for (i, a) in args.iter().enumerate() {
                     self.check_shapes(a, f.accepts_list(i) && matches!(a, Expr::Node(_)))?;
@@ -431,6 +451,59 @@ impl Program {
                 Ok(())
             }
         }
+    }
+
+    /// The table argument names a table input; a constant column/row index is in range; the
+    /// key column/row is sorted ascending unless the match is a literal exact match.
+    fn check_lookup(&self, f: Func, args: &[Expr]) -> Result<(), LowerError> {
+        let e = |message: String| LowerError {
+            code: "E024",
+            message,
+        };
+        let name = f.name();
+        let table = match &args[1] {
+            Expr::Node(i) => match &self.nodes[*i].def {
+                Def::Const(Val::Table(t)) => Some((self.nodes[*i].name.as_str(), t)),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some((table_name, rows)) = table else {
+            return Err(e(format!(
+                "the 2nd argument of {name} must name a table input"
+            )));
+        };
+        let horizontal = f == Func::Hlookup;
+        let (keys, across): (Vec<f64>, usize) = if horizontal {
+            (rows.first().cloned().unwrap_or_default(), rows.len())
+        } else {
+            (
+                rows.iter().filter_map(|r| r.first().copied()).collect(),
+                rows.first().map_or(0, Vec::len),
+            )
+        };
+        if let Expr::Num(k) = args[2]
+            && !(k.trunc() >= 1.0 && k.trunc() <= across as f64)
+        {
+            let what = if horizontal { "row" } else { "column" };
+            return Err(e(format!(
+                "{name}: {what} {k} is outside table '{table_name}' (1 to {across})"
+            )));
+        }
+        let exact = matches!(args.get(3), Some(Expr::Num(v)) if *v == 0.0);
+        if !exact && let Some(w) = keys.windows(2).position(|w| w[1] < w[0]) {
+            let what = if horizontal {
+                "first row"
+            } else {
+                "first column"
+            };
+            return Err(e(format!(
+                "{name} with approximate match needs the {what} of table '{table_name}' sorted ascending ({} comes after {}); sort it or use exact match (FALSE)",
+                keys[w + 1],
+                keys[w]
+            )));
+        }
+        Ok(())
     }
 
     pub fn index_of(&self, name: &str) -> Option<usize> {
@@ -518,7 +591,7 @@ fn map1(a: &Val, n: usize, f: impl Fn(f64) -> f64) -> Val {
             periods: *periods,
             data: Arc::new(data.iter().map(|&x| f(x)).collect()),
         },
-        Val::List(_) => Val::Trials(vec![f64::NAN; n]),
+        Val::List(_) | Val::Table(_) => Val::Trials(vec![f64::NAN; n]),
     }
 }
 
@@ -549,6 +622,23 @@ fn call(f: Func, vals: &[Val], n: usize) -> Val {
     let varying = vals
         .iter()
         .any(|v| matches!(v, Val::Trials(_) | Val::Matrix { .. }));
+    if let (Func::Vlookup | Func::Hlookup, Some(Val::Table(table))) = (f, vals.get(1)) {
+        let at = |t: usize| {
+            let approximate = vals.get(3).map_or(1.0, |v| v.at(t));
+            crate::func::lookup(
+                table,
+                f == Func::Hlookup,
+                vals[0].at(t),
+                vals[2].at(t),
+                approximate,
+            )
+        };
+        return if varying {
+            Val::Trials((0..n).map(at).collect())
+        } else {
+            Val::Const(at(0))
+        };
+    }
     let mut single = vec![0.0; vals.len()];
     let mut at = |t: usize| {
         for (k, v) in vals.iter().enumerate() {

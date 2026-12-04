@@ -62,6 +62,7 @@
 //! `iterate`), and every cell that depends on a refused cell.
 
 use std::fmt;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use indexmap::IndexMap;
@@ -73,7 +74,7 @@ mod names;
 mod translate;
 mod workbook;
 
-pub use import::import;
+pub use import::{formula_cells, import};
 pub use mark::Uncertain;
 
 /// A cell in a workbook, written `Sheet!A1` (quotes around the sheet name are optional).
@@ -112,10 +113,47 @@ impl<'de> Deserialize<'de> for CellRef {
     }
 }
 
+impl Serialize for CellRef {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_str(self)
+    }
+}
+
 impl fmt::Display for CellRef {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}!{}", self.sheet, workbook::a1((self.row, self.col)))
     }
+}
+
+/// A formula cell of a workbook (see [`formula_cells`]).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct FormulaCell {
+    pub cell: CellRef,
+    /// `=…`
+    pub formula: String,
+    /// Imported as an output when no outputs are given: on the first sheet and read by no
+    /// other formula.
+    pub default_output: bool,
+}
+
+/// Where the report of an imported model is written: `model.8ball.yaml` → `model.import.json`.
+pub fn report_path(model: &Path) -> PathBuf {
+    let name = model
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let stem = [
+        ".8ball.yaml",
+        ".8ball.yml",
+        ".8ball.json",
+        ".yaml",
+        ".yml",
+        ".json",
+    ]
+    .iter()
+    .find_map(|s| name.strip_suffix(s))
+    .unwrap_or(&name);
+    model.with_file_name(format!("{stem}.import.json"))
 }
 
 /// What to import. Construct with `ImportOptions::default()` and set fields; more options

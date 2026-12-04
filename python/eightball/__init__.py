@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Union
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 from . import _native
 
@@ -25,6 +25,7 @@ __version__ = _native.__version__
 __all__ = [
     "Model", "Result", "OutputStats", "ModelError", "call", "tools", "templates",
     "forecast", "forecast_hierarchy", "reconcile", "classify", "fit", "fetch", "data_sources", "schema", "test",
+    "import_excel",
 ]
 
 
@@ -582,3 +583,41 @@ def test(
     """
     return call("statistical_test", file=file, kind=kind, value=value, group=group, value2=value2,
                 mu=mu, equal_var=equal_var, sheet=sheet)
+
+
+def import_excel(
+    path: Union[str, os.PathLike],
+    outputs: Optional[Sequence[str]] = None,
+    sheet: Optional[str] = None,
+    uncertain: Optional[Iterable[dict]] = None,
+    output_model: Union[None, str, os.PathLike] = None,
+    overwrite: bool = False,
+) -> Tuple[Model, dict]:
+    """Turn a spreadsheet model (.xlsx, .xlsm, .xls, .ods) into a model, as ``8ball import-excel``.
+
+    Returns the model and the conversion report: ``summary`` (counts of converted, approximated,
+    folded, presentation, refused and not imported formula cells), ``cells`` (every cell not
+    converted exactly, with its formula, status and reason) and ``names`` (cell → node).
+    ``outputs`` are cells like ``"Model!C9"`` (default: the formula cells on ``sheet``, else the
+    first sheet, that no other formula reads). ``uncertain`` turns imported inputs into
+    assumptions under your names (sampling streams are keyed by name)::
+
+        m, report = eb.import_excel("futura.xlsx", uncertain=[
+            {"cell": "Model!C7", "name": "operating_costs", "dist": {"type": "normal", "mean": 15000, "sd": 1000}},
+        ])
+
+    ``output_model`` also writes the model and ``<model stem>.import.json`` next to it; existing
+    files are kept unless ``overwrite=True``.
+    """
+    r = call(
+        "import_excel",
+        path=path,
+        outputs=list(outputs) if outputs else None,
+        sheet=sheet,
+        uncertain=list(uncertain) if uncertain else None,
+        output_model=output_model,
+        overwrite=overwrite or None,
+    )
+    if "model_path" in r:
+        return Model.load(r["model_path"]), r["report"]
+    return Model(r["model"]), r["report"]

@@ -3,7 +3,9 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use eightball_excel::{CellRef, ImportOptions, ImportReport, Reason, Status, Uncertain, import};
+use eightball_excel::{
+    CellRef, ImportOptions, ImportReport, Reason, Status, Uncertain, import, report_path,
+};
 use eightball_model::{InputValue, Model, io};
 
 /// Refused cells printed per reason before pointing at the report.
@@ -75,26 +77,6 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
             ExitCode::from(2)
         }
     }
-}
-
-/// `model.8ball.yaml` → `model.import.json`.
-fn report_path(model: &Path) -> PathBuf {
-    let name = model
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let stem = [
-        ".8ball.yaml",
-        ".8ball.yml",
-        ".8ball.json",
-        ".yaml",
-        ".yml",
-        ".json",
-    ]
-    .iter()
-    .find_map(|s| name.strip_suffix(s))
-    .unwrap_or(&name);
-    model.with_file_name(format!("{stem}.import.json"))
 }
 
 fn run(a: Args, as_json: bool) -> Result<(), String> {

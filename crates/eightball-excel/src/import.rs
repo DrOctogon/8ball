@@ -17,40 +17,24 @@ use crate::mark::Marks;
 use crate::names::{self, Namer};
 use crate::translate::{self, Key, Names, Note, Piece, Rect, Switch, Translation};
 use crate::workbook::{self, Book, Special};
-use crate::{ImportError, ImportOptions, ImportReport, Reason, ReportEntry, Status, Summary};
+use crate::{
+    CellRef, FormulaCell, ImportError, ImportOptions, ImportReport, Reason, ReportEntry, Status,
+    Summary,
+};
 
 type Formulas = HashMap<Key, (String, Result<Translation, Reason>)>;
 
 /// Import a workbook as an 8ball model plus a report of every cell that does not convert
 /// exactly. The model passes `eightball_model::validate` and compiles. See the crate docs.
 pub fn import(path: &Path, options: &ImportOptions) -> Result<(Model, ImportReport), ImportError> {
-    let book = workbook::read(path)?;
-    if book.sheets.is_empty() {
-        return Err(ImportError::NoWorksheets);
-    }
+    let book = read(path)?;
     let sheet_index = |name: &str| {
         book.sheets
             .iter()
             .position(|s| s.name == name)
             .ok_or_else(|| ImportError::UnknownSheet(name.to_string()))
     };
-    let mut parser = new_parser_english(
-        book.sheets.iter().map(|s| s.name.clone()).collect(),
-        vec![],
-        HashMap::new(),
-    );
-    let defined = translate::defined_names(&book, &mut parser);
-    let mut formulas = Formulas::new();
-    for (i, sheet) in book.sheets.iter().enumerate() {
-        for (&p, f) in &sheet.formulas {
-            let t = match sheet.special.get(&p) {
-                Some(Special::Array) => Err(Reason::ArrayFormula),
-                Some(Special::DataTable) => Err(Reason::DataTable),
-                None => translate::translate(&book, &defined, &mut parser, i, p, f),
-            };
-            formulas.insert((i, p), (f.clone(), t));
-        }
-    }
+    let (defined, formulas) = translate_all(&book);
 
     let default_sheet = match &options.sheet {
         Some(s) => sheet_index(s)?,
@@ -58,18 +42,7 @@ pub fn import(path: &Path, options: &ImportOptions) -> Result<(Model, ImportRepo
     };
     let mut outputs: Vec<Key> = Vec::new();
     if options.outputs.is_empty() {
-        let read: HashSet<Key> = formulas
-            .iter()
-            .filter_map(|(k, (_, t))| Some((k, t.as_ref().ok()?)))
-            .flat_map(|(k, t)| t.cells().filter(move |p| p != k))
-            .collect();
-        let mut unread: Vec<Key> = formulas
-            .keys()
-            .filter(|k| k.0 == default_sheet && !read.contains(k))
-            .copied()
-            .collect();
-        unread.sort_unstable();
-        outputs = unread;
+        outputs = unread(&formulas, default_sheet);
     } else {
         for c in &options.outputs {
             let k = (sheet_index(&c.sheet)?, (c.row, c.col));
@@ -128,6 +101,74 @@ pub fn import(path: &Path, options: &ImportOptions) -> Result<(Model, ImportRepo
             return Err(ImportError::InvalidModel(msgs.join("; ")));
         }
     }
+}
+
+/// Every formula cell of a workbook in sheet, row, column order, flagging the default outputs
+/// (the unread formula cells of the first sheet), for choosing the outputs of an [`import`].
+pub fn formula_cells(path: &Path) -> Result<Vec<FormulaCell>, ImportError> {
+    let book = read(path)?;
+    let (_, formulas) = translate_all(&book);
+    let defaults: HashSet<Key> = unread(&formulas, 0).into_iter().collect();
+    let mut keys: Vec<&Key> = formulas.keys().collect();
+    keys.sort_unstable();
+    Ok(keys
+        .into_iter()
+        .map(|k| FormulaCell {
+            cell: CellRef {
+                sheet: book.sheets[k.0].name.clone(),
+                row: k.1.0,
+                col: k.1.1,
+            },
+            formula: format!("={}", formulas[k].0),
+            default_output: defaults.contains(k),
+        })
+        .collect())
+}
+
+fn read(path: &Path) -> Result<Book, ImportError> {
+    let book = workbook::read(path)?;
+    if book.sheets.is_empty() {
+        return Err(ImportError::NoWorksheets);
+    }
+    Ok(book)
+}
+
+/// Defined names and every formula cell with its translation.
+fn translate_all(book: &Book) -> (Names, Formulas) {
+    let mut parser = new_parser_english(
+        book.sheets.iter().map(|s| s.name.clone()).collect(),
+        vec![],
+        HashMap::new(),
+    );
+    let defined = translate::defined_names(book, &mut parser);
+    let mut formulas = Formulas::new();
+    for (i, sheet) in book.sheets.iter().enumerate() {
+        for (&p, f) in &sheet.formulas {
+            let t = match sheet.special.get(&p) {
+                Some(Special::Array) => Err(Reason::ArrayFormula),
+                Some(Special::DataTable) => Err(Reason::DataTable),
+                None => translate::translate(book, &defined, &mut parser, i, p, f),
+            };
+            formulas.insert((i, p), (f.clone(), t));
+        }
+    }
+    (defined, formulas)
+}
+
+/// Formula cells on `sheet` that no other formula reads, in row, column order.
+fn unread(formulas: &Formulas, sheet: usize) -> Vec<Key> {
+    let read: HashSet<Key> = formulas
+        .iter()
+        .filter_map(|(k, (_, t))| Some((k, t.as_ref().ok()?)))
+        .flat_map(|(k, t)| t.cells().filter(move |p| p != k))
+        .collect();
+    let mut unread: Vec<Key> = formulas
+        .keys()
+        .filter(|k| k.0 == sheet && !read.contains(k))
+        .copied()
+        .collect();
+    unread.sort_unstable();
+    unread
 }
 
 enum State {

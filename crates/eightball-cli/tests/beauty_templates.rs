@@ -100,3 +100,26 @@ fn beauty_influencer_marketing_mix_runs_an_even_split() {
     let m = mean(&run, "incremental_contribution");
     assert!((0.6e6..1.0e6).contains(&m), "contribution {m}");
 }
+
+#[test]
+fn beauty_ingredient_cost_risk_runs_offline_from_its_snapshots() {
+    let run = clean_run("beauty-ingredient-cost-risk");
+    // BLS PPI and ECB rates: both sources are credited.
+    assert_eq!(run["attribution"].as_array().map(Vec::len), Some(2));
+    let profit = output(&run, "gross_profit");
+    let m = profit["summary"]["mean"].as_f64().unwrap();
+    assert!((17.0e6..17.5e6).contains(&m), "gross profit {m}");
+    let var = profit["risk"]["var"].as_f64().unwrap();
+    assert!((16.4e6..16.9e6).contains(&var), "VaR {var}");
+    // Recorded on macOS arm64; libm results in the forecast fits differ elsewhere in the last
+    // bits (see fetched_templates.rs).
+    if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        assert_eq!(
+            run["receipt"]["outputs_sha256"],
+            json!({
+                "gross_margin": "7c5301155f32cc55a9007e2c2c1bcc9a87d5a70c0915abe75351352fb5ea6898",
+                "gross_profit": "14397e786ae8ef81f4ab68525ed2742025939f0265525f2d61682110ebebfbbb",
+            })
+        );
+    }
+}

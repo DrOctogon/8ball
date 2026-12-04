@@ -89,6 +89,10 @@ pub const TEMPLATES: &[Template] = &[
         "beauty-influencer-marketing-mix",
         "Beauty: influencer and media budget mix (mean-CVaR)"
     ),
+    t!(
+        "beauty-ingredient-cost-risk",
+        "Beauty: ingredient and FX margin at risk (fetched BLS PPI, ECB rates)"
+    ),
 ];
 
 /// Data files the templates reference, by path relative to the template, with the snapshot
@@ -157,6 +161,14 @@ pub const DATA: &[(&str, &str)] = &[
     (
         "data/cpi-u.csv.meta.json",
         include_str!("../../../templates/data/cpi-u.csv.meta.json"),
+    ),
+    (
+        "data/ppi-fragrance-materials.csv",
+        include_str!("../../../templates/data/ppi-fragrance-materials.csv"),
+    ),
+    (
+        "data/ppi-fragrance-materials.csv.meta.json",
+        include_str!("../../../templates/data/ppi-fragrance-materials.csv.meta.json"),
     ),
     (
         "shop-hierarchy.csv",

@@ -346,7 +346,8 @@ pub fn tools() -> Vec<Value> {
                 "backtest_length": { "type": "integer", "minimum": 1, "description": "Tail periods for expanding-window refits; uses horizon and optional stride. Results include fold metadata and pooled/per-horizon errors, not each fold's predictions. Not supported with events, regressors, Chronos or ensembles." },
                 "stride": { "type": "integer", "minimum": 1, "default": 1, "description": "Periods between expanding-window origins; requires backtest_length." },
                 "regressors": { "type": "array", "description": "Regressor columns for regression. With chronos_model chronos-2-small they are known-future covariates: the rows after the last value of the target must give their values for the whole horizon.", "items": { "type": "object", "properties": { "column": { "type": "string" }, "lag": { "type": "integer", "minimum": 0 } }, "required": ["column"] } },
-                "events": { "type": "array", "description": "Known events: { name, start (date label or 1-based period), duration, every }.", "items": { "type": "object" } }
+                "events": { "type": "array", "description": "Known events: { name, start (date label or 1-based period), duration, every }.", "items": { "type": "object" } },
+                "events_from": { "type": ["string", "array"], "items": { "type": "string" }, "description": "Data file(s) of event dates, e.g. from fetch_data with source holidays: each dated row is an occurrence of one event named after the file, in the period that contains the date (daily data: that date); dates outside the history and horizon are ignored. Needs dated labels." }
             } },
             "annotations": ro(),
         }),
@@ -1060,7 +1061,7 @@ fn forecast_data(a: &Value) -> Result<Value, String> {
         if s(a, "file").is_none() {
             return Err("panel forecasting requires `file` and an `id` column".into());
         }
-        for name in ["regressors", "events"] {
+        for name in ["regressors", "events", "events_from"] {
             if let Some(v) = a.get(name)
                 && v.as_array().is_none_or(|items| !items.is_empty())
             {
@@ -1136,7 +1137,26 @@ fn forecast_data(a: &Value) -> Result<Value, String> {
         None => vec![],
         Some(e) => serde_json::from_value(e.clone()).map_err(|e| format!("events: {e}"))?,
     };
-    let events = eightball_sim::forecasting::resolve_events(&event_specs, &series)?;
+    let mut events = eightball_sim::forecasting::resolve_events(&event_specs, &series)?;
+    let events_from: Vec<String> = match a.get("events_from") {
+        None | Some(Value::Null) => vec![],
+        Some(Value::String(f)) => vec![f.clone()],
+        Some(v) => serde_json::from_value(v.clone())
+            .map_err(|_| "events_from: give a file path or a list of them".to_string())?,
+    };
+    for file in &events_from {
+        let path = Path::new(file);
+        let name = path
+            .file_stem()
+            .map_or("events".into(), |s| s.to_string_lossy().into_owned());
+        let table =
+            eightball_data::load(path, None).map_err(|e| format!("events_from {file}: {e}"))?;
+        let dates = eightball_sim::forecasting::event_dates(&table, None, None)
+            .map_err(|e| format!("events_from {file}: {e}"))?;
+        events.extend(eightball_sim::forecasting::date_event(
+            &name, &dates, &series, horizon,
+        )?);
+    }
     let base = forecast_options(a, horizon)?;
     let opts = Options {
         period_hint: if panel.is_some() {

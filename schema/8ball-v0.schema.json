@@ -1823,6 +1823,17 @@
             "$ref": "#/$defs/EventSpec"
           }
         },
+        "events_from": {
+          "description": "Data entries (with a `time` column) whose dated rows are event occurrences, e.g. fetched\nholidays: one event per entry, named after it, in the period that contains each date\n(daily data: that date). Rows with a value of 0 and dates outside the history and\nhorizon are ignored; several dates in one period are one occurrence.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EventsFrom"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "hierarchy": {
           "description": "Forecast one node of a hierarchy built from long-format leaf data: every level is\nforecast, joint paths are simulated and reconciled, and this node's paths are used.",
           "anyOf": [
@@ -2094,6 +2105,20 @@
         },
         {
           "type": "string"
+        }
+      ]
+    },
+    "EventsFrom": {
+      "description": "One data entry name or a list.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       ]
     },

@@ -633,9 +633,22 @@ pub struct SeriesRequest {
     pub regression: eightball_forecast::regression::Settings,
     #[serde(default)]
     pub events: Vec<eightball_model::EventSpec>,
+    /// Model data entries whose dated rows are event occurrences (`events_from`).
+    #[serde(default)]
+    pub events_from: Vec<EventsFromRequest>,
     /// Foundation model behind `chronos_bolt` (default Chronos-Bolt Tiny).
     #[serde(default)]
     pub chronos_model: eightball_forecast::ChronosModel,
+}
+
+/// A data entry of event dates; relative files resolve against the model's folder.
+#[derive(Debug, Deserialize)]
+pub struct EventsFromRequest {
+    pub name: String,
+    pub file: String,
+    pub sheet: Option<String>,
+    pub time: Option<String>,
+    pub value: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -686,12 +699,14 @@ pub struct SeriesAnalysis {
 
 /// Load a series from a data file and run Predictor-style forecasting on it.
 pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
-    let mut file = std::path::PathBuf::from(&req.file);
-    if file.is_relative()
-        && let Some(base) = base_of(req.model_path.as_deref())
-    {
-        file = base.join(file);
-    }
+    let resolve = |f: &str| {
+        let file = std::path::PathBuf::from(f);
+        match base_of(req.model_path.as_deref()) {
+            Some(base) if file.is_relative() => base.join(file),
+            _ => file,
+        }
+    };
+    let file = resolve(&req.file);
     let table = eightball_data::load(&file, req.sheet.as_deref()).map_err(err)?;
     let columns = table
         .columns
@@ -747,8 +762,22 @@ pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
         .collect();
     let series =
         eightball_data::series(&table, req.time.as_deref(), req.value.as_deref()).map_err(err)?;
+    let horizon = req.horizon.clamp(1, 1000);
+    let mut events =
+        eightball_sim::forecasting::resolve_events(&req.events, &series).map_err(err)?;
+    for e in &req.events_from {
+        let t = eightball_data::load(&resolve(&e.file), e.sheet.as_deref())
+            .map_err(|x| err(format!("data '{}': {x}", e.name)))?;
+        let dates =
+            eightball_sim::forecasting::event_dates(&t, e.time.as_deref(), e.value.as_deref())
+                .map_err(|x| err(format!("data '{}': {x}", e.name)))?;
+        events.extend(
+            eightball_sim::forecasting::date_event(&e.name, &dates, &series, horizon)
+                .map_err(err)?,
+        );
+    }
     let opts = eightball_forecast::Options {
-        horizon: req.horizon.clamp(1, 1000),
+        horizon,
         methods: req.methods.clone(),
         measure: req.measure,
         validation: req.validation,
@@ -773,7 +802,7 @@ pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
             .collect::<Result<_, _>>()
             .map_err(err)?,
         regression: req.regression,
-        events: eightball_sim::forecasting::resolve_events(&req.events, &series).map_err(err)?,
+        events,
         chronos_model: req.chronos_model,
         ..Default::default()
     };

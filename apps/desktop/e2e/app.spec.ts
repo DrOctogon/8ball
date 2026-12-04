@@ -334,6 +334,32 @@ test("events are marked, estimated and carried into the forecast", async ({ page
   await expect(page.locator(".timeseries .lead-line")).toBeVisible();
 });
 
+test("holiday dates from a data entry become a forecast event", async ({ page }) => {
+  const dir = mkdtempSync(join(tmpdir(), "8ball-e2e-events-from-"));
+  const file = join(dir, "events.8ball.yaml");
+  let sales = "month,sales\n";
+  for (let i = 0; i < 48; i++) sales += `${2020 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01,${100 + i + (i % 12 === 11 ? 40 : 0)}\n`;
+  writeFileSync(join(dir, "sales.csv"), sales);
+  writeFileSync(join(dir, "xmas.csv"), "date,holiday\n" + [2020, 2021, 2022, 2023, 2024].map((y) => `${y}-12-25,1\n`).join(""));
+  writeFileSync(
+    file,
+    `schema: 8ball/v0\nname: Events from data\nassumptions:\n  x: { dist: { type: normal, mean: 1, sd: 1 } }\noutputs: { x: {} }\n` +
+      `data:\n  sales: { source: sales.csv, time: month, value: sales }\n  xmas: { source: xmas.csv, time: date, value: holiday }\n` +
+      `forecasts:\n  sales_forecast: { series: sales, horizon: 12, events_from: xmas }\n`,
+  );
+  await page.goto(`/?path=${encodeURIComponent(file)}`);
+  await expect(page.locator(".model-name")).toHaveText("Events from data");
+  await page.getByRole("tab", { name: "Time series" }).click();
+  const row = page.locator(".event-row", { hasText: "dates from xmas" });
+  await expect(row).toContainText("4 past", { timeout: 30_000 });
+  await expect(row).toContainText("in forecast ×1");
+  // Removed, then added back from the model's data entries.
+  await page.getByLabel("Remove events from xmas").click();
+  await expect(row).toHaveCount(0);
+  await page.getByLabel("Events from data").selectOption("xmas");
+  await expect(row).toContainText("in forecast ×1", { timeout: 30_000 });
+});
+
 test("optimization finds a feasible plan and applies it to the model", async ({ page }) => {
   await open(page, "inventory-order");
   await page.getByRole("tab", { name: "Optimize" }).click();

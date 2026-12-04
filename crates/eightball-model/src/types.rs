@@ -686,6 +686,12 @@ pub struct ForecastSpec {
     /// average effect added back where they recur in the forecast.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub events: Vec<EventSpec>,
+    /// Data entries (with a `time` column) whose dated rows are event occurrences, e.g. fetched
+    /// holidays: one event per entry, named after it, in the period that contains each date
+    /// (daily data: that date). Rows with a value of 0 and dates outside the history and
+    /// horizon are ignored; several dates in one period are one occurrence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub events_from: Option<EventsFrom>,
     /// Forecast one node of a hierarchy built from long-format leaf data: every level is
     /// forecast, joint paths are simulated and reconciled, and this node's paths are used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -695,6 +701,23 @@ pub struct ForecastSpec {
     /// `series` must give their values for the whole horizon (at most 672).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chronos_model: Option<ChronosModel>,
+}
+
+/// One data entry name or a list.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum EventsFrom {
+    One(String),
+    Many(Vec<String>),
+}
+
+impl EventsFrom {
+    pub fn names(&self) -> &[String] {
+        match self {
+            EventsFrom::One(n) => std::slice::from_ref(n),
+            EventsFrom::Many(l) => l,
+        }
+    }
 }
 
 /// Pinned Chronos ONNX export; weights download on first use (`8ball models install`).

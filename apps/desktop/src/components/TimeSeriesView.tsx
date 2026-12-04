@@ -13,6 +13,7 @@ type ForecastSpec = {
   regressors?: { series: string; lag?: number }[];
   regression?: { selection?: RegSelection; constant?: boolean };
   events?: EventSpec[];
+  events_from?: string | string[];
   chronos_model?: ChronosModel;
 };
 type Reg = { column: string; lag: number };
@@ -81,6 +82,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
   const [selection, setSelection] = useState<RegSelection>("standard");
   const [constant, setConstant] = useState(true);
   const [events, setEvents] = useState<EventSpec[]>([]);
+  const [eventsFrom, setEventsFrom] = useState<string[]>([]);
   const [res, setRes] = useState<SeriesAnalysis | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -123,6 +125,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
     setSelection(spec.regression?.selection ?? "standard");
     setConstant(spec.regression?.constant ?? true);
     setEvents(spec.events ?? []);
+    setEventsFrom(spec.events_from ? [spec.events_from].flat() : []);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pick, model]);
 
@@ -148,6 +151,12 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
         regressors: regs.length ? regs : undefined,
         regression: regs.length ? { selection, constant } : undefined,
         events: events.filter((e) => e.name && e.start !== "").length ? events.filter((e) => e.name && e.start !== "") : undefined,
+        events_from: eventsFrom.length
+          ? eventsFrom.flatMap((n) => {
+              const d = data[n];
+              return d ? [{ name: n, file: d.source, sheet: d.table ?? undefined, time: d.time ?? undefined, value: d.value ?? undefined }] : [];
+            })
+          : undefined,
         chronos_model: usesChronos && chronosModel !== "chronos-bolt-tiny" ? chronosModel : undefined,
       }
     : null;
@@ -245,6 +254,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
       ...(regEntries.length ? { regressors: regEntries } : {}),
       ...(regEntries.length && (selection !== "standard" || !constant) ? { regression: { selection, constant } } : {}),
       ...(events.length ? { events } : {}),
+      ...(eventsFrom.length ? { events_from: eventsFrom.length === 1 ? eventsFrom[0] : eventsFrom } : {}),
       ...(valKind === "in_sample"
         ? {}
         : {
@@ -262,6 +272,8 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
   };
 
   const inModel = pick.startsWith("fc:");
+  // Model data entries with dates that can supply event occurrences (e.g. fetched holidays).
+  const eventCandidates = Object.keys(data).filter((n) => data[n].time && !eventsFrom.includes(n) && n !== pickedSpec?.series);
   const f = res?.forecast;
 
   return (
@@ -432,7 +444,28 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
               </div>
             );
           })}
+          {eventsFrom.map((n) => {
+            const eff = res.forecast.events?.find((x) => x.name === n);
+            return (
+              <div key={`from:${n}`} className="certainty-bar event-row">
+                <span>dates from <code>{n}</code></span>
+                {eff && (
+                  <span className="muted">
+                    effect {eff.effect.map((v, k) => `${v >= 0 ? "+" : ""}${fmt(v)} (${(100 * eff.relative[k]).toFixed(1)}%)`).join(", ")} · {eff.historical_occurrences} past
+                    {eff.future_periods.length ? ` · in forecast ×${eff.future_periods.length}` : ""}
+                  </span>
+                )}
+                <button className="ghost small" onClick={() => setEventsFrom(eventsFrom.filter((x) => x !== n))} aria-label={`Remove events from ${n}`}>✕</button>
+              </div>
+            );
+          })}
           <button className="ghost small" onClick={() => setEvents([...events, { name: `event_${events.length + 1}`, start: "", duration: 1 }])}>+ Event</button>
+          {eventCandidates.length > 0 && (
+            <select value="" onChange={(e) => e.target.value && setEventsFrom([...eventsFrom, e.target.value])} aria-label="Events from data" title="Each dated row of a model data entry (e.g. fetched holidays) becomes an event occurrence">
+              <option value="">+ Events from data…</option>
+              {eventCandidates.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          )}
           {res.forecast.notes?.map((n) => <span key={n} className="warn hint"> {n}</span>)}
         </div>
       )}

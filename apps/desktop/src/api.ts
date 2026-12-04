@@ -144,6 +144,8 @@ export type SeriesRequest = {
   regressors?: { column: string; lag: number }[];
   regression?: { selection: RegSelection; constant: boolean };
   events?: EventSpec[];
+  /** Model data entries whose dated rows are event occurrences (one event per entry). */
+  events_from?: { name: string; file: string; sheet?: string; time?: string; value?: string }[];
   chronos_model?: ChronosModel;
 };
 export type ChronosModel = "chronos-bolt-tiny" | "chronos-bolt-small" | "chronos-2-small";

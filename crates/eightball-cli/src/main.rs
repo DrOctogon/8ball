@@ -165,7 +165,8 @@ enum Command {
     /// POWER, Open-Meteo, EIA, GB carbon intensity, Wikimedia pageviews or a CSV/JSON URL.
     Fetch(fetchcmd::Args),
     /// Data entries: `data refresh MODEL [NAME...]` rewrites fetch-backed snapshots; `data
-    /// resample FILE --to monthly --how mean` downsamples a dated series.
+    /// resample FILE --to monthly --how mean` downsamples a dated series; `data sources` lists
+    /// the admitted public sources.
     Data {
         #[command(subcommand)]
         action: datacmd::Action,

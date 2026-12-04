@@ -18,6 +18,10 @@ pub struct SourceInfo {
     pub licence: &'static str,
     /// Typical update cadence; a snapshot older than twice this warns as stale.
     pub cadence_days: Option<u32>,
+    /// Requests fail without `key_env` (otherwise the key is optional or there is none).
+    pub key_required: bool,
+    /// An example `fetch:` request (JSON) that this row covers.
+    pub example: &'static str,
 }
 
 const CATALOG: &[SourceInfo] = &[
@@ -30,6 +34,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Source: Federal Reserve Bank of St. Louis, FRED, https://fred.stlouisfed.org/",
         licence: "FRED terms of use; third-party series may carry their own copyright",
         cadence_days: Some(31),
+        key_required: false,
+        example: r#"{"source": "fred", "series": "CPIAUCSL"}"#,
     },
     SourceInfo {
         name: "alfred",
@@ -41,6 +47,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Source: Federal Reserve Bank of St. Louis, ALFRED, https://alfred.stlouisfed.org/",
         licence: "FRED terms of use; third-party series may carry their own copyright",
         cadence_days: Some(31),
+        key_required: false,
+        example: r#"{"source": "fred", "series": "GDPC1", "vintage": "2019-12-31"}"#,
     },
     SourceInfo {
         name: "world_bank",
@@ -51,6 +59,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Source: World Bank, World Development Indicators, https://data.worldbank.org/",
         licence: "CC BY 4.0",
         cadence_days: Some(365),
+        key_required: false,
+        example: r#"{"source": "world_bank", "country": "US", "indicator": "NY.GDP.MKTP.CD"}"#,
     },
     SourceInfo {
         name: "edgar",
@@ -61,6 +71,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Source: U.S. Securities and Exchange Commission, EDGAR, https://www.sec.gov/edgar",
         licence: "U.S. government public data",
         cadence_days: Some(92),
+        key_required: false,
+        example: r#"{"source": "edgar", "company": "AAPL", "concept": "Revenues"}"#,
     },
     SourceInfo {
         name: "alpha_vantage",
@@ -71,6 +83,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Data provided by Alpha Vantage, https://www.alphavantage.co/",
         licence: "Alpha Vantage terms of service (no redistribution)",
         cadence_days: Some(1),
+        key_required: true,
+        example: r#"{"source": "alpha_vantage", "symbol": "IBM"}"#,
     },
     SourceInfo {
         name: "polygon",
@@ -81,6 +95,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Data provided by Polygon.io, https://polygon.io/",
         licence: "Polygon.io terms of service (no redistribution)",
         cadence_days: Some(1),
+        key_required: true,
+        example: r#"{"source": "polygon", "symbol": "IBM", "from": "2025-01-01", "to": "2025-12-31"}"#,
     },
     SourceInfo {
         name: "tiingo",
@@ -91,6 +107,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Data provided by Tiingo, https://www.tiingo.com/",
         licence: "Tiingo terms of service (no redistribution)",
         cadence_days: Some(1),
+        key_required: true,
+        example: r#"{"source": "tiingo", "symbol": "IBM", "from": "2025-01-01", "to": "2025-12-31"}"#,
     },
     SourceInfo {
         name: "prometheus",
@@ -101,6 +119,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Prometheus query_range evaluations from a user-selected server",
         licence: "Your own data",
         cadence_days: None,
+        key_required: false,
+        example: r#"{"source": "prometheus", "endpoint": "http://127.0.0.1:9090", "query": "up", "start": 1767225600, "end": 1767312000, "step": 3600}"#,
     },
     SourceInfo {
         name: "sdmx_ecb",
@@ -111,6 +131,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Source: ECB statistics, https://data.ecb.europa.eu/",
         licence: "ECB statistics usage policy: free reuse including commercial, source quoted",
         cadence_days: Some(1),
+        key_required: false,
+        example: r#"{"source": "sdmx", "agency": "ecb", "flow": "EXR", "key": "M.USD.EUR.SP00.A", "start": "2020-01"}"#,
     },
     SourceInfo {
         name: "sdmx_eurostat",
@@ -121,6 +143,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Source: Eurostat, https://ec.europa.eu/eurostat",
         licence: "CC BY 4.0",
         cadence_days: Some(31),
+        key_required: false,
+        example: r#"{"source": "sdmx", "agency": "eurostat", "flow": "prc_hicp_manr", "key": "M.RCH_A.CP00.EA", "start": "2020-01"}"#,
     },
     SourceInfo {
         name: "sdmx_imf",
@@ -131,6 +155,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Source: International Monetary Fund, IMF Data, https://data.imf.org/",
         licence: "IMF terms of use (copyright IMF; check reuse terms for your purpose)",
         cadence_days: Some(31),
+        key_required: false,
+        example: r#"{"source": "sdmx", "agency": "imf", "flow": "IMF.STA,CPI", "key": "USA.CPI._T.IX.M"}"#,
     },
     SourceInfo {
         name: "sdmx_bis",
@@ -141,6 +167,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Source: BIS, https://data.bis.org/",
         licence: "BIS terms and conditions",
         cadence_days: Some(31),
+        key_required: false,
+        example: r#"{"source": "sdmx", "agency": "bis", "flow": "WS_CBPOL", "key": "M.US"}"#,
     },
     SourceInfo {
         name: "bls",
@@ -151,6 +179,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Source: U.S. Bureau of Labor Statistics, https://www.bls.gov/",
         licence: "U.S. government public domain",
         cadence_days: Some(31),
+        key_required: false,
+        example: r#"{"source": "bls", "series": "CUUR0000SA0", "start_year": 2018}"#,
     },
     SourceInfo {
         name: "treasury",
@@ -161,6 +191,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Source: U.S. Treasury, Fiscal Data, https://fiscaldata.treasury.gov/",
         licence: "U.S. government public domain",
         cadence_days: Some(31),
+        key_required: false,
+        example: r#"{"source": "treasury", "dataset": "v2/accounting/od/avg_interest_rates", "field": "avg_interest_rate_amt", "filter": "security_desc:eq:Treasury Bills"}"#,
     },
     SourceInfo {
         name: "fx",
@@ -171,6 +203,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Source: European Central Bank euro foreign exchange reference rates, via Frankfurter (https://frankfurter.dev/)",
         licence: "ECB statistics usage policy: free reuse including commercial, source quoted; Frankfurter is open source (MIT)",
         cadence_days: Some(1),
+        key_required: false,
+        example: r#"{"source": "fx", "base": "EUR", "quote": "USD", "from": "2024-01-01", "to": "2024-12-31"}"#,
     },
     SourceInfo {
         name: "holidays_nager",
@@ -181,6 +215,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Public holidays from Nager.Date, https://date.nager.at/",
         licence: "Nager.Date terms of service: the API is free for private and non-profit use; commercial use requires sponsoring nager.at (the code is MIT)",
         cadence_days: Some(365),
+        key_required: false,
+        example: r#"{"source": "holidays", "country": "US", "from_year": 2024, "to_year": 2026}"#,
     },
     SourceInfo {
         name: "holidays_govuk",
@@ -191,6 +227,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Contains public sector information licensed under the Open Government Licence v3.0 (GOV.UK bank holidays, https://www.gov.uk/bank-holidays)",
         licence: "Open Government Licence v3.0",
         cadence_days: Some(365),
+        key_required: false,
+        example: r#"{"source": "holidays", "provider": "govuk", "country": "GB", "from_year": 2024, "to_year": 2026}"#,
     },
     SourceInfo {
         name: "nasa_power",
@@ -201,6 +239,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Source: NASA Langley Research Center (LaRC) POWER Project, https://power.larc.nasa.gov/",
         licence: "U.S. government public domain",
         cadence_days: Some(1),
+        key_required: false,
+        example: r#"{"source": "nasa_power", "lat": 41.88, "lon": -87.63, "parameter": "T2M", "start": "2024-01-01", "end": "2024-12-31"}"#,
     },
     SourceInfo {
         name: "open_meteo",
@@ -211,6 +251,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Weather data by Open-Meteo.com, https://open-meteo.com/",
         licence: "CC BY 4.0 data; free API tier is non-commercial only — commercial use needs an API key (subscription)",
         cadence_days: Some(1),
+        key_required: false,
+        example: r#"{"source": "open_meteo", "lat": 51.5, "lon": -0.1, "variable": "temperature_2m_mean", "start": "2024-01-01", "end": "2024-12-31"}"#,
     },
     SourceInfo {
         name: "eia",
@@ -221,6 +263,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Source: U.S. Energy Information Administration, https://www.eia.gov/",
         licence: "U.S. government public domain",
         cadence_days: Some(31),
+        key_required: true,
+        example: r#"{"source": "eia", "route": "electricity/retail-sales", "frequency": "monthly", "facets": {"stateid": "CO", "sectorid": "RES"}, "data_column": "price"}"#,
     },
     SourceInfo {
         name: "gb_carbon",
@@ -231,6 +275,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Source: National Energy System Operator, Carbon Intensity API, https://carbonintensity.org.uk/",
         licence: "CC BY 4.0",
         cadence_days: Some(1),
+        key_required: false,
+        example: r#"{"source": "gb_carbon", "from": "2024-01-01", "to": "2024-01-31"}"#,
     },
     SourceInfo {
         name: "url",
@@ -241,6 +287,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Data from <url> (check the publisher's terms)",
         licence: "the publisher's terms (the user is responsible for checking them)",
         cadence_days: None,
+        key_required: false,
+        example: r#"{"source": "url", "url": "https://ourworldindata.org/grapher/co2-emissions-per-capita.csv?v=1&csvType=filtered&useColumnShortNames=true&country=~GBR", "format": "csv", "time": "year", "value": "emissions_total_per_capita"}"#,
     },
     SourceInfo {
         name: "pageviews",
@@ -251,6 +299,8 @@ const CATALOG: &[SourceInfo] = &[
         attribution: "Source: Wikimedia Foundation pageviews, https://wikimedia.org/api/rest_v1/",
         licence: "CC0 (Wikimedia analytics datasets)",
         cadence_days: Some(1),
+        key_required: false,
+        example: r#"{"source": "pageviews", "article": "Monte_Carlo_method", "from": "2024-01-01", "to": "2024-12-31"}"#,
     },
 ];
 

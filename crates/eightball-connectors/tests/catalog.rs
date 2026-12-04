@@ -49,6 +49,16 @@ fn every_request_variant_has_a_catalog_row() {
 }
 
 #[test]
+fn every_catalog_example_is_a_request_for_its_row() {
+    for s in catalog() {
+        let req: Request = serde_json::from_str(s.example)
+            .unwrap_or_else(|e| panic!("{}: example does not parse: {e}", s.name));
+        assert_eq!(req.catalog_name(), s.name);
+        assert!(!s.key_required || s.key_env.is_some(), "{}", s.name);
+    }
+}
+
+#[test]
 fn catalog_rows_are_complete_and_documented() {
     let doc = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/data-sources.md"),

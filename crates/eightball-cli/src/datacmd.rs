@@ -1,5 +1,5 @@
 //! `8ball data refresh`: rewrite fetch-backed data snapshots; `8ball data resample`: downsample a
-//! dated series to calendar periods.
+//! dated series to calendar periods; `8ball data sources`: list the admitted sources.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -38,11 +38,18 @@ pub enum Action {
         #[arg(long, short)]
         out: Option<PathBuf>,
     },
+    /// List the admitted public data sources (docs/data-sources.md): key need, licence and
+    /// publisher; `--json` adds terms, attribution, cadence and an example `fetch:` request.
+    Sources,
 }
 
 pub fn cmd(action: Action, as_json: bool) -> ExitCode {
     let (file, names) = match action {
         Action::Refresh { file, names } => (file, names),
+        Action::Sources => {
+            sources(as_json);
+            return ExitCode::SUCCESS;
+        }
         Action::Resample {
             file,
             time,
@@ -147,4 +154,24 @@ fn resample(
         }
     }
     Ok(())
+}
+
+fn sources(as_json: bool) {
+    if as_json {
+        let v = eightball_mcp::call("list_data_sources", &serde_json::json!({}))
+            .expect("the catalog lists");
+        println!("{}", serde_json::to_string_pretty(&v).expect("json"));
+        return;
+    }
+    for s in eightball_connectors::catalog() {
+        let key = match (s.key_env, s.key_required) {
+            (None, _) => "no key".to_string(),
+            (Some(k), false) => format!("optional {k}"),
+            (Some(k), true) => format!("needs {k}"),
+        };
+        println!(
+            "{:<15} {}\n                {key} · {}",
+            s.name, s.publisher, s.licence
+        );
+    }
 }

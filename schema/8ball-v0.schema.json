@@ -2095,7 +2095,7 @@
       "type": "object",
       "properties": {
         "series": {
-          "description": "Name of a `data` entry (same rows as the dependent series).",
+          "description": "Name of a `data` entry: used row for row when its labels are the dependent series' (or\neither has no time column), else joined by date (latest value on or before each period).",
           "type": "string"
         },
         "lag": {

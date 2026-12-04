@@ -1,0 +1,29 @@
+[package]
+name = "eightball-excel"
+description = "8ball Excel model import: workbook formulas → 8ball model plus a conversion report"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+eightball-model.workspace = true
+eightball-formula = { path = "../eightball-formula" }
+calamine = "0.39"
+ironcalc_base = "=0.9.1"
+# calamine does not expose the formula type (`t="array"`, `t="dataTable"`); these read it from
+# the .xlsx sheet XML. Both are already in the graph through calamine (same versions).
+zip = { version = "9", default-features = false, features = ["deflate"] }
+quick-xml = "0.42"
+indexmap.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+eightball-sim = { path = "../eightball-sim" }
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1614,6 +1614,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "eightball-excel"
+version = "3.0.0-rc.1"
+dependencies = [
+ "calamine",
+ "eightball-formula",
+ "eightball-model",
+ "eightball-sim",
+ "indexmap 2.14.2",
+ "ironcalc_base",
+ "quick-xml 0.42.0",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "zip",
+]
+
+[[package]]
 name = "eightball-forecast"
 version = "3.0.0-rc.1"
 dependencies = [

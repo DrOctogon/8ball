@@ -1,0 +1,362 @@
+//! Reading a workbook with calamine: cell values (constants and cached results), formula text in
+//! Excel syntax, defined names, and the formula kinds calamine does not expose (array formulas and
+//! data tables, read from the .xlsx sheet XML).
+
+use std::collections::{BTreeMap, HashMap};
+use std::fs::File;
+use std::io::{BufReader, Read};
+use std::path::Path;
+
+use calamine::{Data, Reader, SheetType, open_workbook_auto};
+
+use crate::ImportError;
+
+/// 0-based (row, column).
+pub(crate) type Pos = (u32, u32);
+
+/// A formula cell calamine reads as a plain formula (or not at all) but which is not one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Special {
+    /// Part of an array (CSE) or dynamic-array formula.
+    Array,
+    /// Part of a what-if data table (`{=TABLE(…)}`).
+    DataTable,
+}
+
+pub(crate) struct Sheet {
+    pub name: String,
+    pub values: HashMap<Pos, Data>,
+    /// Formula text in Excel syntax without the leading `=` (shared formulas expanded).
+    pub formulas: BTreeMap<Pos, String>,
+    pub special: HashMap<Pos, Special>,
+    /// Last used (row, column), inclusive.
+    pub max: Pos,
+}
+
+impl Sheet {
+    pub fn value(&self, p: Pos) -> &Data {
+        self.values.get(&p).unwrap_or(&Data::Empty)
+    }
+}
+
+pub(crate) struct Book {
+    pub sheets: Vec<Sheet>,
+    /// Defined names: (name, reference text in Excel syntax).
+    pub names: Vec<(String, String)>,
+}
+
+pub(crate) fn read(path: &Path) -> Result<Book, ImportError> {
+    let open_err = |e: &dyn std::fmt::Display| ImportError::Read {
+        path: path.display().to_string(),
+        message: e.to_string(),
+    };
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if !matches!(ext.as_str(), "xlsx" | "xlsm" | "xls" | "ods") {
+        return Err(ImportError::Unsupported(ext));
+    }
+    let ods = ext == "ods";
+    let mut special = if matches!(ext.as_str(), "xlsx" | "xlsm") {
+        xlsx_special(path).map_err(|e| open_err(&e))?
+    } else {
+        HashMap::new()
+    };
+    let mut wb = open_workbook_auto(path).map_err(|e| open_err(&e))?;
+    let names = wb
+        .defined_names()
+        .iter()
+        .map(|(n, r)| {
+            let r = if ods {
+                ods_to_excel(&format!("[{r}]"))
+            } else {
+                r.clone()
+            };
+            (n.clone(), r)
+        })
+        .collect();
+    let sheet_names: Vec<String> = wb
+        .sheets_metadata()
+        .iter()
+        .filter(|s| s.typ == SheetType::WorkSheet)
+        .map(|s| s.name.clone())
+        .collect();
+    let mut sheets = Vec::new();
+    for name in sheet_names {
+        let range = wb.worksheet_range(&name).map_err(|e| open_err(&e))?;
+        let formula_range = wb.worksheet_formula(&name).map_err(|e| open_err(&e))?;
+        let mut sheet = Sheet {
+            special: special.remove(&name).unwrap_or_default(),
+            name,
+            values: HashMap::new(),
+            formulas: BTreeMap::new(),
+            max: (0, 0),
+        };
+        let (r0, c0) = range.start().unwrap_or((0, 0));
+        for (r, c, v) in range.used_cells() {
+            sheet
+                .values
+                .insert((r0 + r as u32, c0 + c as u32), v.clone());
+        }
+        let (r0, c0) = formula_range.start().unwrap_or((0, 0));
+        for (r, c, f) in formula_range.used_cells() {
+            let f = f.trim();
+            let f = if ods {
+                ods_to_excel(f)
+            } else {
+                f.strip_prefix('=').unwrap_or(f).to_string()
+            };
+            if !f.is_empty() {
+                sheet.formulas.insert((r0 + r as u32, c0 + c as u32), f);
+            }
+        }
+        // Data table cells carry no formula text; list them as formula cells so they are reported.
+        for (&p, &s) in &sheet.special {
+            if s == Special::DataTable {
+                sheet.formulas.entry(p).or_insert_with(|| "TABLE()".into());
+            }
+        }
+        sheet.max = sheet
+            .values
+            .keys()
+            .chain(sheet.formulas.keys())
+            .fold((0, 0), |(mr, mc), &(r, c)| (mr.max(r), mc.max(c)));
+        sheets.push(sheet);
+    }
+    Ok(Book { sheets, names })
+}
+
+/// Cells of array formulas and data tables per sheet name, from the .xlsx package.
+fn xlsx_special(path: &Path) -> Result<HashMap<String, HashMap<Pos, Special>>, String> {
+    use quick_xml::XmlVersion::Implicit1_0;
+    use quick_xml::events::Event;
+
+    let file = File::open(path).map_err(|e| e.to_string())?;
+    let mut zip = zip::ZipArchive::new(BufReader::new(file)).map_err(|e| e.to_string())?;
+    let mut part = |name: &str| -> Result<Option<String>, String> {
+        let Ok(mut f) = zip.by_name(name) else {
+            return Ok(None);
+        };
+        let mut s = String::new();
+        f.read_to_string(&mut s).map_err(|e| e.to_string())?;
+        Ok(Some(s))
+    };
+    // Calls `f(element local name, attributes as (local name, value))` for every start/empty tag.
+    fn scan(xml: &str, mut f: impl FnMut(&str, &[(String, String)])) -> Result<(), String> {
+        let mut reader = quick_xml::Reader::from_str(xml);
+        loop {
+            match reader.read_event().map_err(|e| e.to_string())? {
+                Event::Start(e) | Event::Empty(e) => {
+                    let attrs = e
+                        .attributes()
+                        .filter_map(Result::ok)
+                        .map(|a| {
+                            let v = a.normalized_value(Implicit1_0).unwrap_or_default();
+                            (a.key.local_name().as_ref().to_string(), v.into_owned())
+                        })
+                        .collect::<Vec<_>>();
+                    f(e.local_name().as_ref(), &attrs);
+                }
+                Event::Eof => return Ok(()),
+                _ => {}
+            }
+        }
+    }
+    let attr = |attrs: &[(String, String)], k: &str| {
+        attrs.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone())
+    };
+
+    let (Some(workbook), Some(rels)) = (
+        part("xl/workbook.xml")?,
+        part("xl/_rels/workbook.xml.rels")?,
+    ) else {
+        return Ok(HashMap::new());
+    };
+    let mut targets = HashMap::new();
+    scan(&rels, |tag, a| {
+        if tag == "Relationship"
+            && let (Some(id), Some(t)) = (attr(a, "Id"), attr(a, "Target"))
+        {
+            let t = match t.strip_prefix('/') {
+                Some(abs) => abs.to_string(),
+                None => format!("xl/{t}"),
+            };
+            targets.insert(id, t);
+        }
+    })?;
+    let mut sheets = Vec::new();
+    scan(&workbook, |tag, a| {
+        if tag == "sheet"
+            && let (Some(name), Some(id)) = (attr(a, "name"), attr(a, "id"))
+            && let Some(t) = targets.get(&id)
+        {
+            sheets.push((name, t.clone()));
+        }
+    })?;
+    let mut out = HashMap::new();
+    for (name, target) in sheets {
+        let Some(xml) = part(&target)? else { continue };
+        let mut cells = HashMap::new();
+        let mut current = None;
+        scan(&xml, |tag, a| match tag {
+            "c" => current = attr(a, "r").and_then(|r| parse_a1(&r)),
+            "f" => {
+                let kind = match attr(a, "t").as_deref() {
+                    Some("array") => Special::Array,
+                    Some("dataTable") => Special::DataTable,
+                    _ => return,
+                };
+                let range = attr(a, "ref").and_then(|r| parse_range(&r));
+                if let Some(((r1, c1), (r2, c2))) = range.or(current.map(|p| (p, p))) {
+                    for r in r1..=r2 {
+                        for c in c1..=c2 {
+                            cells.insert((r, c), kind);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        })?;
+        if !cells.is_empty() {
+            out.insert(name, cells);
+        }
+    }
+    Ok(out)
+}
+
+/// `B12` → (11, 1), 0-based; `$` signs are ignored.
+pub(crate) fn parse_a1(s: &str) -> Option<Pos> {
+    let s = s.replace('$', "");
+    let letters = s.chars().take_while(|c| c.is_ascii_alphabetic()).count();
+    if !(1..=3).contains(&letters) {
+        return None;
+    }
+    let col = s[..letters].bytes().fold(0u32, |n, b| {
+        n * 26 + u32::from(b.to_ascii_uppercase() - b'A' + 1)
+    });
+    let row: u32 = s[letters..].parse().ok()?;
+    (row >= 1).then(|| (row - 1, col - 1))
+}
+
+fn parse_range(s: &str) -> Option<(Pos, Pos)> {
+    match s.split_once(':') {
+        Some((a, b)) => Some((parse_a1(a)?, parse_a1(b)?)),
+        None => parse_a1(s).map(|p| (p, p)),
+    }
+}
+
+/// 0-based (row, column) → `B12`.
+pub(crate) fn a1((row, col): Pos) -> String {
+    let mut c = col + 1;
+    let mut letters = Vec::new();
+    while c > 0 {
+        letters.push(b'A' + ((c - 1) % 26) as u8);
+        c = (c - 1) / 26;
+    }
+    letters.reverse();
+    format!("{}{}", String::from_utf8_lossy(&letters), row + 1)
+}
+
+/// OpenDocument formula (`of:=SUM([.B1:.B3];[$Other.A1])`) → Excel syntax (`SUM(B1:B3,'Other'!A1)`).
+/// A reference to another document (`['file:///x.ods'#$Sheet1.A1]`) becomes `[1]x!A1` so it is
+/// refused as an external link.
+pub(crate) fn ods_to_excel(f: &str) -> String {
+    let f = f.strip_prefix("of:").unwrap_or(f);
+    let f = f.strip_prefix('=').unwrap_or(f);
+    let mut out = String::new();
+    let mut chars = f.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '"' => {
+                out.push('"');
+                for c in chars.by_ref() {
+                    out.push(c);
+                    if c == '"' {
+                        break;
+                    }
+                }
+            }
+            ';' => out.push(','),
+            '[' => {
+                let mut inner = String::new();
+                let mut quoted = false;
+                for c in chars.by_ref() {
+                    if c == '\'' {
+                        quoted = !quoted;
+                    }
+                    if c == ']' && !quoted {
+                        break;
+                    }
+                    inner.push(c);
+                }
+                out.push_str(&ods_reference(&inner));
+            }
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn ods_reference(inner: &str) -> String {
+    if inner.contains('#') {
+        return "[1]external!A1".into();
+    }
+    // Split `$Sheet.A1:.B2` at ':' outside quotes, then each part at its last '.'.
+    let mut parts = Vec::new();
+    let (mut cur, mut quoted) = (String::new(), false);
+    for c in inner.chars() {
+        match c {
+            '\'' => {
+                quoted = !quoted;
+                cur.push(c);
+            }
+            ':' if !quoted => parts.push(std::mem::take(&mut cur)),
+            _ => cur.push(c),
+        }
+    }
+    parts.push(cur);
+    let mut sheet = None;
+    let cells: Vec<String> = parts
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            let (s, cell) = p.rsplit_once('.').unwrap_or(("", p));
+            let s = s.trim_start_matches('$');
+            if i == 0 && !s.is_empty() {
+                let s = s.trim_matches('\'').replace("''", "'");
+                sheet = Some(format!("'{}'!", s.replace('\'', "''")));
+            }
+            cell.to_string()
+        })
+        .collect();
+    format!("{}{}", sheet.unwrap_or_default(), cells.join(":"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a1_round_trips() {
+        for p in [(0, 0), (11, 1), (99, 25), (0, 26), (4, 701), (9, 702)] {
+            assert_eq!(parse_a1(&a1(p)), Some(p));
+        }
+        assert_eq!(a1((0, 27)), "AB1");
+        assert_eq!(parse_a1("$C$5"), Some((4, 2)));
+    }
+
+    #[test]
+    fn ods_formulas_become_excel_syntax() {
+        assert_eq!(
+            ods_to_excel("of:=SUM([.B1:.B3];[$Other.A1])*2"),
+            "SUM(B1:B3,'Other'!A1)*2"
+        );
+        assert_eq!(
+            ods_to_excel("of:=[$'My sheet'.$C$4]&\"a;b\""),
+            "'My sheet'!$C$4&\"a;b\""
+        );
+        assert!(ods_to_excel("of:=['file:///x.ods'#$Sheet1.A1]").contains("[1]"));
+    }
+}

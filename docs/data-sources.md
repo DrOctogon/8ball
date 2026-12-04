@@ -27,6 +27,13 @@ A source is admitted only if all of these hold:
 
 `alfred` has a catalog row ahead of its connector (e20s06, as-known-then vintages).
 
+## Politeness and keys
+
+- Every request carries `User-Agent: 8ball/<version> (<EIGHTBALL_CONTACT>)`.
+- Requests to one source are spaced by at least its minimum gap (per process).
+- A `429 Too Many Requests` or `503 Service Unavailable` answer is retried up to 3 tries in total, waiting for `Retry-After` (seconds, at most 60) or 1 s then 2 s. Prometheus requests (your own server) are not retried.
+- Keys come only from the OS keychain (`8ball credentials set`) or the environment. They are never written to snapshots, snapshot metadata, model files or logs, and are removed from error messages.
+
 ## Snapshots and refresh
 
 A data entry can name the request it was fetched with. Its `source` file is then the snapshot: runs, validation and reports only read the file and never touch the network.

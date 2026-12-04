@@ -175,3 +175,48 @@ fn forecast_section_shows_method_and_backtest_coverage() {
     // The unvalidated forecast says how to measure coverage.
     assert!(html.contains("not measured") && html.contains("kind: rolling_windows"));
 }
+
+#[test]
+fn fetched_data_sources_are_attributed() {
+    use eightball_model::snapshot::{SnapshotMeta, meta_path, sha256_hex};
+    let dir = std::env::temp_dir().join(format!("8ball-report-attr-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let csv = b"date,cpi\n2024-01-01,1\n";
+    std::fs::write(dir.join("cpi.csv"), csv).unwrap();
+    let meta = SnapshotMeta {
+        request: serde_json::json!({ "source": "fred", "series": "CPIAUCSL" }),
+        url: "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL".into(),
+        fetched_at: "2026-12-01T00:00:00Z".into(),
+        sha256: sha256_hex(csv),
+        units: None,
+        adjustment: Default::default(),
+        currency: None,
+        frequency: None,
+        attribution: "Source: FRED <test>".into(),
+        licence: "public".into(),
+        cadence_days: None,
+    };
+    std::fs::write(
+        meta_path(&dir.join("cpi.csv")),
+        serde_json::to_string(&meta).unwrap(),
+    )
+    .unwrap();
+    let m = io::from_yaml_str("schema: 8ball/v0\nname: a\nassumptions:\n  a: { dist: { type: uniform, min: 0, max: 1 } }\noutputs: { a: {} }\ndata:\n  cpi: { source: cpi.csv, fetch: { source: fred, series: CPIAUCSL } }\n").unwrap();
+    let r = run(
+        &m,
+        &RunOptions {
+            trials: Some(100),
+            seed: Some(1),
+            base_dir: Some(dir),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let html = eightball_report::render(&m, &r, "now");
+    assert!(
+        html.contains(
+            "<h2>Data sources</h2><ul><li>cpi: Source: FRED &lt;test&gt; (public), fetched 2026-12-01T00:00:00Z</li>"
+        ),
+        "{html}"
+    );
+}

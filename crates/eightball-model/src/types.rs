@@ -613,6 +613,49 @@ pub struct DataSource {
     /// Value column for time series.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
+    /// Connector request this entry is fetched with, e.g. `{source: fred, series: CPIAUCSL}`.
+    /// `source` is then the snapshot: `8ball data refresh` rewrites it (and its
+    /// `<source>.meta.json`); runs only read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(schema_with = "fetch_request_schema")]
+    pub fetch: Option<serde_json::Value>,
+    /// Warn when the snapshot is older than this (default: twice the source's update cadence).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_age_days: Option<u32>,
+    /// Units of the values (overrides the connector's), e.g. `percent`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub units: Option<String>,
+    /// Seasonal adjustment (overrides the connector's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adjustment: Option<Adjustment>,
+    /// Currency of the values (overrides the connector's), e.g. `USD`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub currency: Option<String>,
+    /// Observation frequency (overrides the connector's), e.g. `monthly`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frequency: Option<String>,
+}
+
+// The request type lives in eightball-connectors (network code the model crate must not depend
+// on); the schema only fixes its shape: an object tagged by `source`.
+fn fetch_request_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({
+        "type": "object",
+        "required": ["source"],
+        "properties": { "source": { "type": "string" } }
+    })
+}
+
+/// Seasonal adjustment of a series.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Adjustment {
+    /// Seasonally adjusted.
+    Sa,
+    /// Not seasonally adjusted.
+    Nsa,
+    #[default]
+    Unknown,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

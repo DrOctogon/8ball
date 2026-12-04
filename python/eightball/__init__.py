@@ -145,6 +145,11 @@ class Result:
         return self.raw.get("warnings", [])
 
     @property
+    def attribution(self) -> List[str]:
+        """Source attribution of every fetch-backed data entry (``name: attribution (licence), fetched …``)."""
+        return self.raw.get("attribution", [])
+
+    @property
     def forecasts(self) -> List[dict]:
         """Forecasts behind ``from_forecast`` assumptions: method, history length and, with
         ``validation: {kind: rolling_windows}``, backtest interval coverage (``calibration``)."""
@@ -310,6 +315,12 @@ class Model:
         """EVPI and per-assumption EVPPI for choosing among the model's decision alternatives."""
         return call("value_of_information", **self._args(output=output, minimize=minimize, levels=levels,
                                                           trials=trials, seed=seed))
+
+    def refresh_data(self, names: Optional[Sequence[str]] = None) -> List[dict]:
+        """Fetch the ``fetch:`` request of data entries (default: all that have one) and rewrite
+        their snapshot files and ``<source>.meta.json``. The only method that fetches: runs read
+        the snapshots. Needs a saved model (``path``) or ``base_dir``."""
+        return call("refresh_data", **self._args(names=list(names) if names else None))["refreshed"]
 
     def report(self, output: Union[str, os.PathLike], trials: Optional[int] = None, seed: Optional[int] = None) -> str:
         """Simulate and write a self-contained HTML report; returns its path."""

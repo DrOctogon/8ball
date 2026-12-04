@@ -1118,6 +1118,23 @@ pub fn engine_call(tool: &str, args: &serde_json::Value) -> Result<serde_json::V
     eightball_mcp::call(tool, args).map_err(err)
 }
 
+/// Fetch the `fetch:` requests of data entries in `text` and rewrite their snapshots next to
+/// `model_path`. Separate from [`ENGINE_TOOLS`] because it writes files and uses the network.
+pub fn refresh_data(
+    text: &str,
+    model_path: &str,
+    names: &[String],
+) -> Result<serde_json::Value, UiError> {
+    let base = std::path::Path::new(model_path)
+        .parent()
+        .ok_or_else(|| err("save the model first: snapshots are written next to it"))?;
+    eightball_mcp::call(
+        "refresh_data",
+        &serde_json::json!({ "model": text, "base_dir": base, "names": names }),
+    )
+    .map_err(err)
+}
+
 /// Tauri entry points for the plain functions above (kept in a module: the command macro
 /// cannot wrap `pub` functions at the crate root).
 mod commands {
@@ -1196,6 +1213,18 @@ mod commands {
         tauri::async_runtime::spawn_blocking(move || super::engine_call(&tool, &args))
             .await
             .map_err(err)?
+    }
+    #[tauri::command]
+    pub async fn refresh_data(
+        text: String,
+        model_path: String,
+        names: Vec<String>,
+    ) -> Result<serde_json::Value, UiError> {
+        tauri::async_runtime::spawn_blocking(move || {
+            super::refresh_data(&text, &model_path, &names)
+        })
+        .await
+        .map_err(err)?
     }
     #[tauri::command]
     pub fn apply_solution(
@@ -1396,6 +1425,7 @@ pub fn run() {
             commands::model_schema,
             commands::analyze_series,
             commands::engine_call,
+            commands::refresh_data,
             commands::apply_solution,
             commands::ai_status,
             commands::ai_build,

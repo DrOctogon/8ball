@@ -163,6 +163,50 @@ def test_prometheus_fetch_then_panel_forecast(tmp_path):
     assert all(s["forecast"][0]["period"] == str(start + 8 * 60) for s in p["series"])
 
 
+def test_refresh_data_writes_snapshot_then_runs_offline(tmp_path):
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    body = json.dumps({"status": "success", "data": {"resultType": "matrix", "result": [
+        {"metric": {"job": "a"}, "values": [[0, "1"], [60, "2"]]}]}}).encode()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    server.timeout = 5
+    path = tmp_path / "m.8ball.yaml"
+    path.write_text(
+        "schema: 8ball/v0\nname: snap\nsettings: { trials: 100, seed: 1 }\n"
+        "assumptions:\n  x: { dist: { type: normal, mean: 1, sd: 1 } }\noutputs: { x: {} }\n"
+        "data:\n  load:\n    source: load.csv\n"
+        f"    fetch: {{ source: prometheus, endpoint: 'http://127.0.0.1:{server.server_port}', "
+        "query: up, start: 0, end: 60, step: 60 }\n")
+    m = eb.Model.load(path)
+    assert "E015" in [d["code"] for d in m.validate()]
+    thread = threading.Thread(target=server.handle_request, daemon=True)
+    thread.start()
+    try:
+        refreshed = m.refresh_data()
+    finally:
+        thread.join(timeout=6)
+        server.server_close()
+    assert refreshed[0]["name"] == "load" and refreshed[0]["values"] == 2
+    assert (tmp_path / "load.csv.meta.json").exists()
+    assert m.ok
+    assert m.run().attribution[0].startswith("load: Prometheus")
+    with pytest.raises(eb.ModelError):
+        m.refresh_data(["x"])
+
+
 def test_bottom_up_reconciliation():
     edges = [{"parent": "total", "child": name} for name in ["a", "b"]]
     leaves = [
@@ -250,6 +294,7 @@ def test_interface_parity_with_mcp():
         "write_report": eb.Model.report, "scenario_discovery": eb.Model.discover,
         "value_of_information": eb.Model.value_of_information, "fetch_data": eb.fetch,
         "bootstrap": eb.Model.bootstrap, "statistical_test": eb.test,
+        "refresh_data": eb.Model.refresh_data,
     }
     assert {t["name"] for t in eb.tools()} == set(covered)
 

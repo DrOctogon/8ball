@@ -1669,11 +1669,85 @@
             "string",
             "null"
           ]
+        },
+        "fetch": {
+          "description": "Connector request this entry is fetched with, e.g. `{source: fred, series: CPIAUCSL}`.\n`source` is then the snapshot: `8ball data refresh` rewrites it (and its\n`<source>.meta.json`); runs only read it.",
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source"
+          ]
+        },
+        "max_age_days": {
+          "description": "Warn when the snapshot is older than this (default: twice the source's update cadence).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "units": {
+          "description": "Units of the values (overrides the connector's), e.g. `percent`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "adjustment": {
+          "description": "Seasonal adjustment (overrides the connector's).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Adjustment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currency": {
+          "description": "Currency of the values (overrides the connector's), e.g. `USD`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "frequency": {
+          "description": "Observation frequency (overrides the connector's), e.g. `monthly`.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "additionalProperties": false,
       "required": [
         "source"
+      ]
+    },
+    "Adjustment": {
+      "description": "Seasonal adjustment of a series.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "unknown"
+          ]
+        },
+        {
+          "description": "Seasonally adjusted.",
+          "type": "string",
+          "const": "sa"
+        },
+        {
+          "description": "Not seasonally adjusted.",
+          "type": "string",
+          "const": "nsa"
+        }
       ]
     },
     "ForecastSpec": {

@@ -523,6 +523,15 @@ pub fn tools() -> Vec<Value> {
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": true },
         }),
         json!({
+            "name": "refresh_data",
+            "title": "Refresh fetched data snapshots",
+            "description": "For data entries with a `fetch:` request, download the data and rewrite the snapshot file (`source`) and its `<source>.meta.json` (request, URL without credentials, fetched_at, sha256, units, adjustment, attribution, licence). Runs and validation never fetch; a missing snapshot is a validation error until this runs. Returns each refreshed entry with its metadata.",
+            "inputSchema": with_model(json!({
+                "names": { "type": "array", "items": { "type": "string" }, "description": "Data entries to refresh (default: every entry with `fetch:`)." }
+            })),
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": true },
+        }),
+        json!({
             "name": "write_report",
             "title": "Write an HTML report",
             "description": "Simulate the model and write a self-contained HTML report (charts, statistics, sensitivity, assumptions, receipt) to `output`.",
@@ -636,8 +645,14 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
             Ok(out)
         }
         "validate_model" => {
-            let (m, _) = load_model(a)?;
+            let (m, base) = load_model(a)?;
             let mut diags = eightball_model::validate(&m);
+            diags.extend(eightball_model::snapshot::check(
+                &m,
+                base.as_deref(),
+                s(a, "path").unwrap_or("MODEL"),
+                eightball_model::snapshot::now_unix(),
+            ));
             if diags.iter().all(|d| !matches!(d.code, "E002" | "E003")) {
                 match eightball_formula::Program::compile(&m) {
                     Err(more) => diags.extend(more),
@@ -993,6 +1008,25 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
                     last.map_or(Value::Null, |(l, v)| json!({ "timestamp": l, "value": v }));
             }
             Ok(result)
+        }
+        "refresh_data" => {
+            if s(a, "path").is_none() && s(a, "base_dir").is_none() {
+                return Err(
+                    "refresh_data writes snapshot files: give `path` (or `model` with `base_dir`)"
+                        .into(),
+                );
+            }
+            let (m, base) = load_model(a)?;
+            let names: Vec<String> = a
+                .get("names")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect();
+            let refreshed =
+                eightball_connectors::refresh(&m, &base.unwrap_or_else(|| ".".into()), &names)?;
+            Ok(json!({ "refreshed": refreshed }))
         }
         "write_report" => {
             let (m, base) = load_model(a)?;

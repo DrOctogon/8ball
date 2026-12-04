@@ -19,6 +19,7 @@ mod analysiscmd;
 mod classifycmd;
 mod credentialscmd;
 mod cryptcmd;
+mod datacmd;
 mod fetchcmd;
 mod fitcmd;
 mod forecastcmd;
@@ -162,6 +163,11 @@ enum Command {
     /// Download a public time series to CSV: FRED, World Bank, SEC EDGAR, Alpha Vantage,
     /// Polygon or Tiingo.
     Fetch(fetchcmd::Args),
+    /// Fetch-backed data snapshots: `data refresh MODEL [NAME...]`.
+    Data {
+        #[command(subcommand)]
+        action: datacmd::Action,
+    },
     /// Encrypt a model or data file with a passphrase (writes FILE.age).
     Encrypt(cryptcmd::Args),
     /// Decrypt an encrypted (.age) file back to plaintext.
@@ -320,6 +326,7 @@ fn main() -> ExitCode {
         Command::Optimize(args) => optcmd::cmd(args, cli.json),
         Command::Frontier(args) => frontiercmd::cmd(args, cli.json),
         Command::Fetch(args) => fetchcmd::cmd(args, cli.json),
+        Command::Data { action } => datacmd::cmd(action, cli.json),
         Command::Encrypt(args) => cryptcmd::encrypt(args, cli.json),
         Command::Decrypt(args) => cryptcmd::decrypt(args, cli.json),
         Command::Credentials { action } => credentialscmd::cmd(action, cli.json),
@@ -396,6 +403,12 @@ fn cmd_validate(files: &[PathBuf], strict: bool, as_json: bool) -> ExitCode {
             }
             Ok(model) => {
                 let mut diags = validate(&model);
+                diags.extend(eightball_model::snapshot::check(
+                    &model,
+                    run::base_dir(f).as_deref(),
+                    &f.display().to_string(),
+                    eightball_model::snapshot::now_unix(),
+                ));
                 // Formula checks need well-formed unique names; report them with schema problems.
                 if diags.iter().all(|d| !matches!(d.code, "E002" | "E003")) {
                     match eightball_formula::Program::compile(&model) {

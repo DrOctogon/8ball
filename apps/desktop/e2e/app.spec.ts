@@ -194,6 +194,44 @@ test("time series view ranks methods, charts the forecast and adds it to the mod
   await expect(page.locator(".cm-content")).toContainText("from_forecast");
 });
 
+test("refresh data rewrites a fetch-backed snapshot from the time series view", async ({ page }) => {
+  // A scripted Prometheus-compatible server stands in for the network source.
+  const start = 1704067200;
+  const values = Array.from({ length: 24 }, (_, t) => [start + t * 86400, String(100 + t + (t % 7) * 3)]);
+  const body = JSON.stringify({ status: "success", data: { resultType: "matrix", result: [{ metric: { job: "shop" }, values }] } });
+  let requests = 0;
+  const server = createServer((_req, res) => {
+    requests++;
+    res.setHeader("Content-Type", "application/json");
+    res.end(body);
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  const port = (server.address() as { port: number }).port;
+  const dir = mkdtempSync(join(tmpdir(), "8ball-e2e-refresh-"));
+  const file = join(dir, "refresh.8ball.yaml");
+  writeFileSync(
+    file,
+    `schema: 8ball/v0\nname: Refresh demo\nassumptions:\n  x: { dist: { type: normal, mean: 1, sd: 1 } }\noutputs: { x: {} }\n` +
+      `data:\n  load:\n    source: load.csv\n    time: timestamp\n    value: value\n` +
+      `    fetch: { source: prometheus, endpoint: 'http://127.0.0.1:${port}', query: up, start: ${start}, end: ${start + 23 * 86400}, step: 86400 }\n` +
+      `forecasts:\n  load_forecast: { series: load, horizon: 3, methods: [single_moving_average] }\n`,
+  );
+  try {
+    await page.goto(`/?path=${encodeURIComponent(file)}`);
+    await expect(page.locator(".model-name")).toHaveText("Refresh demo");
+    await page.getByRole("tab", { name: "Time series" }).click();
+    await page.getByRole("button", { name: "Refresh data" }).click();
+    await expect(page.locator(".timeseries [role=status]")).toContainText("load: 24 values");
+    await expect(page.locator(".timeseries [role=status]")).toContainText("Prometheus");
+    await expect(page.locator(".timeseries .lead-line")).toContainText("Single moving average", { timeout: 30_000 });
+    expect(requests).toBe(1);
+    expect(readFileSync(join(dir, "load.csv"), "utf8")).toContain("id,timestamp,value");
+    expect(JSON.parse(readFileSync(join(dir, "load.csv.meta.json"), "utf8")).request.source).toBe("prometheus");
+  } finally {
+    server.close();
+  }
+});
+
 test("rolling-window validation reports forecast interval coverage in Results", async ({ page }) => {
   await open(page);
   await page.getByRole("tab", { name: "YAML" }).click();

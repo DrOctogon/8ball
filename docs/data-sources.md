@@ -27,3 +27,44 @@ A source is admitted only if all of these hold:
 
 `alfred` has a catalog row ahead of its connector (e20s06, as-known-then vintages).
 
+## Snapshots and refresh
+
+A data entry can name the request it was fetched with. Its `source` file is then the snapshot: runs, validation and reports only read the file and never touch the network.
+
+```yaml
+data:
+  cpi:
+    source: data/cpi.csv          # the snapshot (written by refresh)
+    time: date
+    value: cpi
+    fetch: { source: fred, series: CPIAUCSL }
+    max_age_days: 45              # optional; default: twice the source's update cadence
+    units: index 1982-1984=100    # optional overrides of what the connector reports
+    adjustment: sa                # sa | nsa | unknown
+```
+
+Refresh rewrites the snapshot from the request:
+
+- CLI: `8ball data refresh MODEL [NAME...]` (all fetch-backed entries by default; `--json` for machine output)
+- MCP: `refresh_data` with `path` (or `model` and `base_dir`) and optional `names`
+- Python: `Model.load("model.8ball.yaml").refresh_data(names=None)`
+- Desktop: **Refresh data** in the Time series view, for a model forecast whose data entry has `fetch:`
+
+Each refresh writes the CSV (`date,<value column>`; `id,timestamp,value` for Prometheus) and a sidecar `<source>.meta.json`:
+
+| Field | Meaning |
+|---|---|
+| `request` | the `fetch:` request (it never holds a key) |
+| `url` | the request URL without credentials |
+| `fetched_at` | UTC time, RFC 3339 |
+| `sha256` | SHA-256 of the CSV bytes |
+| `units`, `adjustment` (`sa`, `nsa`, `unknown`), `currency`, `frequency` | from the data entry when set, else from the connector when it knows them |
+| `attribution`, `licence`, `cadence_days` | from the source's row above |
+
+Checks on `8ball validate`, `8ball run` and every other run:
+
+- a `fetch:` entry whose snapshot file is missing is an error (`E015`) that names `8ball data refresh MODEL NAME`;
+- a snapshot older than `max_age_days`, else twice the source's cadence, is a warning (`W008`);
+- a CSV whose SHA-256 differs from its metadata (edited by hand) or that has no metadata is a warning (`W009`).
+
+The attribution of every fetch-backed entry is printed in the `8ball run` footer, in the HTML report and in the run JSON (`attribution`). Models without `fetch:` entries give the same results as before.

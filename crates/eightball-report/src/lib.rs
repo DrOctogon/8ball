@@ -426,6 +426,13 @@ pub fn render(model: &Model, result: &SimResult, generated_at: &str) -> String {
         }
         h.push_str("</ul>");
     }
+    if !result.attribution.is_empty() {
+        h.push_str("<h2>Data sources</h2><ul>");
+        for a in &result.attribution {
+            let _ = write!(h, "<li>{}</li>", esc(a));
+        }
+        h.push_str("</ul>");
+    }
     let _ = write!(
         h,
         r#"<h2>Reproducibility</h2><p class="receipt">Run <code>{}</code> · model <code>{}</code> · seed {} · {} trials · {} sampling · 8ball {} on {} · {} ms.<br>Replay with <code>8ball replay receipt.json --model &lt;model file&gt;</code>.</p></body></html>"#,

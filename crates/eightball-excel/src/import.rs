@@ -12,7 +12,8 @@ use eightball_model::{
 use indexmap::IndexMap;
 use ironcalc_base::expressions::parser::new_parser_english;
 
-use crate::translate::{self, Key, Names, Piece, Translation};
+use crate::names::{self, Namer};
+use crate::translate::{self, Key, Names, Note, Piece, Rect, Switch, Translation};
 use crate::workbook::{self, Book, Special};
 use crate::{ImportError, ImportOptions, ImportReport, Reason, ReportEntry, Status, Summary};
 
@@ -114,9 +115,14 @@ pub fn import(path: &Path, options: &ImportOptions) -> Result<(Model, ImportRepo
 
 enum State {
     Pending,
-    Ok { approximated: bool },
+    Ok,
     Input(InputValue),
-    Refused { reason: Reason, cycle: Vec<Key> },
+    /// A text-valued formula cell no imported cell reads.
+    Presentation,
+    Refused {
+        reason: Reason,
+        cycle: Vec<Key>,
+    },
 }
 
 fn display(book: &Book, k: Key) -> String {
@@ -139,20 +145,48 @@ fn build(
         }
     };
 
-    // Precedent closure of the outputs; refused formulas are not walked further.
+    // A formula cell whose value is text (a label copy, a warning, a rating) is display only,
+    // unless its text is display text imported as 0 (`IF(year>n, " ", x)`).
+    let text_cell = |k: &Key| {
+        formulas.contains_key(k)
+            && translate::is_text(book.sheets[k.0].value(k.1))
+            && !ok(k).is_some_and(|t| t.notes.contains(&Note::DisplayText))
+    };
+
+    // Precedent closure of the outputs; refused formulas and text cells are not walked further.
     let mut visited = BTreeSet::new();
     let mut stack = outputs.to_vec();
     while let Some(k) = stack.pop() {
         if visited.insert(k)
+            && !text_cell(&k)
             && let Some(t) = ok(&k)
         {
             stack.extend(t.cells());
         }
     }
+    // Text cells another imported cell reads are refused; the others are presentation.
+    let read_text: HashSet<Key> = visited
+        .iter()
+        .filter(|k| !text_cell(k))
+        .filter_map(ok)
+        .flat_map(Translation::cells)
+        .filter(text_cell)
+        .collect();
 
     let mut state: HashMap<Key, State> = HashMap::new();
     for &k in &visited {
         let s = match formulas.get(&k) {
+            Some((_, t)) if text_cell(&k) => match (read_text.contains(&k), t) {
+                (false, _) => State::Presentation,
+                (true, Err(r)) => State::Refused {
+                    reason: r.clone(),
+                    cycle: vec![],
+                },
+                (true, Ok(_)) => State::Refused {
+                    reason: Reason::TextValue,
+                    cycle: vec![],
+                },
+            },
             Some((_, Err(r))) => State::Refused {
                 reason: r.clone(),
                 cycle: vec![],
@@ -172,7 +206,7 @@ fn build(
                 // Excel reads a blank cell as 0.
                 Data::Empty => State::Input(InputValue::Number(0.0)),
                 Data::String(_) | Data::DateTimeIso(_) | Data::DurationIso(_) => State::Refused {
-                    reason: Reason::TextNotYetSupported,
+                    reason: Reason::TextValue,
                     cycle: vec![],
                 },
                 Data::Error(_) => State::Refused {
@@ -226,21 +260,33 @@ fn build(
                 reason: Reason::DependsOnRefused(display(book, p)),
                 cycle: vec![],
             },
-            None => State::Ok {
-                approximated: t.approximated,
-            },
+            None => State::Ok,
         };
         state.insert(k, s);
     }
 
-    // Nodes: converted formulas, the constants they read, and constant outputs.
+    // Nodes: converted formulas, the constants they read, and constant outputs; plus a table
+    // input per lookup table and a boolean input per text switch.
     let mut needed: BTreeSet<Key> = BTreeSet::new();
+    let mut tables: BTreeSet<Rect> = BTreeSet::new();
+    let mut switches: BTreeSet<Switch> = BTreeSet::new();
     for (&k, s) in &state {
         match s {
-            State::Ok { .. } => {
+            State::Ok => {
                 needed.insert(k);
-                for p in ok(&k).into_iter().flat_map(Translation::cells) {
-                    needed.insert(p);
+                for p in &ok(&k).expect("converted cells translate").pieces {
+                    match p {
+                        Piece::Cell(c) => {
+                            needed.insert(*c);
+                        }
+                        Piece::Table(r) => {
+                            tables.insert(*r);
+                        }
+                        Piece::Switch(w) => {
+                            switches.insert(w.clone());
+                        }
+                        Piece::Text(_) => {}
+                    }
                 }
             }
             State::Input(_) if outputs.contains(&k) => {
@@ -250,7 +296,25 @@ fn build(
         }
     }
     let keys: Vec<Key> = needed.into_iter().collect();
-    let node_of = crate::names::assign(book, defined, &keys, main);
+    let namer = Namer::new(book, defined, main);
+    let node_of = names::assign(&namer, &keys);
+    let mut used: HashSet<String> = node_of.values().map(|n| n.to_lowercase()).collect();
+    let table_of: HashMap<Rect, String> = tables
+        .iter()
+        .map(|&r| (r, names::extra(&namer.table(r), "", &mut used)))
+        .collect();
+    let switch_of: HashMap<&Switch, String> = switches
+        .iter()
+        .map(|w| {
+            let what: String = names::slug(&w.literal).chars().take(16).collect();
+            let what = match what.trim_end_matches('_') {
+                "" => "blank",
+                s => s,
+            };
+            let suffix = format!("_is_{what}");
+            (w, names::extra(&namer.cell(w.cell), &suffix, &mut used))
+        })
+        .collect();
 
     let mut inputs = NamedMap::new();
     let mut exprs = NamedMap::new();
@@ -270,6 +334,8 @@ fn build(
                     .map(|p| match p {
                         Piece::Text(s) => s.as_str(),
                         Piece::Cell(c) => node_of[c].as_str(),
+                        Piece::Table(r) => table_of[r].as_str(),
+                        Piece::Switch(w) => switch_of[w].as_str(),
                     })
                     .collect();
                 exprs.insert(name.clone(), text);
@@ -279,6 +345,22 @@ fn build(
             grid.insert(workbook::a1(k.1), name.clone());
         }
         names.insert(display(book, k), name);
+    }
+    for r in &tables {
+        let name = table_of[r].clone();
+        inputs.insert(
+            name.clone(),
+            InputValue::Table(translate::table_input(book, *r)),
+        );
+        let range = format!(
+            "{}:{}",
+            display(book, (r.sheet, r.from)),
+            workbook::a1(r.to)
+        );
+        names.insert(range, name);
+    }
+    for w in &switches {
+        inputs.insert(switch_of[w].clone(), InputValue::Bool(w.on));
     }
     let model_outputs = outputs
         .iter()
@@ -302,11 +384,47 @@ fn build(
             cycle: cycle.iter().map(|&m| display(book, m)).collect(),
         };
         match &state[&k] {
-            State::Ok { approximated: true } => {
-                summary.approximated += 1;
-                cells.push(entry(Status::Approximated, Reason::NotAvailableAsNan, &[]));
+            State::Ok => {
+                let notes = &ok(&k).expect("converted cells translate").notes;
+                // One entry per cell: the first approximation, else the first folding.
+                let note = notes
+                    .iter()
+                    .find(|n| note_status(n) == Status::Approximated)
+                    .or(notes.first());
+                match note {
+                    None => summary.converted += 1,
+                    Some(n) => {
+                        let status = note_status(n);
+                        let reason = match n {
+                            Note::NotAvailable => Reason::NotAvailableAsNan,
+                            Note::DisplayText => Reason::DisplayTextAsZero,
+                            Note::UnsortedAsExact => Reason::UnsortedLookupAsExact,
+                            Note::Switch(w) => Reason::TextSwitch {
+                                cell: display(book, w.cell),
+                                text: match book.sheets[w.cell.0].value(w.cell.1) {
+                                    Data::Empty => String::new(),
+                                    v => v.to_string(),
+                                },
+                                input: switch_of[w].clone(),
+                            },
+                            Note::TextLookup { key, found } => Reason::TextLookup {
+                                key: key.clone(),
+                                cell: display(book, *found),
+                            },
+                        };
+                        if status == Status::Approximated {
+                            summary.approximated += 1;
+                        } else {
+                            summary.folded += 1;
+                        }
+                        cells.push(entry(status, reason, &[]));
+                    }
+                }
             }
-            State::Ok { .. } => summary.converted += 1,
+            State::Presentation => {
+                summary.presentation += 1;
+                cells.push(entry(Status::Presentation, Reason::PresentationText, &[]));
+            }
             State::Refused { reason, cycle } => {
                 if formula.is_some() {
                     summary.refused += 1;
@@ -353,6 +471,13 @@ fn build(
         names,
     };
     (model, report, node_of)
+}
+
+fn note_status(n: &Note) -> Status {
+    match n {
+        Note::NotAvailable | Note::DisplayText | Note::UnsortedAsExact => Status::Approximated,
+        Note::Switch(..) | Note::TextLookup { .. } => Status::Folded,
+    }
 }
 
 /// Tarjan's strongly connected components, iterative; each component is emitted after every

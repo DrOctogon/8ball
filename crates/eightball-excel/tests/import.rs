@@ -1,4 +1,4 @@
-//! Acceptance tests for the Excel importer (e15s01, e15s02): the rebuilt Crystal Ball tutorials
+//! Acceptance tests for the Excel importer (e15s01–e15s04): the rebuilt Crystal Ball tutorials
 //! reproduce their templates' results, synthetic workbooks reproduce LibreOffice's cached values,
 //! and every formula cell is either converted or reported.
 
@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use calamine::{Data, Reader, open_workbook_auto};
 use eightball_excel::{CellRef, ImportOptions, ImportReport, Status, import};
-use eightball_model::{Model, Severity, io, validate};
+use eightball_model::{InputValue, Model, Severity, io, validate};
 use eightball_sim::{RunOptions, run};
 
 fn fixture(name: &str) -> PathBuf {
@@ -29,6 +29,8 @@ const SYNTHETIC: &[&str] = &[
     "cross_sheet.xls",
     "names.xlsx",
     "refused.xlsx",
+    "text.xlsx",
+    "lookups.xlsx",
 ];
 
 fn options(outputs: &[CellRef]) -> ImportOptions {
@@ -108,6 +110,8 @@ fn synthetic_workbooks_reproduce_their_cached_values() {
                 Data::Float(v) => *v,
                 Data::Int(v) => *v as f64,
                 Data::Bool(b) => f64::from(u8::from(*b)),
+                // Imported cells showing text show display text, imported as 0.
+                Data::String(_) => 0.0,
                 other => {
                     skipped.push(format!("{cell} {other:?}"));
                     continue;
@@ -191,11 +195,12 @@ fn refused_cells_carry_their_reason() {
     };
     let r = reasons("refused.xlsx");
     let reason = |c: &str| r[&format!("Model!{c}")].1.as_str();
-    assert_eq!(reason("B2"), "text not yet supported"); // the text constant B7 reads
+    assert_eq!(reason("B2"), "text value"); // the text constant B7 reads
     assert_eq!(reason("B3"), "function GAMMALN is not supported");
     assert_eq!(reason("B4"), "INDIRECT or OFFSET reference");
     assert_eq!(reason("B5"), "INDIRECT or OFFSET reference");
-    assert_eq!(reason("B6"), "text not yet supported");
+    assert_eq!(r["Model!B6"].0, Status::Presentation); // a text-valued cell nothing reads
+    assert_eq!(reason("B6"), "text not read by an imported cell");
     assert_eq!(reason("B7"), "depends on refused cell Model!B2");
     assert_eq!(reason("B8"), "circular reference");
     assert_eq!(r["Model!B8"].2, ["Model!B8", "Model!B9"]);
@@ -217,6 +222,193 @@ fn refused_cells_carry_their_reason() {
     for c in ["D2", "D3", "D4"] {
         assert_eq!(reason(c), "data table");
     }
+}
+
+/// Status and reason of every reported cell, importing every formula cell of `name`.
+fn report_of(name: &str) -> (Model, ImportReport, HashMap<String, (Status, String)>) {
+    let path = fixture(name);
+    let everything: Vec<CellRef> = formula_cells(&path).into_iter().map(|(c, _)| c).collect();
+    let (model, report) = import(&path, &options(&everything)).unwrap();
+    let r = report
+        .cells
+        .iter()
+        .map(|e| (e.cell.clone(), (e.status, e.reason.to_string())))
+        .collect();
+    (model, report, r)
+}
+
+#[test]
+fn text_switches_fold_and_display_text_imports_as_zero() {
+    let (model, report, r) = report_of("text.xlsx");
+    let is = |c: &str, status: Status, reason: &str| {
+        assert_eq!(
+            r[&format!("Model!{c}")],
+            (status, reason.to_string()),
+            "{c}"
+        );
+    };
+    let leases = "text switch Model!B1 (\"Yes\") folded to boolean input \
+                  do_you_have_operating_leases_is_yes";
+    is("B5", Status::Folded, leases);
+    is("B7", Status::Folded, leases); // literal on the left, other case
+    is(
+        "B6",
+        Status::Folded,
+        "text switch Model!B2 (\"no\") folded to boolean input capitalize_r_d_is_no",
+    );
+    is(
+        "B8",
+        Status::Folded,
+        "text switch Model!B16 (\"\") folded to boolean input override_is_blank",
+    );
+    is(
+        "B15",
+        Status::Folded,
+        "text switch Model!B1 (\"Yes\") folded to boolean input \
+         do_you_have_operating_leases_is_0",
+    );
+    let input = |n: &str| model.inputs[n].clone();
+    assert_eq!(
+        input("do_you_have_operating_leases_is_yes"),
+        InputValue::Bool(true)
+    );
+    assert_eq!(input("capitalize_r_d_is_no"), InputValue::Bool(true));
+    assert_eq!(input("override_is_blank"), InputValue::Bool(true));
+    assert_eq!(
+        input("do_you_have_operating_leases_is_0"),
+        InputValue::Bool(false)
+    );
+    assert_eq!(
+        model.formulas["r_d_share"],
+        "IF(NOT(capitalize_r_d_is_no), base * 0.1, 0)"
+    );
+    // The switch cells are not inputs themselves.
+    assert!(!report.names.contains_key("Model!B1") && !report.names.contains_key("Model!B2"));
+
+    for c in ["D21", "H21", "D22", "H22"] {
+        is(c, Status::Approximated, "display text treated as 0");
+    }
+    assert_eq!(
+        model.formulas["cash_flow_h21"],
+        "IF(year_h20 > horizon, 0, year_h20 * 100)"
+    );
+    is(
+        "B10",
+        Status::Presentation,
+        "text not read by an imported cell",
+    );
+    is("B11", Status::Refused, "text value"); // read by B12
+    is("B12", Status::Refused, "depends on refused cell Model!B11");
+    is("B13", Status::Refused, "text value"); // compares a formula's text
+    assert!(!r.contains_key("Model!B14")); // converted
+    let s = &report.summary;
+    assert_eq!(
+        (
+            s.converted,
+            s.approximated,
+            s.folded,
+            s.presentation,
+            s.refused
+        ),
+        (4, 10, 5, 1, 3)
+    );
+}
+
+#[test]
+fn lookup_tables_become_table_inputs() {
+    let (model, report, r) = report_of("lookups.xlsx");
+    let is = |c: &str, status: Status, reason: &str| {
+        assert_eq!(
+            r[&format!("Model!{c}")],
+            (status, reason.to_string()),
+            "{c}"
+        );
+    };
+    // One table input per range, named from its defined name, its label or its address.
+    let tables: Vec<&str> = model
+        .inputs
+        .iter()
+        .filter(|(_, v)| matches!(v, InputValue::Table(_)))
+        .map(|(n, _)| n.as_str())
+        .collect();
+    assert_eq!(
+        tables,
+        [
+            "discount_by_size",
+            "spread_table",
+            "tables_e10_f13",
+            "tables_h20_l21"
+        ]
+    );
+    assert_eq!(report.names["Tables!A2:C6"], "spread_table");
+    // The text rating column, which no imported lookup returns, holds 0.
+    assert_eq!(
+        model.inputs["spread_table"],
+        InputValue::Table(vec![
+            vec![0.0, 0.1, 0.0],
+            vec![1.5, 0.05, 0.0],
+            vec![3.0, 0.03, 0.0],
+            vec![5.0, 0.02, 0.0],
+            vec![8.5, 0.01, 0.0],
+        ])
+    );
+    let f = |n: &str| model.formulas[n].as_str();
+    assert_eq!(f("spread"), "VLOOKUP(coverage, spread_table, 2)");
+    assert_eq!(f("spread_exact"), "VLOOKUP(5, spread_table, 2, FALSE)");
+    assert_eq!(
+        f("spread_empty_fourth"),
+        "VLOOKUP(exact_key, spread_table, 2, FALSE)"
+    );
+    assert_eq!(f("growth"), "HLOOKUP(year, tables_h20_l21, 2)");
+    assert_eq!(
+        f("doubled_coverage_spread"),
+        "VLOOKUP(coverage * 2, spread_table, 2)"
+    );
+    for c in ["B6", "B7", "B8", "B9", "B10", "B18", "B20", "B22"] {
+        assert!(!r.contains_key(&format!("Model!{c}")), "{c} is converted");
+    }
+
+    // Constant text keys fold to the cell they find (an input holding the found value).
+    is(
+        "B11",
+        Status::Folded,
+        "lookup of constant text key \"france\" folded to Tables!R3",
+    );
+    is(
+        "B12",
+        Status::Folded,
+        "lookup of constant text key \"Japan\" folded to Tables!S4",
+    );
+    assert_eq!(f("equity_risk_premium"), "tables_france");
+    assert_eq!(model.inputs["tables_france"], InputValue::Number(0.06));
+    is("B19", Status::Refused, "text lookup key"); // the key is a formula's text
+    is("B21", Status::Approximated, "#N/A imported as NaN"); // blank key on a text table
+
+    is(
+        "B13",
+        Status::Approximated,
+        "approximate match on an unsorted table imported as exact match (equals the workbook value)",
+    );
+    assert_eq!(
+        f("unsorted_agrees"),
+        "VLOOKUP(exact_key, tables_e10_f13, 2, FALSE)"
+    );
+    is(
+        "B14",
+        Status::Refused,
+        "lookup table not sorted for approximate match",
+    );
+    is(
+        "B15",
+        Status::Refused,
+        "lookup table not sorted for approximate match",
+    );
+    is("B16", Status::Refused, "lookup table contains formulas");
+    is(
+        "B17",
+        Status::Presentation,
+        "text not read by an imported cell",
+    );
 }
 
 #[test]

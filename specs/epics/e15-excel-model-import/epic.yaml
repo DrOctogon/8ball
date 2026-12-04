@@ -1,0 +1,99 @@
+id: e15
+title: Excel model import
+status: sliced
+wsjf: 2.4
+depends_on: []
+goal: An analyst turns an existing spreadsheet model into an 8ball model — formula cells become formulas,
+  the constants they read become named inputs, chosen cells become outputs — then marks which inputs are
+  uncertain. Every cell that is not converted exactly is listed in a conversion report; nothing is dropped
+  silently. Available from the CLI, MCP, Python and desktop.
+spike: spike.md
+baseline: 'Spike sample, 27 Damodaran valuation workbooks, 7,099 formula cells (share of cells whose own formula
+  and all precedents convert): today 44.2%; + cross-sheet names 60.4%; + text handling 72.3%; + iterated
+  cycles 99.6%. Not convertible: 26 external-link cells (0.4%).'
+design_notes:
+- New crate `eightball-excel` reads .xlsx/.xlsm/.xls/.ods with calamine 0.39 (`worksheet_formula`, which
+  expands shared formulas, plus `worksheet_range` for constants and cached values) and parses each formula
+  with the IronCalc parser eightball-formula already uses, given the real sheet names. It returns a
+  `eightball_model::Model` plus an `ImportReport`; it never writes files.
+- Import starts from the output cells the user chooses (default every formula cell on the first sheet that
+  no other formula reads) and walks their precedents across sheets. Expressions keep Excel syntax;
+  references are rewritten to node names, ranges inside aggregates expand to node lists, SUMPRODUCT to a sum
+  of products, 1-D INDEX to CHOOSE. Nested binary operators are parenthesised.
+- Node names come from the defined name of a single cell, else the nearest text label to the left in the same row
+  (slug, ≤ 40 chars, valid 8ball identifier), else `<sheet>_<A1>`; labels shared by several cells get the
+  cell suffix; other sheets' names get the sheet slug as prefix. De-duplication happens after truncation and
+  a test asserts one name per cell (the spike hit a truncation collision that swapped an input).
+- The `grid` maps the outputs' sheet; the report lists every cell → node pair, all sheets.
+- Report statuses are converted (counted), approximated, folded, presentation, refused; fixed reason phrases;
+  each entry has cell (`Sheet!A1`), formula, status, reason, node (if any), cycle members (if any).
+- Numerical acceptance compares the deterministic run of the imported model with the workbook's cached
+  values (1e-9 relative; iterated cycles to the workbook's iteration tolerance).
+- Workbooks of the spike sample are not ours, so tests use workbooks we build (the two Crystal Ball tutorial
+  rebuilds in specs/epics/e15-excel-model-import/spike/fixtures, plus small synthetic ones per feature).
+wave_plan:
+- A: e15s01 (core, report)
+- B (parallel, after A): e15s02 (cross-sheet, names); e15s03 (text); e15s04 (lookups, functions)
+- C (parallel, after B): e15s05 (iterated cycles); e15s06 (CLI); e15s07 (uncertain-cell marking)
+- D: e15s08 (MCP, Python, desktop)
+stories:
+- id: e15s00
+  title: Spike — conversion share and supported functions
+  status: done
+  what: spike.md, spike/measure.py, spike/measurements.json, spike/check.json, spike/fixtures.
+- id: e15s01
+  title: Import core with a conversion report
+  what: '`eightball_excel::import(path, options) -> (Model, ImportReport)` for a single sheet with today''s
+    function set: formula cells → formulas, read constants → inputs (blank → 0), chosen cells → outputs,
+    grid, names from defined names/row labels/addresses; range expansion in aggregates; refusal with a
+    reason for every unsupported function, construct, external link, data table, array formula,
+    INDIRECT/OFFSET and cycle (members listed); error literal #N/A → NaN (approximated). The model
+    validates; the report lists every non-converted cell.'
+- id: e15s02
+  title: Cross-sheet references
+  what: Precedent walk across sheets with sheet-prefixed names; the report gives the cell → node map for every
+    sheet; references to missing sheets and other workbooks are refused with their own reason.
+- id: e15s03
+  title: Text in workbooks
+  what: 'Constant text switches compared with a literal (`B5="Yes"`) fold into boolean inputs
+    (`<switch>_is_yes`); display blanks (a text literal branch such as `" "`) import as 0 and are reported
+    approximated; text-valued cells not read by an imported cell are reported as presentation; a lookup with
+    a constant text key folds to a constant input (reported folded); other text use is refused.'
+- id: e15s04
+  title: Lookup tables and missing functions
+  what: 'Engine: 2-D constant table inputs (a constant range becomes one table, not many inputs); VLOOKUP and
+    HLOOKUP with approximate (sorted) and exact match on numeric keys; NORMSDIST/NORM.S.DIST(z, TRUE) and
+    STDEV/STDEV.S. Each matches Excel on fixtures (lookups exactly, NORMSDIST to 1e-12). Functions beyond
+    these wait for a second measured sample.'
+- id: e15s05
+  title: Iterated circular references
+  what: 'Opt-in (`--iterate` / option): each cycle is evaluated per trial by fixed-point iteration with the
+    workbook''s iteration settings (count, max change; Excel defaults 100 and 0.001); non-convergence is
+    counted per trial and reported; without the option cycles stay refused.'
+- id: e15s06
+  title: CLI `8ball import-excel`
+  what: '`8ball import-excel WORKBOOK [--output SHEET!A1 ...] [--iterate] [-o model.8ball.yaml]` writes the model
+    and `<model>.import.json`, prints the report summary and refused cells, exits non-zero only on unreadable
+    files; `--json` prints both.'
+- id: e15s07
+  title: Mark uncertain cells
+  what: '`--uncertain SHEET!A1=name:dist-yaml` (repeatable) and `8ball import-excel --mark FILE` turn imported
+    inputs into assumptions, keeping the cell in grid; a distribution parameter may name another cell, which
+    is pulled in as an input; the name is the user''s (sampling streams are keyed by name).'
+- id: e15s08
+  title: MCP, Python and desktop
+  what: 'MCP tool `import_excel` (path, outputs, uncertain, iterate → model + report); Python
+    `eightball.import_excel(...)` returning the model and the report; desktop "Import Excel…" opens the
+    workbook, lets the user pick output cells, shows the report grouped by reason, and marks uncertain cells
+    by clicking an input in the grid and choosing a distribution.'
+acceptance:
+- Importing the rebuilt Futura Apartments and Vision Research workbooks and marking their uncertain cells
+  with the template distributions and names reproduces the templates' `outputs_sha256` with --seed 1
+- Every formula cell of an imported workbook is either converted or appears in the report with address,
+  formula, status and reason; a test counts them
+- On synthetic fixtures per feature (cross-sheet, text switch, display blank, VLOOKUP/HLOOKUP, NORMSDIST,
+  STDEV, cycle), the imported model's deterministic outputs match the cached values to 1e-9 relative
+  (iterated cycles to the iteration tolerance)
+- Run by hand on the spike sample, `8ball import-excel` converts at least the spike baseline share of cells
+  (44.2% after e15s01, 60.4% after e15s02, 72.3% after e15s03+e15s04, 99.6% with --iterate after e15s05)
+- Existing models give bit-identical results

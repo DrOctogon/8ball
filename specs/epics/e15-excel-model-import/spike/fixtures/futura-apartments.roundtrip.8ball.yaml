@@ -1,0 +1,41 @@
+schema: 8ball/v0
+name: futura-apartments
+settings:
+  trials: 1000
+  sampling: monte_carlo
+inputs:
+  rent_per_unit: 500
+assumptions:
+  units_rented:
+    dist:
+      max: 40
+      min: 30
+      type: uniform_discrete
+    label: Units rented per month
+  operating_costs:
+    dist:
+      mean: 15000
+      sd: 1000
+      type: normal
+    label: Operating costs per month
+formulas:
+  profit_or_loss_per_month: revenue - operating_costs
+  revenue: units_rented * rent_per_unit
+outputs:
+  profit_or_loss_per_month:
+    label: Profit or loss per month
+    format: currency
+    certainty:
+      min: 0
+grid:
+  sheet: Model
+  cells:
+    C4: rent_per_unit
+    C5: units_rented
+    C6: revenue
+    C7: operating_costs
+    C9: profit_or_loss_per_month
+meta:
+  created_by: human
+  tags:
+  - e15-spike

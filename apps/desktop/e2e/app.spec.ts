@@ -8,14 +8,28 @@ import { expect, test, type Page } from "@playwright/test";
 
 const templates = fileURLToPath(new URL("../../../templates", import.meta.url));
 
+// The welcome screen shows once per browser profile; tests other than its own start past it.
+test.beforeEach(async ({ context }) => {
+  await context.addInitScript(() => localStorage.setItem("8ball.welcomeDismissed", "1"));
+});
+
 async function open(page: Page, template?: string) {
   await page.goto("/");
   await expect(page.locator(".sheet table")).toBeVisible();
   if (template) {
-    await page.locator("select.template-select").selectOption(template);
+    await page.getByRole("button", { name: "Templates", exact: true }).click();
+    await page.locator(`.template-card[data-template="${template}"]`).click();
     await expect(page.locator(".model-name")).not.toHaveText("Futura Apartments");
   }
 }
+
+/** Show an analysis view: its task group tab, then (for groups with several views) the view tab. */
+async function show(page: Page, group: string, view?: string) {
+  await page.getByRole("tablist", { name: "Analysis" }).getByRole("tab", { name: group, exact: true }).click();
+  if (view) await page.getByRole("tablist", { name: `${group} views` }).getByRole("tab", { name: view, exact: true }).click();
+}
+
+const serious = (r: { violations: { impact?: string | null }[] }) => r.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? ""));
 
 async function run(page: Page) {
   await page.getByRole("button", { name: "▶ Run" }).click();
@@ -32,7 +46,8 @@ test("runs Futura Apartments and reports the tutorial's ~90% chance of profit", 
   await open(page);
   await expect(page.locator(".sheet .name", { hasText: "units_rented" })).toBeVisible();
   await page.locator('input[placeholder="1000"]').fill("20000");
-  await page.locator('input[placeholder="random"]').fill("7");
+  await page.getByRole("button", { name: "Run settings" }).click();
+  await page.getByRole("dialog", { name: "Run settings" }).getByLabel("Seed").fill("7");
   await run(page);
   // Certainty is computed after the statistics appear; wait for a number, not "…".
   await expect(page.locator(".certainty .big")).toHaveText(/\d/);
@@ -44,6 +59,15 @@ test("runs Futura Apartments and reports the tutorial's ~90% chance of profit", 
   await page.getByLabel("Certainty range minimum").fill("4000");
   await expect(page.locator(".certainty .big")).not.toHaveText(text);
   await expect(page.locator(".panel h3", { hasText: "Sensitivity" })).toBeVisible();
+  // Editing the model marks the shown results as out of date until the next run.
+  const rent = page.locator(".sheet tr", { hasText: "rent_per_unit" }).locator("input.cell");
+  await rent.fill("550");
+  await rent.press("Enter");
+  const stale = page.getByRole("status").filter({ hasText: "The model has changed since this run" });
+  await expect(stale).toBeVisible();
+  await stale.getByRole("button", { name: "Run again" }).click();
+  await expect(stale).toHaveCount(0);
+  await expect(page.locator(".certainty .big")).toHaveText(/\d/);
 });
 
 test("distribution gallery seeds parameters from the current distribution", async ({ page }) => {
@@ -132,9 +156,9 @@ test("a process assumption is described in the sheet and runs as a fan chart", a
 test("tornado, overlay and scatter views render for Vision Research", async ({ page }) => {
   await open(page, "vision-research");
   await run(page);
-  await page.getByRole("tab", { name: "Tornado" }).click();
+  await show(page, "Results", "Tornado");
   await expect(page.locator("table.sobol tbody tr").first()).toContainText("market_penetration");
-  await page.getByRole("tab", { name: "Overlay & scatter" }).click();
+  await show(page, "Results", "Overlay & scatter");
   await expect(page.locator(".panel h3", { hasText: "Scatter" })).toContainText("rank correlation");
 });
 
@@ -149,7 +173,7 @@ test("history records runs and explains changes", async ({ page }) => {
   const rent = page.locator(".sheet tr", { hasText: "rent_per_unit" }).locator("input.cell");
   await rent.fill("550");
   await rent.press("Enter");
-  await page.getByRole("tab", { name: "History" }).click();
+  await show(page, "History");
   await page.locator("ol.history li", { hasText: "run" }).first().click();
   await expect(page.locator("ul.changes")).toContainText("inputs.rent_per_unit");
   await page.getByRole("button", { name: "Explain the difference" }).click();
@@ -159,7 +183,7 @@ test("history records runs and explains changes", async ({ page }) => {
 
 test("time series view ranks methods, charts the forecast and adds it to the model", async ({ page }) => {
   await open(page, "airline-capacity");
-  await page.getByRole("tab", { name: "Time series" }).click();
+  await show(page, "Forecasting", "Time series");
   await expect(page.locator(".timeseries .lead-line")).toContainText("Holt-Winters multiplicative", { timeout: 30_000 });
   await expect(page.locator(".timeseries .lead-line")).toContainText("season 12");
   await expect(page.locator("table.methods tbody tr")).toHaveCount(12);
@@ -172,7 +196,7 @@ test("time series view ranks methods, charts the forecast and adds it to the mod
   await page.getByRole("button", { name: "Compare all methods" }).click();
   await expect(page.locator("table.methods tbody tr")).toHaveCount(12);
   // A simulation run uses the forecast-backed assumption.
-  await page.getByRole("tab", { name: "Forecast", exact: true }).click();
+  await show(page, "Results", "Distribution");
   await run(page);
   await expect(page.getByText("forecast 'demand': Holt-Winters multiplicative")).toBeVisible();
   // Holdout validation does not measure interval coverage; the panel says how to.
@@ -183,7 +207,7 @@ test("time series view ranks methods, charts the forecast and adds it to the mod
 
   // An ad-hoc data file can be analyzed and added as a new assumption.
   await open(page);
-  await page.getByRole("tab", { name: "Time series" }).click();
+  await show(page, "Forecasting", "Time series");
   const input = page.getByLabel("Data file path");
   await input.fill(join(templates, "data/airline-passengers.csv"));
   await input.press("Enter");
@@ -219,7 +243,7 @@ test("refresh data rewrites a fetch-backed snapshot from the time series view", 
   try {
     await page.goto(`/?path=${encodeURIComponent(file)}`);
     await expect(page.locator(".model-name")).toHaveText("Refresh demo");
-    await page.getByRole("tab", { name: "Time series" }).click();
+    await show(page, "Forecasting", "Time series");
     await page.getByRole("button", { name: "Refresh data" }).click();
     await expect(page.locator(".timeseries [role=status]")).toContainText("load: 24 values");
     await expect(page.locator(".timeseries [role=status]")).toContainText("Prometheus");
@@ -249,7 +273,7 @@ test("data source catalog previews a request and adds it as a refreshed fetch-ba
   try {
     await page.goto(`/?path=${encodeURIComponent(file)}`);
     await expect(page.locator(".model-name")).toHaveText("Sources demo");
-    await page.getByRole("tab", { name: "Time series" }).click();
+    await show(page, "Forecasting", "Time series");
     await page.getByRole("button", { name: "Data sources…" }).click();
     const panel = page.locator(".data-sources");
     // Publisher, key need and licence for every admitted source.
@@ -316,7 +340,7 @@ test("metrics import previews a Prometheus query, saves the CLI's CSV and adds a
   try {
     await page.goto(`/?path=${encodeURIComponent(file)}`);
     await expect(page.locator(".model-name")).toHaveText("Metrics demo");
-    await page.getByRole("tab", { name: "Time series" }).click();
+    await show(page, "Forecasting", "Time series");
     await page.getByRole("button", { name: "Data sources…" }).click();
     await page.getByRole("button", { name: "Use prometheus" }).click();
     const panel = page.locator(".data-sources");
@@ -390,7 +414,7 @@ test("rolling-window validation reports forecast interval coverage in Results", 
   await expect(cells.nth(5)).toHaveText(/^\d+\.\d%$/);
   await expect(cells.nth(6)).toHaveText("—"); // local file: no vintages to switch to
   // The Time series view analyses the same forecast with its rolling-window settings.
-  await page.getByRole("tab", { name: "Time series" }).click();
+  await show(page, "Forecasting", "Time series");
   await expect(page.getByLabel("Validation", { exact: true })).toHaveValue("rolling_windows");
   await expect(page.getByLabel("Validation stride")).toHaveValue("2");
   await expect(page.locator(".timeseries .lead-line")).toContainText("observations", { timeout: 30_000 });
@@ -399,7 +423,7 @@ test("rolling-window validation reports forecast interval coverage in Results", 
 
 test("GARCH volatility forecast shows volatility and backs an assumption", async ({ page }) => {
   await open(page);
-  await page.getByRole("tab", { name: "Time series" }).click();
+  await show(page, "Forecasting", "Time series");
   const input = page.getByLabel("Data file path");
   await input.fill(join(templates, "data/garch-returns.csv"));
   await input.press("Enter");
@@ -418,7 +442,7 @@ test("GARCH volatility forecast shows volatility and backs an assumption", async
 
 test("data test panel runs a correlation test with checks and a plain-language reading", async ({ page }) => {
   await open(page, "toledo-gas");
-  await page.getByRole("tab", { name: "Time series" }).click();
+  await show(page, "Forecasting", "Time series");
   await expect(page.locator(".timeseries .lead-line")).toContainText("observations", { timeout: 30_000 });
   await page.locator(".stat-test summary").click();
   await page.getByLabel("Test kind").selectOption("pearson");
@@ -438,7 +462,7 @@ test("data test panel runs a correlation test with checks and a plain-language r
 
 test("regression forecast for Toledo Gas shows coefficients and responds to regressor choices", async ({ page }) => {
   await open(page, "toledo-gas");
-  await page.getByRole("tab", { name: "Time series" }).click();
+  await show(page, "Forecasting", "Time series");
   await expect(page.locator(".timeseries .lead-line")).toContainText("observations", { timeout: 30_000 });
   // Pin regression to inspect it; unbiased holdout is free to prefer a time-series method.
   await page.locator("table.methods tbody tr", { hasText: "Standard regression" }).click();
@@ -459,7 +483,7 @@ test("regression forecast for Toledo Gas shows coefficients and responds to regr
 
 test("events are marked, estimated and carried into the forecast", async ({ page }) => {
   await open(page, "airline-capacity");
-  await page.getByRole("tab", { name: "Time series" }).click();
+  await show(page, "Forecasting", "Time series");
   await expect(page.locator(".timeseries .lead-line")).toContainText("observations", { timeout: 30_000 });
   await page.getByRole("button", { name: "+ Event" }).click();
   await page.getByLabel("Event 1 name").fill("summer");
@@ -488,7 +512,7 @@ test("holiday dates from a data entry become a forecast event", async ({ page })
   );
   await page.goto(`/?path=${encodeURIComponent(file)}`);
   await expect(page.locator(".model-name")).toHaveText("Events from data");
-  await page.getByRole("tab", { name: "Time series" }).click();
+  await show(page, "Forecasting", "Time series");
   const row = page.locator(".event-row", { hasText: "dates from xmas" });
   await expect(row).toContainText("4 past", { timeout: 30_000 });
   await expect(row).toContainText("in forecast ×1");
@@ -501,7 +525,7 @@ test("holiday dates from a data entry become a forecast event", async ({ page })
 
 test("optimization finds a feasible plan and applies it to the model", async ({ page }) => {
   await open(page, "inventory-order");
-  await page.getByRole("tab", { name: "Optimize" }).click();
+  await show(page, "Decisions", "Optimize");
   await page.getByRole("button", { name: "▶ Optimize" }).click();
   await expect(page.locator(".optimize .lead-line")).toContainText("Every combination", { timeout: 60_000 });
   await expect(page.locator(".optimize .solution")).toContainText("Best solution");
@@ -512,7 +536,7 @@ test("optimization finds a feasible plan and applies it to the model", async ({ 
 
   // Two objectives give a Pareto front.
   await open(page, "loan-process-improvement");
-  await page.getByRole("tab", { name: "Optimize" }).click();
+  await show(page, "Decisions", "Optimize");
   await page.getByRole("button", { name: "▶ Optimize" }).click();
   await expect(page.locator(".optimize .panel b", { hasText: "Pareto front" })).toBeVisible({ timeout: 60_000 });
   expect(await page.locator("table.solutions tbody tr").count()).toBeGreaterThanOrEqual(5);
@@ -523,7 +547,7 @@ test("optimization finds a feasible plan and applies it to the model", async ({ 
 
 test("frontier sweeps the mean-CVaR trade-off of the allocation template", async ({ page }) => {
   await open(page, "cvar-allocation");
-  await page.getByRole("tab", { name: "Optimize" }).click();
+  await show(page, "Decisions", "Optimize");
   await page.getByLabel("Max candidates").fill("30");
   await page.getByLabel("Trials per candidate").fill("1000");
   await page.getByRole("button", { name: "Frontier", exact: true }).click();
@@ -537,14 +561,14 @@ test("islands setting is written to the model and used by optimize and frontier 
   // (model seed 5): N=3 → best risky_share 0.61891, mean 8.0960; N=1 → 0.62015, 8.1021. And from
   // `8ball frontier … --points 8 --max-candidates 30 --trials 1000 --islands N`: second point risky_share 0.83013 (N=3), 0.87224 (N=1).
   await open(page, "cvar-allocation");
-  await page.getByRole("tab", { name: "Optimize" }).click();
-  await expect(page.getByLabel("Islands")).toHaveValue("1");
+  await show(page, "Decisions", "Optimize");
+  await expect(page.getByLabel("Islands", { exact: true })).toHaveValue("1");
   await page.getByLabel("Max candidates").fill("60");
   await page.getByLabel("Trials per candidate").fill("1000");
-  await page.getByLabel("Islands").fill("0");
+  await page.getByLabel("Islands", { exact: true }).fill("0");
   await expect(page.locator(".optimize [role=alert]")).toContainText("at least 1");
   await expect(page.getByRole("button", { name: "▶ Optimize" })).toBeDisabled();
-  await page.getByLabel("Islands").fill("3");
+  await page.getByLabel("Islands", { exact: true }).fill("3");
   await page.getByRole("tab", { name: "YAML" }).click();
   await expect(page.locator(".cm-content")).toContainText("islands: 3");
   await page.getByRole("button", { name: "▶ Optimize" }).click();
@@ -556,7 +580,7 @@ test("islands setting is written to the model and used by optimize and frontier 
   await page.getByRole("button", { name: "Frontier", exact: true }).click();
   await expect(page.locator(".optimize .frontier tbody tr").nth(1)).toContainText("risky_share=0.8301", { timeout: 60_000 });
   // 1 = off: the key is removed and runs use a single population.
-  await page.getByLabel("Islands").fill("1");
+  await page.getByLabel("Islands", { exact: true }).fill("1");
   await expect(page.locator(".cm-content")).not.toContainText("islands:");
   await page.getByRole("button", { name: "Frontier", exact: true }).click();
   await expect(page.locator(".optimize .frontier tbody tr").nth(1)).toContainText("risky_share=0.8722", { timeout: 60_000 });
@@ -601,7 +625,7 @@ test("assistant builds a model through a (mock) local LLM and the user adopts it
 
 test("panel view backtests many series, reports coverage and reconciles a hierarchy", async ({ page }) => {
   await open(page);
-  await page.getByRole("tab", { name: "Panel" }).click();
+  await show(page, "Forecasting", "Many series (panel)");
   await page.getByLabel("Panel data file").fill(join(templates, "data/store-sales.csv"));
   await page.getByLabel("ID column").fill("store");
   // 24 windows give lead 6 nineteen errors, enough for a 95% conformal interval.
@@ -643,7 +667,7 @@ test("classify view shows the ABC/XYZ matrix, sorts items and exports the CLI's 
     "shop_d,B,Z,2316.0999999999995,0.06275333261081607,1.0000000000000002,48.252083333333324,0.19112938463242424,smooth",
   ].join("\n") + "\n";
   await open(page);
-  await page.getByRole("tab", { name: "Classify" }).click();
+  await show(page, "Data", "Classify (ABC/XYZ)");
   // The tool's defaults are prefilled.
   await expect(page.getByLabel("Cut-off a")).toHaveValue("0.8");
   await expect(page.getByLabel("Cut-off y")).toHaveValue("1");
@@ -684,7 +708,7 @@ test("classify view shows the ABC/XYZ matrix, sorts items and exports the CLI's 
 test("decision table and 2D simulation match the CLI on shipped templates", async ({ page }) => {
   // Expected from `8ball decision-table templates/inventory-order.8ball.yaml --vars order_qty,express_option --output profit --points 4 --trials 1000`.
   await open(page, "inventory-order");
-  await page.getByRole("tab", { name: "Decision table · 2D" }).click();
+  await show(page, "Decisions", "Decision table · 2D");
   const view = page.getByTestId("whatif-view");
   await expect(view).toContainText("order_qty: 1000 … 4000 step 50");
   await page.getByLabel("Second decision").selectOption("express_option");
@@ -709,7 +733,7 @@ test("decision table and 2D simulation match the CLI on shipped templates", asyn
   // Expected from `8ball sim2d templates/futura-apartments.8ball.yaml --uncertain operating_costs --seed 42`
   // (50 outer draws × 1000 inner trials): mean 867.58 / 2709.66 / 4368.39, P5 -1709.42 / 132.66 / 1791.39, P95 3290.58 / 5132.66 / 6791.39.
   await open(page);
-  await page.getByRole("tab", { name: "Decision table · 2D" }).click();
+  await show(page, "Decisions", "Decision table · 2D");
   await expect(view).toContainText("no decision variables");
   await expect(page.getByLabel("Outer draws")).toHaveValue("50");
   await expect(page.getByLabel("Inner trials")).toHaveValue("1000");
@@ -762,7 +786,8 @@ test("a model shared on the LAN opens read-only in a second window and follows s
   await page.goto(`/?path=${encodeURIComponent(file)}`);
   await expect(page.locator(".sheet table")).toBeVisible();
   // The dev bridge shares on 127.0.0.1 (CI may have no LAN address); the app uses the LAN address.
-  await page.getByRole("button", { name: "Share on LAN" }).click();
+  await page.getByRole("button", { name: "File" }).click();
+  await page.getByRole("menuitem", { name: "Share on LAN" }).click();
   await expect(page.locator(".share-code")).toHaveText(/^\d{6}$/);
   const url = await page.locator(".share-url").innerText();
   const code = await page.locator(".share-code").innerText();
@@ -770,7 +795,8 @@ test("a model shared on the LAN opens read-only in a second window and follows s
   const follower = await context.newPage();
   await follower.goto("/");
   await expect(follower.locator(".sheet table")).toBeVisible();
-  await follower.getByRole("button", { name: "Open shared model…" }).click();
+  await follower.getByRole("button", { name: "File" }).click();
+  await follower.getByRole("menuitem", { name: "Open shared model…" }).click();
   await follower.getByLabel("Share URL").fill(url);
   await follower.getByLabel("Pairing code").fill(code === "000000" ? "000001" : "000000");
   await follower.getByRole("dialog").getByRole("button", { name: "Open" }).click();
@@ -791,4 +817,146 @@ test("a model shared on the LAN opens read-only in a second window and follows s
   await expect(follower.locator(".sheet tr", { hasText: "rent_per_unit" }).locator("input.cell")).toBeEnabled();
   await page.getByRole("button", { name: "Stop sharing" }).click();
   await expect(page.locator(".share-code")).toHaveCount(0);
+});
+
+test("the welcome screen shows on first launch, opens the gallery and is not shown again", async ({ browser }) => {
+  // A fresh profile without the beforeEach flag: a first launch.
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    await page.goto("/");
+    const welcome = page.getByRole("dialog", { name: "Welcome to 8ball" });
+    await expect(welcome).toBeVisible();
+    await expect(welcome.locator("ol li")).toHaveCount(3);
+    await expect(welcome).toContainText("Define uncertain inputs");
+    expect(serious(await new AxeBuilder({ page }).include(".welcome").analyze())).toEqual([]);
+    await welcome.getByRole("button", { name: "Browse templates" }).click();
+    await expect(welcome).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "Templates" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Templates" })).toBeHidden();
+    // Remembered: a reload goes straight to the model.
+    await page.reload();
+    await expect(page.locator(".sheet table")).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Welcome to 8ball" })).toHaveCount(0);
+    // Dismissing with "Explore …" also sticks, and the File menu brings it back.
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.getByRole("button", { name: "Explore Futura Apartments" }).click();
+    await expect(page.getByRole("dialog", { name: "Welcome to 8ball" })).toHaveCount(0);
+    await page.getByRole("button", { name: "File" }).click();
+    await page.getByRole("menuitem", { name: "Welcome & how it works" }).click();
+    await expect(page.getByRole("dialog", { name: "Welcome to 8ball" })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test("template gallery searches, filters by category and opens a template", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Templates", exact: true }).click();
+  const gallery = page.getByRole("dialog", { name: "Templates" });
+  const cards = gallery.locator(".template-card");
+  // Every bundled template, each with its category and the description from its YAML.
+  const total = await cards.count();
+  expect(total).toBeGreaterThanOrEqual(23);
+  const futura = gallery.locator('.template-card[data-template="futura-apartments"]');
+  await expect(futura).toContainText("Getting started");
+  await expect(futura).toContainText("Should you buy the Futura Apartments complex?");
+  expect(serious(await new AxeBuilder({ page }).include(".gallery-dialog").analyze())).toEqual([]);
+  // Category filter.
+  await gallery.getByRole("group", { name: "Category" }).getByRole("button", { name: "Pricing & revenue" }).click();
+  await expect(gallery.getByRole("group", { name: "Category" }).getByRole("button", { name: "Pricing & revenue" })).toHaveAttribute("aria-pressed", "true");
+  await expect(cards).toHaveCount(3);
+  await expect(gallery.locator('.template-card[data-template="segment-pricing"]')).toBeVisible();
+  // Search narrows within the category, then across all of them.
+  await gallery.getByLabel("Search templates").fill("seat");
+  await expect(cards).toHaveCount(1);
+  await gallery.getByRole("button", { name: "All", exact: true }).click();
+  await gallery.getByLabel("Search templates").fill("inventory");
+  await expect(gallery.locator('.template-card[data-template="inventory-order"]')).toBeVisible();
+  await expect(gallery.locator('.template-card[data-template="futura-apartments"]')).toHaveCount(0);
+  await gallery.getByLabel("Search templates").fill("no such template xyz");
+  await expect(gallery).toContainText("No template matches");
+  // Opening a template loads it and closes the gallery.
+  await gallery.getByLabel("Search templates").fill("vision");
+  await gallery.locator('.template-card[data-template="vision-research"]').click();
+  await expect(gallery).toBeHidden();
+  await expect(page.locator(".model-name")).toHaveText("Vision Research — ClearView");
+});
+
+test("problems read in plain language and jump to the sheet row or the YAML line", async ({ page }) => {
+  await open(page);
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
+  await page.keyboard.insertText(
+    "schema: 8ball/v0\nname: broken\nassumptions:\n  customers:\n    dist: { type: normal, mean: 300, sd: -20 }\nformulas:\n  profit: customers * spend\noutputs:\n  profit: {}\n",
+  );
+  const problems = page.locator(".problems");
+  await expect(problems).toContainText("2 errors block running");
+  const sd = problems.getByRole("button", { name: /must be > 0/ });
+  await expect(sd).toContainText("assumption customers (dist.sd)");
+  await expect(sd.locator("code")).toHaveText("E005");
+  // A distribution problem selects the assumption's row in the sheet.
+  await sd.click();
+  await expect(page.getByRole("tab", { name: "Sheet" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator('.sheet [data-node="assumptions.customers"]')).toBeFocused();
+  // A formula problem focuses the formula cell.
+  await problems.getByRole("button", { name: /Unknown name 'spend'/ }).click();
+  await expect(page.getByLabel("Formula profit")).toBeFocused();
+  // A YAML syntax error goes to its line in the YAML tab.
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
+  await page.keyboard.insertText("schema: 8ball/v0\nname: broken\nassumptions:\n  a: [\n");
+  await page.getByRole("tab", { name: "Sheet" }).click();
+  await problems.getByRole("button", { name: /YAML line/ }).click();
+  await expect(page.getByRole("tab", { name: "YAML" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".cm-editor")).toHaveClass(/cm-focused/);
+});
+
+test("analysis views are grouped by task and navigable by keyboard", async ({ page }) => {
+  await open(page);
+  const groups = page.getByRole("tablist", { name: "Analysis" });
+  await expect(groups.getByRole("tab")).toHaveText(["Results", "Forecasting", "Decisions", "Data", "History"]);
+  const results = groups.getByRole("tab", { name: "Results" });
+  await expect(results).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tablist", { name: "Results views" }).getByRole("tab")).toHaveText(["Distribution", "Tornado", "Overlay & scatter"]);
+  // Before a run, the results say what to do next and offer to run.
+  await expect(page.locator(".chart-empty")).toContainText("Run the model");
+  // Roving focus: one tab stop per tablist; arrows move and select.
+  await expect(results).toHaveAttribute("tabindex", "0");
+  await expect(groups.getByRole("tab", { name: "Decisions" })).toHaveAttribute("tabindex", "-1");
+  await results.focus();
+  await page.keyboard.press("ArrowRight");
+  const forecasting = groups.getByRole("tab", { name: "Forecasting" });
+  await expect(forecasting).toBeFocused();
+  await expect(forecasting).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel", { name: "Forecasting" })).toBeVisible();
+  await expect(page.getByRole("tablist", { name: "Forecasting views" }).getByRole("tab")).toHaveText(["Time series", "Many series (panel)"]);
+  await page.keyboard.press("End");
+  await expect(groups.getByRole("tab", { name: "History" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(results).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(groups.getByRole("tab", { name: "Data" })).toHaveAttribute("aria-selected", "true");
+  // Into the group's views: Tab reaches the selected view tab, arrows switch views.
+  await page.keyboard.press("Tab");
+  const views = page.getByRole("tablist", { name: "Data views" });
+  await expect(views.getByRole("tab", { name: "Classify (ABC/XYZ)" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(views.getByRole("tab", { name: "Data sources" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".data-sources")).toBeVisible();
+  // A group remembers its last view.
+  await show(page, "Results");
+  await show(page, "Data");
+  await expect(views.getByRole("tab", { name: "Data sources" })).toHaveAttribute("aria-selected", "true");
+  expect(serious(await new AxeBuilder({ page }).include(".pane.right").analyze())).toEqual([]);
+  // The command palette uses the same names.
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+K" : "Control+K");
+  await page.keyboard.type("decisions optimize");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("tablist", { name: "Decisions views" }).getByRole("tab", { name: "Optimize" })).toHaveAttribute("aria-selected", "true");
 });

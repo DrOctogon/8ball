@@ -1,0 +1,63 @@
+# CPI-indexed contract: a three-year service contract bills a monthly fee indexed to US
+# consumer prices. Each month's payment is the base fee times CPI-U for that month divided by
+# the contract's base index (CPI-U of September 2026). The CPI-U history is forecast 36 months
+# ahead and the forecast paths give the total contract value in nominal dollars.
+# Data: Consumer Price Index for All Urban Consumers (CPI-U), U.S. city average, all items, not
+# seasonally adjusted (BLS series CUUR0000SA0), from the U.S. Bureau of Labor Statistics
+# (https://www.bls.gov/; U.S. government public domain), in data/cpi-u.csv (runs offline;
+# `8ball data refresh` fetches it again; BLS published no October 2025 value, which the
+# forecast fills). The fee is illustrative.
+schema: 8ball/v0
+name: CPI-indexed contract
+description: What will a three-year CPI-indexed service contract be worth in nominal dollars?
+units:
+  currency: USD
+
+settings:
+  trials: 10000
+  sampling: latin_hypercube
+  seed: 2026
+
+data:
+  cpi:
+    source: data/cpi-u.csv
+    time: date
+    value: cpi_u
+    fetch: { source: bls, series: CUUR0000SA0, start_year: 2018, end_year: 2026 }
+    # Frozen example snapshot: no staleness warning (W008). Delete this line in your own
+    # model to be warned when the snapshot is older than twice the source's cadence.
+    max_age_days: 3650
+    units: index 1982-1984=100
+    adjustment: nsa
+
+forecasts:
+  cpi_path:
+    series: cpi
+    horizon: 36
+    validation: { kind: holdout, size: 12 }
+
+inputs:
+  base_monthly_fee: 50000
+  base_index: 336.94   # CPI-U, September 2026 (the contract's reference month)
+
+assumptions:
+  cpi_sum:
+    label: Sum of CPI-U over the 36 contract months
+    from_forecast: { forecast: cpi_path, aggregate: sum }
+
+formulas:
+  contract_value: base_monthly_fee * cpi_sum / base_index
+  indexation_uplift: contract_value - 36 * base_monthly_fee
+
+outputs:
+  contract_value:
+    label: Total contract value (nominal USD)
+    format: currency
+  indexation_uplift:
+    label: Paid above the unindexed fee
+    format: currency
+    certainty: { max: 150000 }
+
+meta:
+  created_by: human
+  tags: [template, forecasting, inflation, fetched-data]

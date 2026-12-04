@@ -1,0 +1,20 @@
+{
+  "request": {
+    "source": "fx",
+    "base": "EUR",
+    "quote": "USD",
+    "from": "2022-01-03",
+    "to": "2026-11-30"
+  },
+  "url": "https://api.frankfurter.dev/v1/2022-01-03..2026-11-30?from=EUR&to=USD",
+  "fetched_at": "2026-12-04T04:11:56Z",
+  "sha256": "1f9fd6402e4be20d322af2b4be3cb914d4c8c49062b0d8948794fc224feb9e9b",
+  "units": "USD per EUR",
+  "adjustment": "unknown",
+  "currency": "USD",
+  "frequency": "daily (business days)",
+  "attribution": "Source: European Central Bank euro foreign exchange reference rates, via Frankfurter (https://frankfurter.dev/)",
+  "licence": "ECB statistics usage policy: free reuse including commercial, source quoted; Frankfurter is open source (MIT)",
+  "cadence_days": 1,
+  "description": "USD per EUR, ECB reference rate (Frankfurter)"
+}

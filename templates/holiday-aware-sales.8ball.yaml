@@ -1,0 +1,61 @@
+# Holiday-aware sales: a shop in England trades at well under half its usual volume on bank
+# holidays. The bank holiday dates come from GOV.UK and `events_from` turns each date into an
+# event occurrence: holidays are left out when the weekly pattern is fitted, their average
+# effect is estimated, and it is applied to Christmas Day and the Boxing Day substitute in the
+# December forecast (`8ball forecast data/daily-shop-sales.csv --horizon 31 --events-from
+# data/uk-bank-holidays.csv` prints the estimated effect, about -59%).
+# Data: England and Wales bank holidays 2024–2026 from GOV.UK (https://www.gov.uk/bank-holidays).
+# Contains public sector information licensed under the Open Government Licence v3.0. In
+# data/uk-bank-holidays.csv (runs offline; `8ball data refresh` fetches it again). The sales in
+# data/daily-shop-sales.csv are SYNTHETIC: units = 400 × day-of-week factor (Mon 0.9, Tue 0.9,
+# Wed 0.95, Thu 1.0, Fri 1.15, Sat 1.35, Sun 0.75) × 0.4 on bank holidays + normal noise
+# (sd 25, Python random.Random(2026)), rounded.
+schema: 8ball/v0
+name: Holiday-aware sales
+description: How many units will the shop sell in December, given two bank holidays?
+
+settings:
+  trials: 10000
+  sampling: latin_hypercube
+  seed: 2026
+
+data:
+  sales: { source: data/daily-shop-sales.csv, time: date, value: units }
+  bank_holidays:
+    source: data/uk-bank-holidays.csv
+    time: date
+    value: holiday
+    fetch: { source: holidays, provider: govuk, country: GB, from_year: 2024, to_year: 2026 }
+    # Frozen example snapshot: no staleness warning (W008). Delete this line in your own
+    # model to be warned when the snapshot is older than twice the source's cadence.
+    max_age_days: 3650
+
+forecasts:
+  december_sales:
+    series: sales
+    horizon: 31
+    events_from: bank_holidays
+    validation: { kind: holdout, size: 28 }
+
+inputs:
+  margin_per_unit: 6.0
+
+assumptions:
+  units_december:
+    label: Units sold in December 2026
+    from_forecast: { forecast: december_sales, aggregate: sum }
+
+formulas:
+  gross_margin: units_december * margin_per_unit
+
+outputs:
+  units_december:
+    label: Units sold in December
+    certainty: { min: 12000 }   # the December target
+  gross_margin:
+    label: Gross margin, December
+    format: currency
+
+meta:
+  created_by: human
+  tags: [template, forecasting, events, holidays, fetched-data]

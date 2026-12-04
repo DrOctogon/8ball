@@ -5,7 +5,7 @@ import { Chart, themeColors } from "./Chart";
 import { fmt } from "../format";
 import { StatTestPanel } from "./StatTestPanel";
 
-type Props = { model: Model | null; path: string | null; onChange: (m: Model) => void };
+type Props = { model: Model | null; path: string | null; onChange: (m: Model) => void; onShowDataSources: () => void; onBrowseTemplates: () => void };
 
 type DataSource = { source: string; table?: string | null; time?: string | null; value?: string | null; fetch?: { source: string; [k: string]: unknown } };
 type ForecastSpec = {
@@ -59,7 +59,7 @@ function unique(base: string, taken: Record<string, unknown> | undefined): strin
 
 /// Predictor-style time-series view: pick a series, see the method ranking, the fitted values and
 /// the forecast with its interval, and add the forecast to the model as an assumption.
-export function TimeSeriesView({ model, path, onChange }: Props) {
+export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBrowseTemplates }: Props) {
   const data = (model?.data ?? {}) as Record<string, DataSource>;
   const forecasts = (model?.forecasts ?? {}) as Record<string, ForecastSpec>;
   const fcNames = Object.keys(forecasts);
@@ -89,7 +89,6 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
   const [refreshNote, setRefreshNote] = useState<string | null>(null);
-  const [showSources, setShowSources] = useState(false);
 
   // Follow the model: pick its first forecast when nothing (or a vanished forecast) is selected.
   const fcKey = fcNames.join("\u0000");
@@ -314,12 +313,11 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
           <button className="ghost small" onClick={refresh} disabled={refreshing} title="Download the data again and rewrite the snapshot files">{refreshing ? "Refreshing…" : "Refresh data"}</button>
         )}
         {model && (
-          <button className="ghost small" onClick={() => setShowSources((v) => !v)} aria-expanded={showSources} title="Browse admitted public data sources and add one to the model">Data sources…</button>
+          <button className="ghost small" onClick={onShowDataSources} title="Browse admitted public data sources and add one to the model (Data → Data sources)">Data sources…</button>
         )}
         {busy && <span className="muted">fitting…</span>}
       </div>
       {refreshNote && <div className="banner" role="status"><pre>{refreshNote}</pre></div>}
-      {model && showSources && <DataSourcesPanel model={model} path={path} onChange={onChange} onClose={() => setShowSources(false)} />}
 
       {res && (
         <div className="certainty-bar">
@@ -478,7 +476,14 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
       {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
       {!file && !error && (
         <div className="chart-empty">
-          {isTauri ? "Open a CSV, Excel, ODS, JSON, Parquet or SQLite file with a time series, or add data and forecasts to the model." : "Enter the path of a CSV, Excel, ODS, JSON, Parquet or SQLite file and press Enter."}
+          <div>
+            <p>Forecast a series from past data: monthly sales, demand, prices.</p>
+            <p className="muted">
+              {isTauri ? "Open a CSV, Excel, ODS, JSON, Parquet or SQLite file with a time series, or add data and forecasts to the model." : "Enter the path of a CSV, Excel, ODS, JSON, Parquet or SQLite file and press Enter."}
+              {" "}8ball compares forecasting methods on held-back data and picks the best.
+            </p>
+            <button onClick={onBrowseTemplates}>Browse forecasting templates</button>
+          </div>
         </div>
       )}
 
@@ -628,7 +633,7 @@ const unixDate = (v: string) => (v.trim() !== "" && Number.isFinite(Number(v)) ?
 /// Source catalog: the admitted public sources with key need and licence. A chosen source's request
 /// is edited as JSON (prefilled with the catalog's example), previewed (first rows, nothing written)
 /// and added to the model as a fetch-backed data entry whose snapshot is then refreshed.
-function DataSourcesPanel({ model, path, onChange, onClose }: { model: Model; path: string | null; onChange: (m: Model) => void; onClose: () => void }) {
+export function DataSourcesPanel({ model, path, onChange }: { model: Model; path: string | null; onChange: (m: Model) => void }) {
   const [sources, setSources] = useState<DataSourceRow[]>([]);
   const [chosen, setChosen] = useState<DataSourceRow | null>(null);
   const [request, setRequest] = useState("");
@@ -739,7 +744,6 @@ function DataSourcesPanel({ model, path, onChange, onClose }: { model: Model; pa
     <div className="panel data-sources">
       <h3>
         Data sources <span className="muted">admitted public sources; check each licence before use</span>
-        <button className="ghost small" onClick={onClose} aria-label="Close data sources">✕</button>
       </h3>
       <div className="source-list">
         <table className="sobol">

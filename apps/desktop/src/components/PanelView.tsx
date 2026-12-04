@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, isTauri } from "../api";
 import { fmt, pct } from "../format";
+import { Help } from "./Help";
 
 type Coverage = { level: number; model: number | null; model_n: number; conformal: number | null; conformal_n: number };
 type Issue = { code: string; severity: "warning" | "error"; message: string };
@@ -159,9 +160,14 @@ export function PanelView() {
         <button className="primary" onClick={run} disabled={busy || !file || !id} data-testid="panel-run">{busy ? "Forecasting…" : "Forecast panel"}</button>
       </div>
       <p className="hint">
-        Backtest 0 ranks on in-sample errors. With a backtest, each series is refit at every origin; intervals become split-conformal once every lead has 10+ errors.
+        Backtest 0 ranks on in-sample errors. With a backtest, each series is refit at every origin; intervals become split-conformal once every lead has 10+ errors. <Help term="conformal" label="a conformal interval" />
       </p>
       {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {!res && !error && (
+        <div className="chart-empty small">
+          Forecast many series at once (stores, products, regions). Enter a long-format file with one row per series and date, name its ID column, then press Forecast panel.
+        </div>
+      )}
       {res && (
         <>
           <section className="panel" data-testid="panel-summary">

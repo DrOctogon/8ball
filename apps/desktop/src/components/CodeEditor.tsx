@@ -12,10 +12,12 @@ type Props = {
   diagnostics: Diagnostic[];
   /** Fixed at mount; remount (React `key`) to change it. */
   readOnly?: boolean;
+  /** Move the cursor to this 1-based line and focus the editor; a new object jumps again. */
+  jump?: { line: number } | null;
 };
 
 /// Find the line of a dotted model path such as `assumptions.cost.dist.sd` (best effort).
-function lineForPath(text: string, path: string): number | null {
+export function lineForPath(text: string, path: string): number | null {
   const keys = path.split(".").filter((k) => !/^\d+$/.test(k));
   const lines = text.split("\n");
   let from = 0;
@@ -30,7 +32,7 @@ function lineForPath(text: string, path: string): number | null {
   return found;
 }
 
-export function CodeEditor({ value, onChange, parseError, diagnostics, readOnly = false }: Props) {
+export function CodeEditor({ value, onChange, parseError, diagnostics, readOnly = false, jump }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const changeRef = useRef(onChange);
@@ -90,6 +92,14 @@ export function CodeEditor({ value, onChange, parseError, diagnostics, readOnly 
   useEffect(() => {
     if (view.current) forceLinting(view.current);
   }, [parseError, diagnostics]);
+
+  useEffect(() => {
+    const v = view.current;
+    if (!v || !jump) return;
+    const line = v.state.doc.line(Math.min(Math.max(jump.line, 1), v.state.doc.lines));
+    v.dispatch({ selection: { anchor: line.from, head: line.to }, scrollIntoView: true });
+    v.focus();
+  }, [jump]);
 
   return <div ref={host} className="code-editor" />;
 }

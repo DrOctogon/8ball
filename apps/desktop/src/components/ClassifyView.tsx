@@ -140,6 +140,11 @@ export function ClassifyView() {
         ABC by cumulative share of the summed value (A while the share before the item is below A, B below B); XYZ by the coefficient of variation per period. Same as <code>8ball classify</code>.
       </p>
       {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {!rows && !error && (
+        <div className="chart-empty small">
+          Sort items by how much they matter (ABC) and how steady their demand is (XYZ). Enter a file with one row per item and period, name the item column, then press Classify.
+        </div>
+      )}
       {rows && (
         <>
           <section className="panel">

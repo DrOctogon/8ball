@@ -123,7 +123,7 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
         <tbody>
           <tr className="section"><th colSpan={5}>Inputs</th></tr>
           {Object.entries(model.inputs ?? {}).map(([name, v]) => (
-            <tr key={name}>
+            <tr key={name} data-node={`inputs.${name}`} tabIndex={-1}>
               <td><span className="dot input" /></td>
               <td className="name" title={name}>{name}</td>
               <td>
@@ -152,7 +152,7 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
 
           <tr className="section"><th colSpan={5}>Assumptions</th></tr>
           {Object.entries(model.assumptions ?? {}).map(([name, a]) => (
-            <tr key={name} className={a.process ? "" : "clickable"} onClick={() => !a.process && onEditAssumption(name)} title={a.process ? "Edit processes in the YAML tab" : "Edit distribution"}>
+            <tr key={name} data-node={`assumptions.${name}`} tabIndex={-1} className={a.process ? "" : "clickable"} onClick={() => !a.process && onEditAssumption(name)} title={a.process ? "Edit processes in the YAML tab" : "Edit distribution"}>
               <td><span className="dot assumption" /></td>
               <td className="name" title={a.label ? `${name} — ${a.label}` : name}>
                 {name}
@@ -171,7 +171,7 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
 
           <tr className="section"><th colSpan={5}>Formulas</th></tr>
           {Object.entries(model.formulas ?? {}).map(([name, src]) => (
-            <tr key={name} className={selectedOutput === name ? "selected" : ""} onClick={() => outputs[name] && onSelectOutput(name)}>
+            <tr key={name} data-node={`formulas.${name}`} tabIndex={-1} className={selectedOutput === name ? "selected" : ""} onClick={() => outputs[name] && onSelectOutput(name)}>
               <td><OutputToggle name={name} /></td>
               <td className="name" title={name}>{name}</td>
               <td>
@@ -196,7 +196,7 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
             <>
               <tr className="section"><th colSpan={5}>Decisions</th></tr>
               {Object.entries(model.decisions ?? {}).map(([name, d]) => (
-                <tr key={name}>
+                <tr key={name} data-node={`decisions.${name}`} tabIndex={-1}>
                   <td><span className="dot decision" /></td>
                   <td className="name" title={name}>{name}</td>
                   <td className="muted">{d.type} {"min" in d ? `${d.min} … ${d.max}` : ""}</td>

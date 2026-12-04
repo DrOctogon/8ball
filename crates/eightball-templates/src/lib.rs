@@ -69,6 +69,10 @@ pub const TEMPLATES: &[Template] = &[
         "cpi-indexed-contract",
         "CPI-indexed contract (fetched BLS CPI)"
     ),
+    t!(
+        "beauty-product-launch",
+        "Beauty: serum launch (trial and repeat)"
+    ),
 ];
 
 /// Data files the templates reference, by path relative to the template, with the snapshot

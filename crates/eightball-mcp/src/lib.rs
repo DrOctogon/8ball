@@ -562,6 +562,22 @@ pub fn tools() -> Vec<Value> {
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": true },
         }),
         json!({
+            "name": "import_excel",
+            "title": "Import an Excel model",
+            "description": "Turn a spreadsheet model (.xlsx, .xlsm, .xls, .ods) into an 8ball model, as `8ball import-excel`: formula cells become formulas, the constants they read become inputs, the output cells become outputs. Returns the model (YAML) and a report listing every cell that is not converted exactly (cell, formula, status, reason) plus the cell → node map; refused cells are not an error. `uncertain` turns imported inputs into assumptions under your names (sampling streams are keyed by name). With `output_model`, also writes the model and `<model>.import.json` next to it.",
+            "inputSchema": { "type": "object", "properties": {
+                "path": { "type": "string", "description": "Workbook file." },
+                "outputs": { "type": "array", "items": { "type": "string" }, "description": "Output cells, e.g. [\"Model!C9\"]. Default: every formula cell on `sheet` that no other formula reads." },
+                "sheet": { "type": "string", "description": "Sheet whose unread formula cells are the default outputs (default: the first sheet)." },
+                "uncertain": { "type": "array", "description": "Constant cells to import as assumptions: {cell: \"Model!C7\", name: \"operating_costs\", dist: {type: normal, mean: 15000, sd: 1000}, truncate?: {min, max}}. A distribution parameter may name another cell (\"Model!B4\", or \"B4\" on the same sheet), which is imported as an input.", "items": { "type": "object", "properties": {
+                    "cell": { "type": "string" }, "name": { "type": "string" }, "dist": { "type": "object" }, "truncate": { "type": "object" }
+                }, "required": ["cell", "name", "dist"] } },
+                "output_model": { "type": "string", "description": "Model file to write (optional); the report goes next to it as <model stem>.import.json." },
+                "overwrite": { "type": "boolean", "default": false, "description": "Replace existing model and report files." }
+            }, "required": ["path"] },
+            "annotations": { "readOnlyHint": false, "destructiveHint": true, "openWorldHint": false },
+        }),
+        json!({
             "name": "write_report",
             "title": "Write an HTML report",
             "description": "Simulate the model and write a self-contained HTML report (charts, statistics, sensitivity, assumptions, receipt) to `output`.",
@@ -1085,8 +1101,65 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
             std::fs::write(out, &html).map_err(|e| format!("cannot write {out}: {e}"))?;
             Ok(json!({ "written": out, "bytes": html.len(), "run_id": r.receipt.run_id }))
         }
+        "import_excel" => import_excel(a),
         other => Err(format!("unknown tool '{other}'")),
     }
+}
+
+fn import_excel(a: &Value) -> Result<Value, String> {
+    let path = s(a, "path").ok_or("`path` (a workbook) is required")?;
+    let mut options = eightball_excel::ImportOptions::default();
+    for c in a
+        .get("outputs")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let c = c.as_str().ok_or("`outputs` are cells like \"Model!C9\"")?;
+        options.outputs.push(
+            c.parse()
+                .map_err(|e: eightball_excel::ImportError| e.to_string())?,
+        );
+    }
+    options.sheet = s(a, "sheet").map(String::from);
+    if let Some(u) = a.get("uncertain") {
+        options.uncertain = serde_json::from_value(u.clone())
+            .map_err(|e| format!("invalid list of uncertain cells: {e}"))?;
+    }
+    let files = s(a, "output_model").map(|m| {
+        let m = PathBuf::from(m);
+        (eightball_excel::report_path(&m), m)
+    });
+    if let Some((report_path, model_path)) = &files
+        && a.get("overwrite").and_then(Value::as_bool) != Some(true)
+    {
+        for p in [model_path, report_path] {
+            if p.exists() {
+                return Err(format!(
+                    "{} already exists; pass overwrite: true to replace it",
+                    p.display()
+                ));
+            }
+        }
+    }
+
+    let (model, report) =
+        eightball_excel::import(Path::new(path), &options).map_err(|e| e.to_string())?;
+    let mut out = json!({ "model": io::to_string(&model, io::Format::Yaml), "report": report });
+    if let Some((report_path, model_path)) = files {
+        let mut text = io::to_string(&model, io::Format::from_path(&model_path));
+        if !text.ends_with('\n') {
+            text.push('\n');
+        }
+        eightball_crypt::write(&model_path, text)
+            .map_err(|e| format!("cannot write {}: {e}", model_path.display()))?;
+        let json = serde_json::to_string_pretty(&report).expect("report serializes") + "\n";
+        std::fs::write(&report_path, json)
+            .map_err(|e| format!("cannot write {}: {e}", report_path.display()))?;
+        out["model_path"] = json!(model_path);
+        out["report_path"] = json!(report_path);
+    }
+    Ok(out)
 }
 
 fn forecast_data(a: &Value) -> Result<Value, String> {
@@ -1762,5 +1835,115 @@ mod prompt_tests {
         }
         assert!(get_prompt(&json!({ "name": "forecast_pipeline", "arguments": {} })).is_err());
         assert!(get_prompt(&json!({ "name": "nope" })).is_err());
+    }
+}
+
+#[cfg(test)]
+mod import_excel_tests {
+    use super::call;
+    use serde_json::{Value, json};
+    use std::path::{Path, PathBuf};
+
+    fn futura() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../specs/epics/e15-excel-model-import/spike/fixtures/futura-apartments.xlsx")
+    }
+
+    /// `outputs_sha256` of a seed-1 run, in output order.
+    fn shas(model: &str) -> Vec<Value> {
+        let r = call("run_simulation", &json!({ "model": model, "seed": 1 })).unwrap();
+        r["outputs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|o| r["receipt"]["outputs_sha256"][o["name"].as_str().unwrap()].clone())
+            .collect()
+    }
+
+    fn uncertain() -> Value {
+        json!([
+            { "cell": "Model!C5", "name": "units_rented", "dist": { "type": "uniform_discrete", "min": 30, "max": 40 } },
+            { "cell": "Model!C7", "name": "operating_costs", "dist": { "type": "normal", "mean": 15000, "sd": 1000 } }
+        ])
+    }
+
+    #[test]
+    fn futura_marked_with_the_template_cells_reproduces_the_template() {
+        let r = call(
+            "import_excel",
+            &json!({ "path": futura(), "uncertain": uncertain() }),
+        )
+        .unwrap();
+        assert_eq!(r["report"]["summary"]["converted"], 2);
+        assert_eq!(r["report"]["names"]["Model!C7"], "operating_costs");
+        assert!(r.get("model_path").is_none());
+        let template = eightball_templates::get("futura-apartments").unwrap().text;
+        assert_eq!(shas(r["model"].as_str().unwrap()), shas(template));
+    }
+
+    #[test]
+    fn output_model_writes_the_model_and_report_and_keeps_existing_files() {
+        let dir = std::env::temp_dir().join(format!("8ball-mcp-import-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let model = dir.join("futura.8ball.yaml");
+        let args = json!({ "path": futura(), "outputs": ["Model!C9"], "output_model": model });
+        let r = call("import_excel", &args).unwrap();
+        let report = dir.join("futura.import.json");
+        assert_eq!(r["model_path"], json!(model));
+        assert_eq!(r["report_path"], json!(report));
+        assert_eq!(
+            std::fs::read_to_string(&model).unwrap(),
+            r["model"].as_str().unwrap()
+        );
+        let written: Value =
+            serde_json::from_str(&std::fs::read_to_string(&report).unwrap()).unwrap();
+        assert_eq!(written, r["report"]);
+
+        std::fs::write(&model, "kept").unwrap();
+        let e = call("import_excel", &args).unwrap_err();
+        assert!(e.contains("already exists; pass overwrite: true"), "{e}");
+        assert_eq!(std::fs::read_to_string(&model).unwrap(), "kept");
+        let mut again = args.clone();
+        again["overwrite"] = json!(true);
+        call("import_excel", &again).unwrap();
+        assert_ne!(std::fs::read_to_string(&model).unwrap(), "kept");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn bad_arguments_are_clear_errors() {
+        let f = futura();
+        let cases = [
+            (json!({}), "`path` (a workbook) is required"),
+            (
+                json!({ "path": "missing.xlsx" }),
+                "cannot read missing.xlsx",
+            ),
+            (
+                json!({ "path": "model.csv" }),
+                "unsupported file type 'csv'",
+            ),
+            (
+                json!({ "path": f, "outputs": ["C9"] }),
+                "invalid cell 'C9' (expected Sheet!A1)",
+            ),
+            (
+                json!({ "path": f, "outputs": ["Nope!C9"] }),
+                "no sheet named 'Nope'",
+            ),
+            (
+                json!({ "path": f, "uncertain": [{ "cell": "Model!C7", "name": "c", "dist": { "type": "normal", "mean": 1 } }] }),
+                "invalid list of uncertain cells",
+            ),
+            (
+                json!({ "path": f, "uncertain": [{ "cell": "Model!C6", "name": "c", "dist": { "type": "normal", "mean": 1, "sd": 1 } }] }),
+                "it is a formula cell",
+            ),
+        ];
+        for (args, message) in cases {
+            let e = call("import_excel", &args).unwrap_err();
+            assert!(e.contains(message), "{args}: {e}");
+        }
     }
 }

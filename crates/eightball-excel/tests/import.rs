@@ -476,6 +476,31 @@ fn default_outputs_are_the_unread_formula_cells_of_the_first_sheet() {
     assert_eq!(model.grid.unwrap().sheet, "Calc Sheet");
 }
 
+#[test]
+fn formula_cells_flag_the_default_outputs() {
+    let cells = eightball_excel::formula_cells(&fixture("cross_sheet.xlsx")).unwrap();
+    // Every formula cell, in sheet order, as the import sees it.
+    assert_eq!(
+        cells.len(),
+        formula_cells(&fixture("cross_sheet.xlsx")).len()
+    );
+    let defaults: Vec<String> = cells
+        .iter()
+        .filter(|c| c.default_output)
+        .map(|c| c.cell.to_string())
+        .collect();
+    let (model, report) = import(&fixture("cross_sheet.xlsx"), &ImportOptions::default()).unwrap();
+    let imported: Vec<&String> = model
+        .outputs
+        .keys()
+        .map(|n| report.names.iter().find(|(_, v)| *v == n).unwrap().0)
+        .collect();
+    assert_eq!(defaults.iter().collect::<Vec<_>>(), imported);
+    assert!(cells.iter().all(|c| c.formula.starts_with('=')));
+    let e = eightball_excel::formula_cells(Path::new("missing.xlsx")).unwrap_err();
+    assert!(e.to_string().starts_with("cannot read missing.xlsx"), "{e}");
+}
+
 // ---------------------------------------------------------------- template round trip
 
 /// Cells of the template nodes the rebuilt workbooks hold off the template's grid

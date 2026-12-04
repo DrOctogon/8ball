@@ -295,6 +295,7 @@ def test_interface_parity_with_mcp():
         "value_of_information": eb.Model.value_of_information, "fetch_data": eb.fetch,
         "bootstrap": eb.Model.bootstrap, "statistical_test": eb.test,
         "refresh_data": eb.Model.refresh_data, "list_data_sources": eb.data_sources,
+        "import_excel": eb.import_excel,
     }
     assert {t["name"] for t in eb.tools()} == set(covered)
 
@@ -531,3 +532,34 @@ def test_beauty_templates_validate_and_run(template_id, sources, tmp_path):
         assert m.validate() == []
         r = m.run(trials=500, seed=1)
         assert len(r.attribution) == sources
+
+
+FUTURA_XLSX = Path(__file__).resolve().parents[2] / "specs/epics/e15-excel-model-import/spike/fixtures/futura-apartments.xlsx"
+FUTURA_UNCERTAIN = [
+    {"cell": "Model!C5", "name": "units_rented", "dist": {"type": "uniform_discrete", "min": 30, "max": 40}},
+    {"cell": "Model!C7", "name": "operating_costs", "dist": {"type": "normal", "mean": 15000, "sd": 1000}},
+]
+
+
+def test_import_excel_reproduces_the_template():
+    m, report = eb.import_excel(FUTURA_XLSX, uncertain=FUTURA_UNCERTAIN)
+    assert report["summary"]["converted"] == 2 and report["cells"] == []
+    assert report["names"]["Model!C7"] == "operating_costs"
+    shas = lambda r: [r.receipt["outputs_sha256"][o] for o in r.outputs]
+    assert shas(m.run(seed=1)) == shas(eb.Model.from_template("futura-apartments").run(seed=1))
+
+
+def test_import_excel_writes_files_and_reports_errors(tmp_path):
+    out = tmp_path / "futura.8ball.yaml"
+    m, report = eb.import_excel(FUTURA_XLSX, outputs=["Model!C9"], output_model=out)
+    assert m.path == str(out) and (tmp_path / "futura.import.json").exists()
+    assert list(m.run(trials=10, seed=1).outputs) == ["profit_or_loss_per_month"]
+    with pytest.raises(eb.ModelError, match="already exists"):
+        eb.import_excel(FUTURA_XLSX, output_model=out)
+    eb.import_excel(FUTURA_XLSX, output_model=out, overwrite=True)
+    with pytest.raises(eb.ModelError, match="cannot read"):
+        eb.import_excel(tmp_path / "missing.xlsx")
+    with pytest.raises(eb.ModelError, match="no sheet named 'Nope'"):
+        eb.import_excel(FUTURA_XLSX, outputs=["Nope!C9"])
+    with pytest.raises(eb.ModelError, match="it is a formula cell"):
+        eb.import_excel(FUTURA_XLSX, uncertain=[{"cell": "Model!C6", "name": "x", "dist": {"type": "normal", "mean": 1, "sd": 1}}])

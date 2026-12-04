@@ -176,9 +176,9 @@ forecasts:
     regressors: [{ series: cpi }] # another entry with its own dates
 ```
 
-A regressor whose dated rows are not the series' rows is aligned by date: each period of the series takes the **latest regressor value dated on or before the period's label** (no look-ahead; `pandas.merge_asof(left, right, on="date", direction="backward")`). Periods before the regressor's first row are missing; a missing regressor value is taken as missing; of several rows on one date the last wins. `lag` then shifts the aligned values by whole periods as before. Mind the labels: with period-start labels a monthly regressor labelled at month end (`2024-01-31`) is first used for February.
+A regressor whose dated rows are not the series' rows, and whose row count differs from the series', is aligned by date: each period of the series takes the **latest regressor value dated on or before the period's label** (no look-ahead; `pandas.merge_asof(left, right, on="date", direction="backward")`). Periods before the regressor's first row are missing; a missing regressor value is taken as missing; of several rows on one date the last wins. `lag` then shifts the aligned values by whole periods as before. Mind the labels: with period-start labels a monthly regressor labelled at month end (`2024-01-31`) is first used for February.
 
-Regressors with exactly the same labels as the series, or where either side has no `time` column, are used row for row as before (same row count required), so existing models give bit-identical results.
+Regressors are used row for row as before (so existing models give bit-identical results) when they have exactly the same labels as the series, when their labels start with the series' labels (known-future rows after it), when either side has no `time` column, or when they have **the same number of rows** as the series. In that last case with different dates the pairing is in order, not by date, and `W012` says so: give both the same dates, or resample both, to match by date.
 
 Known future values keep working: for `chronos_model: chronos-2-small` the join continues past the last period of the series for up to `horizon` periods, while the regressor has rows dated on or before each future period's label (covariates that end earlier are refused as before). Other methods forecast each regressor themselves and use only the aligned history.
 
@@ -188,6 +188,7 @@ Known future values keep working: for `chronos_model: chronos-2-small` the join 
 
 - `W010` when the series and the regressor both have known **units** and they differ, or both have a known **seasonal adjustment** (`sa`/`nsa`) and it differs. Units and adjustment come from the data entry (`units:`, `adjustment:`), else its snapshot metadata.
 - `W011` when the regressor is **coarser** than the series (monthly CPI against weekly sales) and the regressor has no `resample:`: the as-of join repeats each value until the next, so consider resampling the series to the regressor's frequency. Frequencies are inferred from the dates after any resampling.
+- `W012` when the regressor has dates, as many rows as the series, but different dates: rows are paired in order (as before v3), not by date.
 
 ## Holidays as forecast events
 

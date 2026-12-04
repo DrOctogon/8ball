@@ -114,8 +114,15 @@ pub fn resample(
     eightball_data::resample(series, to, how, week_end).map_err(|e| e.to_string())
 }
 
-/// A regressor's values on the dependent series' rows. Same labels, or rows without dates on
-/// either side: the values as they are (lengths must then match). Otherwise an as-of join by
+/// Regressors that keep the pre-v3 row-by-row pairing: the same labels, labels that start with
+/// the series' (known-future rows after it), or the same number of rows (differing dates then
+/// warn W012 instead of silently shifting existing models).
+fn pairs_row_by_row(series: &eightball_data::Series, regressor: &eightball_data::Series) -> bool {
+    regressor.labels.starts_with(&series.labels) || regressor.values.len() == series.values.len()
+}
+
+/// A regressor's values on the dependent series' rows. Rows paired as before
+/// ([`pairs_row_by_row`]), or rows without dates on either side: the values as they are. Otherwise an as-of join by
 /// date (each period takes the latest regressor value on or before its date); with
 /// `known_future` (Chronos-2 covariates) the join continues over up to `horizon` periods after
 /// the series while the regressor has rows that late.
@@ -129,7 +136,7 @@ pub fn align_regressor(
     let dated = |s: &eightball_data::Series| {
         s.time.is_some() && s.labels.iter().all(|l| parse_date(l).is_some())
     };
-    if regressor.labels == series.labels || !dated(series) || !dated(&regressor) {
+    if pairs_row_by_row(series, &regressor) || !dated(series) || !dated(&regressor) {
         return Ok(regressor.values);
     }
     let mut on = series.labels.clone();
@@ -147,7 +154,8 @@ pub fn align_regressor(
 /// Warnings for forecasts whose regressors may not line up with the series: units or seasonal
 /// adjustment that differ (W010; the data entry's fields, else its snapshot metadata) and a
 /// regressor coarser than the series without `resample:`, which the as-of join forward-fills
-/// (W011). Data that cannot be read is skipped (the run reports it).
+/// (W011), and a dated regressor with as many rows as the series but other dates, which keeps
+/// the row-by-row pairing (W012). Data that cannot be read is skipped (the run reports it).
 pub fn alignment_warnings(
     model: &Model,
     base_dir: Option<&Path>,
@@ -225,6 +233,20 @@ pub fn alignment_warnings(
                         word(b),
                         f.series,
                         word(a)
+                    ),
+                );
+            }
+            if let (Some(s), Ok(x)) = (&series, load_series(model, base_dir, &r.series))
+                && x.labels != s.labels
+                && x.time.is_some()
+                && s.time.is_some()
+                && x.values.len() == s.values.len()
+            {
+                warn(
+                    "W012",
+                    format!(
+                        "'{}' has as many rows as '{}' but different dates: rows are paired in order, not by date; give both the same dates (or resample both) to match by date",
+                        r.series, f.series
                     ),
                 );
             }

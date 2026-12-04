@@ -214,3 +214,38 @@ fn mixed_units_adjustment_and_coarser_regressors_warn() {
     );
     assert!(alignment_warnings(&m, Some(&d)).is_empty());
 }
+
+#[test]
+fn same_row_count_with_other_dates_pairs_in_order_and_warns() {
+    // Month-end regressor dates against month-start series dates: before v3 these were paired
+    // row by row, and they still are (a date join would shift every value by one month).
+    let series = dated(
+        &["2024-01-01", "2024-02-01", "2024-03-01"],
+        &[1.0, 2.0, 3.0],
+    );
+    let month_end = dated(
+        &["2024-01-31", "2024-02-29", "2024-03-31"],
+        &[5.0, 6.0, 7.0],
+    );
+    assert_eq!(
+        align_regressor(&series, month_end, false, 12).unwrap(),
+        [5.0, 6.0, 7.0].map(Some)
+    );
+    let d = dir("rowcount");
+    write(
+        &d,
+        "s.csv",
+        "month,sales\n2024-01-01,1\n2024-02-01,2\n2024-03-01,3\n".into(),
+    );
+    write(
+        &d,
+        "p.csv",
+        "date,price\n2024-01-31,5\n2024-02-29,6\n2024-03-31,7\n".into(),
+    );
+    let m = model(
+        "  sales: { source: s.csv, time: month, value: sales }\n  price: { source: p.csv, time: date, value: price }\n",
+        "{ series: sales, horizon: 1, methods: [multiple_linear_regression], regressors: [{ series: price }] }",
+    );
+    let w = alignment_warnings(&m, Some(&d));
+    assert!(w.iter().any(|x| x.code == "W012"), "{w:?}");
+}

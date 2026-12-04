@@ -25,6 +25,10 @@ workbook per feature:
 - refused.xlsx      unsupported function, INDIRECT/OFFSET, text, a cycle, an array formula,
                     a 2-D INDEX, a range in a scalar context, #N/A, a formula the 8ball engine
                     rejects (MOD with one argument), cells depending on refusals
+- cycles.xlsx       iteration on (calcPr iterate, count 200, max change 1e-6): an interest ↔ cost of
+                    debt ↔ coverage-rating loop (a VLOOKUP spread table whose blank third column
+                    lies past the sheet's used range), a self-reference, cells downstream of the
+                    loop; imported with `iterate`
 - refused_raw.xlsx  not recalculated (LibreOffice drops data tables): a data table, a link to
                     another workbook, a reference to a missing sheet
 """
@@ -281,6 +285,34 @@ def refused():
     return wb
 
 
+def cycles():
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Model"
+    t = wb.create_sheet("Tables")
+    # Coverage → spread; column C (a rating column) is left blank on purpose.
+    for r, (k, v) in enumerate([(-1000, 0.12), (1.5, 0.06), (3, 0.03), (5, 0.015), (8.5, 0.007)], 2):
+        t[f"A{r}"], t[f"B{r}"] = k, v
+    rows(ws, 1, [
+        ("EBIT", 120),
+        ("Tax rate", 0.25),
+        ("Debt share", 0.4),
+        ("Firm value", "=(B1-B6)*(1-B2)/0.08+B6"),
+        ("Debt", "=B4*B3"),
+        ("Interest expense", "=B5*B8"),
+        ("Interest coverage", "=IF(B6>0,B1/B6,100)"),
+        ("Cost of debt", "=0.04+VLOOKUP(B7,Tables!$A$2:$C$6,2)"),
+        ("Rating column", "=VLOOKUP(B7,Tables!$A$2:$C$6,3)"),
+        ("Equity value", "=B4-B5"),
+        ("Halving", "=B11/2+1"),
+        ("After-tax cost of debt", "=B8*(1-B2)"),
+    ])
+    wb.calculation.iterate = True
+    wb.calculation.iterateCount = 200
+    wb.calculation.iterateDelta = 1e-6
+    return wb
+
+
 def refused_raw():
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -318,6 +350,7 @@ def main():
         recalc(refused(), "refused.xlsx", tmp)
         recalc(text(), "text.xlsx", tmp)
         recalc(lookups(), "lookups.xlsx", tmp)
+        recalc(cycles(), "cycles.xlsx", tmp)
     refused_raw().save(OUT / "refused_raw.xlsx")
     print(f"wrote fixtures to {OUT}", file=sys.stderr)
 

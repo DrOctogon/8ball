@@ -1,4 +1,4 @@
-//! Acceptance tests for the Excel importer (e15s01–e15s04, e15s07): the rebuilt Crystal Ball tutorials
+//! Acceptance tests for the Excel importer (e15s01–e15s05, e15s07): the rebuilt Crystal Ball tutorials
 //! reproduce their templates' results, synthetic workbooks reproduce LibreOffice's cached values,
 //! and every formula cell is either converted or reported.
 
@@ -138,7 +138,7 @@ fn synthetic_workbooks_reproduce_their_cached_values() {
 fn every_formula_cell_is_converted_or_reported_once() {
     let all = SYNTHETIC
         .iter()
-        .chain(&["refused_raw.xlsx"])
+        .chain(&["refused_raw.xlsx", "cycles.xlsx"])
         .map(|n| fixture(n))
         .chain(["futura-apartments.xlsx", "vision-research.xlsx"].map(spike_fixture));
     for path in all {
@@ -551,4 +551,84 @@ fn tutorials_reproduce_the_template_outputs_sha256() {
             assert_eq!(&got[&imported(output)], sha, "{template} {output}");
         }
     }
+}
+
+#[test]
+fn iterated_cycles_import_and_reach_the_fixed_point() {
+    let path = fixture("cycles.xlsx");
+    let cells = formula_cells(&path);
+    let everything: Vec<CellRef> = cells.iter().map(|(c, _)| c.clone()).collect();
+    let mut o = options(&everything);
+    o.iterate = true;
+    let (model, report) = import(&path, &o).unwrap();
+    assert_valid(&model);
+    check_report(&path, &report, &cells, false);
+    // The workbook's calcPr: iterateCount 200, iterateDelta 1e-6.
+    let it = model.settings.iteration.unwrap();
+    assert_eq!((it.max_iterations, it.max_change), (200, 1e-6));
+    let entry = |c: &str| {
+        let c = format!("Model!{c}");
+        report.cells.iter().find(|e| e.cell == c)
+    };
+    let loop_cells = ["B4", "B5", "B6", "B7", "B8"];
+    for c in loop_cells {
+        let e = entry(c).unwrap_or_else(|| panic!("{c} not reported"));
+        assert_eq!(
+            (e.status, e.reason.to_string()),
+            (Status::Approximated, "iterated to tolerance".into())
+        );
+        assert_eq!(e.cycle, loop_cells.map(|m| format!("Model!{m}")));
+    }
+    assert_eq!(entry("B11").unwrap().cycle, ["Model!B11"]);
+    for c in ["B9", "B10", "B12"] {
+        assert!(entry(c).is_none(), "{c} is converted");
+    }
+
+    // LibreOffice's headless recalculation does not settle the five-cell loop (its cached debt,
+    // 450, is not 0.4 × its cached value, 861.19), so the loop is checked against the fixed
+    // point worked out by hand. Value V = 1125 − 8.375 × interest, interest = 0.4 × r × V, and the
+    // cost of debt r = 0.04 + the spread of the coverage band. Iterating up from 0, coverage
+    // settles in the 5–8.5 band (r = 0.055, coverage 5.74); the 3–5 band (r = 0.07, coverage
+    // 4.70) is consistent too, which is why the iteration order and start matter.
+    let values = evaluate(&model);
+    let at = |c: &str| values[&report.names[&format!("Model!{c}")]];
+    let r = 0.055;
+    let v = 1125.0 / (1.0 + 8.375 * 0.4 * r);
+    let expected = [
+        ("B4", v),
+        ("B5", 0.4 * v),
+        ("B6", 0.4 * r * v),
+        ("B7", 120.0 / (0.4 * r * v)),
+        ("B8", r),
+        ("B10", 0.6 * v),
+        ("B12", r * 0.75),
+        ("B9", 0.0), // blank column of the spread table, past the sheet's used range
+    ];
+    for (c, want) in expected {
+        let got = at(c);
+        assert!(
+            (got - want).abs() <= it.max_change * want.abs().max(1.0),
+            "{c}: 8ball {got}, fixed point {want}"
+        );
+    }
+    // The self-reference: LibreOffice's cached value, to the iteration tolerance.
+    let cached = cells
+        .iter()
+        .find(|(c, _)| c.to_string() == "Model!B11")
+        .map(|(_, v)| match v {
+            Data::Float(x) => *x,
+            other => panic!("{other:?}"),
+        })
+        .unwrap();
+    assert!(
+        (at("B11") - cached).abs() <= it.max_change,
+        "{} {cached}",
+        at("B11")
+    );
+
+    // Without `iterate` the loop is refused.
+    let (model, report) = import(&path, &options(&everything)).unwrap();
+    assert!(model.settings.iteration.is_none());
+    let b4 = report.cells.iter().find(|e| e.cell == "Model!B4").unwrap();
+    assert_eq!(b4.reason.to_string(), "circular reference");
 }

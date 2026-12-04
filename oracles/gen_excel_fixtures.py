@@ -15,6 +15,13 @@ workbook per feature:
                     another sheet; also saved as .ods and .xls to test those readers
 - names.xlsx        long labels that collide after truncation, a shared label across a year row,
                     labels that slug to cell-like names, defined names, unlabelled cells
+- text.xlsx         text switches (Yes/No cells compared with literals, either side, any case, a
+                    blank switch), display blanks (" " and "" IF branches), text-valued cells
+                    (presentation), a text-valued cell a number reads, other text use
+- lookups.xlsx      VLOOKUP approximate and exact (empty 4th argument), HLOOKUP, one table used by
+                    several lookups (defined name, row label and address names), a text column no
+                    imported lookup returns, constant text keys (folded), a blank key on a text
+                    table, an unsorted table (agreeing and not), a table with formulas
 - refused.xlsx      unsupported function, INDIRECT/OFFSET, text, a cycle, an array formula,
                     a 2-D INDEX, a range in a scalar context, #N/A, a formula the 8ball engine
                     rejects (MOD with one argument), cells depending on refusals
@@ -154,6 +161,95 @@ def names():
     return wb
 
 
+def text():
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Model"
+    rows(ws, 1, [
+        ("Do you have operating leases?", "Yes"),
+        ("Capitalize R&D?", "no"),
+        ("Lease expense", 120),
+        ("Base", 1000),
+        ("With leases", '=IF(B1="Yes",B4+B3,B4)'),
+        ("R&D share", '=IF(B2<>"No",B4*0.1,0)'),
+        ("Reversed", '=IF("YES"=B1,1,2)'),
+        ("Blank switch", '=IF(B16="",5,6)'),
+        ("Horizon", 3),
+        ("Label copy", "=A4"),
+        ("Size", '=IF(B4>500,"Large","Small")'),
+        ("Reads size", "=B11*2"),
+        ("Compares size", '=IF(B11="Large",1,0)'),
+        ("Switch total", "=B5+B6+B7+B8"),
+        ("Number switch", '=IF(B1=0,1,2)'),
+        ("Override", None),
+    ])
+    ws["A20"], ws["A21"], ws["A22"] = "Year", "Cash flow", "Shown"
+    for i, c in enumerate("DEFGH"):
+        ws[f"{c}20"] = i + 1
+        ws[f"{c}21"] = f'=IF({c}20>$B$9," ",{c}20*100)'
+        ws[f"{c}22"] = f'=IF({c}20<=$B$9,{c}20*10,"")'
+    rows(ws, 24, [
+        ("Total cash flow", "=SUM(D21:H21)"),
+        ("Present value", "=NPV(0.1,D21:H21)"),
+        ("Shown total", "=SUM(D22:H22)+D22"),
+    ])
+    return wb
+
+
+def lookups():
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Model"
+    t = wb.create_sheet("Tables")
+    # Interest coverage → spread, with a text rating column no imported lookup returns.
+    for r, (k, v, rating) in enumerate(
+        [(0, 0.1, "D"), (1.5, 0.05, "B"), (3, 0.03, "BBB"), (5, 0.02, "A"), (8.5, 0.01, "AAA")], 2
+    ):
+        t[f"A{r}"], t[f"B{r}"], t[f"C{r}"] = k, v, rating
+    wb.defined_names["spread_table"] = DefinedName("spread_table", attr_text="Tables!$A$2:$C$6")
+    # Unlabelled tables (named by address) below the labelled ones.
+    for r, (k, v) in enumerate([(3, 30), (1, 10), (4, 40), (2, 20)], 10):
+        t[f"E{r}"], t[f"F{r}"] = k, v
+    for i, c in enumerate("HIJKL"):
+        t[f"{c}20"] = i + 1
+        t[f"{c}21"] = 1.05 ** (i + 1)
+    for r in range(2, 5):
+        t[f"N{r}"] = r - 1
+        t[f"O{r}"] = f"=N{r}*10"
+    for r, (country, erp, tax) in enumerate(
+        [("Brazil", 0.08, 0.34), ("France", 0.06, 0.25), ("Japan", 0.055, 0.31), ("Peru", 0.07, 0.295)], 2
+    ):
+        t[f"Q{r}"], t[f"R{r}"], t[f"S{r}"] = country, erp, tax
+    # A small table on the model sheet, labelled to its left.
+    ws["D2"], ws["E2"], ws["F2"] = "Discount by size", 0, 0.0
+    ws["E3"], ws["F3"], ws["E4"], ws["F4"] = 100, 0.05, 1000, 0.1
+    rows(ws, 1, [
+        ("Coverage", 4.2),
+        ("Exact key", 3),
+        ("Country", "france"),
+        ("Year", 3),
+        ("Unused country", None),
+        ("Spread", "=VLOOKUP(B1,Tables!$A$2:$C$6,2)"),
+        ("Spread exact", "=VLOOKUP(5,Tables!$A$2:$C$6,2,FALSE)"),
+        ("Spread empty fourth", "=VLOOKUP(B2,Tables!$A$2:$C$6,2,)"),
+        ("Growth", "=HLOOKUP(B4,Tables!$H$20:$L$21,2)"),
+        ("Growth exact", "=HLOOKUP(B4+1,Tables!$H$20:$L$21,2,FALSE)"),
+        ("Equity risk premium", "=VLOOKUP(B3,Tables!$Q$2:$S$5,2,FALSE)"),
+        ("Tax rate", '=VLOOKUP("Japan",Tables!$Q$2:$S$5,3)'),
+        ("Unsorted agrees", "=VLOOKUP(B2,Tables!$E$10:$F$13,2)"),
+        ("Unsorted disagrees", "=VLOOKUP(2.5,Tables!$E$10:$F$13,2)"),
+        ("Unsorted in expression", "=VLOOKUP(B2,Tables!$E$10:$F$13,2)*2"),
+        ("Formula table", "=VLOOKUP(2,Tables!$N$2:$O$4,2)"),
+        ("Rating", "=VLOOKUP(B1,Tables!$A$2:$C$6,3)"),
+        ("Doubled coverage spread", "=VLOOKUP(B1*2,spread_table,2)"),
+        ("Rating premium", "=VLOOKUP(B17,Tables!$Q$2:$S$5,2,FALSE)"),
+        ("Size discount", "=VLOOKUP(500,E2:F4,2)"),
+        ("Unused premium", "=IF(B5=0,0,VLOOKUP(B5,Tables!$Q$2:$S$5,2))"),
+        ("Total", "=B6+B7+B8+B9+B10+B11+B12+B18+B20+B21"),
+    ])
+    return wb
+
+
 def refused():
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -165,7 +261,7 @@ def refused():
         ("Indirect", '=INDIRECT("B1")'),
         ("Offset", "=OFFSET(B1,0,0)"),
         ("Text result", '=IF(B1>2,"big","small")'),
-        ("Reads text", "=B2"),
+        ("Reads text", "=B2*2"),
         ("Cycle a", "=B9+1"),
         ("Cycle b", "=B8*0.5"),
         ("Self", "=B10+1"),
@@ -220,6 +316,8 @@ def main():
         recalc(cross_sheet(), "cross_sheet.xlsx", tmp, also=("ods", "xls"))
         recalc(names(), "names.xlsx", tmp)
         recalc(refused(), "refused.xlsx", tmp)
+        recalc(text(), "text.xlsx", tmp)
+        recalc(lookups(), "lookups.xlsx", tmp)
     refused_raw().save(OUT / "refused_raw.xlsx")
     print(f"wrote fixtures to {OUT}", file=sys.stderr)
 

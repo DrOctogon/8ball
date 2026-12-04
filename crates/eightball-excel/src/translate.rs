@@ -20,26 +20,55 @@ pub(crate) type Key = (usize, Pos);
 pub(crate) enum Piece {
     Text(String),
     Cell(Key),
+    /// A VLOOKUP/HLOOKUP table of constants: one table input.
+    Table(Rect),
+    /// A constant cell compared with a literal: one boolean input.
+    Switch(Switch),
+}
+
+/// `cell = literal` where the cell is a constant and the cell or the literal is text.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(crate) struct Switch {
+    pub cell: Key,
+    /// The literal (text lowercase, a number as written).
+    pub literal: String,
+    /// Whether the cell equals the literal (Excel compares text case-insensitively, a blank
+    /// cell equals "", and text never equals a number).
+    pub on: bool,
+}
+
+/// Why a translation is not exact; the import turns these into report entries.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Note {
+    /// `#N/A` imported as NaN.
+    NotAvailable,
+    /// A text literal IF branch imported as 0.
+    DisplayText,
+    /// Approximate match on an unsorted table imported as exact match.
+    UnsortedAsExact,
+    /// A text switch, see [`Piece::Switch`].
+    Switch(Switch),
+    /// A constant text key lookup folded to the cell it finds.
+    TextLookup { key: String, found: Key },
 }
 
 #[derive(Debug, Clone)]
 pub(crate) struct Translation {
     pub pieces: Vec<Piece>,
-    /// Contains `#N/A`, imported as NaN.
-    pub approximated: bool,
+    pub notes: Vec<Note>,
 }
 
 impl Translation {
     pub fn cells(&self) -> impl Iterator<Item = Key> + '_ {
         self.pieces.iter().filter_map(|p| match p {
             Piece::Cell(k) => Some(*k),
-            Piece::Text(_) => None,
+            _ => None,
         })
     }
 }
 
 /// A rectangular block of cells, inclusive, 0-based.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) struct Rect {
     pub sheet: usize,
     pub from: Pos,
@@ -186,23 +215,67 @@ pub(crate) fn translate(
     let mut e = Emitter {
         book,
         names,
+        sheet,
         at,
         out: Vec::new(),
-        approximated: false,
+        notes: Vec::new(),
+        top: true,
     };
     e.expr(&tree)?;
     Ok(Translation {
         pieces: e.out,
-        approximated: e.approximated,
+        notes: e.notes,
     })
 }
 
 struct Emitter<'a> {
     book: &'a Book,
     names: &'a Names,
+    sheet: usize,
     at: Pos,
     out: Vec<Piece>,
-    approximated: bool,
+    notes: Vec<Note>,
+    /// The node being emitted is the whole formula.
+    top: bool,
+}
+
+pub(crate) fn is_text(v: &Data) -> bool {
+    matches!(
+        v,
+        Data::String(_) | Data::DateTimeIso(_) | Data::DurationIso(_)
+    )
+}
+
+/// A cell's value as a number, the way a table input or lookup key holds it (blank → 0).
+fn number_of(v: &Data) -> Option<f64> {
+    match v {
+        Data::Int(v) => Some(*v as f64),
+        Data::Float(v) => Some(*v),
+        Data::DateTime(d) => Some(d.as_f64()),
+        Data::Bool(b) => Some(f64::from(u8::from(*b))),
+        Data::Empty => Some(0.0),
+        _ => None,
+    }
+}
+
+/// A lookup table's values by row, the range clamped to the sheet's used area.
+pub(crate) fn table_values(book: &Book, r: Rect) -> Vec<Vec<&Data>> {
+    let s = &book.sheets[r.sheet];
+    (r.from.0..=r.to.0)
+        .map(|row| (r.from.1..=r.to.1).map(|col| s.value((row, col))).collect())
+        .collect()
+}
+
+/// The table as a table input: text and error cells (which no imported lookup returns) are 0.
+pub(crate) fn table_input(book: &Book, r: Rect) -> Vec<Vec<f64>> {
+    table_values(book, r)
+        .into_iter()
+        .map(|row| {
+            row.into_iter()
+                .map(|v| number_of(v).unwrap_or(0.0))
+                .collect()
+        })
+        .collect()
 }
 
 /// What a cell inside a range contributes, by its (cached) value type: aggregates skip blank,
@@ -311,14 +384,15 @@ impl Emitter<'_> {
     }
 
     fn expr(&mut self, n: &Node) -> Result<(), Reason> {
+        let top = std::mem::take(&mut self.top);
         match n {
             Node::NumberKind(v) => self.text(number(*v)),
             Node::BooleanKind(b) => self.text(if *b { "TRUE" } else { "FALSE" }),
             Node::StringKind(_) | Node::OpConcatenateKind { .. } => {
-                return Err(Reason::TextNotYetSupported);
+                return Err(Reason::TextValue);
             }
             Node::ErrorKind(IcError::NA) => {
-                self.approximated = true;
+                self.notes.push(Note::NotAvailable);
                 self.text("(0/0)");
             }
             Node::ErrorKind(_) => return Err(Reason::ErrorValue),
@@ -354,6 +428,9 @@ impl Emitter<'_> {
             }
             Node::OpPowerKind { left, right } => self.binary("^", left, right)?,
             Node::CompareKind { kind, left, right } => {
+                if let Some(switch) = self.switch(kind, left, right) {
+                    return switch;
+                }
                 let op = match kind {
                     OpCompare::LessThan => "<",
                     OpCompare::GreaterThan => ">",
@@ -383,6 +460,7 @@ impl Emitter<'_> {
                     Func::from_name(&kind.to_localized_name(get_default_language())),
                     name,
                     args,
+                    top,
                 )?;
             }
             Node::NamedFunctionKind { name, .. } => {
@@ -404,8 +482,15 @@ impl Emitter<'_> {
         Ok(())
     }
 
-    /// A function call; `f` is 8ball's function for Excel's `name`, if supported.
-    fn call(&mut self, f: Option<Func>, name: &str, args: &[Node]) -> Result<(), Reason> {
+    /// A function call; `f` is 8ball's function for Excel's `name`, if supported; `top` when the
+    /// call is the whole formula.
+    fn call(
+        &mut self,
+        f: Option<Func>,
+        name: &str,
+        args: &[Node],
+        top: bool,
+    ) -> Result<(), Reason> {
         if name == "INDIRECT" || name == "OFFSET" {
             return Err(Reason::IndirectOrOffset);
         }
@@ -415,6 +500,7 @@ impl Emitter<'_> {
         match f {
             Func::Sumproduct => return self.sumproduct(args),
             Func::Index => return self.index(args),
+            Func::Vlookup | Func::Hlookup => return self.lookup(f, args, top),
             _ => {}
         }
         // The IRR guess only seeds the solver; with the cash flows expanded it would read as one.
@@ -426,7 +512,14 @@ impl Emitter<'_> {
         self.text(format!("{}(", f.name()));
         let mut first = true;
         for (i, a) in args.iter().enumerate() {
-            if f.accepts_list(i) || matches!(f, Func::And | Func::Or | Func::Xor) {
+            if f == Func::If && i > 0 && matches!(a, Node::StringKind(_)) {
+                // A text branch is display text (" ", "", "NA"); both branches text is a text value.
+                if args[1..].iter().all(|b| matches!(b, Node::StringKind(_))) {
+                    return Err(Reason::TextValue);
+                }
+                self.notes.push(Note::DisplayText);
+                self.text(", 0");
+            } else if f.accepts_list(i) || matches!(f, Func::And | Func::Or | Func::Xor) {
                 self.list(a, &mut first)?;
             } else {
                 if !std::mem::take(&mut first) {
@@ -434,6 +527,244 @@ impl Emitter<'_> {
                 }
                 self.expr(a)?;
             }
+        }
+        self.text(")");
+        Ok(())
+    }
+
+    /// `B5="Yes"`, `"Yes"=B5`, `B5<>"Yes"`, `B5=0` with B5 a constant cell and B5 or the literal
+    /// text → the switch's boolean input (negated for `<>`). `None` when the comparison is not of
+    /// that shape.
+    fn switch(&mut self, kind: &OpCompare, l: &Node, r: &Node) -> Option<Result<(), Reason>> {
+        if !matches!(kind, OpCompare::Equal | OpCompare::NonEqual) {
+            return None;
+        }
+        let (cell, literal) = match (l, r) {
+            (Node::StringKind(_) | Node::NumberKind(_), c)
+                if !matches!(c, Node::StringKind(_) | Node::NumberKind(_)) =>
+            {
+                (c, l)
+            }
+            (c, Node::StringKind(_) | Node::NumberKind(_)) => (c, r),
+            _ => return None,
+        };
+        let k = match self.rect(cell)? {
+            Ok(r) if r.from == r.to => (r.sheet, r.from),
+            _ => return None,
+        };
+        let sheet = &self.book.sheets[k.0];
+        let value = sheet.value(k.1);
+        if !(is_text(value) || matches!(literal, Node::StringKind(_))) {
+            return None;
+        }
+        if sheet.formulas.contains_key(&k.1) {
+            return Some(Err(Reason::TextValue));
+        }
+        let (literal, on) = match literal {
+            Node::StringKind(t) => {
+                let t = t.to_lowercase();
+                let on = match value {
+                    Data::String(s) => s.to_lowercase() == t,
+                    Data::Empty => t.is_empty(),
+                    _ => false,
+                };
+                (t, on)
+            }
+            Node::NumberKind(v) => (number(*v), false),
+            _ => unreachable!("matched above"),
+        };
+        let switch = Switch {
+            cell: k,
+            literal,
+            on,
+        };
+        self.notes.push(Note::Switch(switch.clone()));
+        let not = *kind == OpCompare::NonEqual;
+        if not {
+            self.text("NOT(");
+        }
+        self.out.push(Piece::Switch(switch));
+        if not {
+            self.text(")");
+        }
+        Some(Ok(()))
+    }
+
+    /// VLOOKUP/HLOOKUP. A constant text key folds to the cell it finds; a numeric key looks up a
+    /// table input made of the range, which must hold constants, with the key column/row sorted
+    /// ascending for approximate match (else see [`Note::UnsortedAsExact`]).
+    fn lookup(&mut self, f: Func, args: &[Node], top: bool) -> Result<(), Reason> {
+        if !(3..=4).contains(&args.len()) {
+            return Err(Reason::UnsupportedConstruct);
+        }
+        let horizontal = f == Func::Hlookup;
+        let Some(r) = self.rect(&args[1]) else {
+            return Err(match &args[1] {
+                Node::ErrorKind(_) => Reason::ErrorValue,
+                _ => Reason::UnsupportedConstruct,
+            });
+        };
+        let mut r = r?;
+        let max = self.book.sheets[r.sheet].max;
+        r.to = (r.to.0.min(max.0), r.to.1.min(max.1));
+        if r.from.0 > r.to.0 || r.from.1 > r.to.1 {
+            return Err(Reason::UnsupportedConstruct); // the range is entirely blank
+        }
+        let cells = table_values(self.book, r);
+        // Cell `j` of key line `i` (row `i` for VLOOKUP, column `i` for HLOOKUP), as a position.
+        let at = |i: usize, j: usize| -> Pos {
+            let (dr, dc) = if horizontal { (j, i) } else { (i, j) };
+            (r.from.0 + dr as u32, r.from.1 + dc as u32)
+        };
+        let (lines, across) = if horizontal {
+            (cells[0].len(), cells.len())
+        } else {
+            (cells.len(), cells[0].len())
+        };
+        let value = |i: usize, j: usize| self.book.sheets[r.sheet].value(at(i, j));
+        let index = match &args[2] {
+            Node::NumberKind(v) => Some(v.trunc()),
+            _ => None,
+        };
+        let exact = match args.get(3) {
+            None => false,
+            Some(Node::EmptyArgKind) => true,
+            Some(Node::NumberKind(v)) => *v == 0.0,
+            Some(n) => logical(n) == Some(false),
+        };
+
+        // Constant text key: a literal or a constant cell holding text.
+        let key = match &args[0] {
+            Node::StringKind(s) => Some(Ok(s.clone())),
+            k => match self.rect(k) {
+                Some(Ok(kr)) if kr.from == kr.to => {
+                    let ks = &self.book.sheets[kr.sheet];
+                    match ks.value(kr.from) {
+                        Data::String(s) if !ks.formulas.contains_key(&kr.from) => {
+                            Some(Ok(s.clone()))
+                        }
+                        v if is_text(v) => Some(Err(Reason::TextLookupKey)),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            },
+        };
+        if let Some(key) = key {
+            let key = key?;
+            let want = key.to_lowercase();
+            let Some(index) = index.filter(|i| *i >= 1.0 && *i <= across as f64) else {
+                return Err(Reason::TextLookupKey);
+            };
+            let texts: Vec<Option<String>> = (0..lines)
+                .map(|i| match value(i, 0) {
+                    Data::String(s) => Some(s.to_lowercase()),
+                    _ => None,
+                })
+                .collect();
+            let found = if exact {
+                if want.contains(['*', '?', '~']) {
+                    return Err(Reason::TextLookupKey); // Excel's wildcards
+                }
+                texts.iter().position(|t| t.as_ref() == Some(&want))
+            } else {
+                let sorted: Vec<&String> = texts.iter().flatten().collect();
+                if sorted.windows(2).any(|w| w[1] < w[0]) {
+                    return Err(Reason::LookupNotSorted);
+                }
+                texts.iter().rposition(|t| t.as_ref() == Some(&want))
+            };
+            // shortcut: a key the table lacks is refused, not matched to the nearest lower key
+            // (Excel's text collation); fold it once a workbook needs that.
+            let Some(i) = found else {
+                return Err(Reason::TextLookupKey);
+            };
+            let found = (r.sheet, at(i, index as usize - 1));
+            self.notes.push(Note::TextLookup { key, found });
+            self.out.push(Piece::Cell(found));
+            return Ok(());
+        }
+
+        // A constant number or blank key on a table keyed by text: Excel's #N/A.
+        let constant_key = match &args[0] {
+            Node::NumberKind(_) => true,
+            k => matches!(self.rect(k), Some(Ok(kr)) if kr.from == kr.to
+                && !self.book.sheets[kr.sheet].formulas.contains_key(&kr.from)),
+        };
+        if constant_key
+            && (0..lines).any(|i| is_text(value(i, 0)))
+            && (0..lines).all(|i| number_of(value(i, 0)).is_none() || value(i, 0) == &Data::Empty)
+        {
+            self.notes.push(Note::NotAvailable);
+            self.text("(0/0)");
+            return Ok(());
+        }
+
+        // Numeric key: a table of constants.
+        if (0..lines).any(|i| {
+            (0..across).any(|j| self.book.sheets[r.sheet].formulas.contains_key(&at(i, j)))
+        }) {
+            return Err(Reason::LookupTableFormulas);
+        }
+        // The key line and every column/row a lookup can return must be numbers.
+        let read: Vec<usize> = match index {
+            Some(i) if i >= 1.0 && i <= across as f64 => vec![0, i as usize - 1],
+            Some(_) => vec![0], // the engine refuses the index
+            None => (0..across).collect(),
+        };
+        for i in 0..lines {
+            for &j in &read {
+                match value(i, j) {
+                    v if is_text(v) => return Err(Reason::TextValue),
+                    Data::Error(_) => return Err(Reason::ErrorValue),
+                    _ => {}
+                }
+            }
+        }
+        let keys: Vec<f64> = (0..lines)
+            .map(|i| number_of(value(i, 0)).unwrap_or(0.0))
+            .collect();
+        let mut exact = exact;
+        if !exact && keys.windows(2).any(|w| w[1] < w[0]) {
+            // Excel's binary search returns an arbitrary row on unsorted keys. Accept exact match
+            // only when the lookup is the whole formula and gives the workbook's own value.
+            let key = match &args[0] {
+                Node::NumberKind(v) => Some(*v),
+                k => match self.rect(k) {
+                    Some(Ok(kr)) if kr.from == kr.to => {
+                        number_of(self.book.sheets[kr.sheet].value(kr.from))
+                    }
+                    _ => None,
+                },
+            };
+            let cached = number_of(self.book.sheets[self.sheet].value(self.at));
+            let agrees = match (top, key, index, cached) {
+                (true, Some(key), Some(index), Some(cached)) => {
+                    let table = table_input(self.book, r);
+                    eightball_formula::func::lookup(&table, horizontal, key, index, 0.0) == cached
+                }
+                _ => false,
+            };
+            if !agrees {
+                return Err(Reason::LookupNotSorted);
+            }
+            self.notes.push(Note::UnsortedAsExact);
+            exact = true;
+        }
+        self.text(format!("{}(", f.name()));
+        self.expr(&args[0])?;
+        self.text(", ");
+        self.out.push(Piece::Table(r));
+        self.text(", ");
+        self.expr(&args[2])?;
+        match args.get(3) {
+            Some(Node::EmptyArgKind) => self.text(", FALSE"),
+            _ if exact => self.text(", FALSE"),
+            Some(a) => {
+                self.text(", ");
+                self.expr(a)?;
+            }
+            None => {}
         }
         self.text(")");
         Ok(())
@@ -511,11 +842,26 @@ impl Emitter<'_> {
             match m {
                 Member::Node(k) | Member::Logical(k) => self.out.push(Piece::Cell(k)),
                 Member::Blank => self.text("0"),
-                Member::Text => return Err(Reason::TextNotYetSupported),
+                Member::Text => return Err(Reason::TextValue),
             }
         }
         self.text(")");
         Ok(())
+    }
+}
+
+/// A literal logical: `TRUE`, `FALSE`, or `TRUE()`/`FALSE()` as LibreOffice writes them.
+fn logical(n: &Node) -> Option<bool> {
+    match n {
+        Node::BooleanKind(b) => Some(*b),
+        Node::FunctionKind { kind, args } if args.is_empty() => {
+            match kind.to_xlsx_string().as_str() {
+                "TRUE" => Some(true),
+                "FALSE" => Some(false),
+                _ => None,
+            }
+        }
+        _ => None,
     }
 }
 

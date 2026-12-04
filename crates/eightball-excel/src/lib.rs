@@ -21,9 +21,36 @@
 //! ([`eightball_formula::Func`]); ranges inside aggregates (expanded to node lists, skipping blank,
 //! text and logical cells as Excel does); `SUMPRODUCT` (a sum of products); `INDEX` on a 1-D range
 //! (`CHOOSE`); references to other sheets (node names prefixed with the sheet); `#N/A` (NaN,
-//! reported as approximated). Refused, each with its own [`Reason`]: other functions, text,
-//! references to other workbooks or missing sheets, data tables, array formulas,
-//! `INDIRECT`/`OFFSET`, circular references, and every cell that depends on a refused cell.
+//! reported as approximated).
+//!
+//! Lookups: the table of `VLOOKUP`/`HLOOKUP` with a numeric key becomes one table input (named
+//! from the range's defined name, else the label left of its top-left cell, else
+//! `<sheet>_<A1>_<B9>`; the report's `names` maps `Sheet!A1:B9` to it). The range must hold
+//! constants (else refused: lookup table contains formulas); blank cells read 0, and text in a
+//! column no lookup returns is stored as 0. An empty 4th argument (`VLOOKUP(k,t,2,)`) becomes
+//! `FALSE`. Approximate match needs the key column/row sorted ascending, as in 8ball; on an
+//! unsorted table Excel's answer is arbitrary, so the lookup is refused (lookup table not sorted
+//! for approximate match) unless it is the whole formula, its key and column are constants or
+//! cells, and exact match gives the workbook's cached value: then it is imported as exact match
+//! and reported approximated. A constant text key (a literal or a constant text cell) on a table
+//! whose first column/row is text folds to a reference to the cell it finds, so a constant found
+//! cell is an input holding the found value (reported folded); a key the table lacks, a non-literal
+//! column index and every other text key are refused (text lookup key). A constant number or
+//! blank key on a text-keyed table is Excel's `#N/A` (NaN, approximated).
+//!
+//! Text: a constant cell compared with a literal by `=` or `<>`, where the cell or the literal is
+//! text (`B5="Yes"`, `"yes"<>B5`, `B5=0`), folds into a boolean input
+//! `<switch cell's name>_is_<literal>` holding Excel's case-insensitive result (`<>` reads it
+//! through `NOT`), reported folded with the cell and its text. A text literal branch of `IF`
+//! (`IF(x>0, x, " ")`) imports as 0, reported approximated (display text treated as 0); aggregates
+//! still skip a cell whose cached value is that text. A formula cell whose value is text (a label
+//! copy, a warning, a rating) is not imported: presentation when no imported cell reads it, else
+//! refused (text value). Every other use of text is refused (text value).
+//!
+//! A cell with several notes is listed once: its first approximation, else its first folding.
+//! Refused, each with its own [`Reason`]: other functions, references to other workbooks or
+//! missing sheets, data tables, array formulas, `INDIRECT`/`OFFSET`, circular references, and every
+//! cell that depends on a refused cell.
 
 use std::fmt;
 use std::str::FromStr;
@@ -133,7 +160,36 @@ pub enum Reason {
     ArrayFormula,
     IndirectOrOffset,
     CircularReference,
-    TextNotYetSupported,
+    /// Text used where 8ball needs a number (a text constant read by a formula, a text literal
+    /// outside the patterns below, a text-valued formula cell an imported cell reads).
+    TextValue,
+    /// A text literal branch of IF (`IF(x>0, x, " ")`), imported as 0.
+    DisplayTextAsZero,
+    /// A constant text cell compared with a literal (`B5="Yes"`), folded into a boolean input.
+    TextSwitch {
+        /// `Sheet!A1` of the switch cell.
+        cell: String,
+        /// The switch cell's text.
+        text: String,
+        /// The boolean input that replaces the comparison.
+        input: String,
+    },
+    /// A lookup of a constant text key, folded to the cell it finds (`Sheet!A1`).
+    TextLookup {
+        key: String,
+        cell: String,
+    },
+    /// A lookup whose key is text but not a constant (a formula, or a key the table lacks).
+    TextLookupKey,
+    /// A VLOOKUP/HLOOKUP table range with formula cells.
+    LookupTableFormulas,
+    /// Approximate match on a table whose key column/row is not sorted ascending.
+    LookupNotSorted,
+    /// Approximate match on an unsorted table imported as exact match because the workbook's
+    /// value equals the exact match.
+    UnsortedLookupAsExact,
+    /// A text-valued formula cell no imported cell reads.
+    PresentationText,
     /// An error literal or error constant other than `#N/A`.
     ErrorValue,
     /// A multi-cell range where one value is expected (implicit intersection).
@@ -163,7 +219,25 @@ impl fmt::Display for Reason {
             Reason::ArrayFormula => write!(f, "array formula"),
             Reason::IndirectOrOffset => write!(f, "INDIRECT or OFFSET reference"),
             Reason::CircularReference => write!(f, "circular reference"),
-            Reason::TextNotYetSupported => write!(f, "text not yet supported"),
+            Reason::TextValue => write!(f, "text value"),
+            Reason::DisplayTextAsZero => write!(f, "display text treated as 0"),
+            Reason::TextSwitch { cell, text, input } => {
+                write!(
+                    f,
+                    "text switch {cell} ({text:?}) folded to boolean input {input}"
+                )
+            }
+            Reason::TextLookup { key, cell } => {
+                write!(f, "lookup of constant text key {key:?} folded to {cell}")
+            }
+            Reason::TextLookupKey => write!(f, "text lookup key"),
+            Reason::LookupTableFormulas => write!(f, "lookup table contains formulas"),
+            Reason::LookupNotSorted => write!(f, "lookup table not sorted for approximate match"),
+            Reason::UnsortedLookupAsExact => write!(
+                f,
+                "approximate match on an unsorted table imported as exact match (equals the workbook value)"
+            ),
+            Reason::PresentationText => write!(f, "text not read by an imported cell"),
             Reason::ErrorValue => write!(f, "error value"),
             Reason::RangeOutsideAggregate => write!(f, "range outside an aggregate"),
             Reason::Index2D => write!(f, "INDEX with row and column"),
@@ -222,6 +296,7 @@ pub struct ImportReport {
     /// Every imported cell that is not converted exactly (formula cells, and constants a formula
     /// reads that cannot become inputs), in sheet, row, column order.
     pub cells: Vec<ReportEntry>,
-    /// Every imported cell (`Sheet!A1`, all sheets) → its node name.
+    /// Every imported cell (`Sheet!A1`, all sheets) → its node name; a lookup table's range
+    /// (`Sheet!A1:B9`) → its table input.
     pub names: IndexMap<String, String>,
 }

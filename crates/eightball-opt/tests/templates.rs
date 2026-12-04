@@ -129,3 +129,12 @@ fn beauty_gift_sets_build_up_to_the_sell_through_limit() {
     assert!((40e3..=44e3).contains(&d["build_qty"]), "{d:?}");
     assert!(req[0] <= 0.1);
 }
+
+#[test]
+fn beauty_trade_promotion_trades_a_little_profit_for_a_better_tail() {
+    // The grid's best mean (30% for two weeks) breaks the CVaR floor; 25% for two weeks meets it.
+    let (d, profit, req) = best("beauty-trade-promotion-roi");
+    assert_eq!((d["promo_depth"], d["promo_weeks"]), (0.25, 2.0), "{d:?}");
+    assert!(profit > 10e3, "incremental profit {profit}");
+    assert!(req[0] >= -20e3, "CVaR {}", req[0]);
+}

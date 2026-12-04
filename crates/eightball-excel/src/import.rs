@@ -12,6 +12,7 @@ use eightball_model::{
 use indexmap::IndexMap;
 use ironcalc_base::expressions::parser::new_parser_english;
 
+use crate::mark::Marks;
 use crate::names::{self, Namer};
 use crate::translate::{self, Key, Names, Note, Piece, Rect, Switch, Translation};
 use crate::workbook::{self, Book, Special};
@@ -77,12 +78,19 @@ pub fn import(path: &Path, options: &ImportOptions) -> Result<(Model, ImportRepo
         }
     }
     let main = outputs.first().map_or(default_sheet, |k| k.0);
+    let marks = Marks::new(
+        &options.uncertain,
+        |c| Ok((sheet_index(&c.sheet)?, (c.row, c.col))),
+        |k| formulas.contains_key(&k),
+    )?;
 
     // Formulas the engine rejects are refused and the import is redone without them.
     let mut forced: HashMap<Key, Reason> = HashMap::new();
     loop {
-        let (model, report, node_of) =
-            build(path, &book, &defined, &formulas, &outputs, main, &forced);
+        let (mut model, report, node_of) = build(
+            path, &book, &defined, &formulas, &outputs, main, &forced, &marks,
+        );
+        marks.apply(&mut model, &report)?;
         let errors: Vec<String> = validate(&model)
             .into_iter()
             .filter(|d| d.severity == Severity::Error)
@@ -129,6 +137,7 @@ fn display(book: &Book, k: Key) -> String {
     format!("{}!{}", book.sheets[k.0].name, workbook::a1(k.1))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build(
     path: &Path,
     book: &Book,
@@ -137,6 +146,7 @@ fn build(
     outputs: &[Key],
     main: usize,
     forced: &HashMap<Key, Reason>,
+    marks: &Marks,
 ) -> (Model, ImportReport, HashMap<Key, String>) {
     let ok = |k: &Key| -> Option<&Translation> {
         match formulas.get(k) {
@@ -156,6 +166,7 @@ fn build(
     // Precedent closure of the outputs; refused formulas and text cells are not walked further.
     let mut visited = BTreeSet::new();
     let mut stack = outputs.to_vec();
+    stack.extend(&marks.params);
     while let Some(k) = stack.pop() {
         if visited.insert(k)
             && !text_cell(&k)
@@ -289,7 +300,7 @@ fn build(
                     }
                 }
             }
-            State::Input(_) if outputs.contains(&k) => {
+            State::Input(_) if outputs.contains(&k) || marks.params.contains(&k) => {
                 needed.insert(k);
             }
             _ => {}
@@ -297,7 +308,13 @@ fn build(
     }
     let keys: Vec<Key> = needed.into_iter().collect();
     let namer = Namer::new(book, defined, main);
-    let node_of = names::assign(&namer, &keys);
+    let mut node_of = names::assign(&namer, &keys);
+    // Marked cells take the user's name (sampling streams are keyed by name).
+    for (k, name) in &marks.names {
+        if let Some(n) = node_of.get_mut(k) {
+            name.clone_into(n);
+        }
+    }
     let mut used: HashSet<String> = node_of.values().map(|n| n.to_lowercase()).collect();
     let table_of: HashMap<Rect, String> = tables
         .iter()

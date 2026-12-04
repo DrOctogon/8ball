@@ -1,4 +1,4 @@
-//! Acceptance tests for the Excel importer (e15s01–e15s04): the rebuilt Crystal Ball tutorials
+//! Acceptance tests for the Excel importer (e15s01–e15s04, e15s07): the rebuilt Crystal Ball tutorials
 //! reproduce their templates' results, synthetic workbooks reproduce LibreOffice's cached values,
 //! and every formula cell is either converted or reported.
 
@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use calamine::{Data, Reader, open_workbook_auto};
-use eightball_excel::{CellRef, ImportOptions, ImportReport, Status, import};
+use eightball_excel::{CellRef, ImportOptions, ImportReport, Status, Uncertain, import};
 use eightball_model::{InputValue, Model, Severity, io, validate};
 use eightball_sim::{RunOptions, run};
 
@@ -499,48 +499,6 @@ fn template_cells(template: &str, model: &Model) -> HashMap<String, String> {
     cells
 }
 
-/// Replace whole identifiers `from` → `to` in an expression.
-fn rename_in(expr: &str, from: &str, to: &str) -> String {
-    let mut out = String::new();
-    let mut word = String::new();
-    let flush = |word: &mut String, out: &mut String| {
-        if word.eq_ignore_ascii_case(from) {
-            out.push_str(to);
-        } else {
-            out.push_str(word);
-        }
-        word.clear();
-    };
-    for c in expr.chars() {
-        if c.is_ascii_alphanumeric() || c == '_' {
-            word.push(c);
-        } else {
-            flush(&mut word, &mut out);
-            out.push(c);
-        }
-    }
-    flush(&mut word, &mut out);
-    out
-}
-
-/// Stand-in for e15s07: turn the input imported from `cell` into the template's assumption,
-/// under the template's name (sampling streams are keyed by name).
-fn mark_uncertain(model: &mut Model, imported: &str, name: &str, a: eightball_model::Assumption) {
-    model
-        .inputs
-        .shift_remove(imported)
-        .expect("cell imported as an input");
-    for e in model.formulas.values_mut() {
-        *e = rename_in(e, imported, name);
-    }
-    for n in model.grid.as_mut().unwrap().cells.values_mut() {
-        if n == imported {
-            *n = name.into();
-        }
-    }
-    model.assumptions.insert(name.into(), a);
-}
-
 #[test]
 fn tutorials_reproduce_the_template_outputs_sha256() {
     for template in ["futura-apartments", "vision-research"] {
@@ -556,31 +514,31 @@ fn tutorials_reproduce_the_template_outputs_sha256() {
             .keys()
             .map(|o| format!("{sheet}!{}", cells[o]).parse().unwrap())
             .collect();
-        let (mut model, report) = import(
-            &spike_fixture(&format!("{template}.xlsx")),
-            &options(&outputs),
-        )
-        .unwrap();
-        assert!(report.cells.is_empty(), "{template}: {:?}", report.cells);
-        let imported = |node: &str| report.names[&format!("{sheet}!{}", cells[node])].clone();
+        // The template's assumptions marked on their cells, under the template's names (sampling
+        // streams are keyed by name); a parameter naming another template node names its cell.
+        let mut opts = options(&outputs);
         for (name, a) in &t.assumptions {
-            let mut a = a.clone();
-            // A distribution parameter naming another template node names that cell's node;
-            // a cell no formula reads (patients_tested) comes in as an input.
-            let mut dist = serde_json::to_value(&a.dist).unwrap();
+            let mut dist = serde_json::to_value(a.dist.as_ref().unwrap()).unwrap();
             for v in dist.as_object_mut().unwrap().values_mut() {
                 if let Some(other) = v.as_str().filter(|s| cells.contains_key(*s)) {
-                    let key = format!("{sheet}!{}", cells[other]);
-                    let node = report.names.get(&key).cloned().unwrap_or_else(|| {
-                        model.inputs.insert(other.into(), t.inputs[other].clone());
-                        other.to_string()
-                    });
-                    *v = node.into();
+                    *v = format!("{sheet}!{}", cells[other]).into();
                 }
             }
-            a.dist = serde_json::from_value(dist).unwrap();
-            mark_uncertain(&mut model, &imported(name), name, a);
+            opts.uncertain.push(Uncertain {
+                cell: format!("{sheet}!{}", cells[name]).parse().unwrap(),
+                name: name.clone(),
+                dist: serde_json::from_value(dist).unwrap(),
+                truncate: a.truncate.clone(),
+            });
         }
+        let (mut model, report) =
+            import(&spike_fixture(&format!("{template}.xlsx")), &opts).unwrap();
+        assert!(report.cells.is_empty(), "{template}: {:?}", report.cells);
+        let imported = |node: &str| report.names[&format!("{sheet}!{}", cells[node])].clone();
+        assert_eq!(
+            model.assumptions.keys().collect::<Vec<_>>(),
+            t.assumptions.keys().collect::<Vec<_>>()
+        );
         model.settings = t.settings.clone();
         assert_valid(&model);
         let opts = RunOptions {

@@ -5,7 +5,8 @@
 //! `formulas` (Excel syntax, references rewritten to node names), the constants they read become
 //! `inputs` (a blank cell reads as 0), the chosen cells become `outputs`, and `grid` maps the
 //! outputs' sheet. Every cell that does not convert exactly is listed in an [`ImportReport`] with
-//! a fixed reason; nothing is dropped silently. The importer never writes files.
+//! a fixed reason; nothing is dropped silently. Inputs marked [`Uncertain`] become assumptions
+//! under the user's name. The importer never writes files.
 //!
 //! ```no_run
 //! use eightball_excel::{ImportOptions, import};
@@ -56,14 +57,16 @@ use std::fmt;
 use std::str::FromStr;
 
 use indexmap::IndexMap;
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 mod import;
+mod mark;
 mod names;
 mod translate;
 mod workbook;
 
 pub use import::import;
+pub use mark::Uncertain;
 
 /// A cell in a workbook, written `Sheet!A1` (quotes around the sheet name are optional).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -93,6 +96,14 @@ impl FromStr for CellRef {
     }
 }
 
+impl<'de> Deserialize<'de> for CellRef {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        String::deserialize(d)?
+            .parse()
+            .map_err(serde::de::Error::custom)
+    }
+}
+
 impl fmt::Display for CellRef {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}!{}", self.sheet, workbook::a1((self.row, self.col)))
@@ -100,7 +111,7 @@ impl fmt::Display for CellRef {
 }
 
 /// What to import. Construct with `ImportOptions::default()` and set fields; more options
-/// (iterated cycles, uncertain cells) are added by later releases.
+/// (iterated cycles) are added by later releases.
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct ImportOptions {
@@ -110,6 +121,8 @@ pub struct ImportOptions {
     /// Sheet whose unread formula cells are the default outputs (default: the first sheet).
     /// Ignored when `outputs` is given; the grid maps the first output's sheet.
     pub sheet: Option<String>,
+    /// Imported inputs to turn into assumptions.
+    pub uncertain: Vec<Uncertain>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -124,6 +137,9 @@ pub enum ImportError {
     UnknownSheet(String),
     #[error("invalid cell '{0}' (expected Sheet!A1)")]
     InvalidCell(String),
+    /// An uncertain cell that cannot be marked, or a malformed one.
+    #[error("{0}")]
+    Uncertain(String),
     /// The imported model failed validation; a bug in the importer.
     #[error("the imported model is invalid: {0}")]
     InvalidModel(String),

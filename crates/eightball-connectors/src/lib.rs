@@ -22,7 +22,9 @@ mod refresh;
 pub use catalog::{SourceInfo, catalog, source_info};
 pub use refresh::{Refreshed, refresh, snapshot_meta};
 
-use std::time::Duration;
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -203,43 +205,124 @@ fn key(
         .ok_or(ConnError::MissingKey(source, var, signup, alias))
 }
 
-fn get(url: &str, shown: &str) -> Result<String, ConnError> {
+/// Identifying User-Agent sent on every request (the SEC requires a contact).
+pub(crate) fn user_agent() -> String {
     let contact =
         std::env::var("EIGHTBALL_CONTACT").unwrap_or_else(|_| "unknown@example.com".into());
+    format!("8ball/{} ({contact})", env!("CARGO_PKG_VERSION"))
+}
+
+/// Next allowed request time per source, process-wide.
+static NEXT_SLOT: Mutex<BTreeMap<&'static str, Instant>> = Mutex::new(BTreeMap::new());
+
+/// Sleep until `source` may be called again (its catalog `min_interval_ms` after the last call).
+pub(crate) fn wait_turn(source: &'static str) {
+    let gap = Duration::from_millis(source_info(source).map_or(0, |s| s.min_interval_ms));
+    let now = Instant::now();
+    let at = {
+        let mut next = NEXT_SLOT.lock().unwrap_or_else(|e| e.into_inner());
+        let at = next.get(source).map_or(now, |t| (*t).max(now));
+        next.insert(source, at + gap);
+        at
+    };
+    std::thread::sleep(at.saturating_duration_since(now));
+}
+
+const TRIES: u32 = 3;
+
+/// Wait before retry `attempt` (1-based) after a 429/503: `Retry-After` seconds (at most 60),
+/// else 1 s, 2 s, ….
+// shortcut: an HTTP-date Retry-After falls back to the backoff; parse dates if a source sends them.
+fn retry_delay(retry_after: Option<&str>, attempt: u32) -> Duration {
+    retry_after
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .map_or(Duration::from_secs(1 << (attempt - 1)), |s| {
+            Duration::from_secs(s.min(60))
+        })
+}
+
+/// GET with the source's minimum interval and up to [`TRIES`] tries on 429/503.
+/// `shown` is the URL without credentials, used in errors.
+fn get(source: &'static str, url: &str, shown: &str) -> Result<String, ConnError> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(30)))
         .http_status_as_error(false)
         .build()
         .into();
-    let mut resp = agent
-        .get(url)
-        .header(
-            "User-Agent",
-            &format!("8ball/{} ({contact})", env!("CARGO_PKG_VERSION")),
-        )
-        .call()
-        .map_err(|e| ConnError::Http {
-            url: shown.into(),
-            message: e.to_string(),
-        })?;
-    let status = resp.status();
-    let body = resp
-        .body_mut()
-        .with_config()
-        .limit(64 * 1024 * 1024)
-        .read_to_string()
-        .map_err(|e| ConnError::Http {
-            url: shown.into(),
-            message: e.to_string(),
-        })?;
-    if !status.is_success() {
-        let snippet: String = body.chars().take(300).collect();
-        return Err(ConnError::Http {
-            url: shown.into(),
-            message: format!("HTTP {status}: {snippet}"),
-        });
+    let http_err = |message: String| ConnError::Http {
+        url: shown.into(),
+        message,
+    };
+    for attempt in 1.. {
+        wait_turn(source);
+        let mut resp = agent
+            .get(url)
+            .header("User-Agent", &user_agent())
+            .call()
+            .map_err(|e| http_err(e.to_string()))?;
+        let status = resp.status();
+        if matches!(status.as_u16(), 429 | 503) && attempt < TRIES {
+            let after = resp
+                .headers()
+                .get("retry-after")
+                .and_then(|v| v.to_str().ok());
+            std::thread::sleep(retry_delay(after, attempt));
+            continue;
+        }
+        let body = resp
+            .body_mut()
+            .with_config()
+            .limit(64 * 1024 * 1024)
+            .read_to_string()
+            .map_err(|e| http_err(e.to_string()))?;
+        if !status.is_success() {
+            let snippet: String = body.chars().take(300).collect();
+            return Err(http_err(format!("HTTP {status}: {snippet}")));
+        }
+        return Ok(body);
     }
-    Ok(body)
+    unreachable!("the last try returns")
+}
+
+impl ConnError {
+    /// Replace every occurrence of `secret` (raw or percent-encoded) in the message.
+    fn redact(self, secret: &str) -> ConnError {
+        if secret.is_empty() {
+            return self;
+        }
+        let clean = |s: String| {
+            s.replace(secret, "[redacted]")
+                .replace(&encode(secret), "[redacted]")
+        };
+        match self {
+            ConnError::Http { url, message } => ConnError::Http {
+                url: clean(url),
+                message: clean(message),
+            },
+            ConnError::Data {
+                source_name,
+                message,
+            } => ConnError::Data {
+                source_name,
+                message: clean(message),
+            },
+            ConnError::Secret(m) => ConnError::Secret(clean(m)),
+            other => other,
+        }
+    }
+}
+
+/// Keep the source's API key out of error text (a server may echo the request URL).
+fn redacted(req: &Request, result: Result<Fetched, ConnError>) -> Result<Fetched, ConnError> {
+    result.map_err(|e| {
+        match source_info(req.source_name())
+            .and_then(|s| s.key_env)
+            .and_then(|k| eightball_secrets::get(k).ok().flatten())
+        {
+            Some(key) => e.redact(&key),
+            None => e,
+        }
+    })
 }
 
 fn data_err(source_name: &'static str, message: impl Into<String>) -> ConnError {
@@ -254,8 +337,12 @@ fn json(source_name: &'static str, body: &str) -> Result<Value, ConnError> {
         .map_err(|e| data_err(source_name, format!("unexpected response: {e}")))
 }
 
-/// Fetch a series.
+/// Fetch a series. Errors never contain the source's API key.
 pub fn fetch(req: &Request) -> Result<Fetched, ConnError> {
+    redacted(req, fetch_unredacted(req))
+}
+
+fn fetch_unredacted(req: &Request) -> Result<Fetched, ConnError> {
     match req {
         Request::Prometheus {
             endpoint,
@@ -283,13 +370,13 @@ pub fn fetch(req: &Request) -> Result<Fetched, ConnError> {
                     );
                     parse_fred_json(
                         series,
-                        &get(&format!("{base}&api_key={}", encode(&k)), &base)?,
+                        &get("fred", &format!("{base}&api_key={}", encode(&k)), &base)?,
                     )
                     .map(|f| Fetched { url: base, ..f })
                 }
                 None => {
                     let url = format!("https://fred.stlouisfed.org/graph/fredgraph.csv?id={id}");
-                    parse_fred_csv(series, &get(&url, &url)?).map(|f| Fetched { url, ..f })
+                    parse_fred_csv(series, &get("fred", &url, &url)?).map(|f| Fetched { url, ..f })
                 }
             }
         }
@@ -299,7 +386,7 @@ pub fn fetch(req: &Request) -> Result<Fetched, ConnError> {
                 encode(country),
                 encode(indicator)
             );
-            parse_worldbank(&get(&url, &url)?).map(|f| Fetched { url, ..f })
+            parse_worldbank(&get("world_bank", &url, &url)?).map(|f| Fetched { url, ..f })
         }
         Request::Edgar {
             company,
@@ -311,7 +398,7 @@ pub fn fetch(req: &Request) -> Result<Fetched, ConnError> {
                 Ok(n) => n,
                 Err(_) => {
                     let url = "https://www.sec.gov/files/company_tickers.json";
-                    find_cik(&get(url, url)?, company)?
+                    find_cik(&get("edgar", url, url)?, company)?
                 }
             };
             let url = format!(
@@ -319,7 +406,7 @@ pub fn fetch(req: &Request) -> Result<Fetched, ConnError> {
                 encode(taxonomy),
                 encode(concept)
             );
-            parse_edgar(&get(&url, &url)?, *period).map(|f| Fetched { url, ..f })
+            parse_edgar(&get("edgar", &url, &url)?, *period).map(|f| Fetched { url, ..f })
         }
         Request::AlphaVantage { symbol, interval } => {
             let k = key(
@@ -339,7 +426,11 @@ pub fn fetch(req: &Request) -> Result<Fetched, ConnError> {
             );
             parse_alphavantage(
                 symbol,
-                &get(&format!("{base}&apikey={}", encode(&k)), &base)?,
+                &get(
+                    "alpha_vantage",
+                    &format!("{base}&apikey={}", encode(&k)),
+                    &base,
+                )?,
             )
             .map(|f| Fetched { url: base, ..f })
         }
@@ -358,7 +449,7 @@ pub fn fetch(req: &Request) -> Result<Fetched, ConnError> {
             );
             parse_polygon(
                 symbol,
-                &get(&format!("{base}&apiKey={}", encode(&k)), &base)?,
+                &get("polygon", &format!("{base}&apiKey={}", encode(&k)), &base)?,
             )
             .map(|f| Fetched { url: base, ..f })
         }
@@ -377,7 +468,7 @@ pub fn fetch(req: &Request) -> Result<Fetched, ConnError> {
             );
             parse_tiingo(
                 symbol,
-                &get(&format!("{base}&token={}", encode(&k)), &base)?,
+                &get("tiingo", &format!("{base}&token={}", encode(&k)), &base)?,
             )
             .map(|f| Fetched { url: base, ..f })
         }
@@ -663,6 +754,160 @@ fn date_from_millis(ms: i64) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::time::{Duration, Instant};
+
+    use super::*;
+
+    /// Serves `responses` to successive connections; returns the request heads it saw.
+    fn serve(responses: Vec<String>) -> (String, std::thread::JoinHandle<Vec<String>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            responses
+                .into_iter()
+                .map(|r| {
+                    let (mut socket, _) = listener.accept().unwrap();
+                    let mut head = Vec::new();
+                    let mut buf = [0u8; 1024];
+                    while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                        let n = socket.read(&mut buf).unwrap();
+                        assert!(n > 0);
+                        head.extend_from_slice(&buf[..n]);
+                    }
+                    socket.write_all(r.as_bytes()).unwrap();
+                    String::from_utf8(head).unwrap()
+                })
+                .collect()
+        });
+        (base, server)
+    }
+
+    fn reply(status: &str, extra: &str, body: &str) -> String {
+        format!(
+            "HTTP/1.1 {status}\r\nContent-Length: {}\r\n{extra}Connection: close\r\n\r\n{body}",
+            body.len()
+        )
+    }
+
+    #[test]
+    fn retries_429_and_503_honouring_retry_after_at_most_three_tries() {
+        let (base, server) = serve(vec![
+            reply("503 Service Unavailable", "Retry-After: 0\r\n", "busy"),
+            reply("429 Too Many Requests", "Retry-After: 0\r\n", "slow down"),
+            reply("200 OK", "", "ok"),
+        ]);
+        assert_eq!(get("prometheus", &base, &base).unwrap(), "ok");
+        let heads = server.join().unwrap();
+        assert_eq!(heads.len(), 3);
+        assert!(heads[0].to_ascii_lowercase().contains("user-agent: 8ball/"));
+
+        let (base, server) = serve(vec![
+            reply(
+                "429 Too Many Requests",
+                "Retry-After: 0\r\n",
+                "no"
+            );
+            3
+        ]);
+        let e = get("prometheus", &base, &base).unwrap_err().to_string();
+        assert!(e.contains("HTTP 429"), "{e}");
+        assert_eq!(server.join().unwrap().len(), 3, "gives up after 3 tries");
+    }
+
+    #[test]
+    fn retry_delay_prefers_retry_after_and_caps_it() {
+        assert_eq!(retry_delay(Some("2"), 1), Duration::from_secs(2));
+        assert_eq!(retry_delay(Some("3600"), 1), Duration::from_secs(60));
+        assert_eq!(retry_delay(None, 1), Duration::from_secs(1));
+        assert_eq!(
+            retry_delay(Some("Wed, 21 Oct 2015 07:28:00 GMT"), 2),
+            Duration::from_secs(2)
+        );
+    }
+
+    #[test]
+    fn requests_to_one_source_keep_its_minimum_interval() {
+        // `edgar` asks for 100 ms between requests and no other test uses it.
+        let start = Instant::now();
+        wait_turn("edgar");
+        wait_turn("edgar");
+        wait_turn("edgar");
+        assert!(start.elapsed() >= Duration::from_millis(200));
+    }
+
+    #[test]
+    fn api_keys_never_appear_in_errors_or_snapshot_metadata() {
+        const KEY: &str = "FAKE-KEY-8ball/123";
+        // Subprocess environment avoids unsafe, process-global set_var in parallel tests.
+        if std::env::var_os("EIGHTBALL_KEY_REDACTION_CHILD").is_none() {
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "tests::api_keys_never_appear_in_errors_or_snapshot_metadata",
+                ])
+                .env("EIGHTBALL_KEY_REDACTION_CHILD", "1")
+                .env("ALPHAVANTAGE_API_KEY", KEY)
+                .status()
+                .unwrap();
+            assert!(status.success());
+            return;
+        }
+        let req = Request::AlphaVantage {
+            symbol: "IBM".into(),
+            interval: Interval::Daily,
+        };
+        // A server that echoes the request line (with the key) in its error body.
+        let (base, server) = serve(vec![reply(
+            "400 Bad Request",
+            "",
+            &format!("bad call /?apikey={}", encode(KEY)),
+        )]);
+        let url = format!("{base}/?apikey={}", encode(KEY));
+        let raw = get("alpha_vantage", &url, &base).unwrap_err();
+        server.join().unwrap();
+        assert!(raw.to_string().contains(&encode(KEY)), "the echo is real");
+        let shown = redacted(&req, Err(raw)).unwrap_err().to_string();
+        assert!(
+            !shown.contains(KEY) && !shown.contains(&encode(KEY)),
+            "{shown}"
+        );
+        assert!(shown.contains("[redacted]"));
+        let raw = data_err("Alpha Vantage", format!("invalid key {KEY}"));
+        assert!(
+            !redacted(&req, Err(raw))
+                .unwrap_err()
+                .to_string()
+                .contains(KEY)
+        );
+
+        // Metadata: a connector URL that still had the key is cleaned too.
+        let mut f = fetched(
+            "alpha_vantage",
+            "IBM",
+            "x".into(),
+            vec![("2024-01-02".into(), Some(1.0))],
+        );
+        f.url = format!(
+            "https://www.alphavantage.co/query?symbol=IBM&apikey={}",
+            encode(KEY)
+        );
+        let entry: eightball_model::DataSource =
+            serde_json::from_value(serde_json::json!({ "source": "ibm.csv", "fetch": serde_json::to_value(&req).unwrap() })).unwrap();
+        let meta = snapshot_meta(&req, &f, &entry, f.to_csv().as_bytes(), 0);
+        let text = serde_json::to_string(&meta).unwrap();
+        assert!(
+            !text.contains(KEY) && !text.contains(&encode(KEY)),
+            "{text}"
+        );
+        assert_eq!(meta.url, "https://www.alphavantage.co/query?symbol=IBM");
+        assert_eq!(
+            meta.attribution,
+            source_info("alpha_vantage").unwrap().attribution
+        );
+    }
+
     #[test]
     fn dates_and_encoding() {
         assert_eq!(super::date_from_millis(1_704_153_600_000), "2024-01-02");

@@ -53,8 +53,10 @@ pub(super) fn fetch(
         config = config.proxy(None);
     }
     let agent: ureq::Agent = config.build().into();
+    crate::wait_turn("prometheus");
     let mut request = agent
         .get(&url)
+        .header("User-Agent", crate::user_agent())
         .query("query", query)
         .query("start", start.to_string())
         .query("end", end.to_string())

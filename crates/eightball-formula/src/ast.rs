@@ -99,6 +99,12 @@ pub fn parse(src: &str, r: &Resolver) -> Result<Expr, LowerError> {
     lower(&parser.parse(src, &ctx), r)
 }
 
+/// The 8ball function for an IronCalc function kind (`FunctionKind { kind, .. }`), or `None`
+/// when 8ball does not support it. The Excel importer uses this to decide what converts.
+pub fn func_of(kind: &ironcalc_base::functions::Function) -> Option<Func> {
+    Func::from_name(&kind.to_localized_name(get_default_language()))
+}
+
 fn col_name(mut c: i32) -> String {
     let mut s = Vec::new();
     while c > 0 {
@@ -194,7 +200,7 @@ fn lower(n: &IcNode, r: &Resolver) -> Result<Expr, LowerError> {
         ),
         N::FunctionKind { kind, args } => {
             let name = kind.to_localized_name(get_default_language());
-            let f = Func::from_name(&name)
+            let f = func_of(kind)
                 .ok_or_else(|| err("E023", format!("function {name} is not supported yet")))?;
             let args = args
                 .iter()

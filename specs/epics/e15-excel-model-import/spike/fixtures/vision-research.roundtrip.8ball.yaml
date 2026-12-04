@@ -1,0 +1,88 @@
+schema: 8ball/v0
+name: vision-research
+settings:
+  trials: 1000
+  sampling: monte_carlo
+inputs:
+  cure_threshold: 20
+  development_costs: 10
+  nearsighted_now: 40
+  profit_per_customer: 12
+  patients_tested: 100
+assumptions:
+  testing_costs:
+    dist:
+      max: 5
+      min: 3
+      type: uniform
+    label: Testing costs
+  marketing_costs:
+    dist:
+      max: 18
+      min: 12
+      mode: 16
+      type: triangular
+    label: Marketing costs
+  patients_cured:
+    dist:
+      p: 0.25
+      trials: patients_tested
+      type: binomial
+    label: Patients cured
+  growth_rate:
+    dist:
+      entries:
+      - max: 0.05
+        min: 0.0
+        weight: 0.75
+      - max: -0.05
+        min: -0.15
+        weight: 0.25
+      type: custom
+    label: Growth rate of nearsightedness
+  market_penetration:
+    dist:
+      mean: 0.08
+      sd: 0.02
+      type: normal
+    label: Market penetration
+    truncate:
+      min: 0.05
+formulas:
+  net_profit: IF(fda_approved, gross_profit_if_approved - total_costs, -development_costs
+    - testing_costs)
+  gross_profit_if_approved: (nearsighted_after_one_year * market_penetration) * profit_per_customer
+  nearsighted_after_one_year: nearsighted_now * (1 + growth_rate)
+  fda_approved: patients_cured >= cure_threshold
+  total_costs: (development_costs + testing_costs) + marketing_costs
+outputs:
+  gross_profit_if_approved:
+    label: Gross profit if approved
+    format: currency
+  net_profit:
+    label: Net profit
+    format: currency
+    certainty:
+      min: 0
+grid:
+  sheet: Model
+  cells:
+    C4: development_costs
+    C5: testing_costs
+    C6: marketing_costs
+    C7: total_costs
+    C10: patients_cured
+    C11: fda_approved
+    C12: cure_threshold
+    C14: nearsighted_now
+    C15: growth_rate
+    C16: nearsighted_after_one_year
+    C19: market_penetration
+    C20: profit_per_customer
+    C21: gross_profit_if_approved
+    C23: net_profit
+    C9: patients_tested
+meta:
+  created_by: human
+  tags:
+  - e15-spike

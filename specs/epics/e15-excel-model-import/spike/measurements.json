@@ -1,0 +1,994 @@
+{
+ "supported_functions": [
+  "ABS",
+  "ACOS",
+  "AND",
+  "ASIN",
+  "ATAN",
+  "ATAN2",
+  "AVERAGE",
+  "CEILING",
+  "CHOOSE",
+  "COS",
+  "COSH",
+  "COUNT",
+  "EXP",
+  "FALSE",
+  "FLOOR",
+  "FV",
+  "IF",
+  "IFERROR",
+  "IFS",
+  "INDEX",
+  "INT",
+  "IRR",
+  "LN",
+  "LOG",
+  "LOG10",
+  "MAX",
+  "MEDIAN",
+  "MIN",
+  "MOD",
+  "MROUND",
+  "NOT",
+  "NPER",
+  "NPV",
+  "OR",
+  "PI",
+  "PMT",
+  "POWER",
+  "PRODUCT",
+  "PV",
+  "ROUND",
+  "ROUNDDOWN",
+  "ROUNDUP",
+  "SIGN",
+  "SIN",
+  "SINH",
+  "SQRT",
+  "SUM",
+  "SUMPRODUCT",
+  "TAN",
+  "TANH",
+  "TRUE",
+  "TRUNC",
+  "XOR"
+ ],
+ "recommended_additions": [
+  "HLOOKUP",
+  "NORMSDIST",
+  "STDEV",
+  "VLOOKUP"
+ ],
+ "total": {
+  "workbooks": 27,
+  "formula_cells": 7099,
+  "constants": 23685,
+  "constants_single_cell": 2368,
+  "local_a": 4764,
+  "transitive_a": 3136,
+  "local_b": 4792,
+  "transitive_b": 3147,
+  "local_c": 6078,
+  "transitive_c": 4286,
+  "local_d": 6794,
+  "transitive_d": 5132,
+  "local_e": 7073,
+  "transitive_e": 7073
+ },
+ "per_workbook": [
+  {
+   "workbook": "abandon.xlsx",
+   "formula_cells": 12,
+   "constants_referenced": 5,
+   "constants_referenced_as_single_cells": 5,
+   "local_a": 10,
+   "transitive_a": 9,
+   "local_b": 12,
+   "transitive_b": 12,
+   "local_c": 12,
+   "transitive_c": 12,
+   "local_d": 12,
+   "transitive_d": 12,
+   "local_e": 12,
+   "transitive_e": 12,
+   "top_blockers": [
+    [
+     "fn:NORMSDIST",
+     2
+    ]
+   ]
+  },
+  {
+   "workbook": "apv.xlsx",
+   "formula_cells": 800,
+   "constants_referenced": 371,
+   "constants_referenced_as_single_cells": 371,
+   "local_a": 562,
+   "transitive_a": 223,
+   "local_b": 573,
+   "transitive_b": 223,
+   "local_c": 704,
+   "transitive_c": 388,
+   "local_d": 761,
+   "transitive_d": 434,
+   "local_e": 800,
+   "transitive_e": 800,
+   "top_blockers": [
+    [
+     "ref:cross-sheet",
+     165
+    ],
+    [
+     "text-value",
+     51
+    ],
+    [
+     "circular",
+     39
+    ],
+    [
+     "fn:VLOOKUP",
+     32
+    ],
+    [
+     "text-input",
+     19
+    ]
+   ]
+  },
+  {
+   "workbook": "capbudg.xlsx",
+   "formula_cells": 214,
+   "constants_referenced": 40,
+   "constants_referenced_as_single_cells": 40,
+   "local_a": 214,
+   "transitive_a": 214,
+   "local_b": 214,
+   "transitive_b": 214,
+   "local_c": 214,
+   "transitive_c": 214,
+   "local_d": 214,
+   "transitive_d": 214,
+   "local_e": 214,
+   "transitive_e": 214,
+   "top_blockers": []
+  },
+  {
+   "workbook": "capstru.xlsx",
+   "formula_cells": 1052,
+   "constants_referenced": 826,
+   "constants_referenced_as_single_cells": 417,
+   "local_a": 609,
+   "transitive_a": 327,
+   "local_b": 617,
+   "transitive_b": 327,
+   "local_c": 870,
+   "transitive_c": 515,
+   "local_d": 975,
+   "transitive_d": 551,
+   "local_e": 1052,
+   "transitive_e": 1052,
+   "top_blockers": [
+    [
+     "ref:cross-sheet",
+     351
+    ],
+    [
+     "circular",
+     77
+    ],
+    [
+     "text-value",
+     64
+    ],
+    [
+     "text-compare",
+     61
+    ],
+    [
+     "fn:VLOOKUP",
+     43
+    ]
+   ]
+  },
+  {
+   "workbook": "cfroi.xlsx",
+   "formula_cells": 50,
+   "constants_referenced": 13,
+   "constants_referenced_as_single_cells": 13,
+   "local_a": 50,
+   "transitive_a": 50,
+   "local_b": 50,
+   "transitive_b": 50,
+   "local_c": 50,
+   "transitive_c": 50,
+   "local_d": 50,
+   "transitive_d": 50,
+   "local_e": 50,
+   "transitive_e": 50,
+   "top_blockers": []
+  },
+  {
+   "workbook": "ddm2st.xlsx",
+   "formula_cells": 100,
+   "constants_referenced": 23,
+   "constants_referenced_as_single_cells": 23,
+   "local_a": 71,
+   "transitive_a": 16,
+   "local_b": 71,
+   "transitive_b": 16,
+   "local_c": 71,
+   "transitive_c": 16,
+   "local_d": 100,
+   "transitive_d": 100,
+   "local_e": 100,
+   "transitive_e": 100,
+   "top_blockers": [
+    [
+     "text-literal",
+     25
+    ],
+    [
+     "text-value",
+     16
+    ],
+    [
+     "text-compare",
+     4
+    ]
+   ]
+  },
+  {
+   "workbook": "ddm3st.xlsx",
+   "formula_cells": 143,
+   "constants_referenced": 16,
+   "constants_referenced_as_single_cells": 16,
+   "local_a": 37,
+   "transitive_a": 11,
+   "local_b": 37,
+   "transitive_b": 11,
+   "local_c": 37,
+   "transitive_c": 11,
+   "local_d": 143,
+   "transitive_d": 143,
+   "local_e": 143,
+   "transitive_e": 143,
+   "top_blockers": [
+    [
+     "text-literal",
+     101
+    ],
+    [
+     "text-compare",
+     24
+    ],
+    [
+     "text-value",
+     14
+    ]
+   ]
+  },
+  {
+   "workbook": "distress.xlsx",
+   "formula_cells": 94,
+   "constants_referenced": 14,
+   "constants_referenced_as_single_cells": 14,
+   "local_a": 94,
+   "transitive_a": 94,
+   "local_b": 94,
+   "transitive_b": 94,
+   "local_c": 94,
+   "transitive_c": 94,
+   "local_d": 94,
+   "transitive_d": 94,
+   "local_e": 94,
+   "transitive_e": 94,
+   "top_blockers": []
+  },
+  {
+   "workbook": "employeeoption.xlsx",
+   "formula_cells": 19,
+   "constants_referenced": 11,
+   "constants_referenced_as_single_cells": 11,
+   "local_a": 10,
+   "transitive_a": 9,
+   "local_b": 10,
+   "transitive_b": 9,
+   "local_c": 10,
+   "transitive_c": 9,
+   "local_d": 13,
+   "transitive_d": 10,
+   "local_e": 19,
+   "transitive_e": 19,
+   "top_blockers": [
+    [
+     "circular",
+     6
+    ],
+    [
+     "text-compare",
+     3
+    ],
+    [
+     "fn:NORMSDIST",
+     2
+    ]
+   ]
+  },
+  {
+   "workbook": "eqmult.xlsx",
+   "formula_cells": 38,
+   "constants_referenced": 21,
+   "constants_referenced_as_single_cells": 21,
+   "local_a": 30,
+   "transitive_a": 30,
+   "local_b": 30,
+   "transitive_b": 30,
+   "local_c": 38,
+   "transitive_c": 38,
+   "local_d": 38,
+   "transitive_d": 38,
+   "local_e": 38,
+   "transitive_e": 38,
+   "top_blockers": [
+    [
+     "ref:cross-sheet",
+     8
+    ]
+   ]
+  },
+  {
+   "workbook": "expand.xlsx",
+   "formula_cells": 12,
+   "constants_referenced": 5,
+   "constants_referenced_as_single_cells": 5,
+   "local_a": 10,
+   "transitive_a": 9,
+   "local_b": 12,
+   "transitive_b": 12,
+   "local_c": 12,
+   "transitive_c": 12,
+   "local_d": 12,
+   "transitive_d": 12,
+   "local_e": 12,
+   "transitive_e": 12,
+   "top_blockers": [
+    [
+     "fn:NORMSDIST",
+     2
+    ]
+   ]
+  },
+  {
+   "workbook": "fcff2st.xlsx",
+   "formula_cells": 107,
+   "constants_referenced": 34,
+   "constants_referenced_as_single_cells": 34,
+   "local_a": 33,
+   "transitive_a": 18,
+   "local_b": 33,
+   "transitive_b": 18,
+   "local_c": 33,
+   "transitive_c": 18,
+   "local_d": 107,
+   "transitive_d": 107,
+   "local_e": 107,
+   "transitive_e": 107,
+   "top_blockers": [
+    [
+     "text-literal",
+     60
+    ],
+    [
+     "text-value",
+     32
+    ],
+    [
+     "text-compare",
+     14
+    ],
+    [
+     "text-input",
+     2
+    ]
+   ]
+  },
+  {
+   "workbook": "fcff3st.xlsx",
+   "formula_cells": 240,
+   "constants_referenced": 35,
+   "constants_referenced_as_single_cells": 35,
+   "local_a": 238,
+   "transitive_a": 200,
+   "local_b": 238,
+   "transitive_b": 200,
+   "local_c": 238,
+   "transitive_c": 200,
+   "local_d": 240,
+   "transitive_d": 240,
+   "local_e": 240,
+   "transitive_e": 240,
+   "top_blockers": [
+    [
+     "text-value",
+     1
+    ],
+    [
+     "text-literal",
+     1
+    ],
+    [
+     "text-compare",
+     1
+    ]
+   ]
+  },
+  {
+   "workbook": "fcffginzu.xlsx",
+   "formula_cells": 894,
+   "constants_referenced": 5440,
+   "constants_referenced_as_single_cells": 318,
+   "local_a": 483,
+   "transitive_a": 376,
+   "local_b": 483,
+   "transitive_b": 376,
+   "local_c": 618,
+   "transitive_c": 556,
+   "local_d": 809,
+   "transitive_d": 618,
+   "local_e": 894,
+   "transitive_e": 894,
+   "top_blockers": [
+    [
+     "ref:cross-sheet",
+     222
+    ],
+    [
+     "text-literal",
+     203
+    ],
+    [
+     "circular",
+     85
+    ],
+    [
+     "text-value",
+     81
+    ],
+    [
+     "text-compare",
+     72
+    ]
+   ]
+  },
+  {
+   "workbook": "fcffsimpleginzu.xlsx",
+   "formula_cells": 1231,
+   "constants_referenced": 7278,
+   "constants_referenced_as_single_cells": 428,
+   "local_a": 727,
+   "transitive_a": 464,
+   "local_b": 727,
+   "transitive_b": 464,
+   "local_c": 1140,
+   "transitive_c": 734,
+   "local_d": 1209,
+   "transitive_d": 874,
+   "local_e": 1231,
+   "transitive_e": 1231,
+   "top_blockers": [
+    [
+     "ref:cross-sheet",
+     478
+    ],
+    [
+     "fn:VLOOKUP",
+     115
+    ],
+    [
+     "text-input",
+     36
+    ],
+    [
+     "text-value",
+     34
+    ],
+    [
+     "text-compare",
+     33
+    ]
+   ]
+  },
+  {
+   "workbook": "fcffsimpleginzuCorona.xlsx",
+   "formula_cells": 1063,
+   "constants_referenced": 5333,
+   "constants_referenced_as_single_cells": 309,
+   "local_a": 740,
+   "transitive_a": 338,
+   "local_b": 740,
+   "transitive_b": 338,
+   "local_c": 1004,
+   "transitive_c": 558,
+   "local_d": 1041,
+   "transitive_d": 681,
+   "local_e": 1063,
+   "transitive_e": 1063,
+   "top_blockers": [
+    [
+     "ref:cross-sheet",
+     299
+    ],
+    [
+     "fn:VLOOKUP",
+     77
+    ],
+    [
+     "circular",
+     22
+    ],
+    [
+     "text-compare",
+     20
+    ],
+    [
+     "text-input",
+     18
+    ]
+   ]
+  },
+  {
+   "workbook": "fcffst.xlsx",
+   "formula_cells": 27,
+   "constants_referenced": 12,
+   "constants_referenced_as_single_cells": 12,
+   "local_a": 21,
+   "transitive_a": 11,
+   "local_b": 21,
+   "transitive_b": 11,
+   "local_c": 21,
+   "transitive_c": 11,
+   "local_d": 27,
+   "transitive_d": 27,
+   "local_e": 27,
+   "transitive_e": 27,
+   "top_blockers": [
+    [
+     "text-literal",
+     4
+    ],
+    [
+     "text-value",
+     3
+    ],
+    [
+     "text-compare",
+     2
+    ]
+   ]
+  },
+  {
+   "workbook": "lboval.xlsx",
+   "formula_cells": 535,
+   "constants_referenced": 124,
+   "constants_referenced_as_single_cells": 124,
+   "local_a": 532,
+   "transitive_a": 532,
+   "local_b": 533,
+   "transitive_b": 533,
+   "local_c": 533,
+   "transitive_c": 533,
+   "local_d": 535,
+   "transitive_d": 535,
+   "local_e": 535,
+   "transitive_e": 535,
+   "top_blockers": [
+    [
+     "text-value",
+     2
+    ],
+    [
+     "text-literal",
+     2
+    ],
+    [
+     "fn:STDEV",
+     1
+    ]
+   ]
+  },
+  {
+   "workbook": "levbeta.xlsx",
+   "formula_cells": 36,
+   "constants_referenced": 17,
+   "constants_referenced_as_single_cells": 17,
+   "local_a": 36,
+   "transitive_a": 36,
+   "local_b": 36,
+   "transitive_b": 36,
+   "local_c": 36,
+   "transitive_c": 36,
+   "local_d": 36,
+   "transitive_d": 36,
+   "local_e": 36,
+   "transitive_e": 36,
+   "top_blockers": []
+  },
+  {
+   "workbook": "model.xlsx",
+   "formula_cells": 6,
+   "constants_referenced": 9,
+   "constants_referenced_as_single_cells": 9,
+   "local_a": 0,
+   "transitive_a": 0,
+   "local_b": 0,
+   "transitive_b": 0,
+   "local_c": 0,
+   "transitive_c": 0,
+   "local_d": 6,
+   "transitive_d": 6,
+   "local_e": 6,
+   "transitive_e": 6,
+   "top_blockers": [
+    [
+     "text-compare",
+     6
+    ],
+    [
+     "text-value",
+     5
+    ],
+    [
+     "text-literal",
+     5
+    ]
+   ]
+  },
+  {
+   "workbook": "oplease.xlsx",
+   "formula_cells": 26,
+   "constants_referenced": 15,
+   "constants_referenced_as_single_cells": 15,
+   "local_a": 25,
+   "transitive_a": 25,
+   "local_b": 25,
+   "transitive_b": 25,
+   "local_c": 25,
+   "transitive_c": 25,
+   "local_d": 26,
+   "transitive_d": 26,
+   "local_e": 26,
+   "transitive_e": 26,
+   "top_blockers": [
+    [
+     "text-value",
+     1
+    ],
+    [
+     "text-input",
+     1
+    ]
+   ]
+  },
+  {
+   "workbook": "optst.xlsx",
+   "formula_cells": 16,
+   "constants_referenced": 8,
+   "constants_referenced_as_single_cells": 8,
+   "local_a": 14,
+   "transitive_a": 12,
+   "local_b": 16,
+   "transitive_b": 16,
+   "local_c": 16,
+   "transitive_c": 16,
+   "local_d": 16,
+   "transitive_d": 16,
+   "local_e": 16,
+   "transitive_e": 16,
+   "top_blockers": [
+    [
+     "fn:NORMSDIST",
+     2
+    ]
+   ]
+  },
+  {
+   "workbook": "project.xlsx",
+   "formula_cells": 11,
+   "constants_referenced": 5,
+   "constants_referenced_as_single_cells": 5,
+   "local_a": 8,
+   "transitive_a": 5,
+   "local_b": 10,
+   "transitive_b": 5,
+   "local_c": 10,
+   "transitive_c": 5,
+   "local_d": 11,
+   "transitive_d": 11,
+   "local_e": 11,
+   "transitive_e": 11,
+   "top_blockers": [
+    [
+     "fn:NORMSDIST",
+     2
+    ],
+    [
+     "text-compare",
+     1
+    ]
+   ]
+  },
+  {
+   "workbook": "ratings.xlsx",
+   "formula_cells": 33,
+   "constants_referenced": 152,
+   "constants_referenced_as_single_cells": 17,
+   "local_a": 17,
+   "transitive_a": 13,
+   "local_b": 17,
+   "transitive_b": 13,
+   "local_c": 19,
+   "transitive_c": 16,
+   "local_d": 21,
+   "transitive_d": 17,
+   "local_e": 33,
+   "transitive_e": 33,
+   "top_blockers": [
+    [
+     "circular",
+     12
+    ],
+    [
+     "ref:cross-sheet",
+     4
+    ],
+    [
+     "text-value",
+     2
+    ],
+    [
+     "fn:VLOOKUP",
+     2
+    ],
+    [
+     "text-compare",
+     1
+    ]
+   ]
+  },
+  {
+   "workbook": "synergyvaluation.xlsx",
+   "formula_cells": 36,
+   "constants_referenced": 27,
+   "constants_referenced_as_single_cells": 27,
+   "local_a": 36,
+   "transitive_a": 36,
+   "local_b": 36,
+   "transitive_b": 36,
+   "local_c": 36,
+   "transitive_c": 36,
+   "local_d": 36,
+   "transitive_d": 36,
+   "local_e": 36,
+   "transitive_e": 36,
+   "top_blockers": []
+  },
+  {
+   "workbook": "valenh.xlsx",
+   "formula_cells": 36,
+   "constants_referenced": 22,
+   "constants_referenced_as_single_cells": 22,
+   "local_a": 36,
+   "transitive_a": 36,
+   "local_b": 36,
+   "transitive_b": 36,
+   "local_c": 36,
+   "transitive_c": 36,
+   "local_d": 36,
+   "transitive_d": 36,
+   "local_e": 36,
+   "transitive_e": 36,
+   "top_blockers": []
+  },
+  {
+   "workbook": "wacccalc.xlsx",
+   "formula_cells": 268,
+   "constants_referenced": 3829,
+   "constants_referenced_as_single_cells": 52,
+   "local_a": 121,
+   "transitive_a": 42,
+   "local_b": 121,
+   "transitive_b": 42,
+   "local_c": 201,
+   "transitive_c": 147,
+   "local_d": 226,
+   "transitive_d": 208,
+   "local_e": 242,
+   "transitive_e": 242,
+   "top_blockers": [
+    [
+     "ref:cross-sheet",
+     103
+    ],
+    [
+     "fn:VLOOKUP",
+     74
+    ],
+    [
+     "ref:external-link",
+     26
+    ],
+    [
+     "text-input",
+     17
+    ],
+    [
+     "circular",
+     16
+    ]
+   ]
+  }
+ ],
+ "functions": [
+  {
+   "function": "IF",
+   "cells": 1635,
+   "supported": true
+  },
+  {
+   "function": "VLOOKUP",
+   "cells": 405,
+   "supported": false
+  },
+  {
+   "function": "SUM",
+   "cells": 112,
+   "supported": true
+  },
+  {
+   "function": "MIN",
+   "cells": 20,
+   "supported": true
+  },
+  {
+   "function": "NORMSDIST",
+   "cells": 16,
+   "supported": false
+  },
+  {
+   "function": "MAX",
+   "cells": 14,
+   "supported": true
+  },
+  {
+   "function": "EXP",
+   "cells": 10,
+   "supported": true
+  },
+  {
+   "function": "AVERAGE",
+   "cells": 9,
+   "supported": true
+  },
+  {
+   "function": "LN",
+   "cells": 8,
+   "supported": true
+  },
+  {
+   "function": "HLOOKUP",
+   "cells": 7,
+   "supported": false
+  },
+  {
+   "function": "ROUND",
+   "cells": 7,
+   "supported": true
+  },
+  {
+   "function": "IRR",
+   "cells": 2,
+   "supported": true
+  },
+  {
+   "function": "INT",
+   "cells": 1,
+   "supported": true
+  },
+  {
+   "function": "STDEV",
+   "cells": 1,
+   "supported": false
+  }
+ ],
+ "reference_kinds": {
+  "cell": 6932,
+  "cross-sheet": 1630,
+  "range": 560,
+  "external-link": 26
+ },
+ "features": {
+  "text-literal": 407,
+  "text-value": 335,
+  "circular": 279,
+  "text-compare": 266,
+  "text-input": 137,
+  "error-literal": 4
+ },
+ "blocker_cells_per_scenario": {
+  "a": {
+   "ref:cross-sheet": 1630,
+   "text-literal": 407,
+   "fn:VLOOKUP": 405,
+   "text-value": 335,
+   "circular": 279,
+   "text-compare": 266,
+   "text-input": 137,
+   "ref:external-link": 26,
+   "fn:NORMSDIST": 16,
+   "fn:HLOOKUP": 7,
+   "error-literal": 4,
+   "fn:STDEV": 1
+  },
+  "b": {
+   "ref:cross-sheet": 1630,
+   "text-literal": 407,
+   "text-value": 335,
+   "circular": 279,
+   "text-compare": 266,
+   "text-input": 137,
+   "ref:external-link": 26,
+   "error-literal": 4
+  },
+  "c": {
+   "text-literal": 407,
+   "text-value": 335,
+   "circular": 279,
+   "text-compare": 266,
+   "text-input": 137,
+   "ref:external-link": 26,
+   "error-literal": 4
+  },
+  "d": {
+   "circular": 279,
+   "ref:external-link": 26
+  },
+  "e": {
+   "ref:external-link": 26
+  }
+ },
+ "sole_blocker_scenario_a": {
+  "fn:VLOOKUP": 312,
+  "text-literal": 199,
+  "circular": 141,
+  "text-compare": 133,
+  "text-value": 46,
+  "ref:external-link": 25,
+  "fn:NORMSDIST": 8,
+  "fn:HLOOKUP": 7,
+  "fn:STDEV": 1
+ },
+ "greedy_function_ranking": [
+  {
+   "function": "VLOOKUP",
+   "cells_unlocked": 368,
+   "cells_using": 405
+  },
+  {
+   "function": "NORMSDIST",
+   "cells_unlocked": 8,
+   "cells_using": 16
+  },
+  {
+   "function": "HLOOKUP",
+   "cells_unlocked": 7,
+   "cells_using": 7
+  },
+  {
+   "function": "STDEV",
+   "cells_unlocked": 1,
+   "cells_using": 1
+  }
+ ]
+}

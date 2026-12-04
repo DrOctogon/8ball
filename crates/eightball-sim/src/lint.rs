@@ -41,7 +41,19 @@ pub fn lint(model: &Model) -> Vec<Diagnostic> {
         }
     }
     let outputs: HashSet<usize> = model.outputs.keys().filter_map(|o| p.index_of(o)).collect();
-    // Nodes that feed some output (reverse reachability).
+    // Nodes each formula reads through PREV (the previous period), which `deps` leaves out.
+    let prevs: Vec<Vec<usize>> = p
+        .nodes
+        .iter()
+        .map(|node| {
+            let mut refs = Vec::new();
+            if let Def::Formula(e) = &node.def {
+                prev_refs(e, &mut refs);
+            }
+            refs
+        })
+        .collect();
+    // Nodes that feed some output (reverse reachability, through PREV references too).
     let mut feeds = vec![false; n];
     let mut stack: Vec<usize> = outputs.iter().copied().collect();
     while let Some(i) = stack.pop() {
@@ -49,19 +61,33 @@ pub fn lint(model: &Model) -> Vec<Diagnostic> {
             continue;
         }
         feeds[i] = true;
-        stack.extend(p.deps[i].iter().copied());
+        stack.extend(p.deps[i].iter().chain(&prevs[i]).copied());
     }
-    // Nodes that depend on some assumption (forward: does uncertainty reach them?).
+    // Nodes that depend on some assumption (forward: does uncertainty reach them?). A PREV
+    // reference can point later in the evaluation order, so repeat until nothing changes.
     let mut uncertain = vec![false; n];
-    for &i in &p.order {
-        uncertain[i] =
-            p.nodes[i].kind == NodeKind::Assumption || p.deps[i].iter().any(|&d| uncertain[d]);
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for &i in &p.order {
+            if !uncertain[i]
+                && (p.nodes[i].kind == NodeKind::Assumption
+                    || p.deps[i].iter().chain(&prevs[i]).any(|&d| uncertain[d]))
+            {
+                uncertain[i] = true;
+                changed = true;
+            }
+        }
     }
 
     for (i, node) in p.nodes.iter().enumerate() {
         let path = format!("{}.{}", section(node.kind), node.name);
         let is_output = outputs.contains(&i);
-        if !is_output && used_by[i] == 0 && !prev_referenced(&p, i) {
+        let prev_referenced = prevs
+            .iter()
+            .enumerate()
+            .any(|(j, r)| j != i && r.contains(&i));
+        if !is_output && used_by[i] == 0 && !prev_referenced {
             match node.kind {
                 NodeKind::Assumption => out.push(warn("W101", path.clone(), format!("assumption '{}' is not used by any formula, so it has no effect", node.name))),
                 NodeKind::Input => out.push(warn("W101", path.clone(), format!("input '{}' is not used by any formula or distribution", node.name))),
@@ -144,21 +170,22 @@ pub fn lint(model: &Model) -> Vec<Diagnostic> {
     out
 }
 
-fn prev_referenced(p: &Program, target: usize) -> bool {
-    fn walk(e: &eightball_formula::Expr, t: usize) -> bool {
-        use eightball_formula::Expr::*;
-        match e {
-            Prev(i, init) => *i == t || walk(init, t),
-            Unary(_, a) => walk(a, t),
-            Bin(_, a, b) => walk(a, t) || walk(b, t),
-            Call(_, args) => args.iter().any(|a| walk(a, t)),
-            _ => false,
+/// Nodes read through `PREV(node, …)` anywhere in `e`.
+fn prev_refs(e: &eightball_formula::Expr, out: &mut Vec<usize>) {
+    use eightball_formula::Expr::*;
+    match e {
+        Prev(i, init) => {
+            out.push(*i);
+            prev_refs(init, out);
         }
+        Unary(_, a) => prev_refs(a, out),
+        Bin(_, a, b) => {
+            prev_refs(a, out);
+            prev_refs(b, out);
+        }
+        Call(_, args) => args.iter().for_each(|a| prev_refs(a, out)),
+        _ => {}
     }
-    p.nodes
-        .iter()
-        .enumerate()
-        .any(|(i, n)| i != target && matches!(&n.def, Def::Formula(e) if walk(e, target)))
 }
 
 #[cfg(test)]
@@ -211,6 +238,15 @@ mod tests {
     fn prev_self_reference_counts_as_use() {
         let c = codes(
             "schema: 8ball/v0\nname: t\ntimeline: { periods: 3 }\nassumptions:\n  g: { dist: { type: uniform, min: 0, max: 0.1 } }\nformulas:\n  arr: PREV(arr, 10) * (1 + g)\noutputs: { arr: {} }\n",
+        );
+        assert!(c.is_empty(), "{c:?}");
+    }
+
+    #[test]
+    fn assumptions_reaching_an_output_only_through_prev_affect_it() {
+        // `units` reads `buyers` only as PREV(buyers), so `keep` and `rate` reach it that way.
+        let c = codes(
+            "schema: 8ball/v0\nname: t\ntimeline: { periods: 3 }\nassumptions:\n  keep: { dist: { type: uniform, min: 0.8, max: 0.9 } }\n  rate: { dist: { type: uniform, min: 0.2, max: 0.4 } }\nformulas:\n  buyers: PREV(buyers, 0) * keep + 100 * rate\n  units: 50 + PREV(buyers, 0) / 3\noutputs: { units: {} }\n",
         );
         assert!(c.is_empty(), "{c:?}");
     }

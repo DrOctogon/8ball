@@ -85,6 +85,16 @@ stories:
   what: 'Opt-in (`--iterate` / option): each cycle is evaluated per trial by fixed-point iteration with the
     workbook''s iteration settings (count, max change; Excel defaults 100 and 0.001); non-convergence is
     counted per trial and reported; without the option cycles stay refused.'
+  notes: 'As built: engine `settings.iteration` (`max_iterations`, `max_change`); cycles solved per trial by
+    Gauss–Seidel from 0, members sorted by name; cycles through assumption parameters or inside the period loop
+    are E022. Importer `ImportOptions::iterate` (no CLI flag here; e15s06) reads `calcPr`; members are reported
+    approximated (iterated to tolerance). Spike sample with every formula cell an output and iterate: 70.1%
+    converted, 82.2% imported, 85.3% handled (99.6% estimated by the spike, which counted lookup tables with
+    formulas, text lookup keys and `#REF!` tables as convertible). Iterated cells matching the cached values to
+    1e-3 relative: capstru 14/14, wacccalc 16/16, ratings 12/12, fcffsimpleginzu 22/22, fcffsimpleginzuCorona
+    22/22, employeeoption 6/6, fcffginzu 63/70 (7 option-value cells are NaN: from 0 the dilution loop takes
+    LN of 0; Excel starts from its last values). The synthetic loop fixture is checked against its hand-worked
+    fixed point: LibreOffice''s headless recalculation does not settle multi-cell loops (only the self-reference).'
 - id: e15s06
   title: CLI `8ball import-excel`
   what: '`8ball import-excel WORKBOOK [--output SHEET!A1 ...] [--iterate] [-o model.8ball.yaml]` writes the model

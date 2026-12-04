@@ -225,6 +225,18 @@ assumptions:
   formulas:
     spread: VLOOKUP(coverage, spread_by_coverage, 2)
   ```
+- **Circular references.** Formulas that read each other (directly or through other formulas, or a formula that reads itself) are error `E022` unless the model turns on iterative calculation, with Excel's names and defaults:
+
+  ```yaml
+  settings:
+    iteration: { max_iterations: 100, max_change: 0.001 }   # `iteration: {}` takes these defaults
+  formulas:
+    interest: debt * cost_of_debt
+    coverage: IF(interest > 0, ebit / interest, 100)
+    cost_of_debt: riskfree + VLOOKUP(coverage, spread_by_coverage, 2)
+  ```
+
+  Each cycle is solved per trial like Excel's iteration: its members start at 0 and are evaluated in name order, each reading the newest values (Gauss–Seidel); the trial stops at the first sweep in which no member changes by more than `max_change`, or after `max_iterations` sweeps. A trial's result does not depend on the other trials. Trials that do not converge keep the last sweep's values and are counted in a run warning naming the cycle. `8ball validate` lists each iterated cycle as a note (`info`, `I101`). A cycle through an assumption's distribution parameter, or one evaluated per period on a timeline, is `E022` even with iteration on. Checks: `max_iterations` ≥ 1 and `max_change` finite and ≥ 0 (`E009`). Where a cycle has several fixed points (a rating lookup inside the loop), the one reached from 0 is returned, which can differ from a workbook that iterated from earlier values.
 - Write formulas in YAML block style (`name: expr` on its own line). Inside a flow mapping `{ a: IF(x, 1, 0) }` the commas split the value, so quote it: `{ a: "IF(x, 1, 0)" }`.
 - Names, not cell addresses, are canonical; the grid maps cells ↔ names.
 - Statically typed (number, bool, text, vector, table); errors surfaced by the linter.

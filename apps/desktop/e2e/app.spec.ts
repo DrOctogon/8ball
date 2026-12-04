@@ -564,6 +564,50 @@ test("classify view shows the ABC/XYZ matrix, sorts items and exports the CLI's 
   expect(results.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? ""))).toEqual([]);
 });
 
+test("decision table and 2D simulation match the CLI on shipped templates", async ({ page }) => {
+  // Expected from `8ball decision-table templates/inventory-order.8ball.yaml --vars order_qty,express_option --output profit --points 4 --trials 1000`.
+  await open(page, "inventory-order");
+  await page.getByRole("tab", { name: "Decision table · 2D" }).click();
+  const view = page.getByTestId("whatif-view");
+  await expect(view).toContainText("order_qty: 1000 … 4000 step 50");
+  await page.getByLabel("Second decision").selectOption("express_option");
+  await expect(view).toContainText("express_option: standard_only, with_express");
+  await page.getByLabel("Values per decision").fill("4");
+  await page.getByLabel("Decision table trials").fill("1000");
+  await page.getByRole("button", { name: "Run table" }).click();
+  const table = page.getByRole("table", { name: "Decision table" });
+  const row = (v: string) => table.locator("tbody tr", { has: page.locator("th", { hasText: new RegExp(`^${v}$`) }) });
+  await expect(table.locator("thead")).toContainText("with_express");
+  await expect(row("1,000").locator("td").nth(0)).toHaveText("18,000");
+  await expect(row("1,000").locator("td").nth(1)).toHaveText("23,370");
+  await expect(row("3,000").locator("td").nth(1)).toHaveText("30,793");
+  await expect(row("4,000").locator("td").nth(0)).toHaveText("20,343");
+  // Best cell: order_qty 2000 with express, 34,929.93.
+  await expect(table.locator("td.best")).toHaveCount(1);
+  await expect(row("2,000").locator("td").nth(1)).toHaveClass(/best/);
+  await expect(row("2,000").locator("td").nth(1)).toContainText("34,930");
+  await expect(page.getByTestId("decision-best")).toHaveText("34,930");
+  await expect(view.locator(".lead-line")).toContainText("express_option = with_express, order_qty = 2,000");
+
+  // Expected from `8ball sim2d templates/futura-apartments.8ball.yaml --uncertain operating_costs --seed 42`
+  // (50 outer draws × 1000 inner trials): mean 867.58 / 2709.66 / 4368.39, P5 -1709.42 / 132.66 / 1791.39, P95 3290.58 / 5132.66 / 6791.39.
+  await open(page);
+  await page.getByRole("tab", { name: "Decision table · 2D" }).click();
+  await expect(view).toContainText("no decision variables");
+  await expect(page.getByLabel("Outer draws")).toHaveValue("50");
+  await expect(page.getByLabel("Inner trials")).toHaveValue("1000");
+  await page.getByLabel("operating_costs").check();
+  await page.getByLabel("2D seed").fill("42");
+  await page.getByRole("button", { name: "Run 2D" }).click();
+  const twoD = page.getByRole("table", { name: "2D simulation" });
+  const cells = (k: string) => twoD.locator(`tr[data-row="profit:${k}"] td.num`);
+  await expect(cells("mean")).toHaveText(["867.6", "2,710", "4,368"]);
+  await expect(cells("inner_p05")).toHaveText(["−1,709", "132.7", "1,791"]);
+  await expect(cells("inner_p95")).toHaveText(["3,291", "5,133", "6,791"]);
+  const results = await new AxeBuilder({ page }).include('[data-testid="whatif-view"]').analyze();
+  expect(results.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? ""))).toEqual([]);
+});
+
 test("an encrypted model opens through the passphrase dialog and saves encrypted", async ({ page, request }) => {
   const bridge = "http://127.0.0.1:1430/invoke";
   const file = join(mkdtempSync(join(tmpdir(), "8ball-e2e-age-")), "futura.8ball.yaml.age");

@@ -50,9 +50,24 @@ pub enum Func {
     Count,
     Median,
     Sumproduct,
+    /// STDEV (sample standard deviation; STDEV.S is the same function).
+    Stdev,
+    /// STDEV.S
+    StdevS,
+    /// STDEV.P (population standard deviation)
+    StdevP,
+    // statistical
+    /// NORMSDIST(z): standard normal CDF.
+    Normsdist,
+    /// NORM.S.DIST(z, cumulative): standard normal CDF or density.
+    NormSDist,
     // lookup
     Index,
     Choose,
+    /// VLOOKUP(key, table, column, [approximate]); evaluated by [`lookup`].
+    Vlookup,
+    /// HLOOKUP(key, table, row, [approximate]); evaluated by [`lookup`].
+    Hlookup,
     // finance
     Npv,
     Irr,
@@ -109,8 +124,15 @@ impl Func {
         Func::Count,
         Func::Median,
         Func::Sumproduct,
+        Func::Stdev,
+        Func::StdevS,
+        Func::StdevP,
+        Func::Normsdist,
+        Func::NormSDist,
         Func::Index,
         Func::Choose,
+        Func::Vlookup,
+        Func::Hlookup,
         Func::Npv,
         Func::Irr,
         Func::Pmt,
@@ -119,8 +141,14 @@ impl Func {
         Func::Nper,
     ];
 
+    /// The Excel name, e.g. `SUM` or `NORM.S.DIST`.
     pub fn name(self) -> String {
-        format!("{self:?}").to_ascii_uppercase()
+        match self {
+            Func::StdevS => "STDEV.S".into(),
+            Func::StdevP => "STDEV.P".into(),
+            Func::NormSDist => "NORM.S.DIST".into(),
+            _ => format!("{self:?}").to_ascii_uppercase(),
+        }
     }
 
     pub fn from_name(upper: &str) -> Option<Func> {
@@ -133,8 +161,9 @@ impl Func {
         match self {
             True | False | Pi => (0, Some(0)),
             Not | Abs | Sqrt | Exp | Ln | Log10 | Int | Sign | Sin | Cos | Tan | Asin | Acos
-            | Atan | Sinh | Cosh | Tanh => (1, Some(1)),
-            Atan2 => (2, Some(2)),
+            | Atan | Sinh | Cosh | Tanh | Normsdist => (1, Some(1)),
+            Atan2 | NormSDist => (2, Some(2)),
+            Vlookup | Hlookup => (3, Some(4)),
             Log | Trunc => (1, Some(2)),
             Round | Roundup | Rounddown | Power | Mod | Ceiling | Floor | Mround | Iferror => {
                 (2, Some(2))
@@ -143,7 +172,7 @@ impl Func {
             If => (2, Some(3)),
             Ifs => (2, None),
             And | Or | Xor | Sum | Product | Average | Min | Max | Count | Median | Sumproduct
-            | Irr => (1, None),
+            | Stdev | StdevS | StdevP | Irr => (1, None),
             Choose | Npv => (2, None),
             Pmt | Pv | Fv | Nper => (3, Some(5)),
         }
@@ -172,7 +201,8 @@ impl Func {
     pub fn accepts_list(self, i: usize) -> bool {
         use Func::*;
         match self {
-            Sum | Product | Average | Min | Max | Count | Median | Sumproduct | Irr => true,
+            Sum | Product | Average | Min | Max | Count | Median | Sumproduct | Stdev | StdevS
+            | StdevP | Irr => true,
             Npv => i >= 1,
             Index => i == 0,
             _ => false,
@@ -180,7 +210,7 @@ impl Func {
     }
 
     /// Evaluate for one trial. `args[i]` holds argument i's values (one value for scalars,
-    /// several for lists).
+    /// several for lists). VLOOKUP and HLOOKUP take a table and go through [`lookup`].
     pub fn apply(self, a: &[&[f64]]) -> f64 {
         use Func::*;
         let x = |i: usize| a[i][0];
@@ -290,6 +320,20 @@ impl Func {
                     .map(|i| a.iter().map(|v| v[i]).product::<f64>())
                     .sum()
             }
+            Stdev | StdevS => std_dev(all(), 1.0),
+            StdevP => std_dev(all(), 0.0),
+            Normsdist => normal_cdf(x(0)),
+            NormSDist => {
+                let (z, cumulative) = (x(0), x(1));
+                if cumulative.is_nan() {
+                    f64::NAN
+                } else if truthy(cumulative) {
+                    normal_cdf(z)
+                } else {
+                    (-0.5 * z * z).exp() / (2.0 * std::f64::consts::PI).sqrt()
+                }
+            }
+            Vlookup | Hlookup => f64::NAN,
             Index => {
                 let k = x(1);
                 if k >= 1.0 && k.fract() == 0.0 {
@@ -364,6 +408,152 @@ impl Func {
             }
         }
     }
+}
+
+/// VLOOKUP (`horizontal` false) or HLOOKUP of one trial with Excel semantics on numbers: key
+/// column (row) 1, result from column (row) `index` (truncated to an integer); `approximate`
+/// non-zero = the last key <= `key` (the key column must be sorted ascending, which the
+/// compiler checks), zero = the first key equal to `key`. Not found or a bad index → NaN.
+pub fn lookup(table: &[Vec<f64>], horizontal: bool, key: f64, index: f64, approximate: f64) -> f64 {
+    let at = |i: usize, j: usize| {
+        let (r, c) = if horizontal { (j, i) } else { (i, j) };
+        table
+            .get(r)
+            .and_then(|row| row.get(c))
+            .copied()
+            .unwrap_or(f64::NAN)
+    };
+    let width = table.first().map_or(0, Vec::len);
+    let (keys, across) = if horizontal {
+        (width, table.len())
+    } else {
+        (table.len(), width)
+    };
+    let index = index.trunc();
+    if key.is_nan() || approximate.is_nan() || !(index >= 1.0 && index <= across as f64) {
+        return f64::NAN;
+    }
+    let found = if approximate != 0.0 {
+        // Binary search for the first key > `key`; ties resolve to the last equal key, as in Excel.
+        let (mut lo, mut hi) = (0, keys);
+        while lo < hi {
+            let mid = (lo + hi) / 2;
+            if at(mid, 0) <= key {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        lo.checked_sub(1)
+    } else {
+        (0..keys).find(|&i| at(i, 0) == key)
+    };
+    found.map_or(f64::NAN, |i| at(i, index as usize - 1))
+}
+
+/// Standard normal CDF by Cody's rational approximations (ACM TOMS 715, as in R's `pnorm`),
+/// relative error near machine precision down to the underflow at z ≈ −37.5.
+#[allow(clippy::excessive_precision)] // published coefficients, kept verbatim
+fn normal_cdf(x: f64) -> f64 {
+    const A: [f64; 5] = [
+        2.2352520354606839287,
+        161.02823106855587881,
+        1067.6894854603709582,
+        18154.981253343561249,
+        0.065682337918207449113,
+    ];
+    const B: [f64; 4] = [
+        47.20258190468824187,
+        976.09855173777669322,
+        10260.932208618978205,
+        45507.789335026729956,
+    ];
+    const C: [f64; 9] = [
+        0.39894151208813466764,
+        8.8831497943883759412,
+        93.506656132177855979,
+        597.27027639480026226,
+        2494.5375852903726711,
+        6848.1904505362823326,
+        11602.651437647350124,
+        9842.7148383839780218,
+        1.0765576773720192317e-8,
+    ];
+    const D: [f64; 8] = [
+        22.266688044328115691,
+        235.38790178262499861,
+        1519.377599407554805,
+        6485.558298266760755,
+        18615.571640885098091,
+        34900.952721145977266,
+        38912.003286093271411,
+        19685.429676859990727,
+    ];
+    const P: [f64; 6] = [
+        0.21589853405795699,
+        0.1274011611602473639,
+        0.022235277870649807,
+        0.001421619193227893466,
+        2.9112874951168792e-5,
+        0.02307344176494017303,
+    ];
+    const Q: [f64; 5] = [
+        1.28426009614491121,
+        0.468238212480865118,
+        0.0659881378689285515,
+        0.00378239633202758244,
+        7.29751555083966205e-5,
+    ];
+    if x.is_nan() {
+        return f64::NAN;
+    }
+    let y = x.abs();
+    if y <= 0.67448975 {
+        let (mut num, mut den) = (0.0, 0.0);
+        if y > f64::EPSILON * 0.5 {
+            let xsq = x * x;
+            num = A[4] * xsq;
+            den = xsq;
+            for i in 0..3 {
+                num = (num + A[i]) * xsq;
+                den = (den + B[i]) * xsq;
+            }
+        }
+        return 0.5 + x * (num + A[3]) / (den + B[3]);
+    }
+    let r = if y <= 32f64.sqrt() {
+        let (mut num, mut den) = (C[8] * y, y);
+        for i in 0..7 {
+            num = (num + C[i]) * y;
+            den = (den + D[i]) * y;
+        }
+        (num + C[7]) / (den + D[7])
+    } else {
+        let xsq = 1.0 / (x * x);
+        let (mut num, mut den) = (P[5] * xsq, xsq);
+        for i in 0..4 {
+            num = (num + P[i]) * xsq;
+            den = (den + Q[i]) * xsq;
+        }
+        let r = xsq * (num + P[4]) / (den + Q[4]);
+        (1.0 / (2.0 * std::f64::consts::PI).sqrt() - r) / y
+    };
+    // exp(-y²/2) split as exp(-s²/2)·exp(-(y-s)(y+s)/2) with s = y rounded down to 1/16.
+    let s = (y * 16.0).trunc() / 16.0;
+    let tail = (-s * s * 0.5).exp() * (-(y - s) * (y + s) * 0.5).exp() * r;
+    if x > 0.0 { 1.0 - tail } else { tail }
+}
+
+/// Standard deviation with `ddof` = 1 (sample) or 0 (population); NaN with too few values.
+fn std_dev(values: impl Iterator<Item = f64> + Clone, ddof: f64) -> f64 {
+    let (s, n) = values
+        .clone()
+        .fold((0.0, 0.0), |(s, n), v| (s + v, n + 1.0));
+    if n - ddof <= 0.0 {
+        return f64::NAN;
+    }
+    let mean = s / n;
+    (values.map(|v| (v - mean).powi(2)).sum::<f64>() / (n - ddof)).sqrt()
 }
 
 fn round_with(v: f64, digits: f64, f: fn(f64) -> f64) -> f64 {

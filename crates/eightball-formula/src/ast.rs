@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use ironcalc_base::expressions::parser::{Node as IcNode, new_parser_english};
 use ironcalc_base::expressions::token::{OpCompare, OpProduct, OpSum, OpUnary};
 use ironcalc_base::expressions::types::CellReferenceRC;
+use ironcalc_base::language::get_default_language;
 
 use crate::func::Func;
 
@@ -192,7 +193,7 @@ fn lower(n: &IcNode, r: &Resolver) -> Result<Expr, LowerError> {
             b(right)?,
         ),
         N::FunctionKind { kind, args } => {
-            let name = format!("{kind:?}").to_ascii_uppercase();
+            let name = kind.to_localized_name(get_default_language());
             let f = Func::from_name(&name)
                 .ok_or_else(|| err("E023", format!("function {name} is not supported yet")))?;
             let args = args

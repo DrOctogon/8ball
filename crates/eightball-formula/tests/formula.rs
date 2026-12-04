@@ -136,7 +136,7 @@ fn grid_cell_references_resolve_through_the_mapping() {
 #[test]
 fn errors_are_reported_together_with_paths() {
     let m = from_yaml_str(
-        "schema: 8ball/v0\nname: t\ninputs: { list: [1, 2], label: hello }\nformulas:\n  a: ghost + 1\n  b: VLOOKUP(1, 2, 3)\n  c: list * 2\n  d: label + 1\n  e: 1 +* 2\n  f: D9\n",
+        "schema: 8ball/v0\nname: t\ninputs: { list: [1, 2], label: hello }\nformulas:\n  a: ghost + 1\n  b: MATCH(1, 2, 3)\n  c: list * 2\n  d: label + 1\n  e: 1 +* 2\n  f: D9\n",
     )
     .unwrap();
     let errs = Program::compile(&m).unwrap_err();

@@ -1,0 +1,535 @@
+{
+ "generator": "oracles/gen_excel_functions.py (scipy 1.18.1, numpy 2.5.5)",
+ "libreoffice_checked": "26.8.3.1",
+ "normal": [
+  {
+   "z": -38.0,
+   "cdf": 0.0,
+   "pdf": 1.097221052e-314
+  },
+  {
+   "z": -37.5,
+   "cdf": 4.605353009581956e-308,
+   "pdf": 1.7282337322841054e-306
+  },
+  {
+   "z": -20.0,
+   "cdf": 2.753624118606155e-89,
+   "pdf": 5.520948362159764e-88
+  },
+  {
+   "z": -10.0,
+   "cdf": 7.619853024160474e-24,
+   "pdf": 7.69459862670642e-23
+  },
+  {
+   "z": -8.5,
+   "cdf": 9.479534822203251e-18,
+   "pdf": 8.166235631669551e-17
+  },
+  {
+   "z": -6.0,
+   "cdf": 9.865876450376944e-10,
+   "pdf": 6.075882849823286e-09
+  },
+  {
+   "z": -5.0,
+   "cdf": 2.8665157187919344e-07,
+   "pdf": 1.4867195147342979e-06
+  },
+  {
+   "z": -3.2,
+   "cdf": 0.0006871379379158472,
+   "pdf": 0.0023840882014648404
+  },
+  {
+   "z": -2.0,
+   "cdf": 0.022750131948179198,
+   "pdf": 0.05399096651318806
+  },
+  {
+   "z": -1.96,
+   "cdf": 0.024997895148220435,
+   "pdf": 0.058440944333451476
+  },
+  {
+   "z": -1.0,
+   "cdf": 0.15865525393145707,
+   "pdf": 0.24197072451914337
+  },
+  {
+   "z": -0.5,
+   "cdf": 0.3085375387259869,
+   "pdf": 0.3520653267642995
+  },
+  {
+   "z": -1e-09,
+   "cdf": 0.49999999960105773,
+   "pdf": 0.3989422804014327
+  },
+  {
+   "z": 0.0,
+   "cdf": 0.5,
+   "pdf": 0.3989422804014327
+  },
+  {
+   "z": 1e-09,
+   "cdf": 0.5000000003989423,
+   "pdf": 0.3989422804014327
+  },
+  {
+   "z": 0.25,
+   "cdf": 0.5987063256829237,
+   "pdf": 0.3866681168028493
+  },
+  {
+   "z": 0.5,
+   "cdf": 0.6914624612740131,
+   "pdf": 0.3520653267642995
+  },
+  {
+   "z": 1.0,
+   "cdf": 0.8413447460685429,
+   "pdf": 0.24197072451914337
+  },
+  {
+   "z": 1.644853626951,
+   "cdf": 0.9499999999999512,
+   "pdf": 0.10313564037545153
+  },
+  {
+   "z": 1.96,
+   "cdf": 0.9750021048517795,
+   "pdf": 0.058440944333451476
+  },
+  {
+   "z": 2.326,
+   "cdf": 0.9899907246591323,
+   "pdf": 0.026673718259423804
+  },
+  {
+   "z": 3.0,
+   "cdf": 0.9986501019683699,
+   "pdf": 0.0044318484119380075
+  },
+  {
+   "z": 4.5,
+   "cdf": 0.9999966023268753,
+   "pdf": 1.5983741106905478e-05
+  },
+  {
+   "z": 6.0,
+   "cdf": 0.9999999990134123,
+   "pdf": 6.075882849823286e-09
+  },
+  {
+   "z": 8.0,
+   "cdf": 0.9999999999999993,
+   "pdf": 5.052271083536893e-15
+  },
+  {
+   "z": 9.0,
+   "cdf": 1.0,
+   "pdf": 1.0279773571668917e-18
+  },
+  {
+   "z": 38.0,
+   "cdf": 1.0,
+   "pdf": 1.097221052e-314
+  }
+ ],
+ "stdev": [
+  {
+   "name": "two",
+   "values": [
+    1.0,
+    2.0
+   ],
+   "sample": 0.7071067811865476,
+   "population": 0.5
+  },
+  {
+   "name": "lboval",
+   "values": [
+    0.12,
+    0.085,
+    0.1,
+    0.095,
+    0.11
+   ],
+   "sample": 0.013509256086106293,
+   "population": 0.012083045973594568
+  },
+  {
+   "name": "large_offset",
+   "values": [
+    1000000000.722599,
+    1000000000.213832,
+    1000000000.661761,
+    999999999.787164,
+    999999998.529,
+    999999999.054859,
+    1000000000.525934,
+    999999999.461135,
+    1000000001.232427,
+    999999999.194948,
+    1000000000.916904,
+    1000000000.193276
+   ],
+   "sample": 0.8366570489369493,
+   "population": 0.8010381385476563
+  },
+  {
+   "name": "mixed",
+   "values": [
+    -14.443809414,
+    41.165563818,
+    -7.911856076,
+    28.086161141,
+    -109.86081757,
+    -66.179718152,
+    16.996149619,
+    80.713584723,
+    16.615521734,
+    -2.080455202,
+    29.361829016,
+    -21.600979423,
+    53.473165022,
+    -48.398606972,
+    -22.665580739,
+    51.101206904,
+    1.384219443,
+    -28.70973282,
+    1.479174803,
+    -47.537971095,
+    -90.915945515,
+    -81.134683122,
+    -48.109219008,
+    61.403809155,
+    -82.343248677,
+    54.493911463,
+    -9.262843477,
+    -51.147720875,
+    8.75730621,
+    54.331419862
+   ],
+   "sample": 50.39047916830106,
+   "population": 49.54352003828503
+  },
+  {
+   "name": "constant",
+   "values": [
+    4.2,
+    4.2,
+    4.2
+   ],
+   "sample": 0.0,
+   "population": 0.0
+  }
+ ],
+ "tables": {
+  "spreads": [
+   [
+    -100000,
+    0.12,
+    1
+   ],
+   [
+    0.2,
+    0.1,
+    2
+   ],
+   [
+    0.65,
+    0.08,
+    3
+   ],
+   [
+    0.65,
+    0.07,
+    4
+   ],
+   [
+    1.25,
+    0.05,
+    5
+   ],
+   [
+    3,
+    0.02,
+    6
+   ]
+  ],
+  "steps": [
+   [
+    0,
+    10,
+    10,
+    20,
+    50
+   ],
+   [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   [
+    0.5,
+    0.4,
+    0.3,
+    0.2,
+    0.1
+   ]
+  ],
+  "codes": [
+   [
+    3,
+    30
+   ],
+   [
+    1,
+    10
+   ],
+   [
+    2,
+    20
+   ]
+  ]
+ },
+ "lookups": [
+  {
+   "function": "VLOOKUP",
+   "table": "spreads",
+   "key": -1000000.0,
+   "index": 2,
+   "approximate": null,
+   "expected": null
+  },
+  {
+   "function": "VLOOKUP",
+   "table": "spreads",
+   "key": -100000,
+   "index": 2,
+   "approximate": null,
+   "expected": 0.12
+  },
+  {
+   "function": "VLOOKUP",
+   "table": "spreads",
+   "key": 0.1,
+   "index": 2,
+   "approximate": true,
+   "expected": 0.12
+  },
+  {
+   "function": "VLOOKUP",
+   "table": "spreads",
+   "key": 0.2,
+   "index": 2,
+   "approximate": true,
+   "expected": 0.1
+  },
+  {
+   "function": "VLOOKUP",
+   "table": "spreads",
+   "key": 0.65,
+   "index": 2,
+   "approximate": true,
+   "expected": 0.07
+  },
+  {
+   "function": "VLOOKUP",
+   "table": "spreads",
+   "key": 0.65,
+   "index": 2,
+   "approximate": false,
+   "expected": 0.08
+  },
+  {
+   "function": "VLOOKUP",
+   "table": "spreads",
+   "key": 0.7,
+   "index": 3,
+   "approximate": true,
+   "expected": 4
+  },
+  {
+   "function": "VLOOKUP",
+   "table": "spreads",
+   "key": 1.25,
+   "index": 2,
+   "approximate": false,
+   "expected": 0.05
+  },
+  {
+   "function": "VLOOKUP",
+   "table": "spreads",
+   "key": 0.3,
+   "index": 2,
+   "approximate": false,
+   "expected": null
+  },
+  {
+   "function": "VLOOKUP",
+   "table": "spreads",
+   "key": 3,
+   "index": 2,
+   "approximate": null,
+   "expected": 0.02
+  },
+  {
+   "function": "VLOOKUP",
+   "table": "spreads",
+   "key": 1000000000.0,
+   "index": 2,
+   "approximate": null,
+   "expected": 0.02
+  },
+  {
+   "function": "VLOOKUP",
+   "table": "spreads",
+   "key": 1.3,
+   "index": 2.9,
+   "approximate": null,
+   "expected": 0.05
+  },
+  {
+   "function": "VLOOKUP",
+   "table": "spreads",
+   "key": 1.3,
+   "index": 1,
+   "approximate": null,
+   "expected": 1.25
+  },
+  {
+   "function": "VLOOKUP",
+   "table": "spreads",
+   "key": 1.3,
+   "index": 4,
+   "approximate": null,
+   "expected": null
+  },
+  {
+   "function": "VLOOKUP",
+   "table": "spreads",
+   "key": 1.3,
+   "index": 0,
+   "approximate": null,
+   "expected": null
+  },
+  {
+   "function": "VLOOKUP",
+   "table": "codes",
+   "key": 2,
+   "index": 2,
+   "approximate": false,
+   "expected": 20
+  },
+  {
+   "function": "VLOOKUP",
+   "table": "codes",
+   "key": 3,
+   "index": 2,
+   "approximate": false,
+   "expected": 30
+  },
+  {
+   "function": "VLOOKUP",
+   "table": "codes",
+   "key": 4,
+   "index": 2,
+   "approximate": false,
+   "expected": null
+  },
+  {
+   "function": "HLOOKUP",
+   "table": "steps",
+   "key": -1,
+   "index": 2,
+   "approximate": null,
+   "expected": null
+  },
+  {
+   "function": "HLOOKUP",
+   "table": "steps",
+   "key": 0,
+   "index": 2,
+   "approximate": null,
+   "expected": 1
+  },
+  {
+   "function": "HLOOKUP",
+   "table": "steps",
+   "key": 5,
+   "index": 3,
+   "approximate": true,
+   "expected": 0.5
+  },
+  {
+   "function": "HLOOKUP",
+   "table": "steps",
+   "key": 10,
+   "index": 2,
+   "approximate": true,
+   "expected": 3
+  },
+  {
+   "function": "HLOOKUP",
+   "table": "steps",
+   "key": 10,
+   "index": 2,
+   "approximate": false,
+   "expected": 2
+  },
+  {
+   "function": "HLOOKUP",
+   "table": "steps",
+   "key": 49.9,
+   "index": 3,
+   "approximate": true,
+   "expected": 0.2
+  },
+  {
+   "function": "HLOOKUP",
+   "table": "steps",
+   "key": 50,
+   "index": 2,
+   "approximate": true,
+   "expected": 5
+  },
+  {
+   "function": "HLOOKUP",
+   "table": "steps",
+   "key": 1000,
+   "index": 2,
+   "approximate": null,
+   "expected": 5
+  },
+  {
+   "function": "HLOOKUP",
+   "table": "steps",
+   "key": 15,
+   "index": 2,
+   "approximate": false,
+   "expected": null
+  },
+  {
+   "function": "HLOOKUP",
+   "table": "steps",
+   "key": 20,
+   "index": 3,
+   "approximate": false,
+   "expected": 0.2
+  },
+  {
+   "function": "HLOOKUP",
+   "table": "steps",
+   "key": 20,
+   "index": 4,
+   "approximate": false,
+   "expected": null
+  }
+ ]
+}

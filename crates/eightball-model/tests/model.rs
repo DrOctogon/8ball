@@ -71,7 +71,11 @@ fn fixture_parses_every_section() {
     assert_eq!(m.optimize.as_ref().unwrap().objectives.len(), 2);
     // Author order is preserved.
     let keys: Vec<&String> = m.formulas.keys().collect();
-    assert_eq!(keys, ["revenue", "cost", "npv"]);
+    assert_eq!(keys, ["discount", "revenue", "cost", "npv"]);
+    assert!(matches!(
+        &m.inputs["discount_by_volume"],
+        eightball_model::InputValue::Table(rows) if rows.len() == 3 && rows[2] == [1000.0, 0.1]
+    ));
 }
 
 #[test]
@@ -382,6 +386,28 @@ fn validation_catches_semantic_errors() {
                     .unwrap()
                     .cells
                     .insert("C1".into(), "ghost".into());
+            }),
+        ),
+        (
+            "E016",
+            Box::new(|m| {
+                m.inputs.insert("t".into(), InputValue::Table(vec![]));
+            }),
+        ),
+        (
+            "E016",
+            Box::new(|m| {
+                m.inputs.insert(
+                    "t".into(),
+                    InputValue::Table(vec![vec![1.0, 2.0], vec![3.0]]),
+                );
+            }),
+        ),
+        (
+            "E016",
+            Box::new(|m| {
+                m.inputs
+                    .insert("t".into(), InputValue::Table(vec![vec![1.0, f64::NAN]]));
             }),
         ),
     ];

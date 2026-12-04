@@ -15,6 +15,10 @@ inputs:
   discount_rate: 0.08
   launch: true
   base_prices: [10, 12, 14]
+  discount_by_volume:
+    - [0, 0]
+    - [100, 0.05]
+    - [1000, 0.1]
   region: EMEA
 assumptions:
   units:
@@ -46,7 +50,8 @@ correlations:
     - [units, price, -0.6]
     - [unit_cost, share, 0.2]
 formulas:
-  revenue: units * price * approval
+  discount: VLOOKUP(units, discount_by_volume, 2)
+  revenue: units * price * approval * (1 - discount)
   cost: units * unit_cost
   npv: (revenue - cost) / (1 + discount_rate) - investment * 1000
 outputs:

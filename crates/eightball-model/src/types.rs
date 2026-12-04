@@ -188,6 +188,8 @@ pub enum InputValue {
     Bool(bool),
     Number(f64),
     Vector(Vec<f64>),
+    /// Rows of numbers (all the same length), e.g. a lookup table for VLOOKUP/HLOOKUP.
+    Table(Vec<Vec<f64>>),
     Text(String),
 }
 

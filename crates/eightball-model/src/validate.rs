@@ -152,6 +152,7 @@ pub fn validate(model: &Model) -> Vec<Diagnostic> {
     }
 
     check_identifiers(model, &mut c);
+    check_tables(model, &mut c);
     check_settings(model, &mut c);
     check_assumptions(model, &mut c);
     check_correlations(model, &mut c);
@@ -213,6 +214,32 @@ fn check_identifiers(model: &Model, c: &mut Ctx) {
             } else {
                 seen.insert(key, section);
             }
+        }
+    }
+}
+
+fn check_tables(model: &Model, c: &mut Ctx) {
+    for (name, v) in &model.inputs {
+        let InputValue::Table(rows) = v else { continue };
+        let path = format!("inputs.{name}");
+        let width = rows.first().map_or(0, Vec::len);
+        if width == 0 {
+            c.err(
+                "E016",
+                &path,
+                "a table needs at least one row and one column",
+            );
+        } else if let Some(i) = rows.iter().position(|r| r.len() != width) {
+            c.err(
+                "E016",
+                format!("{path}.{i}"),
+                format!(
+                    "every row needs {width} values like the first (got {})",
+                    rows[i].len()
+                ),
+            );
+        } else if rows.iter().flatten().any(|x| !x.is_finite()) {
+            c.err("E016", &path, "table values must be finite");
         }
     }
 }

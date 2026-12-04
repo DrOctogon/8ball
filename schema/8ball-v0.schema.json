@@ -322,6 +322,17 @@
           }
         },
         {
+          "description": "Rows of numbers (all the same length), e.g. a lookup table for VLOOKUP/HLOOKUP.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        },
+        {
           "type": "string"
         }
       ]

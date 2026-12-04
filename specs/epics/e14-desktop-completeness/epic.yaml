@@ -1,0 +1,33 @@
+id: e14
+title: Desktop completeness
+status: sliced
+wsjf: 3.2
+depends_on: []
+goal: Every capability that the CLI, MCP and Python reach is also usable from the desktop app (closing the
+  "Not yet" rows of docs/v2.md), using the existing bridge commands where they exist.
+stories:
+- id: e14s01
+  title: ABC/XYZ classification view
+  what: Desktop panel to classify items from a data file (id, value/demand columns, period column as the CLI takes),
+    showing the ABC/XYZ matrix with counts and the per-item table, exportable to CSV; uses the existing
+    `classify_items` bridge command.
+- id: e14s02
+  title: Decision table and 2D simulation
+  what: In the Optimize area (or a Tools menu), a decision table over 1-2 decisions (values, statistic, chosen output)
+    rendered as a table/heatmap with the best cell marked, and a 2D simulation view (uncertainty vs variability
+    assumptions, outer/inner counts) showing the spread of the chosen statistic; uses `decision_table` and
+    `two_dimensional_simulation`.
+- id: e14s03
+  title: Metrics (Prometheus-compatible) import
+  what: In the Data sources panel (e20s09) or Time series view, a form for endpoint, query, start, end, step and an
+    optional credential name (never an inline token), preview, and save as a long-format CSV or a fetch-backed
+    data entry; uses the existing fetch path.
+- id: e14s04
+  title: Islands setting
+  what: The Optimize view gains an islands field (1 = off) written to `optimize.islands` and passed to optimize and
+    frontier runs.
+acceptance:
+- Every "Not yet" desktop row in docs/v2.md becomes a working desktop view, and the table says so
+- Each view has a Playwright test (network stubbed; no internet) and passes the existing axe check pattern
+- Results match the CLI on the shipped templates used in the tests
+- No change to engine results

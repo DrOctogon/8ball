@@ -211,10 +211,23 @@ assumptions:
 
 ## Formula language
 
-- Excel-like syntax and supported function names include SUM, IF, MAX, MIN, NPV, IRR, PMT, ROUND, LN, EXP, ABS, AND/OR, INDEX and CHOOSE. Timeline rows use `PREV`, `PERIOD` and whole-row aggregation as above; arbitrary `cashflow[t]` indexing is not documented as supported syntax.
+- Excel-like syntax and supported function names include SUM, IF, MAX, MIN, NPV, IRR, PMT, ROUND, LN, EXP, ABS, AND/OR, INDEX, CHOOSE, VLOOKUP, HLOOKUP, NORMSDIST, NORM.S.DIST, STDEV, STDEV.S and STDEV.P. Timeline rows use `PREV`, `PERIOD` and whole-row aggregation as above; arbitrary `cashflow[t]` indexing is not documented as supported syntax.
+- `NORMSDIST(z)` and `NORM.S.DIST(z, TRUE)` are the standard normal CDF, `NORM.S.DIST(z, FALSE)` its density. `STDEV` and `STDEV.S` are the sample standard deviation (n − 1; one value gives NaN, Excel's #DIV/0!) and `STDEV.P` the population one, over all their arguments and lists like SUM.
+- **Lookup tables.** An input written as a list of rows is a table: every row the same length, all numbers finite (else `E016`). It can only be the table argument of `VLOOKUP(key, table, column, [approximate])` and `HLOOKUP(key, table, row, [approximate])`, which follow Excel on numeric keys. The key is looked up in the first column (VLOOKUP) or first row (HLOOKUP) and the value comes from `column`/`row` (1-based, truncated to an integer). With approximate match (`TRUE`, non-zero or omitted) the result is the row of the last key ≤ the lookup value, so of equal keys the last one wins; with exact match (`FALSE` or `0`) it is the first key equal to it. A lookup value below the first key, an exact miss or an index outside the table gives NaN (Excel's #N/A, #REF!). Approximate match needs the key column/row sorted ascending, so unless the 4th argument is a literal `FALSE`/`0`, an unsorted table is error `E024`: Excel's binary search returns an arbitrary row on unsorted keys, which 8ball does not imitate. A constant `column`/`row` outside the table is also `E024`. Keys and indexes may vary per trial.
+
+  ```yaml
+  inputs:
+    spread_by_coverage:      # interest coverage → default spread
+      - [-100000, 0.12]
+      - [0.5, 0.06]
+      - [2, 0.03]
+      - [5, 0.01]
+  formulas:
+    spread: VLOOKUP(coverage, spread_by_coverage, 2)
+  ```
 - Write formulas in YAML block style (`name: expr` on its own line). Inside a flow mapping `{ a: IF(x, 1, 0) }` the commas split the value, so quote it: `{ a: "IF(x, 1, 0)" }`.
 - Names, not cell addresses, are canonical; the grid maps cells ↔ names.
-- Statically typed (number, bool, text, vector); errors surfaced by the linter.
+- Statically typed (number, bool, text, vector, table); errors surfaced by the linter.
 
 ## Run receipt
 

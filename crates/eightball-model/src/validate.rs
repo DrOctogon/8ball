@@ -685,6 +685,16 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
                 "fetch must be a request with a `source`, e.g. `{source: fred, series: CPIAUCSL}`",
             );
         }
+        if let Some(r) = &d.resample
+            && r.week_end.is_some()
+            && r.to != crate::ResampleFrequency::Weekly
+        {
+            c.err(
+                "E012",
+                format!("data.{name}.resample.week_end"),
+                "week_end only applies to `to: weekly`",
+            );
+        }
     }
     for (name, f) in &model.forecasts {
         let path = format!("forecasts.{name}");
@@ -773,6 +783,35 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
             {
                 c.err("E012", format!("{path}.methods"), "hierarchy forecasts need classical methods (joint paths are simulated from each model)");
             }
+            if model
+                .data
+                .get(&f.series)
+                .is_some_and(|d| d.resample.is_some())
+            {
+                c.err(
+                    "E012",
+                    hp.clone(),
+                    format!(
+                        "hierarchy forecasts do not support `resample` (data '{}')",
+                        f.series
+                    ),
+                );
+            }
+        }
+        if f.validation.as_ref().is_some_and(|v| v.vintages)
+            && model
+                .data
+                .get(&f.series)
+                .is_some_and(|d| d.resample.is_some())
+        {
+            c.err(
+                "E012",
+                format!("{path}.validation.vintages"),
+                format!(
+                    "vintages are not supported with `resample` (data '{}')",
+                    f.series
+                ),
+            );
         }
         for (i, e) in f.events.iter().enumerate() {
             if e.duration == 0 {

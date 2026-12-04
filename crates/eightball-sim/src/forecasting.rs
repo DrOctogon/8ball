@@ -79,8 +79,184 @@ fn load_series(
         .ok_or_else(|| format!("unknown data source '{name}'"))?;
     let table = eightball_data::load(&snapshot_path(base_dir, &src.source), src.table.as_deref())
         .map_err(|e| format!("data '{name}': {e}"))?;
-    eightball_data::series(&table, src.time.as_deref(), src.value.as_deref())
-        .map_err(|e| format!("data '{name}': {e}"))
+    let s = eightball_data::series(&table, src.time.as_deref(), src.value.as_deref())
+        .map_err(|e| format!("data '{name}': {e}"))?;
+    match &src.resample {
+        Some(r) => resample(&s, r).map_err(|e| format!("data '{name}': {e}")),
+        None => Ok(s),
+    }
+}
+
+/// Downsample a series as a data entry's `resample:` says.
+pub fn resample(
+    series: &eightball_data::Series,
+    r: &eightball_model::Resample,
+) -> Result<eightball_data::Series, String> {
+    use eightball_data::{Aggregation as A, Frequency as F};
+    use eightball_model::{ResampleFrequency as To, ResampleHow as How};
+    let to = match r.to {
+        To::Daily => F::Daily,
+        To::Weekly => F::Weekly,
+        To::Monthly => F::Monthly,
+        To::Quarterly => F::Quarterly,
+        To::Yearly => F::Yearly,
+    };
+    let how = match r.how {
+        How::Sum => A::Sum,
+        How::Mean => A::Mean,
+        How::Last => A::Last,
+        How::First => A::First,
+        How::Max => A::Max,
+        How::Min => A::Min,
+    };
+    // Weekday enum order is Monday = 0 … Sunday = 6.
+    let week_end = r.week_end.map_or(6, |d| d as u32);
+    eightball_data::resample(series, to, how, week_end).map_err(|e| e.to_string())
+}
+
+/// A regressor's values on the dependent series' rows. Same labels, or rows without dates on
+/// either side: the values as they are (lengths must then match). Otherwise an as-of join by
+/// date (each period takes the latest regressor value on or before its date); with
+/// `known_future` (Chronos-2 covariates) the join continues over up to `horizon` periods after
+/// the series while the regressor has rows that late.
+pub fn align_regressor(
+    series: &eightball_data::Series,
+    regressor: eightball_data::Series,
+    known_future: bool,
+    horizon: usize,
+) -> Result<Vec<Option<f64>>, String> {
+    use eightball_data::parse_date;
+    let dated = |s: &eightball_data::Series| {
+        s.time.is_some() && s.labels.iter().all(|l| parse_date(l).is_some())
+    };
+    if regressor.labels == series.labels || !dated(series) || !dated(&regressor) {
+        return Ok(regressor.values);
+    }
+    let mut on = series.labels.clone();
+    if known_future {
+        let last = regressor.labels.iter().filter_map(|l| parse_date(l)).max();
+        on.extend(
+            eightball_data::future_labels(&series.labels, series.frequency, horizon)
+                .into_iter()
+                .take_while(|l| parse_date(l).is_some_and(|d| Some(d) <= last)),
+        );
+    }
+    eightball_data::as_of(&regressor, &on).map_err(|e| e.to_string())
+}
+
+/// Warnings for forecasts whose regressors may not line up with the series: units or seasonal
+/// adjustment that differ (W010; the data entry's fields, else its snapshot metadata) and a
+/// regressor coarser than the series without `resample:`, which the as-of join forward-fills
+/// (W011). Data that cannot be read is skipped (the run reports it).
+pub fn alignment_warnings(
+    model: &Model,
+    base_dir: Option<&Path>,
+) -> Vec<eightball_model::Diagnostic> {
+    use eightball_data::Frequency as F;
+    use eightball_model::{Adjustment, Diagnostic, Severity};
+    let described = |name: &str| {
+        let d = model.data.get(name)?;
+        let meta = eightball_model::snapshot::read_meta(&snapshot_path(base_dir, &d.source));
+        let units = d
+            .units
+            .clone()
+            .or_else(|| meta.as_ref().and_then(|m| m.units.clone()));
+        let adjustment = d
+            .adjustment
+            .filter(|a| *a != Adjustment::Unknown)
+            .or(meta.map(|m| m.adjustment))
+            .filter(|a| *a != Adjustment::Unknown);
+        Some((units, adjustment))
+    };
+    let rank = |f: F| match f {
+        F::Daily => Some(0),
+        F::Weekly => Some(1),
+        F::Monthly => Some(2),
+        F::Quarterly => Some(3),
+        F::Yearly => Some(4),
+        F::Periods => None,
+    };
+    let mut out = vec![];
+    for (name, f) in model
+        .forecasts
+        .iter()
+        .filter(|(_, f)| f.hierarchy.is_none() && !f.regressors.is_empty())
+    {
+        let Some((units, adjustment)) = described(&f.series) else {
+            continue;
+        };
+        let series = load_series(model, base_dir, &f.series).ok();
+        for (i, r) in f.regressors.iter().enumerate() {
+            let path = format!("forecasts.{name}.regressors[{i}].series");
+            let mut warn = |code, message: String| {
+                out.push(Diagnostic {
+                    severity: Severity::Warning,
+                    code,
+                    path: path.clone(),
+                    message,
+                })
+            };
+            let Some((r_units, r_adjustment)) = described(&r.series) else {
+                continue;
+            };
+            if let (Some(a), Some(b)) = (&units, &r_units)
+                && a.trim() != b.trim()
+            {
+                warn(
+                    "W010",
+                    format!(
+                        "'{}' is in {b:?} and '{}' in {a:?}: check the regression mixes these units on purpose",
+                        r.series, f.series
+                    ),
+                );
+            }
+            if let (Some(a), Some(b)) = (adjustment, r_adjustment)
+                && a != b
+            {
+                let word = |x: Adjustment| match x {
+                    Adjustment::Sa => "seasonally adjusted",
+                    _ => "not seasonally adjusted",
+                };
+                warn(
+                    "W010",
+                    format!(
+                        "'{}' is {} but '{}' is {}: use the same seasonal adjustment for both",
+                        r.series,
+                        word(b),
+                        f.series,
+                        word(a)
+                    ),
+                );
+            }
+            let resampled = model
+                .data
+                .get(&r.series)
+                .is_some_and(|d| d.resample.is_some());
+            if let (Some(s), false, Ok(x)) =
+                (&series, resampled, load_series(model, base_dir, &r.series))
+                && x.labels != s.labels
+                && x.time.is_some()
+                && s.time.is_some()
+                && rank(x.frequency) > rank(s.frequency)
+                && rank(s.frequency).is_some()
+            {
+                let name = |f: F| format!("{f:?}").to_lowercase();
+                warn(
+                    "W011",
+                    format!(
+                        "'{}' is {} and '{}' {}: each value is repeated until the next one (as-of join); resample '{}' to {} or check this is intended",
+                        r.series,
+                        name(x.frequency),
+                        f.series,
+                        name(s.frequency),
+                        f.series,
+                        name(x.frequency)
+                    ),
+                );
+            }
+        }
+    }
+    out
 }
 
 /// Turn model events (labels or 1-based period numbers) into period indices.
@@ -514,19 +690,20 @@ pub fn run_forecasts(
             continue;
         }
         let series = load_series(model, base_dir, &spec.series)?;
+        let known_future = spec.chronos_model == Some(eightball_model::ChronosModel::Chronos2Small);
         let regressors = spec
             .regressors
             .iter()
             .map(|r| {
-                load_series(model, base_dir, &r.series).map(|s| {
-                    eightball_forecast::RegressorInput {
-                        name: r.series.clone(),
-                        values: s.values,
-                        lag: r.lag as usize,
-                    }
+                let s = load_series(model, base_dir, &r.series)?;
+                Ok(eightball_forecast::RegressorInput {
+                    name: r.series.clone(),
+                    values: align_regressor(&series, s, known_future, spec.horizon as usize)
+                        .map_err(|e| format!("data '{}': {e}", r.series))?,
+                    lag: r.lag as usize,
                 })
             })
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect::<Result<Vec<_>, String>>()?;
         let regression = spec.regression.as_ref().map_or_else(Default::default, |r| {
             eightball_forecast::regression::Settings {
                 selection: match r.selection {

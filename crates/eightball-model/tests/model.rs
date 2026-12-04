@@ -661,3 +661,42 @@ fn chronos_2_small_takes_regressors_and_at_most_672_periods() {
         Some(eightball_model::ChronosModel::Chronos2Small)
     );
 }
+
+#[test]
+fn resample_parses_and_is_refused_where_unsupported() {
+    let resample = |m: &mut Model, r: serde_json::Value| {
+        m.data.get_mut("sales_history").unwrap().resample =
+            Some(serde_json::from_value(r).unwrap());
+    };
+    let weekly = serde_json::json!({ "to": "weekly", "how": "sum", "week_end": "sat" });
+    assert!(codes_after(|m| resample(m, weekly.clone())).is_empty());
+    let monthly = serde_json::json!({ "to": "monthly", "how": "mean", "week_end": "sat" });
+    assert_eq!(codes_after(|m| resample(m, monthly.clone())), ["E012"]);
+    let vintages = |m: &mut Model| {
+        resample(m, serde_json::json!({ "to": "quarterly", "how": "last" }));
+        m.data.get_mut("sales_history").unwrap().fetch =
+            Some(serde_json::json!({ "source": "fred", "series": "RSXFS" }));
+        m.forecasts
+            .get_mut("sales_fc")
+            .unwrap()
+            .validation
+            .as_mut()
+            .unwrap()
+            .vintages = true;
+    };
+    assert_eq!(codes_after(vintages), ["E012"]);
+    let hierarchy = |m: &mut Model| {
+        resample(m, serde_json::json!({ "to": "yearly", "how": "max" }));
+        let f = m.forecasts.get_mut("sales_fc").unwrap();
+        f.methods = eightball_model::MethodSelection::default();
+        f.hierarchy = Some(
+            serde_json::from_value(serde_json::json!({ "node": "total", "keys": ["region"] }))
+                .unwrap(),
+        );
+    };
+    assert_eq!(codes_after(hierarchy), ["E012"]);
+    let typo = io::from_yaml_str(
+        "schema: 8ball/v0\nname: t\ndata:\n  s: { source: s.csv, resample: { to: monthly, how: average } }\n",
+    );
+    assert!(typo.is_err());
+}

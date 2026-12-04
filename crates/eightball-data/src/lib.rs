@@ -8,6 +8,9 @@ use std::path::Path;
 use calamine::{Data, Reader, Sheets, open_workbook_auto, open_workbook_auto_from_rs};
 use serde::Serialize;
 
+mod align;
+pub use align::{Aggregation, as_of, resample};
+
 #[derive(Debug, thiserror::Error)]
 pub enum DataError {
     #[error("cannot read {path}: {message}")]

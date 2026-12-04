@@ -491,3 +491,17 @@ def test_forecast_events_from_holiday_file(tmp_path):
     )
     assert f["forecast"] == explicit["forecast"]
     assert f["events"][0]["name"] == "xmas"
+
+
+def test_forecast_resample_daily_to_monthly_matches_monthly_totals(tmp_path):
+    days = [(y, m, d) for y in range(2021, 2024) for m in range(1, 13) for d in range(1, 29)]
+    values = [40 + (m % 12) * 2 + d % 5 for (_, m, d) in days]
+    daily = tmp_path / "daily.csv"
+    daily.write_text("date,units\n" + "".join(f"{y}-{m:02d}-{d:02d},{v}\n" for (y, m, d), v in zip(days, values)))
+    months = [f"{y}-{m:02d}-01" for y in range(2021, 2024) for m in range(1, 13)]
+    totals = [sum(v for (y, m, _), v in zip(days, values) if f"{y}-{m:02d}-01" == mo) for mo in months]
+    kw = dict(horizon=3, methods=["single_exponential_smoothing"])
+    f = eb.forecast(daily, resample={"to": "monthly", "how": "sum"}, **kw)
+    assert f["forecast"] == eb.forecast(totals, labels=months, **kw)["forecast"]
+    with pytest.raises(eb.ModelError, match="upsampling"):
+        eb.forecast(totals, labels=months, resample={"to": "weekly", "how": "mean"}, **kw)

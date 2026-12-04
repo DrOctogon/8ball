@@ -12,6 +12,10 @@ pub enum Credential {
     Alphavantage,
     Polygon,
     Tiingo,
+    /// U.S. Energy Information Administration API key.
+    Eia,
+    /// Open-Meteo subscription key (commercial use).
+    OpenMeteo,
     /// Passphrase for encrypted (`.age`) model and data files.
     Passphrase,
 }
@@ -26,6 +30,8 @@ impl Credential {
             Credential::Alphavantage => "ALPHAVANTAGE_API_KEY",
             Credential::Polygon => "POLYGON_API_KEY",
             Credential::Tiingo => "TIINGO_API_KEY",
+            Credential::Eia => "EIA_API_KEY",
+            Credential::OpenMeteo => "OPEN_METEO_API_KEY",
             Credential::Passphrase => eightball_crypt::PASSPHRASE_VAR,
         }
     }
@@ -92,6 +98,8 @@ pub fn cmd(action: Action, as_json: bool) -> ExitCode {
                 Credential::Alphavantage,
                 Credential::Polygon,
                 Credential::Tiingo,
+                Credential::Eia,
+                Credential::OpenMeteo,
                 Credential::Passphrase,
             ]
             .into_iter()

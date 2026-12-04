@@ -16,24 +16,42 @@
 //! | US Treasury Fiscal Data | none |
 //! | FX: ECB reference rates via Frankfurter | none |
 //! | Public holidays: Nager.Date, gov.uk bank holidays | none |
+//! | Wikimedia pageviews | none |
+//! | Any CSV/JSON file at an `https://` URL (user-chosen; no credentials in the URL) | none |
+//! | NASA POWER (weather and solar) | none |
+//! | U.S. EIA (energy) | `EIA_API_KEY` (free) |
+//! | GB grid carbon intensity (NESO) | none |
+//! | Open-Meteo (weather archive and forecast) | optional `OPEN_METEO_API_KEY` (free tier is non-commercial) |
 //!
 //! Keys are the user's own (bring your own key); nothing is sent anywhere else. Publisher, terms,
 //! rate limits and attribution per source: [`catalog`] and `docs/data-sources.md`.
 
 mod bls;
 mod catalog;
+mod eia;
 mod fx;
+mod gb_carbon;
 mod holidays;
+mod nasa_power;
+mod open_meteo;
+mod pageviews;
 mod prometheus;
 mod refresh;
 mod sdmx;
 mod treasury;
+mod url_source;
 
 pub use bls::parse_bls;
+pub use eia::{EiaPage, eia_fetched, parse_eia_page};
 pub use fx::parse_frankfurter;
+pub use gb_carbon::parse_gb_carbon;
 pub use holidays::{HolidayProvider, holidays_fetched, parse_govuk, parse_nager};
+pub use nasa_power::{PowerTemporal, parse_nasa_power};
+pub use open_meteo::{OpenMeteoKind, open_meteo_has_key, parse_open_meteo};
+pub use pageviews::parse_pageviews;
 pub use sdmx::{SdmxAgency, parse_sdmx_csv};
 pub use treasury::{TreasuryPage, parse_treasury_page, treasury_fetched};
+pub use url_source::{UrlFormat, check_source_url, parse_url_csv, parse_url_json};
 
 pub use catalog::{SourceInfo, catalog, source_info};
 pub use refresh::{Refreshed, backtest_cutoffs, refresh, snapshot_meta, vintage_rows};
@@ -169,6 +187,86 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         region: Option<String>,
     },
+    /// NASA POWER point data for one parameter, e.g. `T2M`; dates `YYYY-MM-DD` (monthly
+    /// covers the whole years).
+    NasaPower {
+        lat: f64,
+        lon: f64,
+        parameter: String,
+        start: String,
+        end: String,
+        #[serde(default)]
+        temporal: PowerTemporal,
+    },
+    /// Open-Meteo daily variable, e.g. `temperature_2m_mean`, between two `YYYY-MM-DD` dates.
+    /// Free tier non-commercial; `OPEN_METEO_API_KEY` uses the customer endpoints.
+    OpenMeteo {
+        lat: f64,
+        lon: f64,
+        variable: String,
+        start: String,
+        end: String,
+        #[serde(default)]
+        kind: OpenMeteoKind,
+    },
+    /// EIA API v2 route data column, e.g. `electricity/retail-sales` + `price`, narrowed by
+    /// facets (`{stateid: CO, sectorid: RES}` or `[[stateid, CO], …]`) to one series.
+    Eia {
+        route: String,
+        /// `annual`, `quarterly`, `monthly`, `weekly`, `daily`, `hourly`, … as the route offers.
+        frequency: String,
+        #[serde(
+            default,
+            deserialize_with = "eia::facets",
+            skip_serializing_if = "Vec::is_empty"
+        )]
+        facets: Vec<(String, String)>,
+        #[serde(default = "eia_value")]
+        data_column: String,
+        /// Periods in the route's format, e.g. `2020`, `2020-01`, `2020-01-01`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end: Option<String>,
+    },
+    /// Great Britain grid carbon intensity (gCO2/kWh), daily mean between two `YYYY-MM-DD`
+    /// dates (UTC days).
+    GbCarbon { from: String, to: String },
+    /// A CSV or JSON file at an `https://` URL without credentials; `time` and `value` name
+    /// the columns (CSV) or fields (JSON items at `json_path`, e.g. `data.items[*]`). Times
+    /// must be ISO dates. The user is responsible for the publisher's terms.
+    Url {
+        url: String,
+        format: UrlFormat,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        json_path: Option<String>,
+        time: String,
+        value: String,
+    },
+    /// Daily Wikimedia pageviews of one article between two `YYYY-MM-DD` dates.
+    Pageviews {
+        #[serde(default = "en_wikipedia")]
+        project: String,
+        /// Article title as in its URL (spaces become `_`), e.g. `Monte_Carlo_method`.
+        article: String,
+        from: String,
+        to: String,
+        /// `user` (default), `spider`, `automated` or `all-agents`.
+        #[serde(default = "pageviews_user")]
+        agent: String,
+    },
+}
+
+fn en_wikipedia() -> String {
+    "en.wikipedia".into()
+}
+
+fn pageviews_user() -> String {
+    "user".into()
+}
+
+fn eia_value() -> String {
+    "value".into()
 }
 
 fn record_date() -> String {
@@ -191,6 +289,12 @@ impl Request {
             Request::Treasury { .. } => "treasury",
             Request::Fx { .. } => "fx",
             Request::Holidays { .. } => "holidays",
+            Request::NasaPower { .. } => "nasa_power",
+            Request::OpenMeteo { .. } => "open_meteo",
+            Request::Eia { .. } => "eia",
+            Request::GbCarbon { .. } => "gb_carbon",
+            Request::Url { .. } => "url",
+            Request::Pageviews { .. } => "pageviews",
         }
     }
 
@@ -632,6 +736,52 @@ fn fetch_unredacted(req: &Request) -> Result<Fetched, ConnError> {
             provider,
             region,
         } => holidays::fetch(country, *from_year, *to_year, *provider, region.as_deref()),
+        Request::NasaPower {
+            lat,
+            lon,
+            parameter,
+            start,
+            end,
+            temporal,
+        } => nasa_power::fetch(*lat, *lon, parameter, start, end, *temporal),
+        Request::OpenMeteo {
+            lat,
+            lon,
+            variable,
+            start,
+            end,
+            kind,
+        } => open_meteo::fetch(*lat, *lon, variable, start, end, *kind),
+        Request::Eia {
+            route,
+            frequency,
+            facets,
+            data_column,
+            start,
+            end,
+        } => eia::fetch(
+            route,
+            frequency,
+            facets,
+            data_column,
+            start.as_deref(),
+            end.as_deref(),
+        ),
+        Request::GbCarbon { from, to } => gb_carbon::fetch(from, to),
+        Request::Url {
+            url,
+            format,
+            json_path,
+            time,
+            value,
+        } => url_source::fetch(url, *format, json_path.as_deref(), time, value),
+        Request::Pageviews {
+            project,
+            article,
+            from,
+            to,
+            agent,
+        } => pageviews::fetch(project, article, from, to, agent),
     }
 }
 
@@ -931,6 +1081,34 @@ pub fn parse_tiingo(symbol: &str, body: &str) -> Result<Fetched, ConnError> {
     ))
 }
 
+/// Days since 1970-01-01 for a valid `YYYY-MM-DD` date.
+fn day_number(s: &str) -> Option<i64> {
+    let b = s.as_bytes();
+    if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
+        return None;
+    }
+    let n = |r: std::ops::Range<usize>| s.get(r)?.parse::<i64>().ok();
+    let days = sdmx::days_from_civil(n(0..4)?, n(5..7)?, n(8..10)?);
+    (date_from_days(days) == s).then_some(days)
+}
+
+fn date_from_days(days: i64) -> String {
+    date_from_millis(days * 86_400_000)
+}
+
+/// Day numbers of an inclusive `YYYY-MM-DD` range.
+fn date_range(source_name: &'static str, from: &str, to: &str) -> Result<(i64, i64), ConnError> {
+    let day = |s: &str| {
+        day_number(s)
+            .ok_or_else(|| data_err(source_name, format!("'{s}' is not a YYYY-MM-DD date")))
+    };
+    let (a, b) = (day(from)?, day(to)?);
+    if a > b {
+        return Err(data_err(source_name, format!("{from} is after {to}")));
+    }
+    Ok((a, b))
+}
+
 /// `YYYY-MM-DD` for Unix milliseconds (UTC), via the civil-from-days algorithm.
 fn date_from_millis(ms: i64) -> String {
     let z = ms.div_euclid(86_400_000) + 719_468;
@@ -1106,5 +1284,16 @@ mod tests {
         assert_eq!(super::date_from_millis(1_704_153_600_000), "2024-01-02");
         assert_eq!(super::date_from_millis(0), "1970-01-01");
         assert_eq!(super::encode("NY.GDP MKTP&x"), "NY.GDP%20MKTP%26x");
+        assert_eq!(super::day_number("2024-03-01"), Some(19_783));
+        for bad in [
+            "2024-02-30",
+            "2024-3-01",
+            "20240301",
+            "2024-13-01",
+            "+024-01-01",
+        ] {
+            assert_eq!(super::day_number(bad), None, "{bad}");
+        }
+        assert!(super::date_range("x", "2024-01-02", "2024-01-01").is_err());
     }
 }

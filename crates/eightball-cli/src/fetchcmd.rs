@@ -3,7 +3,10 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use eightball_connectors::{EdgarPeriod, HolidayProvider, Interval, Request, SdmxAgency, fetch};
+use eightball_connectors::{
+    EdgarPeriod, HolidayProvider, Interval, OpenMeteoKind, PowerTemporal, Request, SdmxAgency,
+    UrlFormat, fetch, open_meteo_has_key,
+};
 
 #[derive(clap::Args)]
 pub struct Args {
@@ -169,6 +172,137 @@ enum Source {
         #[arg(long)]
         region: Option<String>,
     },
+    /// NASA POWER point weather and solar data for one parameter (no key). The fill value
+    /// -999 becomes a missing value; monthly covers the whole years of --start..--end.
+    #[command(after_help = "Examples:
+  8ball fetch nasa-power --lat 51.51 --lon -0.13 --parameter T2M --start 2024-01-01 --end 2024-12-31
+  8ball fetch nasa-power --lat 40.7 --lon -74.0 --parameter ALLSKY_SFC_SW_DWN --start 2020-01-01 --end 2023-12-31 --temporal monthly")]
+    NasaPower {
+        #[arg(long, allow_hyphen_values = true)]
+        lat: f64,
+        #[arg(long, allow_hyphen_values = true)]
+        lon: f64,
+        /// POWER parameter, e.g. T2M (air temperature), PRECTOTCORR (precipitation),
+        /// ALLSKY_SFC_SW_DWN (solar irradiance).
+        #[arg(long)]
+        parameter: String,
+        /// First day, YYYY-MM-DD.
+        #[arg(long)]
+        start: String,
+        /// Last day, YYYY-MM-DD.
+        #[arg(long)]
+        end: String,
+        #[arg(long, value_enum, default_value = "daily")]
+        temporal: TemporalArg,
+    },
+    /// Open-Meteo daily weather, historical archive or forecast. The free API is for
+    /// non-commercial use only; with OPEN_METEO_API_KEY (a subscription) the customer
+    /// endpoints are used.
+    #[command(after_help = "Examples:
+  8ball fetch open-meteo --lat 51.51 --lon -0.13 --variable temperature_2m_mean --start 2020-01-01 --end 2024-12-31
+  8ball fetch open-meteo --lat 40.7 --lon -74.0 --variable precipitation_sum --start 2026-12-03 --end 2026-12-10 --kind forecast")]
+    OpenMeteo {
+        #[arg(long, allow_hyphen_values = true)]
+        lat: f64,
+        #[arg(long, allow_hyphen_values = true)]
+        lon: f64,
+        /// Daily variable, e.g. temperature_2m_mean, temperature_2m_max, precipitation_sum,
+        /// wind_speed_10m_max, shortwave_radiation_sum.
+        #[arg(long)]
+        variable: String,
+        /// First day, YYYY-MM-DD.
+        #[arg(long)]
+        start: String,
+        /// Last day, YYYY-MM-DD.
+        #[arg(long)]
+        end: String,
+        #[arg(long, value_enum, default_value = "archive")]
+        kind: OpenMeteoKindArg,
+    },
+    /// U.S. Energy Information Administration API v2 (EIA_API_KEY, free at
+    /// https://www.eia.gov/opendata/register.php). Facets must narrow the route to one series.
+    #[command(after_help = "Examples:
+  8ball fetch eia --route electricity/retail-sales --frequency monthly --facet stateid=CO --facet sectorid=RES --data-column price --start 2015-01
+  8ball fetch eia --route natural-gas/pri/sum --frequency monthly --facet series=N3010US3 --start 2010-01
+  8ball fetch eia --route electricity/rto/region-data --frequency hourly --facet respondent=CISO --facet type=D --start 2024-06-01T00 --end 2024-06-07T23")]
+    Eia {
+        /// API v2 route, e.g. electricity/retail-sales (browse https://www.eia.gov/opendata/browser/).
+        #[arg(long)]
+        route: String,
+        /// annual, quarterly, monthly, weekly, daily, hourly, … as the route offers.
+        #[arg(long)]
+        frequency: String,
+        /// Facet filter FACET=VALUE (repeatable), e.g. stateid=CO.
+        #[arg(long = "facet", value_parser = parse_facet)]
+        facets: Vec<(String, String)>,
+        /// Data column to read.
+        #[arg(long, default_value = "value")]
+        data_column: String,
+        /// First period in the route's format (2020, 2020-01, 2020-01-01, 2020-01-01T00).
+        #[arg(long)]
+        start: Option<String>,
+        /// Last period.
+        #[arg(long)]
+        end: Option<String>,
+    },
+    /// Great Britain grid carbon intensity (gCO2/kWh, no key): daily mean of the half-hourly
+    /// actual values, the forecast where no actual is published yet.
+    #[command(after_help = "Example:
+  8ball fetch gb-carbon --from 2024-01-01 --to 2024-12-31")]
+    GbCarbon {
+        /// First UTC day, YYYY-MM-DD.
+        #[arg(long)]
+        from: String,
+        /// Last UTC day, YYYY-MM-DD.
+        #[arg(long)]
+        to: String,
+    },
+    /// One series from a CSV or JSON file at an https:// URL you choose (Our World in Data,
+    /// open-data portals, one-off files). You are responsible for the publisher's terms. URLs
+    /// with credentials (user:password@, key/token/… query parameters) are refused; times
+    /// must be ISO dates.
+    #[command(after_help = "Examples:
+  8ball fetch url --url \"https://ourworldindata.org/grapher/co2-emissions-per-capita.csv?v=1&csvType=filtered&useColumnShortNames=true&country=~GBR\" --time year --value emissions_total_per_capita
+  8ball fetch url --url 'https://data.ny.gov/resource/nqur-w4p7.csv?$select=date,new_york_state_average_gal&$order=date&$limit=5000' --time date --value new_york_state_average_gal
+  8ball fetch url --url https://example.org/data.json --format json --json-path 'data.items[*]' --time date --value amount")]
+    Url {
+        #[arg(long)]
+        url: String,
+        #[arg(long, value_enum, default_value = "csv")]
+        format: UrlFormatArg,
+        /// JSON only: dotted path to the array of objects, with [n] / [*] steps
+        /// (e.g. data.items[*]); default: the file is the array.
+        #[arg(long)]
+        json_path: Option<String>,
+        /// Time column (CSV header) or field (JSON).
+        #[arg(long)]
+        time: String,
+        /// Value column (CSV header) or field (JSON).
+        #[arg(long)]
+        value: String,
+    },
+    /// Daily Wikimedia pageviews of one article (no key; set EIGHTBALL_CONTACT, Wikimedia
+    /// asks for a contact in the User-Agent).
+    #[command(after_help = "Examples:
+  8ball fetch pageviews --article \"Monte Carlo method\" --from 2024-01-01 --to 2024-12-31
+  8ball fetch pageviews --project de.wikipedia --article Bundestagswahl --from 2025-01-01 --to 2025-03-31 --agent all-agents")]
+    Pageviews {
+        /// Wiki, e.g. en.wikipedia, de.wikipedia, commons.wikimedia.
+        #[arg(long, default_value = "en.wikipedia")]
+        project: String,
+        /// Article title (spaces become _).
+        #[arg(long)]
+        article: String,
+        /// First day, YYYY-MM-DD.
+        #[arg(long)]
+        from: String,
+        /// Last day, YYYY-MM-DD.
+        #[arg(long)]
+        to: String,
+        /// user, spider, automated or all-agents.
+        #[arg(long, default_value = "user")]
+        agent: String,
+    },
 }
 
 /// `2024` or `2023-2026`.
@@ -182,6 +316,31 @@ fn parse_years(s: &str) -> Result<(i32, i32), String> {
         Some((a, b)) => Ok((year(a)?, year(b)?)),
         None => year(s).map(|y| (y, y)),
     }
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum UrlFormatArg {
+    Csv,
+    Json,
+}
+
+fn parse_facet(s: &str) -> Result<(String, String), String> {
+    s.split_once('=')
+        .filter(|(k, _)| !k.is_empty())
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .ok_or_else(|| format!("expected FACET=VALUE, got '{s}'"))
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum OpenMeteoKindArg {
+    Archive,
+    Forecast,
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum TemporalArg {
+    Daily,
+    Monthly,
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -296,6 +455,94 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
                 eprintln!("error: {e}");
                 return ExitCode::from(2);
             }
+        },
+        Source::NasaPower {
+            lat,
+            lon,
+            parameter,
+            start,
+            end,
+            temporal,
+        } => Request::NasaPower {
+            lat,
+            lon,
+            parameter,
+            start,
+            end,
+            temporal: match temporal {
+                TemporalArg::Daily => PowerTemporal::Daily,
+                TemporalArg::Monthly => PowerTemporal::Monthly,
+            },
+        },
+        Source::OpenMeteo {
+            lat,
+            lon,
+            variable,
+            start,
+            end,
+            kind,
+        } => {
+            if !open_meteo_has_key() {
+                eprintln!(
+                    "note: Open-Meteo's free API is for non-commercial use only; commercial use needs a subscription key (OPEN_METEO_API_KEY)"
+                );
+            }
+            Request::OpenMeteo {
+                lat,
+                lon,
+                variable,
+                start,
+                end,
+                kind: match kind {
+                    OpenMeteoKindArg::Archive => OpenMeteoKind::Archive,
+                    OpenMeteoKindArg::Forecast => OpenMeteoKind::Forecast,
+                },
+            }
+        }
+        Source::Eia {
+            route,
+            frequency,
+            facets,
+            data_column,
+            start,
+            end,
+        } => Request::Eia {
+            route,
+            frequency,
+            facets,
+            data_column,
+            start,
+            end,
+        },
+        Source::GbCarbon { from, to } => Request::GbCarbon { from, to },
+        Source::Url {
+            url,
+            format,
+            json_path,
+            time,
+            value,
+        } => Request::Url {
+            url,
+            format: match format {
+                UrlFormatArg::Csv => UrlFormat::Csv,
+                UrlFormatArg::Json => UrlFormat::Json,
+            },
+            json_path,
+            time,
+            value,
+        },
+        Source::Pageviews {
+            project,
+            article,
+            from,
+            to,
+            agent,
+        } => Request::Pageviews {
+            project,
+            article,
+            from,
+            to,
+            agent,
         },
     };
     let f = match fetch(&req) {

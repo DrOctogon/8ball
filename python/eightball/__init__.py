@@ -506,11 +506,27 @@ def fetch(source: str, output: Union[str, os.PathLike], **request: Any) -> dict:
     ``fetch("treasury", "bills.csv", dataset="v2/accounting/od/avg_interest_rates",
     field="avg_interest_rate_amt", filter="security_desc:eq:Treasury Bills")``.
 
-    FX and calendars: ``fetch("fx", "eurusd.csv", base="EUR", quote="USD", from="2024-01-01",
-    to="2024-03-31")`` (ECB reference rates via Frankfurter),
+    FX and calendars: ``fetch("fx", "eurusd.csv", base="EUR", quote="USD", **{"from": "2024-01-01",
+    "to": "2024-03-31"})`` (ECB reference rates via Frankfurter),
     ``fetch("holidays", "us.csv", country="US", from_year=2023, to_year=2026)`` (Nager.Date;
     ``provider="govuk", region="scotland"`` for gov.uk), and as-published FRED values:
     ``fetch("fred", "gdp_2019.csv", series="GDPC1", vintage="2019-12-31")`` (ALFRED).
+    Weather, energy and web data (dates ``YYYY-MM-DD``):
+    ``fetch("nasa_power", "t.csv", lat=51.5, lon=-0.1, parameter="T2M", start="2024-01-01",
+    end="2024-12-31")`` (``temporal="monthly"`` optional),
+    ``fetch("open_meteo", "t.csv", lat=51.5, lon=-0.1, variable="temperature_2m_mean",
+    start="2024-01-01", end="2024-12-31")`` (``kind="forecast"`` optional; the free tier is
+    non-commercial, ``OPEN_METEO_API_KEY`` for commercial use),
+    ``fetch("eia", "price.csv", route="electricity/retail-sales", frequency="monthly",
+    facets={"stateid": "CO", "sectorid": "RES"}, data_column="price")`` (``EIA_API_KEY``;
+    facets must leave one series), ``fetch("gb_carbon", "co2.csv", **{"from": "2024-01-01",
+    "to": "2024-01-31"})`` (``from`` is a Python keyword),
+    ``fetch("pageviews", "views.csv", article="Monte Carlo method", **{"from": "2024-01-01",
+    "to": "2024-01-31"})``, and any CSV/JSON file at an https URL without credentials (you are
+    responsible for its terms): ``fetch("url", "co2.csv",
+    url="https://ourworldindata.org/grapher/co2-emissions-per-capita.csv?country=~GBR",
+    format="csv", time="year", value="emissions_total_per_capita")`` (JSON: ``format="json"``,
+    ``json_path="data.items[*]"``).
 
     For monitoring data: ``fetch("prometheus", "metrics.csv", endpoint="http://localhost:8428",
     query="up", start=1704067200, end=1704067620, step=60)``. This writes long-format

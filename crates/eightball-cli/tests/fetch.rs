@@ -110,6 +110,12 @@ fn fetch_sdmx_explains_oecd_and_shows_examples() {
         ("sdmx", "--agency ecb --flow EXR"),
         ("bls", "--series CUUR0000SA0"),
         ("treasury", "--filter security_desc:eq:Treasury%20Bills"),
+        ("nasa-power", "--parameter T2M"),
+        ("open-meteo", "--variable temperature_2m_mean"),
+        ("eia", "--facet stateid=CO --facet sectorid=RES"),
+        ("gb-carbon", "--from 2024-01-01 --to 2024-12-31"),
+        ("url", "--json-path 'data.items[*]'"),
+        ("pageviews", "--article \"Monte Carlo method\""),
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_8ball"))
             .args(["fetch", source, "--help"])
@@ -120,4 +126,31 @@ fn fetch_sdmx_explains_oecd_and_shows_examples() {
             "{source}"
         );
     }
+}
+
+#[test]
+fn fetch_open_meteo_notes_the_non_commercial_free_tier() {
+    // An invalid date fails before any request, after the notice.
+    let output = Command::new(env!("CARGO_BIN_EXE_8ball"))
+        .args([
+            "fetch",
+            "open-meteo",
+            "--lat",
+            "51.5",
+            "--lon",
+            "-0.1",
+            "--variable",
+            "temperature_2m_mean",
+            "--start",
+            "2024-02-30",
+            "--end",
+            "2024-03-01",
+        ])
+        .env_remove("OPEN_METEO_API_KEY")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("non-commercial use only"), "{stderr}");
+    assert!(stderr.contains("not a YYYY-MM-DD date"), "{stderr}");
 }

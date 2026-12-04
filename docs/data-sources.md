@@ -32,6 +32,12 @@ A source is admitted only if all of these hold:
 | `fx` | European Central Bank euro reference rates, served by Frankfurter (open-source service) | https://frankfurter.dev/license/ | none | not published (500 ms) | Source: European Central Bank euro foreign exchange reference rates, via Frankfurter (https://frankfurter.dev/) | ECB statistics usage policy (free reuse including commercial, source quoted); Frankfurter is MIT-licensed open source | business days (1 day) |
 | `holidays_nager` | Nager.Date (nager.at), via `holidays` with `provider: nager` | https://date.nager.at/legal/termsofservice | none | not published (500 ms) | Public holidays from Nager.Date, https://date.nager.at/ | Nager.Date terms of service: free for private and non-profit use; **commercial use requires sponsoring nager.at** (the code is MIT) | yearly (365 days) |
 | `holidays_govuk` | UK Government (GOV.UK bank holidays), via `holidays` with `provider: govuk` | https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/ | none | not published (500 ms) | Contains public sector information licensed under the Open Government Licence v3.0 (GOV.UK bank holidays, https://www.gov.uk/bank-holidays) | Open Government Licence v3.0 | yearly (365 days) |
+| `nasa_power` | NASA Langley Research Center (POWER Project) | https://power.larc.nasa.gov/docs/referencing/ | none | not published; answers 429 when overloaded (1 s) | Source: NASA Langley Research Center (LaRC) POWER Project, https://power.larc.nasa.gov/ | U.S. government public domain; cite the POWER Project (service, version, date accessed) | daily; the latest days are fill values until processed (1 day) |
+| `open_meteo` | Open-Meteo | https://open-meteo.com/en/terms | optional `OPEN_METEO_API_KEY` (paid subscription; uses the `customer-` endpoints) | free tier under 600 calls/min, 5,000/hour, 10,000/day (200 ms) | Weather data by Open-Meteo.com, https://open-meteo.com/ | CC BY 4.0 data; free API tier is non-commercial only — commercial use needs an API key (subscription) | daily (1 day) |
+| `eia` | U.S. Energy Information Administration | https://www.eia.gov/about/copyrights_reuse.php | `EIA_API_KEY` (free registration at https://www.eia.gov/opendata/register.php) | not published; keys over the hourly/per-second tolerance are suspended for a while (500 ms) | Source: U.S. Energy Information Administration, https://www.eia.gov/ | U.S. government public domain (EIA asks for "Source: U.S. Energy Information Administration (date)") | per route, mostly monthly (31 days) |
+| `gb_carbon` | National Energy System Operator (Carbon Intensity API) | https://carbonintensity.org.uk/ | none | not published; at most 31 days per request, 8ball asks for 14 (500 ms) | Source: National Energy System Operator, Carbon Intensity API, https://carbonintensity.org.uk/ | CC BY 4.0 | half-hourly, read as daily means (1 day) |
+| `url` | the URL's publisher (user-chosen) | https://github.com/DrOctogon/8ball/blob/main/docs/data-sources.md#generic-url-source | none; URLs with credentials are refused | the publisher's (500 ms) | `Data from <url> (check the publisher's terms)` | the publisher's terms — the user is responsible (see [Generic URL source](#generic-url-source)) | none (no staleness check) |
+| `pageviews` | Wikimedia Foundation | https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines | none; Wikimedia asks for a descriptive User-Agent with a contact (set `EIGHTBALL_CONTACT`) | not published; no high-rate or concurrent requests (100 ms) | Source: Wikimedia Foundation pageviews, https://wikimedia.org/api/rest_v1/ | CC0 (Wikimedia analytics datasets, https://dumps.wikimedia.org/legal.html) | daily (1 day) |
 | `prometheus` | Your own Prometheus-compatible server | https://prometheus.io/docs/prometheus/latest/querying/api/ | optional `bearer_token_env` (a credential name) | your server (no gap) | Prometheus query_range evaluations from a user-selected server | Your own data | none (no staleness check) |
 
 OECD (`sdmx.oecd.org`) is not admitted: its API answers non-browser clients with a Cloudflare challenge (403). Many OECD series are also published by the IMF, Eurostat or BIS.
@@ -39,6 +45,32 @@ OECD (`sdmx.oecd.org`) is not admitted: its API answers non-browser clients with
 `fx` and the holiday providers are not primary publishers: Frankfurter serves the ECB's reference rates unchanged (also available from `sdmx_ecb`, flow `EXR`), and Nager.Date compiles national calendars. Frankfurter's `api.frankfurter.app` now redirects to `api.frankfurter.dev/v1` (the ECB-only API, deprecated in favour of v2 but kept available), which 8ball calls directly. For commercial work in the UK prefer `provider: govuk` (OGL).
 
 `alfred` is `fred` with `vintage: YYYY-MM-DD`: the values as published on that date. Without a key 8ball reads `alfred.stlouisfed.org/graph/alfredgraph.csv?id=SERIES&vintage_date=DATE`; checked live (GDPC1, 2026-12): a date between two releases returns the latest release on or before it (2019-12-31 gives the 2019-12-20 values; the column is still named `GDPC1_20191231`), and a date before the first vintage, or an unknown series, is a 404. With `FRED_API_KEY` it reads the FRED API with `realtime_start` = `realtime_end` = the date, which means the same.
+
+## Generic URL source
+
+`{source: url, url, format: csv|json, json_path?, time, value}` (CLI `8ball fetch url`) reads one series from any CSV or JSON file on the web: open-data portals, Our World in Data charts, a publisher's one-off file. It is not admitted through the gate above: **you choose the publisher, so you are responsible for checking and following its terms** (licence, attribution, rate limits). The snapshot metadata records the URL and the attribution `Data from <url> (check the publisher's terms)`; add the publisher's own attribution where you publish results.
+
+- `https://` only (`http://` only for `localhost`/`127.0.0.1`, for testing). Redirects are followed.
+- No credentials: URLs with a user name or password, or with a query parameter named like a credential (`key`, `sig`, or containing `token`, `apikey`, `api_key`, `password`, `secret`, `signature`), are refused, because the URL is stored in the snapshot metadata. Use a dedicated connector with a key setting, or download the file yourself.
+- Responses larger than 64 MiB are refused.
+- CSV: the first row is the header; `time` and `value` name the columns.
+- JSON: `json_path` is a dotted path to an array of objects, with optional `[n]` and `[*]` steps (`data.items[*]`, `results[0].observations`); without it the file itself must be the array. `time` and `value` name fields of each object.
+- Values may be numbers or numeric strings; anything else (empty, `null`, `n/a`) is a missing value.
+- Times must be ISO-like (`2024`, `2024-03`, `2024-03-01`, `2024-03-01T05:00`) so rows sort by date; other formats (`03/01/2024`) are refused.
+
+Worked examples (checked 2026-12-04):
+
+```sh
+# Our World in Data (CC BY 4.0; cite "Our World in Data" and the underlying source named on the chart page)
+8ball fetch url --url "https://ourworldindata.org/grapher/co2-emissions-per-capita.csv?v=1&csvType=filtered&useColumnShortNames=true&country=~GBR" \
+  --time year --value emissions_total_per_capita
+
+# data.gov: "Gasoline Retail Prices Weekly Average by Region" (NY Open Data, listed at
+# https://catalog.data.gov/dataset/gasoline-retail-prices-weekly-average-by-region-beginning-january-2017),
+# read through the portal's CSV resource endpoint, which gives ISO dates
+8ball fetch url --url 'https://data.ny.gov/resource/nqur-w4p7.csv?$select=date,new_york_state_average_gal&$order=date&$limit=5000' \
+  --time date --value new_york_state_average_gal
+```
 
 ## Politeness and keys
 

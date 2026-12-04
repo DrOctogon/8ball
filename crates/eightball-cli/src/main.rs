@@ -275,6 +275,17 @@ enum Command {
 }
 
 fn main() -> ExitCode {
+    // Windows gives the main thread 1 MiB, which the large clap command tree overflows in
+    // debug builds; run on a thread with a roomier stack.
+    std::thread::Builder::new()
+        .stack_size(8 * 1024 * 1024)
+        .spawn(run)
+        .expect("spawn the main thread")
+        .join()
+        .unwrap_or(ExitCode::FAILURE)
+}
+
+fn run() -> ExitCode {
     let cli = Cli::parse();
     // The servers have no terminal to prompt on.
     if !matches!(cli.command, Command::Mcp | Command::Serve(_)) {

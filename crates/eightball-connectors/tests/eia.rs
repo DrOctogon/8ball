@@ -107,7 +107,8 @@ fn facets_as_map_or_list_and_default_column() {
 
 #[test]
 fn a_missing_key_names_the_signup_page() {
-    if matches!(eightball_secrets::get("EIA_API_KEY"), Ok(Some(_))) {
+    // Skip when a key is set or the keychain cannot be read (e.g. Linux CI without DBus).
+    if !matches!(eightball_secrets::get("EIA_API_KEY"), Ok(None)) {
         return;
     }
     let e = fetch(&Request::Eia {

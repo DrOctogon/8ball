@@ -14,7 +14,11 @@ const AIR: [f64; 144] = [
 ];
 
 fn setup() -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("8ball-fc-{}", std::process::id()));
+    // One directory per call: tests run in parallel and would otherwise rewrite the same CSV
+    // while another test reads it.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("8ball-fc-{}-{n}", std::process::id()));
     std::fs::create_dir_all(dir.join("data")).unwrap();
     let mut csv = String::from("month,passengers\n");
     for (i, v) in AIR.iter().enumerate() {

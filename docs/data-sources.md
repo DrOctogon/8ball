@@ -100,7 +100,7 @@ Refresh rewrites the snapshot from the request:
 - CLI: `8ball data refresh MODEL [NAME...]` (all fetch-backed entries by default; `--json` for machine output)
 - MCP: `refresh_data` with `path` (or `model` and `base_dir`) and optional `names`
 - Python: `Model.load("model.8ball.yaml").refresh_data(names=None)`
-- Desktop: **Refresh data** in the Time series view, for a model forecast whose data entry has `fetch:`
+- Desktop: **Refresh data** in the Time series view (**Forecasting → Time series**), for a model forecast whose data entry has `fetch:`
 
 Each refresh writes the CSV (`date,<value column>`; `id,timestamp,value` for Prometheus) and a sidecar `<source>.meta.json`:
 
@@ -230,19 +230,19 @@ forecasts:
 - **Cut-off.** A window's cut-off is the date of its first held-out period (`holdout`: the first of the last `size` periods; `rolling_windows`: every `stride`-th of the last `size`).
 - **Refresh.** `8ball data refresh` fetches, besides the snapshot, the ALFRED vintage on or before every cut-off (one request each, spaced like every FRED request) and writes them to `<source>.vintages.csv` (`cutoff,date,value`), recording its SHA-256 in the metadata (`vintages_sha256`). Changing `size` or `stride`, or a refresh that adds periods, moves the cut-offs: refresh again (a run without a vintage for a cut-off stops and names the refresh command).
 - **Fit.** The window at each cut-off is fitted on that vintage, matched to the snapshot's periods by date. Periods the vintage does not have yet (publication lag: on 2019-01-01 the 2018 Q4 GDP estimate was not out) are missing and filled like any missing value (carried forward at the end). Errors are still scored against today's values, and the final forecast uses today's values.
-- **Reports.** The run summary (`forecasts[].backtest_vintages`), the `8ball run` note (`backtest on as-published vintages` or `backtest on revised data`), the HTML report and the desktop Results **Forecasts** table (column **Backtest data**) say whether a validated forecast was backtested on vintages; a FRED-backed forecast validated on today's values is flagged as backtested on revised data (other sources have no vintages to switch to, so they get no flag).
+- **Reports.** The run summary (`forecasts[].backtest_vintages`), the `8ball run` note (`backtest on as-published vintages` or `backtest on revised data`), the HTML report and the desktop **Results → Distribution** **Forecasts** table (column **Backtest data**) say whether a validated forecast was backtested on vintages; a FRED-backed forecast validated on today's values is flagged as backtested on revised data (other sources have no vintages to switch to, so they get no flag).
 - **Limits.** Only FRED series have vintages (no other admitted publisher serves as-of values, see the e20 spike); `vintages` is set in the model file (the desktop Time series view previews the backtest on today's values). Revisions can be large: GDPC1 was rebased from 2012 to 2017 dollars in 2023, so a 2019 vintage is about 8% below today's values for the same quarter.
 
 ## Enrichment workflows
 
 To add public data to a model: pick a source, add a fetch-backed data entry, refresh it, then use it.
 
-1. **Pick a source.** `8ball data sources` (`--json` for the full rows), MCP `list_data_sources`, Python `eightball.data_sources()` or **Data sources…** in the desktop Time series view list every row of the table above: publisher, whether a key is needed (`none`, `optional`, `required`, and its credential name), licence, attribution, cadence and an example request. Check the licence for your purpose: the Open-Meteo free API tier and Nager.Date are non-commercial (use `nasa_power` for weather and `holidays` with `provider: govuk` for UK bank holidays in commercial work).
+1. **Pick a source.** `8ball data sources` (`--json` for the full rows), MCP `list_data_sources`, Python `eightball.data_sources()` or **Data → Data sources** in the desktop list every row of the table above: publisher, whether a key is needed (`none`, `optional`, `required`, and its credential name), licence, attribution, cadence and an example request. Check the licence for your purpose: the Open-Meteo free API tier and Nager.Date are non-commercial (use `nasa_power` for weather and `holidays` with `provider: govuk` for UK bank holidays in commercial work).
 2. **Add a fetch-backed entry** (`fetch:` with the request, `source:` the snapshot path; see [Snapshots and refresh](#snapshots-and-refresh)) and **refresh** it (`8ball data refresh`, MCP `refresh_data`, `Model.refresh_data()`).
 3. **Use it**: as a forecast `series` behind a `from_forecast` assumption, as `regressors`, or as `events_from`; align frequencies with `resample` and check `W010`/`W011`/`W012` ([Aligning frequencies](#aligning-frequencies)).
 4. **Credit it**: runs print the attribution of every fetch-backed entry; keep it where you publish results.
 
-The desktop catalog (Time series view, **Data sources…**) lists the sources, prefills a JSON request with the chosen source's example (a JSON text area, not a per-field form), previews the first rows fetched (nothing is written), and **Add to model and refresh** adds the entry (name and snapshot path, `time: date`, `value:` the entry name) and writes its snapshot next to the saved model.
+The desktop catalog (**Data → Data sources**, also reached from **Data sources…** in the Time series view) lists the sources, prefills a JSON request with the chosen source's example (a JSON text area, not a per-field form), previews the first rows fetched (nothing is written), and **Add to model and refresh** adds the entry (name and snapshot path, `time: date`, `value:` the entry name) and writes its snapshot next to the saved model.
 
 For agents, the MCP prompt `enrich_model` (arguments `model_path`, optional `goal`) walks through the same steps with `list_data_sources`, `fetch_data`, `refresh_data`, `validate_model` and `run_simulation`.
 

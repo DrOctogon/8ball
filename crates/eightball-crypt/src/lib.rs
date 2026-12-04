@@ -108,9 +108,15 @@ pub fn encrypt(plain: &[u8], passphrase: &str) -> io::Result<Vec<u8>> {
     age::encrypt(&recipient, plain).map_err(io::Error::other)
 }
 
+/// Largest scrypt work factor (log2 N) accepted when decrypting.
+const MAX_WORK_FACTOR: u8 = 21;
+
 /// Decrypt fully in memory; on any failure nothing is returned.
 pub fn decrypt(cipher: &[u8], passphrase: &str) -> io::Result<Vec<u8>> {
-    let identity = age::scrypt::Identity::new(SecretString::from(passphrase.to_owned()));
+    let mut identity = age::scrypt::Identity::new(SecretString::from(passphrase.to_owned()));
+    // age's default bound (this machine's 1 s work factor + 4) refuses files encrypted on a faster
+    // machine when this one is slow or busy (seen on CI); a fixed 2^21 (~2 GiB) bounds the cost.
+    identity.set_max_work_factor(MAX_WORK_FACTOR);
     age::decrypt(&identity, cipher).map_err(|e| match e {
         age::DecryptError::DecryptionFailed | age::DecryptError::KeyDecryptionFailed => {
             io::Error::new(

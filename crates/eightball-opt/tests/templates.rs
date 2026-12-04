@@ -110,3 +110,13 @@ fn cvar_allocation_finds_the_analytic_mix() {
         req[0]
     );
 }
+
+#[test]
+fn beauty_shade_range_meets_the_fill_floor_with_safety_stock_in_every_group() {
+    let (d, profit, req) = best("beauty-shade-range-inventory");
+    let total: f64 = d.values().sum();
+    // Expected demand is 52,000; a ~80% margin buys generous safety stock in every group.
+    assert!((65e3..85e3).contains(&total), "{d:?}");
+    assert!(req[0] >= 0.95, "worst-group fill {}", req[0]);
+    assert!((500e3..600e3).contains(&profit), "profit {profit}");
+}

@@ -64,3 +64,12 @@ fn beauty_product_launch_breaks_even_in_about_two_thirds_of_trials() {
     let units = mean(&run, "total_units");
     assert!((450e3..750e3).contains(&units), "units {units}");
 }
+
+#[test]
+fn beauty_shade_range_inventory_runs_its_initial_plan() {
+    let run = clean_run("beauty-shade-range-inventory");
+    let profit = mean(&run, "profit");
+    assert!((450e3..600e3).contains(&profit), "profit {profit}");
+    let fill = mean(&run, "fill_rate");
+    assert!((0.85..0.97).contains(&fill), "fill rate {fill}");
+}

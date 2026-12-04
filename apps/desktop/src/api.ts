@@ -215,6 +215,16 @@ export type AiBuilt = { yaml: string; ok: boolean; problems: string[]; attempts:
 export type AiFinding = { severity: string; path: string; issue: string; suggestion: string };
 export type ShareInfo = { path: string; url: string; code: string; locked: boolean };
 export type SharedModel = { text: string; sha256: string; version: number };
+/** A row of the admitted source catalog (MCP `list_data_sources`). */
+export type DataSourceRow = {
+  name: string; publisher: string; terms_url: string; key: "none" | "optional" | "required"; key_env: string | null;
+  licence: string; attribution: string; cadence_days: number | null; example: { source: string; [k: string]: unknown };
+};
+/** First rows of a fetched request (nothing is written). `rows`: [series id (long results), date, value]. */
+export type FetchPreview = {
+  description: string; column: string; long: boolean; values: number; first: string | null; last: string | null;
+  rows: [string | null, string, number | null][]; url: string; attribution: string | null; licence: string | null;
+};
 export type UiError = { kind: "invalid"; diagnostics: Diagnostic[] } | { kind: "error"; message: string };
 
 export function errorText(e: unknown): string {
@@ -263,6 +273,10 @@ export const api = {
   /** Fetch `fetch:`-backed data entries and rewrite their snapshots (network; writes files). */
   refreshData: (text: string, modelPath: string, names: string[]) =>
     invoke<{ refreshed: { name: string; values: number; meta: { attribution: string; fetched_at: string } }[] }>("refresh_data", { text, modelPath, names }),
+  /** The admitted public data sources with key need, licence and an example request. */
+  dataSources: () => invoke<{ sources: DataSourceRow[] }>("data_sources"),
+  /** Fetch a request and return its first rows (network; writes nothing). */
+  fetchPreview: (request: unknown) => invoke<FetchPreview>("fetch_preview", { request }),
   engineCall: <T,>(tool: string, args: Record<string, unknown>) => invoke<T>("engine_call", { tool, args }),
   optimize: (text: string, path?: string | null, maxCandidates?: number, trials?: number) =>
     invoke<OptimizeView>("optimize", { text, path: path ?? undefined, maxCandidates, trials }),

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, isTauri, type FcMethod, type FcMethodResult, type ChronosModel, type EventSpec, type FcValidation, type Model, type RegSelection, type SeriesAnalysis, type SeriesRequest } from "../api";
+import { api, errorText, isTauri, type DataSourceRow, type FetchPreview, type FcMethod, type FcMethodResult, type ChronosModel, type EventSpec, type FcValidation, type Model, type RegSelection, type SeriesAnalysis, type SeriesRequest } from "../api";
 import { Chart, themeColors } from "./Chart";
 import { fmt } from "../format";
 import { StatTestPanel } from "./StatTestPanel";
 
 type Props = { model: Model | null; path: string | null; onChange: (m: Model) => void };
 
-type DataSource = { source: string; table?: string | null; time?: string | null; value?: string | null; fetch?: { source: string } };
+type DataSource = { source: string; table?: string | null; time?: string | null; value?: string | null; fetch?: { source: string; [k: string]: unknown } };
 type ForecastSpec = {
   series: string; horizon: number; methods?: "auto" | FcMethod[]; validation?: FcValidation | null; metric?: string;
   regressors?: { series: string; lag?: number }[];
@@ -89,6 +89,7 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
   const [refreshNote, setRefreshNote] = useState<string | null>(null);
+  const [showSources, setShowSources] = useState(false);
 
   // Follow the model: pick its first forecast when nothing (or a vanished forecast) is selected.
   const fcKey = fcNames.join("\u0000");
@@ -312,9 +313,13 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
         {fetched.length > 0 && path && (
           <button className="ghost small" onClick={refresh} disabled={refreshing} title="Download the data again and rewrite the snapshot files">{refreshing ? "Refreshing…" : "Refresh data"}</button>
         )}
+        {model && (
+          <button className="ghost small" onClick={() => setShowSources((v) => !v)} aria-expanded={showSources} title="Browse admitted public data sources and add one to the model">Data sources…</button>
+        )}
         {busy && <span className="muted">fitting…</span>}
       </div>
       {refreshNote && <div className="banner" role="status"><pre>{refreshNote}</pre></div>}
+      {model && showSources && <DataSourcesPanel model={model} path={path} onChange={onChange} onClose={() => setShowSources(false)} />}
 
       {res && (
         <div className="certainty-bar">
@@ -601,6 +606,148 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/// Source catalog: the admitted public sources with key need and licence. A chosen source's request
+/// is edited as JSON (prefilled with the catalog's example), previewed (first rows, nothing written)
+/// and added to the model as a fetch-backed data entry whose snapshot is then refreshed.
+function DataSourcesPanel({ model, path, onChange, onClose }: { model: Model; path: string | null; onChange: (m: Model) => void; onClose: () => void }) {
+  const [sources, setSources] = useState<DataSourceRow[]>([]);
+  const [chosen, setChosen] = useState<DataSourceRow | null>(null);
+  const [request, setRequest] = useState("");
+  const [preview, setPreview] = useState<FetchPreview | null>(null);
+  const [name, setName] = useState("");
+  const [snapshot, setSnapshot] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const data = (model.data ?? {}) as Record<string, DataSource>;
+
+  useEffect(() => {
+    api.dataSources().then((r) => setSources(r.sources), (e) => setError(errorText(e)));
+  }, []);
+
+  const choose = (s: DataSourceRow) => {
+    const n = unique(ident(s.name), data);
+    setChosen(s);
+    setRequest(JSON.stringify(s.example, null, 2));
+    setPreview(null);
+    setNote(null);
+    setError(null);
+    setName(n);
+    setSnapshot(`data/${n}.csv`);
+  };
+
+  const parsedRequest = (): unknown => {
+    try {
+      return JSON.parse(request);
+    } catch (e) {
+      throw { kind: "error", message: `The request is not valid JSON: ${(e as Error).message}` };
+    }
+  };
+
+  const runPreview = async () => {
+    setBusy(true);
+    setError(null);
+    setNote(null);
+    try {
+      setPreview(await api.fetchPreview(parsedRequest()));
+    } catch (e) {
+      setPreview(null);
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const add = async () => {
+    if (!path || !preview) return;
+    const entry = ident(name);
+    if (data[entry]) return setError(`The model already has a data entry '${entry}'.`);
+    if (!snapshot.trim()) return setError("Give the snapshot file a path, e.g. data/series.csv.");
+    let fetchReq: DataSource["fetch"];
+    try {
+      fetchReq = parsedRequest() as DataSource["fetch"];
+    } catch (e) {
+      return setError(errorText(e));
+    }
+    const m: Model = JSON.parse(JSON.stringify(model));
+    const dataSec = (m.data ??= {}) as Record<string, DataSource>;
+    // Refresh writes `date,<value>`, or `id,timestamp,value` for long (Prometheus) results.
+    dataSec[entry] = { source: snapshot.trim(), time: preview.long ? "timestamp" : "date", value: preview.long ? "value" : entry, fetch: fetchReq };
+    onChange(m);
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.refreshData(JSON.stringify(m), path, [entry]);
+      setNote(r.refreshed.map((e) => `Added data entry ${e.name}: ${e.values} values → ${snapshot.trim()}, fetched ${e.meta.fetched_at} — ${e.meta.attribution}`).join("\n"));
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="panel data-sources">
+      <h3>
+        Data sources <span className="muted">admitted public sources; check each licence before use</span>
+        <button className="ghost small" onClick={onClose} aria-label="Close data sources">✕</button>
+      </h3>
+      <div className="source-list">
+        <table className="sobol">
+          <thead>
+            <tr><th>Source</th><th>Publisher</th><th>Key</th><th>Licence</th><th></th></tr>
+          </thead>
+          <tbody>
+            {sources.map((s) => (
+              <tr key={s.name} className={chosen?.name === s.name ? "best" : ""}>
+                <td><code>{s.name}</code></td>
+                <td>{s.publisher}</td>
+                <td>{s.key === "none" ? "none" : `${s.key} ${s.key_env}`}</td>
+                <td className="muted">{s.licence}</td>
+                <td><button className="ghost small" onClick={() => choose(s)} aria-label={`Use ${s.name}`}>Use</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {chosen && (
+        <div className="source-request">
+          <label className="field">
+            <span>Request for <code>{chosen.name}</code> (JSON, as in a data entry's <code>fetch:</code>)</span>
+            <textarea aria-label="Request JSON" rows={6} spellCheck={false} value={request} onChange={(e) => { setRequest(e.target.value); setPreview(null); }} />
+          </label>
+          <div className="hint">{chosen.attribution} · <a href={chosen.terms_url} target="_blank" rel="noreferrer">terms</a></div>
+          <div className="certainty-bar">
+            <button className="ghost small" onClick={runPreview} disabled={busy}>{busy && !preview ? "Fetching…" : "Preview"}</button>
+          </div>
+        </div>
+      )}
+      {chosen && preview && (
+        <div className="source-preview">
+          <div className="hint">{preview.description} · {preview.values} values · {preview.first} … {preview.last}</div>
+          <table className="sobol" aria-label="Preview rows">
+            <thead><tr>{preview.long && <th>Series</th>}<th>Date</th><th className="num">{preview.column}</th></tr></thead>
+            <tbody>
+              {preview.rows.map(([id, d, v], i) => (
+                <tr key={i}>{preview.long && <td>{id}</td>}<td>{d}</td><td className="num">{v == null ? "" : fmt(v)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          {preview.values > preview.rows.length && <div className="hint">first {preview.rows.length} of {preview.values} values</div>}
+          <div className="certainty-bar">
+            <label className="field inline compact"><span>Name</span><input aria-label="Data entry name" value={name} onChange={(e) => setName(e.target.value)} style={{ width: 140 }} /></label>
+            <label className="field inline compact"><span>Snapshot</span><input aria-label="Snapshot path" value={snapshot} onChange={(e) => setSnapshot(e.target.value)} style={{ width: 200 }} /></label>
+            <button className="primary small" onClick={add} disabled={busy || !path}>Add to model and refresh</button>
+            {!path && <span className="muted">Save the model first: the snapshot is written next to it.</span>}
+          </div>
+        </div>
+      )}
+      {note && <div className="banner" role="status"><pre>{note}</pre></div>}
+      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
     </div>
   );
 }

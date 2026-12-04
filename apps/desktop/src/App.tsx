@@ -566,7 +566,7 @@ export default function App() {
           {rightView === "timeseries" && <TimeSeriesView model={model} path={path} onChange={editModel} />}
           {rightView === "panel" && <PanelView />}
           {rightView === "classify" && <ClassifyView />}
-          {rightView === "optimize" && <OptimizeView text={text} path={path} model={model} errors={errors} onApply={editText} />}
+          {rightView === "optimize" && <OptimizeView text={text} path={path} model={model} errors={errors} onApply={editText} onChange={editModel} />}
           {rightView === "whatif" && <WhatIfView text={text} path={path} model={model} errors={errors} />}
           {rightView === "history" && (
             <HistoryPanel path={path} text={text} model={model} selected={selected} version={historyVersion} onLoadText={editText} />

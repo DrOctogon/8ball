@@ -532,6 +532,41 @@ test("frontier sweeps the mean-CVaR trade-off of the allocation template", async
   await expect(page.locator(".optimize .frontier tbody tr").first()).toContainText("risky_share=");
 });
 
+test("islands setting is written to the model and used by optimize and frontier runs", async ({ page }) => {
+  // Expected from `8ball optimize templates/cvar-allocation.8ball.yaml --max-candidates 60 --trials 1000 --islands N`
+  // (model seed 5): N=3 → best risky_share 0.61891, mean 8.0960; N=1 → 0.62015, 8.1021. And from
+  // `8ball frontier … --points 8 --max-candidates 30 --trials 1000 --islands N`: second point risky_share 0.83013 (N=3), 0.87224 (N=1).
+  await open(page, "cvar-allocation");
+  await page.getByRole("tab", { name: "Optimize" }).click();
+  await expect(page.getByLabel("Islands")).toHaveValue("1");
+  await page.getByLabel("Max candidates").fill("60");
+  await page.getByLabel("Trials per candidate").fill("1000");
+  await page.getByLabel("Islands").fill("0");
+  await expect(page.locator(".optimize [role=alert]")).toContainText("at least 1");
+  await expect(page.getByRole("button", { name: "▶ Optimize" })).toBeDisabled();
+  await page.getByLabel("Islands").fill("3");
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await expect(page.locator(".cm-content")).toContainText("islands: 3");
+  await page.getByRole("button", { name: "▶ Optimize" }).click();
+  const solution = page.locator(".optimize .solution");
+  await expect(solution).toContainText("Best solution", { timeout: 60_000 });
+  await expect(solution).toContainText("0.6189");
+  await expect(solution).toContainText("8.10");
+  await page.getByLabel("Max candidates").fill("30");
+  await page.getByRole("button", { name: "Frontier", exact: true }).click();
+  await expect(page.locator(".optimize .frontier tbody tr").nth(1)).toContainText("risky_share=0.8301", { timeout: 60_000 });
+  // 1 = off: the key is removed and runs use a single population.
+  await page.getByLabel("Islands").fill("1");
+  await expect(page.locator(".cm-content")).not.toContainText("islands:");
+  await page.getByRole("button", { name: "Frontier", exact: true }).click();
+  await expect(page.locator(".optimize .frontier tbody tr").nth(1)).toContainText("risky_share=0.8722", { timeout: 60_000 });
+  await page.getByLabel("Max candidates").fill("60");
+  await page.getByRole("button", { name: "▶ Optimize" }).click();
+  await expect(solution).toContainText("0.6201", { timeout: 60_000 });
+  const results = await new AxeBuilder({ page }).include(".optimize").analyze();
+  expect(results.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? ""))).toEqual([]);
+});
+
 test("assistant builds a model through a (mock) local LLM and the user adopts it", async ({ page }) => {
   // An OpenAI-compatible endpoint scripted like a local model server.
   const model = "schema: 8ball/v0\nname: Coffee shop\ninputs: { rent: 72000 }\nassumptions:\n  customers: { dist: { type: triangular, min: 150, mode: 220, max: 300 } }\n  spend: { dist: { type: normal, mean: 7, sd: 1 } }\nformulas:\n  profit: customers * spend * 360 * 0.35 - rent\noutputs:\n  profit: { certainty: { min: 0 } }\n";

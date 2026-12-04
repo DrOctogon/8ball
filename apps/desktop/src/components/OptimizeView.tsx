@@ -3,7 +3,7 @@ import { api, errorText, type Frontier, type Model, type OptCandidate, type Opti
 import { Chart, themeColors } from "./Chart";
 import { fmt } from "../format";
 
-type Props = { text: string; path: string | null; model: Model | null; errors: number; onApply: (text: string) => void };
+type Props = { text: string; path: string | null; model: Model | null; errors: number; onApply: (text: string) => void; onChange: (m: Model) => void };
 
 const METHOD: Record<View["result"]["method"], string> = {
   cma_es: "CMA-ES",
@@ -22,7 +22,7 @@ optimize:
 
 /// OptQuest-style optimization: run, watch progress, inspect the best solution or Pareto front,
 /// and apply a solution to the model.
-export function OptimizeView({ text, path, model, errors, onApply }: Props) {
+export function OptimizeView({ text, path, model, errors, onApply, onChange }: Props) {
   const [budget, setBudget] = useState("");
   const [trials, setTrials] = useState("");
   const [running, setRunning] = useState(false);
@@ -31,6 +31,11 @@ export function OptimizeView({ text, path, model, errors, onApply }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const [frontier, setFrontier] = useState<Frontier | null>(null);
+  const opt = model?.optimize as { objectives?: unknown[]; islands?: number } | undefined;
+  const modelIslands = opt?.islands ?? 1;
+  const [islands, setIslands] = useState(String(modelIslands));
+  useEffect(() => setIslands(String(modelIslands)), [modelIslands]);
+  const islandsOk = /^\d+$/.test(islands) && Number(islands) >= 1;
 
   useEffect(() => {
     const un = api.onOptProgress((p) => setProgress((old) => ({ done: p.done, budget: p.budget, best: old?.best })));
@@ -39,7 +44,6 @@ export function OptimizeView({ text, path, model, errors, onApply }: Props) {
     };
   }, []);
 
-  const opt = model?.optimize as { objectives?: unknown[] } | undefined;
   const hasDecisions = Object.keys(model?.decisions ?? {}).length > 0;
   if (!opt || !hasDecisions) {
     return (
@@ -52,6 +56,17 @@ export function OptimizeView({ text, path, model, errors, onApply }: Props) {
       </div>
     );
   }
+
+  // Islands live in the model (`optimize.islands`), so optimize and frontier runs both read them.
+  const editIslands = (v: string) => {
+    setIslands(v);
+    if (!model || !/^\d+$/.test(v) || Number(v) < 1 || Number(v) === modelIslands) return;
+    const m: Model = JSON.parse(JSON.stringify(model));
+    const o = m.optimize as { islands?: number };
+    if (Number(v) === 1) delete o.islands;
+    else o.islands = Number(v);
+    onChange(m);
+  };
 
   const run = async () => {
     setRunning(true);
@@ -119,16 +134,21 @@ export function OptimizeView({ text, path, model, errors, onApply }: Props) {
           <span>Trials each</span>
           <input value={trials} onChange={(e) => setTrials(e.target.value.replace(/[^\d]/g, ""))} placeholder="adaptive" style={{ width: 80 }} aria-label="Trials per candidate" />
         </label>
+        <label className="field inline compact" title="Parallel CMA-ES populations with migration (optimize.islands); 1 = off. Other methods ignore it with a warning.">
+          <span>Islands</span>
+          <input type="number" min={1} step={1} value={islands} onChange={(e) => editIslands(e.target.value)} aria-invalid={!islandsOk} style={{ width: 56 }} aria-label="Islands" />
+        </label>
         {running ? (
           <button className="danger" onClick={() => api.cancel()}>■ Stop</button>
         ) : (
           <>
-            <button className="primary" onClick={run} disabled={errors > 0}>▶ Optimize</button>
-            <button onClick={sweep} disabled={errors > 0} title="Trade-off between two objectives, or the objective and the first requirement">Frontier</button>
+            <button className="primary" onClick={run} disabled={errors > 0 || !islandsOk}>▶ Optimize</button>
+            <button onClick={sweep} disabled={errors > 0 || !islandsOk} title="Trade-off between two objectives, or the objective and the first requirement">Frontier</button>
           </>
         )}
         {running && <span className="muted">{progress ? `${progress.done} / ${progress.budget} candidates…` : "searching…"}</span>}
       </div>
+      {!islandsOk && <div className="banner warn" role="alert">Islands must be a whole number of at least 1 (1 = off).</div>}
       {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
       {!r && !frontier && !running && !error && <div className="chart-empty">Press Optimize to search the decision space.</div>}
       {frontier && <FrontierPanel frontier={frontier} />}
@@ -155,7 +175,7 @@ export function OptimizeView({ text, path, model, errors, onApply }: Props) {
                 <div className="spacer" />
                 <button className="primary small" onClick={() => apply(chosen)}>Apply to model</button>
               </div>
-              <div className="stats-grid">
+              <dl className="stats-grid">
                 {Object.entries(chosen.decisions).map(([k, v]) => (
                   <div className="stat" key={k}>
                     <dt>{k}</dt>
@@ -174,7 +194,7 @@ export function OptimizeView({ text, path, model, errors, onApply }: Props) {
                     <dd>{fmt(chosen.requirements[i])}</dd>
                   </div>
                 ))}
-              </div>
+              </dl>
             </div>
           )}
 

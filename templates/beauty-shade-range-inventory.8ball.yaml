@@ -1,0 +1,131 @@
+# Beauty shade-range inventory: how many units of each part of a 36-shade foundation range
+# should we produce in the next contract-manufacturing run? Total demand and the shade mix are
+# uncertain; every shade has a minimum order quantity (MOQ); unsold units partly age out before
+# they can be shipped (retailers want 12+ months of shelf life left), and retailers return a
+# share of what they buy. Maximize expected profit while the worst-served shade group still
+# fills at least 95% of its demand on average (a typical retailer scorecard target).
+#
+# The 36 shades are grouped by depth (fair, light, medium, tan, deep), and one decision sets the
+# units of each group, split across its shades in proportion to demand (a simplification: it
+# ignores mismatches between shades inside a group). The shade mix is Dirichlet: each group's
+# share is a gamma draw with shape mix_concentration × base share, divided by the total.
+#
+# Where the numbers come from: all prices, costs, the base mix, the MOQ, the expiry and return
+# rates and the demand spread are illustrative, industry-typical assumptions for a mid-size
+# prestige foundation; none is fetched or taken from a market study. At this volume the MOQ
+# (750 units per shade) does not bind; for a smaller brand it does: with mean demand 20,000 the
+# optimizer pins the fair and deep groups at their MOQ minimum, above what they would need.
+#
+# With these inputs the optimizer makes about 76,000 units for an expected demand of 52,000:
+# with a gross margin near 80% a lost sale costs far more than a unit that ages out, so every
+# group gets generous safety stock, and the 95% floor adds a little more on top.
+schema: 8ball/v0
+name: Beauty shade-range inventory
+description: Units per shade group for a foundation production run, maximizing profit with a fill-rate floor for the worst-served group.
+units:
+  currency: USD
+
+settings:
+  trials: 4000
+  seed: 3636
+
+inputs:
+  wholesale_price: 16.50        # per unit to the retailer (shelf about $32)
+  unit_cogs: 3.40               # formula and pigments, glass bottle and pump, filling
+  shades_fair: 6
+  shades_light: 8
+  shades_medium: 8
+  shades_tan: 6
+  shades_deep: 8
+  base_mix_fair: 0.12           # expected share of demand per group
+  base_mix_light: 0.24
+  base_mix_medium: 0.30
+  base_mix_tan: 0.20
+  base_mix_deep: 0.14
+  mix_concentration: 60         # higher = mix closer to plan
+  changeover_per_shade: 400     # line set-up and QC release per shade batch
+  destruction_per_unit: 0.40    # cost to destroy an expired or returned unit
+  carry_cost_per_unit: 0.70     # holding a sellable leftover unit until the next season
+                                # (kept at COGS value: it sells in the next run)
+  lost_sale_penalty: 2.00       # goodwill per unit of unmet demand (shopper switches brand)
+
+assumptions:
+  total_demand:
+    label: Retailer demand for the range over the run (units)
+    dist: { type: lognormal, mean: 52000, sd: 11000 }
+  mix_draw_fair:
+    label: Shade-mix draw, fair (gamma, normalized below)
+    dist: { type: gamma, shape: mix_concentration * base_mix_fair, scale: 1 }
+  mix_draw_light:
+    label: Shade-mix draw, light
+    dist: { type: gamma, shape: mix_concentration * base_mix_light, scale: 1 }
+  mix_draw_medium:
+    label: Shade-mix draw, medium
+    dist: { type: gamma, shape: mix_concentration * base_mix_medium, scale: 1 }
+  mix_draw_tan:
+    label: Shade-mix draw, tan
+    dist: { type: gamma, shape: mix_concentration * base_mix_tan, scale: 1 }
+  mix_draw_deep:
+    label: Shade-mix draw, deep
+    dist: { type: gamma, shape: mix_concentration * base_mix_deep, scale: 1 }
+  expiry_share:
+    label: Share of leftover units that age out before they can ship
+    dist: { type: triangular, min: 0.20, mode: 0.35, max: 0.60 }
+  return_rate:
+    label: Share of units sold that retailers return (damaged, unsold, testers)
+    dist: { type: beta_pert, min: 0.03, mode: 0.05, max: 0.09 }
+
+# Each minimum is the contract manufacturer's MOQ: 750 units for every shade in the group.
+decisions:
+  units_fair: { type: integer, min: 4500, max: 16000, step: 250, initial: 6500 }
+  units_light: { type: integer, min: 6000, max: 24000, step: 250, initial: 12500 }
+  units_medium: { type: integer, min: 6000, max: 28000, step: 250, initial: 15500 }
+  units_tan: { type: integer, min: 4500, max: 22000, step: 250, initial: 10500 }
+  units_deep: { type: integer, min: 6000, max: 18000, step: 250, initial: 7500 }
+
+formulas:
+  mix_total: mix_draw_fair + mix_draw_light + mix_draw_medium + mix_draw_tan + mix_draw_deep
+  demand_fair: total_demand * mix_draw_fair / mix_total
+  demand_light: total_demand * mix_draw_light / mix_total
+  demand_medium: total_demand * mix_draw_medium / mix_total
+  demand_tan: total_demand * mix_draw_tan / mix_total
+  demand_deep: total_demand * mix_draw_deep / mix_total
+  sold_fair: MIN(demand_fair, units_fair)
+  sold_light: MIN(demand_light, units_light)
+  sold_medium: MIN(demand_medium, units_medium)
+  sold_tan: MIN(demand_tan, units_tan)
+  sold_deep: MIN(demand_deep, units_deep)
+  units_made: units_fair + units_light + units_medium + units_tan + units_deep
+  units_sold: sold_fair + sold_light + sold_medium + sold_tan + sold_deep
+  units_short: total_demand - units_sold
+  leftover: units_made - units_sold
+  expired: leftover * expiry_share
+  returned: units_sold * return_rate
+  fill_rate: units_sold / total_demand
+  worst_group_fill: MIN(sold_fair / demand_fair, sold_light / demand_light, sold_medium / demand_medium, sold_tan / demand_tan, sold_deep / demand_deep)
+  profit: wholesale_price * (units_sold - returned) - unit_cogs * units_made - changeover_per_shade * (shades_fair + shades_light + shades_medium + shades_tan + shades_deep) - destruction_per_unit * (expired + returned) + (unit_cogs - carry_cost_per_unit) * (leftover - expired) - lost_sale_penalty * units_short
+  writeoff_cost: (unit_cogs + destruction_per_unit) * expired
+
+outputs:
+  profit:
+    label: Run profit (after write-offs, returns and lost-sale penalty)
+    format: currency
+    risk: { confidence: 0.95 }
+  worst_group_fill:
+    label: Fill rate of the worst-served shade group
+  fill_rate:
+    label: Fill rate across the range
+  writeoff_cost:
+    label: Expired-stock write-off (COGS plus destruction)
+    format: currency
+
+optimize:
+  objectives:
+    - maximize: { output: profit, stat: mean }
+  requirements:
+    - { output: worst_group_fill, stat: mean, op: ge, value: 0.95 }
+  trials_per_candidate: 2000
+
+meta:
+  created_by: human
+  tags: [template, beauty, cpg, inventory, optimization]

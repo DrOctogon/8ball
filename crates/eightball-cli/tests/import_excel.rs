@@ -242,3 +242,38 @@ fn json_prints_the_paths_and_the_report_and_refused_cells_are_no_error() {
     assert!(text.contains("  circular reference (3 cells)"), "{text}");
     assert!(text.contains("    Model!B8  =B9+1"), "{text}");
 }
+
+#[test]
+fn iterate_flag_imports_circular_references() {
+    let book = workbook("iterate", "cycles.xlsx");
+    let book = book.to_str().unwrap();
+    // Without --iterate the cycle is refused (but the import still succeeds).
+    let out: Value = serde_json::from_str(&ok(&bin()
+        .args(["--json", "import-excel", book])
+        .output()
+        .unwrap()))
+    .unwrap();
+    let refused = |v: &Value| {
+        v["report"]["cells"].as_array().unwrap().iter().any(|c| {
+            c["status"] == "refused" && c["reason"].as_str().unwrap_or("").contains("circular")
+        })
+    };
+    assert!(refused(&out), "{out}");
+    let model = PathBuf::from(out["model_path"].as_str().unwrap());
+    let text = std::fs::read_to_string(&model).unwrap();
+    assert!(!text.contains("iteration"), "{text}");
+    // With --iterate the cycle converts and the model carries the iteration settings.
+    let out: Value = serde_json::from_str(&ok(&bin()
+        .args(["--json", "import-excel", book, "--iterate", "--force"])
+        .output()
+        .unwrap()))
+    .unwrap();
+    assert!(!refused(&out), "{out}");
+    let text = std::fs::read_to_string(&model).unwrap();
+    assert!(text.contains("iteration"), "{text}");
+    ok(&bin()
+        .args(["run", "--seed", "1"])
+        .arg(&model)
+        .output()
+        .unwrap());
+}

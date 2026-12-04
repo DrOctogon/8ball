@@ -13,6 +13,12 @@ fn one_of_each() -> Vec<Request> {
         json!({"source": "alpha_vantage", "symbol": "IBM"}),
         json!({"source": "polygon", "symbol": "IBM", "from": "2024-01-01", "to": "2024-02-01"}),
         json!({"source": "tiingo", "symbol": "IBM", "from": "2024-01-01", "to": "2024-02-01"}),
+        json!({"source": "sdmx", "agency": "ecb", "flow": "EXR", "key": "D.USD.EUR.SP00.A"}),
+        json!({"source": "sdmx", "agency": "eurostat", "flow": "prc_hicp_manr", "key": "M.RCH_A.CP00.EA"}),
+        json!({"source": "sdmx", "agency": "imf", "flow": "IMF.STA,CPI", "key": "USA.CPI._T.IX.M"}),
+        json!({"source": "sdmx", "agency": "bis", "flow": "WS_CBPOL", "key": "M.US"}),
+        json!({"source": "bls", "series": "CUUR0000SA0"}),
+        json!({"source": "treasury", "dataset": "v2/accounting/od/debt_to_penny", "field": "tot_pub_debt_out_amt"}),
     ]
     .into_iter()
     .map(|v| serde_json::from_value(v).unwrap())
@@ -25,9 +31,9 @@ fn every_request_variant_has_a_catalog_row() {
         let tag = serde_json::to_value(&req).unwrap()["source"].clone();
         assert_eq!(tag, req.source_name(), "source_name matches the serde tag");
         assert!(
-            source_info(req.source_name()).is_some(),
+            source_info(req.catalog_name()).is_some(),
             "no catalog row for {}",
-            req.source_name()
+            req.catalog_name()
         );
     }
 }

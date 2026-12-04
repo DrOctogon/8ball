@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use eightball_connectors::{EdgarPeriod, Interval, Request, fetch};
+use eightball_connectors::{EdgarPeriod, Interval, Request, SdmxAgency, fetch};
 
 #[derive(clap::Args)]
 pub struct Args {
@@ -72,6 +72,62 @@ enum Source {
         #[arg(long)]
         to: String,
     },
+    /// One SDMX series from the ECB, Eurostat, IMF or BIS (no key). Dates are period starts
+    /// (2024-Q2 → 2024-04-01). OECD is not supported (its API blocks non-browser clients).
+    #[command(after_help = "Examples:
+  8ball fetch sdmx --agency ecb --flow EXR --key D.USD.EUR.SP00.A --start 2024-01
+  8ball fetch sdmx --agency eurostat --flow prc_hicp_manr --key M.RCH_A.CP00.EA20
+  8ball fetch sdmx --agency imf --flow IMF.STA,CPI --key USA.CPI._T.IX.M
+  8ball fetch sdmx --agency bis --flow WS_CBPOL --key M.US")]
+    Sdmx {
+        /// ecb, eurostat, imf or bis.
+        #[arg(long)]
+        agency: SdmxAgency,
+        /// Dataflow id, e.g. EXR (ECB) or IMF.STA,CPI (IMF).
+        #[arg(long)]
+        flow: String,
+        /// Series key matching exactly one series, e.g. D.USD.EUR.SP00.A.
+        #[arg(long)]
+        key: String,
+        /// First period, e.g. 2020, 2020-01 or 2020-Q1.
+        #[arg(long)]
+        start: Option<String>,
+        /// Last period.
+        #[arg(long)]
+        end: Option<String>,
+    },
+    /// US Bureau of Labor Statistics series; BLS_API_KEY optional (raises limits). Without
+    /// years, the latest three years; long ranges are fetched in 10-year (20 with a key) chunks.
+    #[command(after_help = "Examples:
+  8ball fetch bls --series CUUR0000SA0
+  8ball fetch bls --series LNS14000000 --start-year 2000 --end-year 2024")]
+    Bls {
+        /// Series id, e.g. CUUR0000SA0 (CPI-U) or LNS14000000 (unemployment rate).
+        #[arg(long)]
+        series: String,
+        #[arg(long)]
+        start_year: Option<u16>,
+        /// Default: the current year.
+        #[arg(long)]
+        end_year: Option<u16>,
+    },
+    /// US Treasury Fiscal Data: one numeric field by date (no key).
+    #[command(after_help = "Examples:
+  8ball fetch treasury --dataset v2/accounting/od/avg_interest_rates --field avg_interest_rate_amt --filter security_desc:eq:Treasury%20Bills
+  8ball fetch treasury --dataset v2/accounting/od/debt_to_penny --field tot_pub_debt_out_amt --filter record_date:gte:2024-01-01")]
+    Treasury {
+        /// Endpoint path, e.g. v2/accounting/od/avg_interest_rates.
+        #[arg(long)]
+        dataset: String,
+        /// Numeric field to fetch.
+        #[arg(long)]
+        field: String,
+        #[arg(long, default_value = "record_date")]
+        date_field: String,
+        /// API filter (field:eq:value, comma-separated); must leave one row per date.
+        #[arg(long)]
+        filter: Option<String>,
+    },
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -125,6 +181,39 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         },
         Source::Polygon { symbol, from, to } => Request::Polygon { symbol, from, to },
         Source::Tiingo { symbol, from, to } => Request::Tiingo { symbol, from, to },
+        Source::Sdmx {
+            agency,
+            flow,
+            key,
+            start,
+            end,
+        } => Request::Sdmx {
+            agency,
+            flow,
+            key,
+            start,
+            end,
+        },
+        Source::Bls {
+            series,
+            start_year,
+            end_year,
+        } => Request::Bls {
+            series,
+            start_year,
+            end_year,
+        },
+        Source::Treasury {
+            dataset,
+            field,
+            date_field,
+            filter,
+        } => Request::Treasury {
+            dataset,
+            field,
+            date_field,
+            filter,
+        },
     };
     let f = match fetch(&req) {
         Ok(f) => f,

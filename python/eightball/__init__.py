@@ -488,6 +488,13 @@ def fetch(source: str, output: Union[str, os.PathLike], **request: Any) -> dict:
     ``fetch("world_bank", "x.csv", country="US", indicator="NY.GDP.MKTP.CD")``,
     ``fetch("edgar", "rev.csv", company="AAPL", concept="Revenues")``, alpha_vantage, polygon, tiingo.
 
+    Statistics agencies (one series per request; dates are period starts):
+    ``fetch("sdmx", "fx.csv", agency="ecb", flow="EXR", key="D.USD.EUR.SP00.A", start="2024-01")``
+    (agency ecb, eurostat, imf or bis; OECD is not supported),
+    ``fetch("bls", "cpi.csv", series="CUUR0000SA0", start_year=2000)`` (``BLS_API_KEY`` optional),
+    ``fetch("treasury", "bills.csv", dataset="v2/accounting/od/avg_interest_rates",
+    field="avg_interest_rate_amt", filter="security_desc:eq:Treasury Bills")``.
+
     For monitoring data: ``fetch("prometheus", "metrics.csv", endpoint="http://localhost:8428",
     query="up", start=1704067200, end=1704067620, step=60)``. This writes long-format
     ``id,timestamp,value`` query evaluations. Use the returned ``id_column`` and

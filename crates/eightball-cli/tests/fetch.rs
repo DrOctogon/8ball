@@ -95,3 +95,29 @@ fn fetch_prometheus_requires_explicit_range_and_validates_endpoint() {
     assert!(!String::from_utf8_lossy(&output.stderr).contains("secret"));
     assert!(output.stdout.is_empty());
 }
+
+#[test]
+fn fetch_sdmx_explains_oecd_and_shows_examples() {
+    let output = Command::new(env!("CARGO_BIN_EXE_8ball"))
+        .args([
+            "fetch", "sdmx", "--agency", "oecd", "--flow", "X", "--key", "Y",
+        ])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("Cloudflare"));
+    for (source, example) in [
+        ("sdmx", "--agency ecb --flow EXR"),
+        ("bls", "--series CUUR0000SA0"),
+        ("treasury", "--filter security_desc:eq:Treasury%20Bills"),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_8ball"))
+            .args(["fetch", source, "--help"])
+            .output()
+            .unwrap();
+        assert!(
+            String::from_utf8_lossy(&output.stdout).contains(example),
+            "{source}"
+        );
+    }
+}

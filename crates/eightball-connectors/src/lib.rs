@@ -11,13 +11,23 @@
 //! | Alpha Vantage | `ALPHAVANTAGE_API_KEY` |
 //! | Polygon | `POLYGON_API_KEY` |
 //! | Tiingo | `TIINGO_API_KEY` |
+//! | SDMX: ECB, Eurostat, IMF, BIS (not OECD) | none |
+//! | US BLS | optional `BLS_API_KEY` (raises the 10-year and daily limits) |
+//! | US Treasury Fiscal Data | none |
 //!
 //! Keys are the user's own (bring your own key); nothing is sent anywhere else. Publisher, terms,
 //! rate limits and attribution per source: [`catalog`] and `docs/data-sources.md`.
 
+mod bls;
 mod catalog;
 mod prometheus;
 mod refresh;
+mod sdmx;
+mod treasury;
+
+pub use bls::parse_bls;
+pub use sdmx::{SdmxAgency, parse_sdmx_csv};
+pub use treasury::{TreasuryPage, parse_treasury_page, treasury_fetched};
 
 pub use catalog::{SourceInfo, catalog, source_info};
 pub use refresh::{Refreshed, refresh, snapshot_meta};
@@ -96,6 +106,41 @@ pub enum Request {
         from: String,
         to: String,
     },
+    /// One SDMX series by dataflow and key, e.g. ECB `EXR` + `D.USD.EUR.SP00.A`.
+    /// Labels are period starts (`2024-Q2` → `2024-04-01`).
+    Sdmx {
+        agency: SdmxAgency,
+        flow: String,
+        key: String,
+        /// SDMX startPeriod/endPeriod, e.g. `2020`, `2020-01`, `2020-Q1`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end: Option<String>,
+    },
+    /// US BLS series id, e.g. `CUUR0000SA0` (CPI-U); without years, the latest three years.
+    Bls {
+        series: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start_year: Option<u16>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end_year: Option<u16>,
+    },
+    /// US Treasury Fiscal Data field by date, e.g. `v2/accounting/od/avg_interest_rates` +
+    /// `avg_interest_rate_amt`. `filter` uses the API syntax (`security_desc:eq:Treasury%20Bills`)
+    /// and must leave one row per date.
+    Treasury {
+        dataset: String,
+        field: String,
+        #[serde(default = "record_date")]
+        date_field: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        filter: Option<String>,
+    },
+}
+
+fn record_date() -> String {
+    "record_date".into()
 }
 
 impl Request {
@@ -109,6 +154,18 @@ impl Request {
             Request::AlphaVantage { .. } => "alpha_vantage",
             Request::Polygon { .. } => "polygon",
             Request::Tiingo { .. } => "tiingo",
+            Request::Sdmx { .. } => "sdmx",
+            Request::Bls { .. } => "bls",
+            Request::Treasury { .. } => "treasury",
+        }
+    }
+
+    /// The request's [`catalog`] row: the `source` tag, except SDMX, whose row is per agency
+    /// (`sdmx_ecb`, …) so attribution and rate limits follow the publisher.
+    pub fn catalog_name(&self) -> &'static str {
+        match self {
+            Request::Sdmx { agency, .. } => agency.catalog_name(),
+            other => other.source_name(),
         }
     }
 }
@@ -244,6 +301,17 @@ fn retry_delay(retry_after: Option<&str>, attempt: u32) -> Duration {
 /// GET with the source's minimum interval and up to [`TRIES`] tries on 429/503.
 /// `shown` is the URL without credentials, used in errors.
 fn get(source: &'static str, url: &str, shown: &str) -> Result<String, ConnError> {
+    send(source, url, shown, &[], None)
+}
+
+/// [`get`] with extra headers; a JSON `post_body` makes it a POST.
+fn send(
+    source: &'static str,
+    url: &str,
+    shown: &str,
+    headers: &[(&str, &str)],
+    post_body: Option<&str>,
+) -> Result<String, ConnError> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(30)))
         .http_status_as_error(false)
@@ -255,11 +323,26 @@ fn get(source: &'static str, url: &str, shown: &str) -> Result<String, ConnError
     };
     for attempt in 1.. {
         wait_turn(source);
-        let mut resp = agent
-            .get(url)
-            .header("User-Agent", &user_agent())
-            .call()
-            .map_err(|e| http_err(e.to_string()))?;
+        let ua = user_agent();
+        let response = match post_body {
+            None => headers
+                .iter()
+                .fold(agent.get(url).header("User-Agent", &ua), |r, (k, v)| {
+                    r.header(*k, *v)
+                })
+                .call(),
+            Some(body) => headers
+                .iter()
+                .fold(
+                    agent
+                        .post(url)
+                        .header("User-Agent", &ua)
+                        .header("Content-Type", "application/json"),
+                    |r, (k, v)| r.header(*k, *v),
+                )
+                .send(body),
+        };
+        let mut resp = response.map_err(|e| http_err(e.to_string()))?;
         let status = resp.status();
         if matches!(status.as_u16(), 429 | 503) && attempt < TRIES {
             let after = resp
@@ -315,7 +398,7 @@ impl ConnError {
 /// Keep the source's API key out of error text (a server may echo the request URL).
 fn redacted(req: &Request, result: Result<Fetched, ConnError>) -> Result<Fetched, ConnError> {
     result.map_err(|e| {
-        match source_info(req.source_name())
+        match source_info(req.catalog_name())
             .and_then(|s| s.key_env)
             .and_then(|k| eightball_secrets::get(k).ok().flatten())
         {
@@ -472,6 +555,24 @@ fn fetch_unredacted(req: &Request) -> Result<Fetched, ConnError> {
             )
             .map(|f| Fetched { url: base, ..f })
         }
+        Request::Sdmx {
+            agency,
+            flow,
+            key,
+            start,
+            end,
+        } => sdmx::fetch(*agency, flow, key, start.as_deref(), end.as_deref()),
+        Request::Bls {
+            series,
+            start_year,
+            end_year,
+        } => bls::fetch(series, *start_year, *end_year),
+        Request::Treasury {
+            dataset,
+            field,
+            date_field,
+            filter,
+        } => treasury::fetch(dataset, field, date_field, filter.as_deref()),
     }
 }
 

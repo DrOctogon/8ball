@@ -1,0 +1,70 @@
+# Weather-driven demand: a Chicago drinks distributor sells more when it is warm. Daily sales
+# are summed to months and the daily NASA POWER temperature is averaged to months (both with
+# `resample`), so the two series share their dates. Multiple linear regression on the
+# temperature forecasts demand; the temperature itself is forecast with its own best (seasonal)
+# method, and the regression turns it into demand for the winter quarter.
+# Data: daily 2 m air temperature at 41.88 N, 87.63 W, from the NASA Langley Research Center
+# (LaRC) POWER Project (https://power.larc.nasa.gov/; U.S. government public domain), in
+# data/chicago-temperature.csv (runs offline; `8ball data refresh` fetches it again). The sales
+# in data/daily-drinks-demand.csv are SYNTHETIC: units = 900 + 18 × daily mean temperature (°C)
+# + normal noise (sd 60, Python random.Random(2026)), rounded.
+schema: 8ball/v0
+name: Weather-driven demand
+description: How many units should the distributor contract for the winter quarter when demand follows the temperature?
+
+settings:
+  trials: 10000
+  sampling: latin_hypercube
+  seed: 2026
+
+data:
+  demand:
+    source: data/daily-drinks-demand.csv
+    time: date
+    value: units
+    resample: { to: monthly, how: sum }
+  temperature:
+    source: data/chicago-temperature.csv
+    time: date
+    value: temperature_c
+    fetch: { source: nasa_power, lat: 41.88, lon: -87.63, parameter: T2M, start: "2023-01-01", end: "2026-11-30" }
+    # Frozen example snapshot: no staleness warning (W008). Delete this line in your own
+    # model to be warned when the snapshot is older than twice the source's cadence.
+    max_age_days: 3650
+    resample: { to: monthly, how: mean }
+
+forecasts:
+  monthly_demand:
+    series: demand
+    horizon: 3
+    methods: [multiple_linear_regression]
+    validation: { kind: holdout, size: 12 }
+    regressors:
+      - { series: temperature }
+
+inputs:
+  contracted_units: 82000
+  margin_per_unit: 4.5
+  cost_per_unit: 2.0
+
+assumptions:
+  winter_demand:
+    label: Units demanded, December to February
+    from_forecast: { forecast: monthly_demand, aggregate: sum }
+
+formulas:
+  units_sold: MIN(winter_demand, contracted_units)
+  shortfall: MAX(winter_demand - contracted_units, 0)
+  profit: units_sold * margin_per_unit - contracted_units * cost_per_unit
+
+outputs:
+  profit:
+    label: Profit, winter quarter
+    format: currency
+  shortfall:
+    label: Units short of demand
+    certainty: { max: 0 }
+
+meta:
+  created_by: human
+  tags: [template, forecasting, regression, weather, fetched-data, resample]

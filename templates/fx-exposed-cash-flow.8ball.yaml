@@ -1,0 +1,65 @@
+# FX-exposed cash flow: a European subsidiary bills EUR every month and the group reports in
+# USD. The EUR/USD rate comes from the ECB euro reference rates (daily, business days), fetched
+# through Frankfurter and averaged to months with `resample`; its forecast drives a 12-month
+# simulation of the USD revenue, with part of it hedged at a forward rate.
+# Data: European Central Bank euro foreign exchange reference rates, via Frankfurter
+# (https://frankfurter.dev/); ECB statistics usage policy (free reuse, source quoted). The
+# snapshot in data/eur-usd.csv runs offline; `8ball data refresh` fetches it again (move the
+# `to` date forward first to add newer months). Revenue figures are illustrative.
+schema: 8ball/v0
+name: FX-exposed cash flow
+description: How much USD will next year's EUR revenue bring in, and how likely is it to beat the budget?
+units:
+  currency: USD
+
+settings:
+  trials: 10000
+  sampling: latin_hypercube
+  seed: 2026
+
+data:
+  eur_usd:
+    source: data/eur-usd.csv
+    time: date
+    value: eur_usd
+    fetch: { source: fx, base: EUR, quote: USD, from: "2022-01-03", to: "2026-11-30" }
+    # Frozen example snapshot: no staleness warning (W008). Delete this line in your own
+    # model to be warned when the snapshot is older than twice the source's cadence.
+    max_age_days: 3650
+    resample: { to: monthly, how: mean }
+
+forecasts:
+  eur_usd_monthly:
+    series: eur_usd
+    horizon: 12
+    validation: { kind: holdout, size: 12 }
+
+inputs:
+  hedge_ratio: 0.5
+  forward_rate: 1.11
+
+assumptions:
+  average_rate:
+    label: Average EUR/USD rate over the next 12 months
+    from_forecast: { forecast: eur_usd_monthly, aggregate: mean }
+  monthly_revenue_eur:
+    label: Monthly revenue (EUR)
+    dist: { type: triangular, min: 850000, mode: 950000, max: 1100000 }
+
+formulas:
+  revenue_eur: 12 * monthly_revenue_eur
+  revenue_usd: revenue_eur * (hedge_ratio * forward_rate + (1 - hedge_ratio) * average_rate)
+  fx_effect_usd: revenue_eur * (1 - hedge_ratio) * (average_rate - forward_rate)
+
+outputs:
+  revenue_usd:
+    label: Revenue in USD, next 12 months
+    format: currency
+    certainty: { min: 12500000 }   # the budget
+  fx_effect_usd:
+    label: Gain or loss on the unhedged part versus the forward rate
+    format: currency
+
+meta:
+  created_by: human
+  tags: [template, forecasting, fx, fetched-data, resample]

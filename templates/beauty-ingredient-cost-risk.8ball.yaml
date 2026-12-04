@@ -1,0 +1,140 @@
+# Beauty ingredient cost risk: how much gross margin could a US fragranced body-care brand lose
+# over the next 12 months to fragrance-material prices and the euro, and how much of that risk
+# should it hedge? COGS per unit has three parts: fragrance and specialty materials (priced like
+# the US producer price index for flavor and perfume materials), packaging bought in euros from
+# European glass and pump makers, and conversion (base ingredients, filling, labour, freight).
+# Both fetched series are forecast 12 months ahead and their averages drive the year's COGS.
+#
+# Two hedges, each with a cost, in 25% steps as a treasury policy would set them: buy part of the
+# euro packaging spend forward at a rate above the forecast (forward points), and put part of
+# the fragrance spend on a 12-month fixed-price supply contract at a premium over the latest
+# index. The optimizer searches all 25 combinations for the highest expected gross profit whose
+# CVaR 95% (the average of the worst 5% of years) is at least $16.93M; margin at risk is the gap
+# between the budget ($17.3M at today's prices) and VaR.
+#
+# With these inputs, unhedged: expected gross profit about $17.25M, VaR 95% about $16.67M (about
+# $0.6M of margin at risk), CVaR about $16.39M. The cheapest insurance is the fragrance contract:
+# its 3% premium is little more than the forecast's expected rise (the forecast paths average
+# about 2.5% above the latest index), while the forward is about 3% above the forecast's average
+# rate. The optimizer fixes all of the fragrance spend and hedges half of the euros: expected
+# gross profit about $17.18M (−$70,000) for a CVaR about $0.57M higher. The whole grid:
+# `8ball decision-table MODEL --vars fx_hedge_ratio,fragrance_fixed_share --output gross_profit
+# --stat cvar --points 5`.
+#
+# Data (fetched; the snapshots in data/ run offline, `8ball data refresh MODEL` fetches again):
+# - Producer Price Index by commodity, chemicals and allied products: synthetic organic
+#   chemicals for use as flavor and perfume materials (BLS series WPU061403997, not seasonally
+#   adjusted, index Dec 2007 = 100), monthly 2018-01 … 2026-10, from the U.S. Bureau of Labor
+#   Statistics (https://www.bls.gov/; U.S. government public domain), in
+#   data/ppi-fragrance-materials.csv.
+# - EUR/USD: European Central Bank euro foreign exchange reference rates via Frankfurter
+#   (https://frankfurter.dev/; ECB statistics usage policy, free reuse with the source quoted),
+#   business days 2022-01-03 … 2026-11-30 averaged to months, in data/eur-usd.csv (the snapshot
+#   the fx-exposed-cash-flow template also uses).
+# - The −0.1 rank correlation between the two forecasts is estimated from the snapshots (monthly
+#   changes 2022-02 … 2026-10, Spearman −0.10): they are close to independent.
+# Illustrative assumptions (not from any data source): volumes, prices, the cost split per unit,
+# conversion-cost inflation and its +0.5 correlation with fragrance prices (both follow
+# petrochemical and energy costs), the forward rate (end-of-snapshot spot 1.089 plus about 1.5%
+# forward points) and the 3% fixed-price premium.
+schema: 8ball/v0
+name: Beauty ingredient cost risk
+description: Gross margin at risk from fragrance-material prices (BLS PPI) and EUR/USD (ECB), with FX and supply-contract hedges.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 2027
+
+data:
+  fragrance_ppi:
+    source: data/ppi-fragrance-materials.csv
+    time: date
+    value: ppi_fragrance
+    fetch: { source: bls, series: WPU061403997, start_year: 2018, end_year: 2026 }
+    # Frozen example snapshot: no staleness warning (W008). Delete this line in your own
+    # model to be warned when the snapshot is older than twice the source's cadence.
+    max_age_days: 3650
+    units: index Dec 2007=100
+    adjustment: nsa
+  eur_usd:
+    source: data/eur-usd.csv
+    time: date
+    value: eur_usd
+    fetch: { source: fx, base: EUR, quote: USD, from: "2022-01-03", to: "2026-11-30" }
+    max_age_days: 3650
+    resample: { to: monthly, how: mean }
+
+# Two candidate methods each instead of `auto`: every optimizer candidate refits the forecasts.
+forecasts:
+  fragrance_ppi_path:
+    series: fragrance_ppi
+    horizon: 12
+    methods: [single_exponential_smoothing, damped_trend]
+    validation: { kind: holdout, size: 12 }
+  eur_usd_path:
+    series: eur_usd
+    horizon: 12
+    methods: [single_exponential_smoothing, damped_trend]
+    validation: { kind: holdout, size: 12 }
+
+inputs:
+  plan_units: 3000000            # units in the next 12 months (budget volume)
+  net_price: 9.50                # per unit, net of retailer margin and trade spend
+  fragrance_cost_now: 1.25       # per unit at the latest index
+  ppi_latest: 189.38             # WPU061403997, October 2026 (last value in the snapshot)
+  packaging_eur: 0.95            # glass bottle, pump and cap per unit, in EUR
+  conversion_cost: 1.40          # base ingredients, filling, labour, freight per unit (today)
+  forward_rate: 1.105            # 12-month EUR/USD forward available today
+  fixed_price_premium: 0.03      # fixed-price fragrance contract over the latest index
+
+assumptions:
+  fragrance_index:
+    label: Average fragrance-material PPI over the next 12 months
+    from_forecast: { forecast: fragrance_ppi_path, aggregate: mean }
+  eur_usd_rate:
+    label: Average EUR/USD over the next 12 months
+    from_forecast: { forecast: eur_usd_path, aggregate: mean }
+  conversion_inflation:
+    label: Conversion-cost inflation over the year
+    dist: { type: triangular, min: 0.01, mode: 0.03, max: 0.07 }
+
+correlations:
+  method: gaussian_copula
+  pairs:
+    - [fragrance_index, eur_usd_rate, -0.1]
+    - [fragrance_index, conversion_inflation, 0.5]
+
+decisions:
+  fx_hedge_ratio: { type: discrete, values: [0, 0.25, 0.5, 0.75, 1] }
+  fragrance_fixed_share: { type: discrete, values: [0, 0.25, 0.5, 0.75, 1] }
+
+formulas:
+  fragrance_cost: fragrance_cost_now * (fragrance_fixed_share * (1 + fixed_price_premium) + (1 - fragrance_fixed_share) * fragrance_index / ppi_latest)
+  packaging_cost: packaging_eur * (fx_hedge_ratio * forward_rate + (1 - fx_hedge_ratio) * eur_usd_rate)
+  unit_cogs: fragrance_cost + packaging_cost + conversion_cost * (1 + conversion_inflation)
+  gross_profit: plan_units * (net_price - unit_cogs)
+  gross_margin: 1 - unit_cogs / net_price
+
+outputs:
+  gross_profit:
+    label: Gross profit, next 12 months (plan volume)
+    format: currency
+    certainty: { min: 17300000 }   # the budget at today's prices
+    risk: { confidence: 0.95 }
+  gross_margin:
+    label: Gross margin (share of net sales)
+
+optimize:
+  objectives:
+    - maximize: { output: gross_profit, stat: mean }
+  requirements:
+    - { output: gross_profit, stat: cvar, op: ge, value: 16930000 }
+  # Every forecast is refitted for each candidate, so the grid is kept small (25 cells).
+  trials_per_candidate: 5000
+
+meta:
+  created_by: human
+  tags: [template, beauty, cpg, risk, fx, inflation, forecasting, fetched-data, optimization]

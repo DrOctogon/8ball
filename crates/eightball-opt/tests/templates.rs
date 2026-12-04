@@ -150,3 +150,26 @@ fn beauty_marketing_mix_cuts_tiktok_to_meet_the_cvar_floor() {
     assert!((0.85e6..0.98e6).contains(&mean), "mean {mean}");
     assert!((-150e3..-130e3).contains(&req[0]), "CVaR {}", req[0]);
 }
+
+#[test]
+fn beauty_ingredient_cost_fixes_fragrance_before_hedging_euros() {
+    // The fixed-price contract costs ≈ 0.5% over the forecast, the forward ≈ 3%: the CVaR floor
+    // is met by fixing all fragrance spend and hedging half of the euros.
+    let m = template("beauty-ingredient-cost-risk");
+    let opts = OptOptions {
+        base_dir: Some(format!("{}/../../templates", env!("CARGO_MANIFEST_DIR")).into()),
+        ..Default::default()
+    };
+    let r = optimize(&m, &opts).unwrap();
+    let c = r.best_candidate().unwrap();
+    assert!(c.feasible);
+    assert_eq!(
+        (
+            c.decisions["fragrance_fixed_share"],
+            c.decisions["fx_hedge_ratio"]
+        ),
+        (1.0, 0.5),
+        "{:?}",
+        c.decisions
+    );
+}

@@ -682,9 +682,22 @@ fn hierarchy_run(
             observations: None,
             interval: spec.interval.unwrap_or(0.95),
             calibration: None,
-            backtest_vintages: spec.validation.as_ref().map(|v| v.vintages),
+            backtest_vintages: vintage_status(model, spec),
         },
     })
+}
+
+/// Whether a validated forecast was backtested on as-published vintages: `Some(true)` with
+/// `vintages`, `Some(false)` for a FRED-backed series without them (the only source with
+/// vintages, so the only case the user can act on), `None` otherwise.
+fn vintage_status(model: &Model, spec: &eightball_model::ForecastSpec) -> Option<bool> {
+    let v = spec.validation.as_ref()?;
+    let fred = model
+        .data
+        .get(&spec.series)
+        .and_then(|d| d.fetch.as_ref())
+        .is_some_and(|f| f["source"] == "fred");
+    (v.vintages || fred).then_some(v.vintages)
 }
 
 /// Run every forecast the model's assumptions use.
@@ -787,7 +800,7 @@ pub fn run_forecasts(
         let f = eightball_forecast::forecast(&series.values, &opts)
             .map_err(|e| format!("forecast '{name}': {e}"))?;
         let paths = f.paths.clone();
-        let backtest_vintages = spec.validation.as_ref().map(|v| v.vintages);
+        let backtest_vintages = vintage_status(model, spec);
         let note = format!(
             "forecast '{name}': {} on {} observations (RMSE {:.4}{}){}",
             f.best.label,

@@ -1,12 +1,13 @@
 project: 8ball
-phase: draft v2 2.0.0-rc.1 published (main == v2); v3 scope drafted, awaiting approval
-updated: 2026-12-01
+phase: v3 in progress — e20 public data enrichment implemented on v2; e14 next, then draft v3.0.0-rc.1
+updated: 2026-12-04
 active_epic: null
 active_story: null
 active_branch: v2
 handoff:
   done: "Beyond-v2 scope implemented and merged into v2 (2026-12-03): e06 statistics, e07 frontier, e08 CMA-ES islands, e09 Chronos-Bolt Small and Chronos-2 Small (own export, release asset model-chronos-2-small-ddec0131), e10 R package, e11 encryption, e12 Excel add-in, e13 LAN sharing; decisions D22-D24"
-  next_skill: user approves or edits the v3 scope (SCOPE_LATEST.yaml), then slice and build e14 first
+  v3: "Scope approved 2026-12-03 (SCOPE_LATEST.yaml). e20 implemented 2026-12-04 (PRs #21-#26): 22 admitted sources in eightball_connectors::catalog() and docs/data-sources.md; fetch-backed snapshots with metadata, refresh, staleness; SDMX (ECB/Eurostat/IMF/BIS; OECD excluded, Cloudflare), BLS, Treasury, FX, holidays (events_from), ALFRED vintage backtests, NASA POWER, Open-Meteo (non-commercial free tier), EIA, GB carbon, generic URL, pageviews; resample + date-joined regressors (W010-W012); templates fx-exposed-cash-flow, weather-driven-demand, holiday-aware-sales, cpi-indexed-contract; MCP enrich_model + list_data_sources; desktop data source catalog. Also: calamine 0.39 (RUSTSEC-2026-0628), fixed scrypt work-factor bound, CLI 8 MiB stack."
+  next_skill: slice and build e14 (desktop completeness); cut draft v3.0.0-rc.1 after e20 + e14
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
   - docs/reference/MonteCarloSimulationinCrystal_Ball_7.3_UK.pdf

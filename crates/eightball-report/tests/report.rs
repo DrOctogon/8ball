@@ -174,9 +174,9 @@ fn forecast_section_shows_method_and_backtest_coverage() {
     assert!(html.contains("80% ") && html.contains(&checked.method));
     // The unvalidated forecast says how to measure coverage.
     assert!(html.contains("not measured") && html.contains("kind: rolling_windows"));
-    // The backtest ran on today's (revised) values.
-    assert_eq!(checked.backtest_vintages, Some(false));
-    assert!(html.contains("<td>revised</td>") && html.contains("<code>vintages: true</code>"));
+    // A local file has no vintages to switch to, so it is not flagged as revised data.
+    assert_eq!(checked.backtest_vintages, None);
+    assert!(!html.contains("<td>revised</td>"));
 }
 
 #[test]

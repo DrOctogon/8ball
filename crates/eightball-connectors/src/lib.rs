@@ -12,9 +12,13 @@
 //! | Polygon | `POLYGON_API_KEY` |
 //! | Tiingo | `TIINGO_API_KEY` |
 //!
-//! Keys are the user's own (bring your own key); nothing is sent anywhere else.
+//! Keys are the user's own (bring your own key); nothing is sent anywhere else. Publisher, terms,
+//! rate limits and attribution per source: [`catalog`] and `docs/data-sources.md`.
 
+mod catalog;
 mod prometheus;
+
+pub use catalog::{SourceInfo, catalog, source_info};
 
 use std::time::Duration;
 
@@ -88,6 +92,21 @@ pub enum Request {
         from: String,
         to: String,
     },
+}
+
+impl Request {
+    /// The `source` tag, which names the request's [`catalog`] row.
+    pub fn source_name(&self) -> &'static str {
+        match self {
+            Request::Prometheus { .. } => "prometheus",
+            Request::Fred { .. } => "fred",
+            Request::WorldBank { .. } => "world_bank",
+            Request::Edgar { .. } => "edgar",
+            Request::AlphaVantage { .. } => "alpha_vantage",
+            Request::Polygon { .. } => "polygon",
+            Request::Tiingo { .. } => "tiingo",
+        }
+    }
 }
 
 fn us_gaap() -> String {

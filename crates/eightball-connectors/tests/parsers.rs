@@ -121,6 +121,7 @@ fn live_sources() {
     assert!(wb.labels.len() > 50);
     let fred = fetch(&Request::Fred {
         series: "GDP".into(),
+        vintage: None,
     })
     .unwrap();
     assert_eq!(fred.labels[0], "1947-01-01");

@@ -28,6 +28,9 @@ pub struct SnapshotMeta {
     pub attribution: String,
     pub licence: String,
     pub cadence_days: Option<u32>,
+    /// What the connector says the series is (holiday calendars list the holiday names).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 /// `<source>.meta.json` next to the snapshot.

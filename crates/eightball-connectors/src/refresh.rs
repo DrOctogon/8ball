@@ -106,6 +106,7 @@ pub fn snapshot_meta(
         attribution: info.map_or("", |i| i.attribution).to_string(),
         licence: info.map_or("", |i| i.licence).to_string(),
         cadence_days: info.and_then(|i| i.cadence_days),
+        description: Some(f.description.clone()).filter(|d| !d.is_empty()),
     }
 }
 

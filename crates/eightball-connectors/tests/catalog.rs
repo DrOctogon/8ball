@@ -8,6 +8,7 @@ fn one_of_each() -> Vec<Request> {
     [
         json!({"source": "prometheus", "endpoint": "http://127.0.0.1:9090", "query": "up", "start": 0, "end": 60, "step": 15}),
         json!({"source": "fred", "series": "GDP"}),
+        json!({"source": "fred", "series": "GDPC1", "vintage": "2020-01-30"}),
         json!({"source": "world_bank", "country": "US", "indicator": "NY.GDP.MKTP.CD"}),
         json!({"source": "edgar", "company": "AAPL", "concept": "Revenues"}),
         json!({"source": "alpha_vantage", "symbol": "IBM"}),
@@ -19,6 +20,9 @@ fn one_of_each() -> Vec<Request> {
         json!({"source": "sdmx", "agency": "bis", "flow": "WS_CBPOL", "key": "M.US"}),
         json!({"source": "bls", "series": "CUUR0000SA0"}),
         json!({"source": "treasury", "dataset": "v2/accounting/od/debt_to_penny", "field": "tot_pub_debt_out_amt"}),
+        json!({"source": "fx", "base": "EUR", "quote": "USD", "from": "2024-01-01", "to": "2024-03-31"}),
+        json!({"source": "holidays", "country": "US", "from_year": 2023, "to_year": 2026}),
+        json!({"source": "holidays", "country": "GB", "from_year": 2024, "to_year": 2024, "provider": "govuk", "region": "scotland"}),
     ]
     .into_iter()
     .map(|v| serde_json::from_value(v).unwrap())

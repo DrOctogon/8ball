@@ -20,6 +20,7 @@ mod classifycmd;
 mod credentialscmd;
 mod cryptcmd;
 mod datacmd;
+mod excelcmd;
 mod fetchcmd;
 mod fitcmd;
 mod forecastcmd;
@@ -171,6 +172,9 @@ enum Command {
         #[command(subcommand)]
         action: datacmd::Action,
     },
+    /// Import a spreadsheet model (.xlsx, .xlsm, .xls, .ods) as an 8ball model plus a conversion
+    /// report; optionally mark uncertain cells as assumptions.
+    ImportExcel(excelcmd::Args),
     /// Encrypt a model or data file with a passphrase (writes FILE.age).
     Encrypt(cryptcmd::Args),
     /// Decrypt an encrypted (.age) file back to plaintext.
@@ -341,6 +345,7 @@ fn run() -> ExitCode {
         Command::Frontier(args) => frontiercmd::cmd(args, cli.json),
         Command::Fetch(args) => fetchcmd::cmd(args, cli.json),
         Command::Data { action } => datacmd::cmd(action, cli.json),
+        Command::ImportExcel(args) => excelcmd::cmd(args, cli.json),
         Command::Encrypt(args) => cryptcmd::encrypt(args, cli.json),
         Command::Decrypt(args) => cryptcmd::decrypt(args, cli.json),
         Command::Credentials { action } => credentialscmd::cmd(action, cli.json),

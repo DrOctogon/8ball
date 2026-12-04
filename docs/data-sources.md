@@ -88,3 +88,26 @@ Checks on `8ball validate`, `8ball run` and every other run:
 - a CSV whose SHA-256 differs from its metadata (edited by hand) or that has no metadata is a warning (`W009`).
 
 The attribution of every fetch-backed entry is printed in the `8ball run` footer, in the HTML report and in the run JSON (`attribution`). Models without `fetch:` entries give the same results as before.
+
+## Holidays as forecast events
+
+A forecast can take its events from a data entry of dates, such as fetched holidays:
+
+```yaml
+data:
+  sales: { source: data/sales.csv, time: month, value: units }
+  holidays:
+    source: data/us-holidays.csv  # date,holiday (value 1)
+    time: date
+    value: holiday
+    fetch: { source: holidays, country: US, from_year: 2018, to_year: 2027 }
+forecasts:
+  sales_fc:
+    series: sales
+    horizon: 12
+    events_from: holidays         # or a list of data entries
+```
+
+Each `events_from` entry is one event, named after the entry. Every dated row (a row whose value is 0 is skipped) is an occurrence in the period of the forecast series that contains the date: the same date for daily data (a holiday on a day the series has no row is ignored), the containing week, month or quarter otherwise. Dates outside the history and the horizon are ignored, and several dates in one period are one occurrence. The occurrences then work exactly like an explicit `events:` entry with those periods: they are excluded from fitting, their average effect is estimated, and it is added back where they fall in the horizon (the results are bit-for-bit those of the equivalent `events:` list). All holidays of one entry share one effect; for separate effects, split them into several entries. `8ball validate` rejects an unknown entry or one without `time`; like `events`, `events_from` is not available with `rolling_windows` validation or hierarchies.
+
+Outside a model: `8ball forecast data.csv --events-from us-holidays.csv` (repeatable; the event is named after the file), MCP `forecast_data` with `events_from` (a file path or a list), Python `forecast(..., events_from="us-holidays.csv")`, and the desktop Time series view (**+ Events from data…** lists the model's dated data entries).

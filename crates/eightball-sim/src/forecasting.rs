@@ -73,11 +73,7 @@ fn load_series(
         .data
         .get(name)
         .ok_or_else(|| format!("unknown data source '{name}'"))?;
-    let path = match base_dir {
-        Some(d) => d.join(&src.source),
-        None => Path::new(&src.source).to_path_buf(),
-    };
-    let table = eightball_data::load(&path, src.table.as_deref())
+    let table = eightball_data::load(&snapshot_path(base_dir, &src.source), src.table.as_deref())
         .map_err(|e| format!("data '{name}': {e}"))?;
     eightball_data::series(&table, src.time.as_deref(), src.value.as_deref())
         .map_err(|e| format!("data '{name}': {e}"))
@@ -135,6 +131,128 @@ pub fn resolve_events(
             })
         })
         .collect()
+}
+
+/// Dates of a table's dated rows: the `time` column (default: the first column of dates),
+/// skipping rows whose `value` is 0.
+pub fn event_dates(
+    table: &eightball_data::Table,
+    time: Option<&str>,
+    value: Option<&str>,
+) -> Result<Vec<String>, String> {
+    use eightball_data::Cell;
+    let time_col = match time {
+        Some(t) => table.column(t).map_err(|e| e.to_string())?,
+        None => table
+            .columns
+            .iter()
+            .find(|c| {
+                let mut cells = c.cells.iter().filter(|x| **x != Cell::Empty).peekable();
+                cells.peek().is_some()
+                    && cells.all(|x| eightball_data::parse_date(&x.text()).is_some())
+            })
+            .ok_or("no column of dates found")?,
+    };
+    let zero: Vec<bool> = match value {
+        Some(v) => table
+            .column(v)
+            .map_err(|e| e.to_string())?
+            .numbers()
+            .iter()
+            .map(|n| *n == Some(0.0))
+            .collect(),
+        None => vec![false; time_col.cells.len()],
+    };
+    Ok(time_col
+        .cells
+        .iter()
+        .zip(zero)
+        .filter(|(c, zero)| !zero && **c != Cell::Empty)
+        .map(|(c, _)| c.text())
+        .collect())
+}
+
+/// One event (duration 1) occurring in every period of `series` or its `horizon` that contains
+/// one of `dates` (daily data: the period of that exact date). Other dates are ignored; none
+/// left means no event.
+pub fn date_event(
+    name: &str,
+    dates: &[String],
+    series: &eightball_data::Series,
+    horizon: usize,
+) -> Result<Option<eightball_forecast::events::Event>, String> {
+    use eightball_data::{Frequency, future_labels, parse_date};
+    use eightball_forecast::events::{Event, Repeat};
+    let starts: Vec<i64> = series
+        .labels
+        .iter()
+        .chain(&future_labels(&series.labels, series.frequency, horizon))
+        .map(|l| parse_date(l))
+        .collect::<Option<_>>()
+        .filter(|_| series.frequency != Frequency::Periods)
+        .ok_or_else(|| format!("events_from '{name}': the series has no dates to place events"))?;
+    let span = match series.frequency {
+        Frequency::Weekly => 7,
+        Frequency::Monthly => 31,
+        Frequency::Quarterly => 92,
+        _ => 366,
+    };
+    let mut periods: Vec<usize> = dates
+        .iter()
+        .filter_map(|d| parse_date(d))
+        .filter_map(|t| {
+            let i = starts.iter().rposition(|&s| s <= t)?;
+            let inside = match series.frequency {
+                Frequency::Daily => starts[i] == t,
+                _ => t < starts.get(i + 1).copied().unwrap_or(starts[i] + span),
+            };
+            inside.then_some(i)
+        })
+        .collect();
+    periods.sort_unstable();
+    periods.dedup();
+    Ok(periods.split_first().map(|(&start, rest)| Event {
+        name: name.to_string(),
+        start,
+        duration: 1,
+        repeat: if rest.is_empty() {
+            Repeat::Never
+        } else {
+            Repeat::Custom {
+                starts: rest.to_vec(),
+            }
+        },
+    }))
+}
+
+/// Explicit `events` plus one event per `events_from` data entry.
+fn spec_events(
+    model: &Model,
+    base_dir: Option<&Path>,
+    spec: &eightball_model::ForecastSpec,
+    series: &eightball_data::Series,
+) -> Result<Vec<eightball_forecast::events::Event>, String> {
+    let mut events = resolve_events(&spec.events, series)?;
+    for name in spec.events_from.as_ref().map_or(&[][..], |e| e.names()) {
+        let src = model
+            .data
+            .get(name)
+            .ok_or_else(|| format!("unknown data source '{name}'"))?;
+        let table =
+            eightball_data::load(&snapshot_path(base_dir, &src.source), src.table.as_deref())
+                .map_err(|e| format!("data '{name}': {e}"))?;
+        let dates = event_dates(&table, src.time.as_deref(), src.value.as_deref())
+            .map_err(|e| format!("data '{name}': {e}"))?;
+        events.extend(date_event(name, &dates, series, spec.horizon as usize)?);
+    }
+    Ok(events)
+}
+
+fn snapshot_path(base_dir: Option<&Path>, source: &str) -> std::path::PathBuf {
+    match base_dir {
+        Some(d) => d.join(source),
+        None => Path::new(source).to_path_buf(),
+    }
 }
 
 /// Methods, ranking measure and validation of a forecast definition.
@@ -383,7 +501,7 @@ pub fn run_forecasts(
             seed: fseed,
             regressors,
             regression,
-            events: resolve_events(&spec.events, &series)?,
+            events: spec_events(model, base_dir, spec, &series)?,
             chronos_model: match spec.chronos_model {
                 Some(eightball_model::ChronosModel::ChronosBoltSmall) => {
                     eightball_forecast::ChronosModel::ChronosBoltSmall

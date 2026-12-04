@@ -347,6 +347,7 @@ def forecast(
     methods: Optional[Iterable[str]] = None,
     regressors: Optional[Iterable[dict]] = None,
     events: Optional[Iterable[dict]] = None,
+    events_from: Union[None, str, os.PathLike, Iterable[Union[str, os.PathLike]]] = None,
     chronos_model: Optional[str] = None,
 ) -> dict:
     """Forecast values, a pandas Series, or a data file.
@@ -364,6 +365,11 @@ def forecast(
     split-conformal; ``calibration`` reports out-of-sample 80%/95% coverage of model and
     conformal intervals, and ``learned_ensemble`` reports per-lead weights and whether the
     ensemble beat the best single method and equal weights on later folds.
+
+    ``events_from`` names data file(s) of event dates (e.g. written by
+    ``fetch("holidays", ...)``): each dated row is an occurrence of one event named after the
+    file, in the period that contains the date (daily data: that date); dates outside the
+    history and horizon are ignored.
 
     ``measure`` is one of rmse, mad, mape, mase, crps, wape, smape. Non-negative
     intermittent/lumpy series also try Croston, SBA and TSB (see ``demand``).
@@ -396,6 +402,11 @@ def forecast(
         methods=list(methods) if methods else None,
         regressors=list(regressors) if regressors else None,
         events=list(events) if events else None,
+        events_from=(
+            [os.fspath(events_from)]
+            if isinstance(events_from, (str, os.PathLike))
+            else [os.fspath(f) for f in events_from] if events_from else None
+        ),
         chronos_model=chronos_model,
     )
 

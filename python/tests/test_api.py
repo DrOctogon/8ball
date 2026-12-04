@@ -477,3 +477,17 @@ def test_chronos2_forecasts_with_known_future_covariates(tmp_path):
     assert f["best"]["method"] == "Chronos-2 Small"
     assert f["observations"] == 48
     assert [row["period"] for row in f["forecast"]][:2] == ["2024-01-01", "2024-02-01"]
+
+
+def test_forecast_events_from_holiday_file(tmp_path):
+    sales = [100 + i + (40 if i % 12 == 11 else 0) for i in range(48)]
+    labels = [f"{2020 + i // 12}-{i % 12 + 1:02d}-01" for i in range(48)]
+    xmas = tmp_path / "xmas.csv"
+    xmas.write_text("date,holiday\n" + "".join(f"{y}-12-25,1\n" for y in range(2020, 2025)))
+    f = eb.forecast(sales, horizon=12, labels=labels, events_from=xmas)
+    explicit = eb.forecast(
+        sales, horizon=12, labels=labels,
+        events=[{"name": "xmas", "start": "2020-12", "dates": ["2021-12", "2022-12", "2023-12", "2024-12"]}],
+    )
+    assert f["forecast"] == explicit["forecast"]
+    assert f["events"][0]["name"] == "xmas"

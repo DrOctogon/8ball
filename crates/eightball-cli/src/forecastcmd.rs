@@ -73,6 +73,11 @@ pub struct Args {
     /// time labels (e.g. 2024-11) or 1-based period numbers (repeatable).
     #[arg(long = "event", value_name = "NAME=START[,…]")]
     events: Vec<String>,
+    /// File of event dates, e.g. from `8ball fetch holidays`: each dated row is an occurrence
+    /// of one event named after the file, in the period that contains the date (daily data:
+    /// that date); dates outside the history and horizon are ignored (repeatable).
+    #[arg(long = "events-from", value_name = "FILE")]
+    events_from: Vec<PathBuf>,
     /// Prediction interval coverage.
     #[arg(long, default_value_t = 0.95)]
     interval: f64,
@@ -194,9 +199,13 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
     };
     let panel = match &a.id {
         Some(id) => {
-            if !batch.is_empty() || !a.regressors.is_empty() || !a.events.is_empty() {
+            if !batch.is_empty()
+                || !a.regressors.is_empty()
+                || !a.events.is_empty()
+                || !a.events_from.is_empty()
+            {
                 return fail(
-                    "--id cannot be combined with a list of --value columns, --regressor or --event"
+                    "--id cannot be combined with a list of --value columns, --regressor, --event or --events-from"
                         .into(),
                 );
             }
@@ -287,10 +296,25 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         Ok(v) => v,
         Err(e) => return fail(e),
     };
-    let events = match eightball_sim::forecasting::resolve_events(&event_specs, &series) {
+    let mut events = match eightball_sim::forecasting::resolve_events(&event_specs, &series) {
         Ok(v) => v,
         Err(e) => return fail(e),
     };
+    for path in &a.events_from {
+        let name = path
+            .file_stem()
+            .map_or("events".into(), |s| s.to_string_lossy().into_owned());
+        let event = eightball_data::load(path, None)
+            .map_err(|e| e.to_string())
+            .and_then(|t| eightball_sim::forecasting::event_dates(&t, None, None))
+            .and_then(|dates| {
+                eightball_sim::forecasting::date_event(&name, &dates, &series, a.horizon)
+            });
+        match event {
+            Ok(e) => events.extend(e),
+            Err(e) => return fail(format!("--events-from {}: {e}", path.display())),
+        }
+    }
     let validation = match a.rolling.backtest_length {
         Some(backtest_length) => Validation::RollingWindows {
             backtest_length,

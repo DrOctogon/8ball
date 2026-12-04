@@ -162,6 +162,93 @@ fn events_resolve_by_date_and_shift_the_forecast() {
     assert!(format!("{e:?}").contains("no period matches"), "{e:?}");
 }
 
+/// Holidays in a data entry (`events_from`) give exactly the result of the same dates written
+/// as an explicit event: dates map to the month that contains them, two in one month are one
+/// occurrence, and rows with value 0 or outside the history and horizon are ignored.
+#[test]
+fn events_from_a_holiday_entry_equal_the_explicit_event() {
+    let dir = setup();
+    let mut csv = String::from("date,holiday\n1940-12-25,1\n1955-07-04,0\n1975-12-25,1\n");
+    for y in 1949..=1961 {
+        csv.push_str(&format!("{y}-12-25,1\n"));
+    }
+    csv.push_str("1950-12-26,1\n");
+    std::fs::write(dir.join("data/holidays.csv"), csv).unwrap();
+    let from = io::from_yaml_str(
+        &MODEL
+            .replace(
+                "traffic: { series: air, horizon: 12 }",
+                "traffic: { series: air, horizon: 12, events_from: holidays }",
+            )
+            .replace(
+                "data:\n",
+                "data:\n  holidays: { source: data/holidays.csv, time: date, value: holiday }\n",
+            ),
+    )
+    .unwrap();
+    let dates: Vec<String> = (1950..=1961).map(|y| format!("{y}-12")).collect();
+    let explicit = io::from_yaml_str(&MODEL.replace(
+        "traffic: { series: air, horizon: 12 }",
+        &format!(
+            "traffic: {{ series: air, horizon: 12, events: [{{ name: holidays, start: 1949-12, dates: [{}] }}] }}",
+            dates.join(", ")
+        ),
+    ))
+    .unwrap();
+    for m in [&from, &explicit] {
+        assert!(
+            eightball_model::validate(m)
+                .iter()
+                .all(|d| d.severity != eightball_model::Severity::Error),
+            "{:?}",
+            eightball_model::validate(m)
+        );
+    }
+    let o = RunOptions {
+        trials: Some(2_000),
+        seed: Some(3),
+        base_dir: Some(dir.clone()),
+        ..Default::default()
+    };
+    let (a, b) = (run(&from, &o).unwrap(), run(&explicit, &o).unwrap());
+    assert_eq!(
+        serde_json::to_string(&a.outputs).unwrap(),
+        serde_json::to_string(&b.outputs).unwrap()
+    );
+    assert_eq!(a.notes, b.notes);
+    let plain = run(&io::from_yaml_str(MODEL).unwrap(), &o).unwrap();
+    assert_ne!(
+        serde_json::to_string(&a.outputs).unwrap(),
+        serde_json::to_string(&plain.outputs).unwrap(),
+        "the holidays change the forecast"
+    );
+
+    let bad = |forecast: &str, data: &str| {
+        let m = io::from_yaml_str(
+            &MODEL
+                .replace("traffic: { series: air, horizon: 12 }", forecast)
+                .replace("data:\n", &format!("data:\n{data}")),
+        )
+        .unwrap();
+        eightball_model::validate(&m)
+            .into_iter()
+            .filter(|d| d.severity == eightball_model::Severity::Error)
+            .map(|d| d.message)
+            .collect::<Vec<_>>()
+            .join("; ")
+    };
+    let e = bad(
+        "traffic: { series: air, horizon: 12, events_from: [nope] }",
+        "",
+    );
+    assert!(e.contains("unknown data source 'nope'"), "{e}");
+    let e = bad(
+        "traffic: { series: air, horizon: 12, events_from: holidays }",
+        "  holidays: { source: data/holidays.csv }\n",
+    );
+    assert!(e.contains("needs a `time` column"), "{e}");
+}
+
 fn templates() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates")
 }
@@ -298,4 +385,40 @@ fn forecasts_report_their_method_and_backtest_coverage() {
     // Serialised with the result, so CLI JSON, MCP and Python see it too.
     let json = serde_json::to_value(&r).unwrap();
     assert!(json["forecasts"][0]["calibration"]["coverage"].is_array());
+}
+
+/// Daily data takes the exact date (a weekend holiday in business-day data is dropped); weekly
+/// data takes the week that contains the date, including forecast weeks.
+#[test]
+fn event_dates_map_to_daily_and_weekly_periods() {
+    use eightball_data::{Frequency, Series};
+    use eightball_forecast::events::Repeat;
+    use eightball_sim::forecasting::date_event;
+    let series = |labels: &[&str], frequency| Series {
+        name: "y".into(),
+        time: Some("date".into()),
+        labels: labels.iter().map(|l| l.to_string()).collect(),
+        values: vec![Some(1.0); labels.len()],
+        frequency,
+    };
+    let days = series(
+        &["2024-12-23", "2024-12-24", "2024-12-26", "2024-12-27"],
+        Frequency::Daily,
+    );
+    let dates = ["2024-12-25", "2024-12-26", "2024-12-28", "2025-01-01"].map(String::from);
+    let e = date_event("h", &dates, &days, 7).unwrap().unwrap();
+    // 12-25 is not a row; 12-28 and 01-01 are forecast days 1 and 5 (indices 4 and 8).
+    assert_eq!(e.start, 2);
+    assert_eq!(e.repeat, Repeat::Custom { starts: vec![4, 8] });
+    let weeks = series(
+        &["2024-12-02", "2024-12-09", "2024-12-16"],
+        Frequency::Weekly,
+    );
+    let e = date_event("h", &dates, &weeks, 2).unwrap().unwrap();
+    assert_eq!((e.start, e.repeat), (3, Repeat::Custom { starts: vec![4] }));
+    assert!(
+        date_event("h", &["1990-01-01".into()], &weeks, 2)
+            .unwrap()
+            .is_none()
+    );
 }

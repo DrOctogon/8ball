@@ -757,7 +757,11 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
             if h.method == crate::ReconcileMethod::MiddleOut && h.level.is_none() {
                 c.err("E012", format!("{hp}.level"), "middle_out needs `level`");
             }
-            if !f.regressors.is_empty() || !f.events.is_empty() || f.arima.is_some() {
+            if !f.regressors.is_empty()
+                || !f.events.is_empty()
+                || f.events_from.is_some()
+                || f.arima.is_some()
+            {
                 c.err(
                     "E012",
                     hp.clone(),
@@ -791,6 +795,21 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
                     format!("{path}.events[{i}]"),
                     "set either 'every' or 'dates', not both",
                 );
+            }
+        }
+        for n in f.events_from.as_ref().map_or(&[][..], |e| e.names()) {
+            match model.data.get(n) {
+                None => c.err(
+                    "E012",
+                    format!("{path}.events_from"),
+                    format!("unknown data source '{n}'"),
+                ),
+                Some(d) if d.time.is_none() => c.err(
+                    "E012",
+                    format!("{path}.events_from"),
+                    format!("data '{n}' needs a `time` column to give event dates"),
+                ),
+                Some(_) => {}
             }
         }
         if f.chronos_model.is_some()
@@ -840,7 +859,7 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
         }
         if let Some(v) = &f.validation
             && v.kind == ValidationKind::RollingWindows
-            && (!f.regressors.is_empty() || !f.events.is_empty())
+            && (!f.regressors.is_empty() || !f.events.is_empty() || f.events_from.is_some())
         {
             c.err(
                 "E012",

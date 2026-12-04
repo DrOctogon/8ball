@@ -1065,3 +1065,46 @@ fn forecast_chronos2_needs_future_regressor_rows_for_the_horizon() {
         "{err}"
     );
 }
+
+#[test]
+fn forecast_events_from_a_holiday_file_equal_the_explicit_event() {
+    let mut body = String::from("month,sales\n");
+    for i in 0..48 {
+        let promo = if i % 12 == 11 { 40.0 } else { 0.0 };
+        body.push_str(&format!(
+            "{}-{:02}-01,{}\n",
+            2020 + i / 12,
+            i % 12 + 1,
+            100.0 + i as f64 + promo
+        ));
+    }
+    let data = tmp("events-from-sales.csv", &body);
+    let holidays = tmp(
+        "xmas.csv",
+        "date,holiday\n2020-12-25,1\n2021-12-25,1\n2022-12-25,1\n2023-12-25,1\n2023-12-26,1\n2024-12-25,1\n2030-12-25,1\n",
+    );
+    let run = |args: &[&str]| {
+        let out = bin()
+            .args(["--json", "forecast"])
+            .arg(&data)
+            .args(["--horizon", "12"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let from = run(&["--events-from", holidays.to_str().unwrap()]);
+    let explicit = run(&[
+        "--event",
+        "xmas=2020-12,dates=2021-12;2022-12;2023-12;2024-12",
+    ]);
+    assert_eq!(from, explicit);
+    let f: serde_json::Value = serde_json::from_str(&from).unwrap();
+    assert_eq!(f["forecast"]["events"][0]["name"], "xmas");
+    assert_eq!(f["forecast"]["events"][0]["historical_occurrences"], 4);
+}

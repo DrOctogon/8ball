@@ -37,8 +37,11 @@ metalog {quantiles: [[0.1, x10], [0.5, x50], [0.9, x90]], lower?, upper?} ·
 custom {entries: [{value, weight} | {min, max, weight}]}
 
 Formula functions: arithmetic + - * / ^, comparisons, IF, IFS, AND, OR, NOT, MIN, MAX, SUM,
-AVERAGE, PRODUCT, COUNT, MEDIAN, SUMPRODUCT, INDEX, CHOOSE, ABS, SQRT, EXP, LN, LOG, LOG10,
-POWER, ROUND, ROUNDUP, ROUNDDOWN, INT, MOD, CEILING, FLOOR, NPV, IRR, PMT, PV, FV, NPER.
+AVERAGE, PRODUCT, COUNT, MEDIAN, SUMPRODUCT, STDEV, STDEV.S, STDEV.P, INDEX, CHOOSE, ABS, SQRT,
+EXP, LN, LOG, LOG10, POWER, ROUND, ROUNDUP, ROUNDDOWN, INT, MOD, CEILING, FLOOR, NPV, IRR, PMT, PV,
+FV, NPER, NORMSDIST, NORM.S.DIST. VLOOKUP/HLOOKUP(key, table, column, [approximate]) read a table
+input written as rows (`rates: [[0, 0.1], [100, 0.2]]`); approximate match needs the first column
+sorted ascending.
 
 Multi-period models: `timeline: { periods: 5, start: 2027 }`; formulas are evaluated per period;
 `PREV(x, initial)` is last period's value, `PERIOD()` the period number; `NPV(rate, cash_flow)`

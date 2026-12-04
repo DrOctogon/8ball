@@ -35,7 +35,7 @@ export type Model = {
   description?: string;
   settings?: { trials?: number; sampling?: Sampling; seed?: number };
   timeline?: { periods: number; start?: number; step?: number; labels?: string[] };
-  inputs?: Record<string, number | boolean | number[] | string>;
+  inputs?: Record<string, number | boolean | number[] | number[][] | string>;
   assumptions?: Record<string, Assumption>;
   formulas?: Record<string, string>;
   outputs?: Record<string, Output>;

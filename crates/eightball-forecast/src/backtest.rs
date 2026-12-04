@@ -122,13 +122,8 @@ pub(crate) fn run(
     let mut folds = Vec::new();
     let mut scales = Vec::new();
     for origin in (values.len() - backtest_length..values.len()).step_by(stride) {
-        if values[..origin]
-            .iter()
-            .flatten()
-            .filter(|v| v.is_finite())
-            .count()
-            < 4
-        {
+        let training = opts.training(values, origin);
+        if training.iter().flatten().filter(|v| v.is_finite()).count() < 4 {
             return Err(invalid(
                 "each origin needs at least 4 finite observed training values",
             ));
@@ -141,7 +136,7 @@ pub(crate) fn run(
             paths: 0,
             ..opts.clone()
         };
-        let fit = crate::forecast_core(&values[..origin], &local)
+        let fit = crate::forecast_core(training, &local)
             .map_err(|e| invalid(&format!("cannot fit rolling origin {origin}: {e}")))?;
         let scale = crate::naive_scale(&fit.history, fit.period.unwrap_or(1));
         scales.push(scale);

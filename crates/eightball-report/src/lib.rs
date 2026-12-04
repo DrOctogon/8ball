@@ -454,9 +454,10 @@ fn forecasts_section(h: &mut String, result: &SimResult) {
     if result.forecasts.is_empty() {
         return;
     }
-    h.push_str(r#"<h2>Forecasts</h2><table><thead><tr><th>Forecast</th><th>Method</th><th class="n">History</th><th>Interval</th><th class="n">80% coverage</th><th class="n">95% coverage</th></tr></thead><tbody>"#);
+    h.push_str(r#"<h2>Forecasts</h2><table><thead><tr><th>Forecast</th><th>Method</th><th class="n">History</th><th>Interval</th><th class="n">80% coverage</th><th class="n">95% coverage</th><th>Backtest data</th></tr></thead><tbody>"#);
     let pct = |v: Option<f64>| v.map_or("—".to_string(), |v| format!("{:.1}%", 100.0 * v));
     let mut unmeasured = false;
+    let mut revised = false;
     for f in &result.forecasts {
         let history = f.observations.map_or("—".into(), |n| n.to_string());
         let (source, c80, c95) = match &f.calibration {
@@ -484,9 +485,17 @@ fn forecasts_section(h: &mut String, result: &SimResult) {
                 ("model", "not measured".into(), "not measured".into())
             }
         };
+        let data = match f.backtest_vintages {
+            Some(true) => "as published (vintages)",
+            Some(false) => {
+                revised = true;
+                "revised"
+            }
+            None => "—",
+        };
         let _ = write!(
             h,
-            r#"<tr><td><code>{}</code></td><td>{}</td><td class="n">{}</td><td>{:.0}% {}</td><td class="n">{}</td><td class="n">{}</td></tr>"#,
+            r#"<tr><td><code>{}</code></td><td>{}</td><td class="n">{}</td><td>{:.0}% {}</td><td class="n">{}</td><td class="n">{}</td><td>{data}</td></tr>"#,
             esc(&f.name),
             esc(&f.method),
             history,
@@ -511,6 +520,9 @@ fn forecasts_section(h: &mut String, result: &SimResult) {
     h.push_str(r#"<p class="muted">Coverage is the share of backtest values, period by period, that fell inside the interval; a calibrated 80% interval covers about 80%. Sums or means over the horizon are not checked separately."#);
     if unmeasured {
         h.push_str(r#" To measure it, validate the forecast with <code>validation: { kind: rolling_windows, size: N }</code>."#);
+    }
+    if revised {
+        h.push_str(r#" Backtests on <em>revised</em> data were fitted on today's values, which later revisions may have improved; for FRED series, <code>vintages: true</code> fits each window on the values published at the time."#);
     }
     h.push_str("</p>");
 }

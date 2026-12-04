@@ -31,6 +31,25 @@ pub struct SnapshotMeta {
     /// What the connector says the series is (holiday calendars list the holiday names).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// SHA-256 of `<source>.vintages.csv` (as-published values per backtest cut-off).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vintages_sha256: Option<String>,
+}
+
+/// `<source>.vintages.csv` next to the snapshot: `cutoff,date,value`, the values as published on
+/// each backtest cut-off date (forecasts with `validation.vintages`).
+pub fn vintages_path(snapshot: &Path) -> PathBuf {
+    let mut p = snapshot.as_os_str().to_owned();
+    p.push(".vintages.csv");
+    PathBuf::from(p)
+}
+
+/// Whether a forecast backtests this data entry on vintages.
+pub fn uses_vintages(model: &Model, name: &str) -> bool {
+    model
+        .forecasts
+        .values()
+        .any(|f| f.series == name && f.validation.as_ref().is_some_and(|v| v.vintages))
 }
 
 /// `<source>.meta.json` next to the snapshot.
@@ -157,6 +176,29 @@ pub fn check(
             );
             continue;
         };
+        if uses_vintages(model, name) {
+            match std::fs::read(vintages_path(&path)) {
+                Err(_) => diag(
+                    Severity::Error,
+                    "E015",
+                    name,
+                    format!(
+                        "vintages '{}' do not exist yet: run `8ball data refresh {model_file} {name}`",
+                        vintages_path(Path::new(&d.source)).display()
+                    ),
+                ),
+                Ok(v) if meta.vintages_sha256.as_deref() != Some(sha256_hex(&v).as_str()) => diag(
+                    Severity::Warning,
+                    "W009",
+                    name,
+                    format!(
+                        "vintages '{}' do not match the snapshot metadata: run `8ball data refresh {model_file} {name}`",
+                        vintages_path(Path::new(&d.source)).display()
+                    ),
+                ),
+                Ok(_) => {}
+            }
+        }
         if meta.sha256 != sha256_hex(&bytes) {
             diag(
                 Severity::Warning,

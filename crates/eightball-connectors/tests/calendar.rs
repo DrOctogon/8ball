@@ -174,3 +174,33 @@ fn live_alfred_vintage_matches_the_release() {
     assert_eq!(f.values[i], Some(19121.112));
     assert_eq!(f.labels.last().unwrap(), "2019-07-01");
 }
+
+#[test]
+fn vintage_cutoffs_and_rows() {
+    let m = eightball_model::io::from_yaml_str(
+        "schema: 8ball/v0\nname: v\ndata:\n  gdp: { source: gdp.csv, time: date, value: gdp, fetch: { source: fred, series: GDPC1 } }\n\
+         forecasts:\n  a: { series: gdp, horizon: 2, validation: { kind: rolling_windows, size: 4, stride: 2, vintages: true } }\n  \
+         b: { series: gdp, horizon: 1, validation: { kind: holdout, size: 1, vintages: true } }\n  \
+         c: { series: gdp, horizon: 1, validation: { kind: holdout, size: 3 } }\n\
+         assumptions:\n  x: { dist: { type: uniform, min: 0, max: 1 } }\noutputs:\n  x: {}\n",
+    )
+    .unwrap();
+    let labels: Vec<String> = (0..10)
+        .map(|q| format!("{}-{:02}-01", 2017 + q / 4, 3 * (q % 4) + 1))
+        .collect();
+    // a: windows from periods 6 and 8; b: period 9; c is not a vintage backtest.
+    assert_eq!(
+        eightball_connectors::backtest_cutoffs(&m, "gdp", &labels),
+        ["2018-07-01", "2019-01-01", "2019-04-01"]
+    );
+    assert!(eightball_connectors::backtest_cutoffs(&m, "other", &labels).is_empty());
+    let v = parse_alfred_csv(
+        "GDPC1",
+        "2019-12-31",
+        &fixture("alfred-gdpc1-2019-12-31.csv"),
+    )
+    .unwrap();
+    let rows = eightball_connectors::vintage_rows("2019-12-31", &v);
+    assert!(rows.starts_with("2019-12-31,2018-01-01,18438.254\n"));
+    assert!(rows.ends_with("2019-12-31,2019-07-01,19121.112\n"));
+}

@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use eightball_connectors::{EdgarPeriod, Interval, Request, SdmxAgency, fetch};
+use eightball_connectors::{EdgarPeriod, HolidayProvider, Interval, Request, SdmxAgency, fetch};
 
 #[derive(clap::Args)]
 pub struct Args {
@@ -37,7 +37,12 @@ enum Source {
         bearer_token_env: Option<String>,
     },
     /// FRED series (e.g. GDP, CPIAUCSL, UNRATE); FRED_API_KEY optional.
-    Fred { series: String },
+    Fred {
+        series: String,
+        /// YYYY-MM-DD: the values as published then (latest ALFRED vintage on or before it).
+        #[arg(long)]
+        vintage: Option<String>,
+    },
     /// World Bank indicator for a country (e.g. US NY.GDP.MKTP.CD).
     WorldBank { country: String, indicator: String },
     /// SEC EDGAR XBRL concept for a company (ticker or CIK), e.g. AAPL Revenues.
@@ -128,6 +133,55 @@ enum Source {
         #[arg(long)]
         filter: Option<String>,
     },
+    /// ECB euro reference rates via Frankfurter (no key): QUOTE per BASE on business days.
+    #[command(after_help = "Example:
+  8ball fetch fx --base EUR --quote USD --from 2024-01-01 --to 2024-03-31")]
+    Fx {
+        #[arg(long)]
+        base: String,
+        #[arg(long)]
+        quote: String,
+        /// First date, YYYY-MM-DD (the series starts at the last business day on or before it).
+        #[arg(long)]
+        from: String,
+        /// Last date, YYYY-MM-DD.
+        #[arg(long)]
+        to: String,
+    },
+    /// Public holiday dates (value 1) from Nager.Date or gov.uk (no key); names go into the
+    /// description. Use as forecast events with `events_from:` in a model.
+    #[command(after_help = "Examples:
+  8ball fetch holidays --country US --years 2023-2026
+  8ball fetch holidays --country DE --years 2024 --region DE-BY
+  8ball fetch holidays --country GB --years 2023-2026 --provider govuk --region scotland")]
+    Holidays {
+        /// ISO country code, e.g. US (govuk: GB).
+        #[arg(long)]
+        country: String,
+        /// A year or an inclusive range, e.g. 2024 or 2023-2026.
+        #[arg(long)]
+        years: String,
+        /// nager (default) or govuk.
+        #[arg(long, default_value = "nager")]
+        provider: HolidayProvider,
+        /// Nager: a subdivision such as US-CA; govuk: england-and-wales (default), scotland or
+        /// northern-ireland.
+        #[arg(long)]
+        region: Option<String>,
+    },
+}
+
+/// `2024` or `2023-2026`.
+fn parse_years(s: &str) -> Result<(i32, i32), String> {
+    let year = |y: &str| {
+        y.trim()
+            .parse::<i32>()
+            .map_err(|_| format!("--years expects YEAR or FROM-TO (got '{s}')"))
+    };
+    match s.split_once('-') {
+        Some((a, b)) => Ok((year(a)?, year(b)?)),
+        None => year(s).map(|y| (y, y)),
+    }
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -154,7 +208,7 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
             step,
             bearer_token_env,
         },
-        Source::Fred { series } => Request::Fred { series },
+        Source::Fred { series, vintage } => Request::Fred { series, vintage },
         Source::WorldBank { country, indicator } => Request::WorldBank { country, indicator },
         Source::Edgar {
             company,
@@ -213,6 +267,35 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
             field,
             date_field,
             filter,
+        },
+        Source::Fx {
+            base,
+            quote,
+            from,
+            to,
+        } => Request::Fx {
+            base,
+            quote,
+            from,
+            to,
+        },
+        Source::Holidays {
+            country,
+            years,
+            provider,
+            region,
+        } => match parse_years(&years) {
+            Ok((from_year, to_year)) => Request::Holidays {
+                country,
+                from_year,
+                to_year,
+                provider,
+                region,
+            },
+            Err(e) => {
+                eprintln!("error: {e}");
+                return ExitCode::from(2);
+            }
         },
     };
     let f = match fetch(&req) {

@@ -495,6 +495,12 @@ def fetch(source: str, output: Union[str, os.PathLike], **request: Any) -> dict:
     ``fetch("treasury", "bills.csv", dataset="v2/accounting/od/avg_interest_rates",
     field="avg_interest_rate_amt", filter="security_desc:eq:Treasury Bills")``.
 
+    FX and calendars: ``fetch("fx", "eurusd.csv", base="EUR", quote="USD", from="2024-01-01",
+    to="2024-03-31")`` (ECB reference rates via Frankfurter),
+    ``fetch("holidays", "us.csv", country="US", from_year=2023, to_year=2026)`` (Nager.Date;
+    ``provider="govuk", region="scotland"`` for gov.uk), and as-published FRED values:
+    ``fetch("fred", "gdp_2019.csv", series="GDPC1", vintage="2019-12-31")`` (ALFRED).
+
     For monitoring data: ``fetch("prometheus", "metrics.csv", endpoint="http://localhost:8428",
     query="up", start=1704067200, end=1704067620, step=60)``. This writes long-format
     ``id,timestamp,value`` query evaluations. Use the returned ``id_column`` and

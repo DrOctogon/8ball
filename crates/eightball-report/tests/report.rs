@@ -195,6 +195,7 @@ fn fetched_data_sources_are_attributed() {
         attribution: "Source: FRED <test>".into(),
         licence: "public".into(),
         cadence_days: None,
+        description: None,
     };
     std::fs::write(
         meta_path(&dir.join("cpi.csv")),

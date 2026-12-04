@@ -14,18 +14,24 @@
 //! | SDMX: ECB, Eurostat, IMF, BIS (not OECD) | none |
 //! | US BLS | optional `BLS_API_KEY` (raises the 10-year and daily limits) |
 //! | US Treasury Fiscal Data | none |
+//! | FX: ECB reference rates via Frankfurter | none |
+//! | Public holidays: Nager.Date, gov.uk bank holidays | none |
 //!
 //! Keys are the user's own (bring your own key); nothing is sent anywhere else. Publisher, terms,
 //! rate limits and attribution per source: [`catalog`] and `docs/data-sources.md`.
 
 mod bls;
 mod catalog;
+mod fx;
+mod holidays;
 mod prometheus;
 mod refresh;
 mod sdmx;
 mod treasury;
 
 pub use bls::parse_bls;
+pub use fx::parse_frankfurter;
+pub use holidays::{HolidayProvider, holidays_fetched, parse_govuk, parse_nager};
 pub use sdmx::{SdmxAgency, parse_sdmx_csv};
 pub use treasury::{TreasuryPage, parse_treasury_page, treasury_fetched};
 
@@ -75,7 +81,13 @@ pub enum Request {
         bearer_token_env: Option<String>,
     },
     /// FRED series id, e.g. `GDP`, `CPIAUCSL`, `UNRATE`.
-    Fred { series: String },
+    Fred {
+        series: String,
+        /// `YYYY-MM-DD`: the values as published on that date (the latest ALFRED vintage on or
+        /// before it) instead of today's.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        vintage: Option<String>,
+    },
     /// World Bank indicator for a country (ISO code), e.g. `US` + `NY.GDP.MKTP.CD`.
     WorldBank { country: String, indicator: String },
     /// SEC EDGAR XBRL concept for a company (ticker or CIK), e.g. `AAPL` + `Revenues`.
@@ -137,6 +149,26 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         filter: Option<String>,
     },
+    /// ECB reference rate (`quote` per unit of `base`, business days) between two dates
+    /// (YYYY-MM-DD), via Frankfurter.
+    Fx {
+        base: String,
+        quote: String,
+        from: String,
+        to: String,
+    },
+    /// Public holiday dates (value 1) for a country (ISO code) and years, inclusive.
+    Holidays {
+        country: String,
+        from_year: i32,
+        to_year: i32,
+        #[serde(default)]
+        provider: HolidayProvider,
+        /// Nager.Date: a subdivision (`US-CA`); gov.uk: england-and-wales (default), scotland
+        /// or northern-ireland.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        region: Option<String>,
+    },
 }
 
 fn record_date() -> String {
@@ -157,14 +189,21 @@ impl Request {
             Request::Sdmx { .. } => "sdmx",
             Request::Bls { .. } => "bls",
             Request::Treasury { .. } => "treasury",
+            Request::Fx { .. } => "fx",
+            Request::Holidays { .. } => "holidays",
         }
     }
 
-    /// The request's [`catalog`] row: the `source` tag, except SDMX, whose row is per agency
-    /// (`sdmx_ecb`, …) so attribution and rate limits follow the publisher.
+    /// The request's [`catalog`] row: the `source` tag, except SDMX and holidays, whose rows are
+    /// per publisher (`sdmx_ecb`, `holidays_govuk`, …) so attribution and rate limits follow
+    /// it, and FRED vintages (`alfred`).
     pub fn catalog_name(&self) -> &'static str {
         match self {
             Request::Sdmx { agency, .. } => agency.catalog_name(),
+            Request::Holidays { provider, .. } => provider.catalog_name(),
+            Request::Fred {
+                vintage: Some(_), ..
+            } => "alfred",
             other => other.source_name(),
         }
     }
@@ -442,14 +481,21 @@ fn fetch_unredacted(req: &Request) -> Result<Fetched, ConnError> {
             *step,
             bearer_token_env.as_deref(),
         ),
-        Request::Fred { series } => {
+        Request::Fred { series, vintage } => {
             let id = encode(series);
-            match eightball_secrets::get("FRED_API_KEY")
-                .map_err(|e| ConnError::Secret(e.to_string()))?
-            {
+            let key = eightball_secrets::get("FRED_API_KEY")
+                .map_err(|e| ConnError::Secret(e.to_string()))?;
+            if let (Some(v), None) = (vintage, &key) {
+                return fetch_alfred(series, v);
+            }
+            match key {
                 Some(k) => {
+                    // A one-day real-time period gives the values as known on that day.
+                    let realtime = vintage.as_ref().map_or(String::new(), |v| {
+                        format!("&realtime_start={0}&realtime_end={0}", encode(v))
+                    });
                     let base = format!(
-                        "https://api.stlouisfed.org/fred/series/observations?series_id={id}&file_type=json"
+                        "https://api.stlouisfed.org/fred/series/observations?series_id={id}&file_type=json{realtime}"
                     );
                     parse_fred_json(
                         series,
@@ -573,7 +619,38 @@ fn fetch_unredacted(req: &Request) -> Result<Fetched, ConnError> {
             date_field,
             filter,
         } => treasury::fetch(dataset, field, date_field, filter.as_deref()),
+        Request::Fx {
+            base,
+            quote,
+            from,
+            to,
+        } => fx::fetch(base, quote, from, to),
+        Request::Holidays {
+            country,
+            from_year,
+            to_year,
+            provider,
+            region,
+        } => holidays::fetch(country, *from_year, *to_year, *provider, region.as_deref()),
     }
+}
+
+/// Keyless ALFRED vintage: the latest vintage on or before `vintage` (checked live: a date
+/// between releases returns the previous release; one before the first vintage is a 404).
+fn fetch_alfred(series: &str, vintage: &str) -> Result<Fetched, ConnError> {
+    let url = format!(
+        "https://alfred.stlouisfed.org/graph/alfredgraph.csv?id={}&vintage_date={}",
+        encode(series),
+        encode(vintage)
+    );
+    let body = get("alfred", &url, &url).map_err(|e| match e {
+        ConnError::Http { message, .. } if message.starts_with("HTTP 404") => data_err(
+            "ALFRED",
+            format!("no vintage of '{series}' on or before {vintage} (or unknown series)"),
+        ),
+        other => other,
+    })?;
+    parse_alfred_csv(series, vintage, &body).map(|f| Fetched { url, ..f })
 }
 
 /// Percent-encode a URL component.
@@ -636,6 +713,21 @@ pub fn parse_fred_csv(series: &str, body: &str) -> Result<Fetched, ConnError> {
         format!("FRED series {series}"),
         rows,
     ))
+}
+
+/// ALFRED vintage CSV (`observation_date,{SERIES}_{YYYYMMDD}`; `.` is missing).
+pub fn parse_alfred_csv(series: &str, vintage: &str, body: &str) -> Result<Fetched, ConnError> {
+    let f = parse_fred_csv(series, body).map_err(|_| {
+        data_err(
+            "ALFRED",
+            format!("no vintage of '{series}' on or before {vintage}"),
+        )
+    })?;
+    Ok(Fetched {
+        source: "alfred",
+        description: format!("ALFRED series {series}, vintage as of {vintage}"),
+        ..f
+    })
 }
 
 pub fn parse_fred_json(series: &str, body: &str) -> Result<Fetched, ConnError> {

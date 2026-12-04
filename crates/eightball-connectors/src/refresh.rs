@@ -159,20 +159,22 @@ pub fn snapshot_meta(
     now_unix: i64,
 ) -> SnapshotMeta {
     let info = source_info(req.catalog_name());
+    let url = strip_credentials(&f.url);
     SnapshotMeta {
         request: serde_json::to_value(req).expect("request serializes"),
-        url: strip_credentials(&f.url),
         fetched_at: snapshot::format_rfc3339(now_unix),
         sha256: snapshot::sha256_hex(csv),
         units: d.units.clone().or_else(|| f.units.clone()),
         adjustment: d.adjustment.or(f.adjustment).unwrap_or_default(),
         currency: d.currency.clone().or_else(|| f.currency.clone()),
         frequency: d.frequency.clone().or_else(|| f.frequency.clone()),
-        attribution: info.map_or("", |i| i.attribution).to_string(),
+        // The generic URL source's attribution names the URL.
+        attribution: info.map_or("", |i| i.attribution).replace("<url>", &url),
         licence: info.map_or("", |i| i.licence).to_string(),
         cadence_days: info.and_then(|i| i.cadence_days),
         description: Some(f.description.clone()).filter(|d| !d.is_empty()),
         vintages_sha256: None,
+        url,
     }
 }
 

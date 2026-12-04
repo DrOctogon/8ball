@@ -23,6 +23,12 @@ fn one_of_each() -> Vec<Request> {
         json!({"source": "fx", "base": "EUR", "quote": "USD", "from": "2024-01-01", "to": "2024-03-31"}),
         json!({"source": "holidays", "country": "US", "from_year": 2023, "to_year": 2026}),
         json!({"source": "holidays", "country": "GB", "from_year": 2024, "to_year": 2024, "provider": "govuk", "region": "scotland"}),
+        json!({"source": "nasa_power", "lat": 51.5, "lon": -0.1, "parameter": "T2M", "start": "2024-01-01", "end": "2024-01-31"}),
+        json!({"source": "open_meteo", "lat": 51.5, "lon": -0.1, "variable": "temperature_2m_mean", "start": "2024-01-01", "end": "2024-01-31", "kind": "forecast"}),
+        json!({"source": "eia", "route": "electricity/retail-sales", "frequency": "monthly", "facets": {"stateid": "CO", "sectorid": "RES"}, "data_column": "price"}),
+        json!({"source": "gb_carbon", "from": "2024-01-01", "to": "2024-01-31"}),
+        json!({"source": "url", "url": "https://ourworldindata.org/grapher/co2.csv", "format": "csv", "time": "year", "value": "co2"}),
+        json!({"source": "pageviews", "article": "Monte_Carlo_method", "from": "2024-01-01", "to": "2024-01-31"}),
     ]
     .into_iter()
     .map(|v| serde_json::from_value(v).unwrap())

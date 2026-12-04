@@ -516,9 +516,9 @@ pub fn tools() -> Vec<Value> {
         json!({
             "name": "fetch_data",
             "title": "Fetch a public time series",
-            "description": "Download data to CSV: FRED, World Bank, SEC EDGAR, Alpha Vantage, Polygon, Tiingo, SDMX statistics (ECB, Eurostat, IMF, BIS; not OECD), US BLS, US Treasury Fiscal Data, or a caller-selected Prometheus/VictoriaMetrics-compatible query_range endpoint. Credentials use the environment/keychain; no inline tokens. Metrics queries produce id,timestamp,value (numeric Unix seconds, not raw samples); gaps stay absent and must be resampled before forecasting. Returns the path and column metadata.",
+            "description": "Download data to CSV: FRED, World Bank, SEC EDGAR, Alpha Vantage, Polygon, Tiingo, SDMX statistics (ECB, Eurostat, IMF, BIS; not OECD), US BLS, US Treasury Fiscal Data, NASA POWER and Open-Meteo weather, US EIA energy, GB grid carbon intensity, Wikimedia pageviews, a CSV/JSON file at an https URL (the caller is responsible for its terms), or a caller-selected Prometheus/VictoriaMetrics-compatible query_range endpoint. Credentials use the environment/keychain; no inline tokens. Metrics queries produce id,timestamp,value (numeric Unix seconds, not raw samples); gaps stay absent and must be resampled before forecasting. Returns the path and column metadata.",
             "inputSchema": { "type": "object", "properties": {
-                "request": { "type": "object", "description": "One of: {source: fred, series, vintage?: YYYY-MM-DD} (vintage: values as published then, from ALFRED) | {source: world_bank, country, indicator} | {source: edgar, company, concept, taxonomy?, period?: annual|quarterly} | {source: alpha_vantage, symbol, interval?: daily|weekly|monthly} | {source: polygon|tiingo, symbol, from, to} (dates YYYY-MM-DD) | {source: sdmx, agency: ecb|eurostat|imf|bis, flow, key, start?, end?} (one series; dates are period starts, 2024-Q2 → 2024-04-01) | {source: bls, series, start_year?, end_year?} (BLS_API_KEY optional) | {source: treasury, dataset, field, date_field?: record_date, filter?} (filter must leave one row per date, e.g. security_desc:eq:Treasury Bills) | {source: fx, base, quote, from, to} (ECB reference rates via Frankfurter, business days) | {source: holidays, country, from_year, to_year, provider?: nager|govuk, region?} (one row per holiday date, value 1; govuk is GB with region england-and-wales|scotland|northern-ireland) | {source: prometheus, endpoint, query, start, end, step, bearer_token_env?}. Metrics start/end are finite ordered Unix seconds (fractional allowed), step is positive seconds; endpoint may include a path prefix but no userinfo/query/fragment. bearer_token_env names a stored credential, never its value." },
+                "request": { "type": "object", "description": "One of: {source: fred, series, vintage?: YYYY-MM-DD} (vintage: values as published then, from ALFRED) | {source: world_bank, country, indicator} | {source: edgar, company, concept, taxonomy?, period?: annual|quarterly} | {source: alpha_vantage, symbol, interval?: daily|weekly|monthly} | {source: polygon|tiingo, symbol, from, to} (dates YYYY-MM-DD) | {source: sdmx, agency: ecb|eurostat|imf|bis, flow, key, start?, end?} (one series; dates are period starts, 2024-Q2 → 2024-04-01) | {source: bls, series, start_year?, end_year?} (BLS_API_KEY optional) | {source: treasury, dataset, field, date_field?: record_date, filter?} (filter must leave one row per date, e.g. security_desc:eq:Treasury Bills) | {source: fx, base, quote, from, to} (ECB reference rates via Frankfurter, business days) | {source: holidays, country, from_year, to_year, provider?: nager|govuk, region?} (one row per holiday date, value 1; govuk is GB with region england-and-wales|scotland|northern-ireland) | {source: nasa_power, lat, lon, parameter (e.g. T2M), start, end, temporal?: daily|monthly} | {source: open_meteo, lat, lon, variable (e.g. temperature_2m_mean), start, end, kind?: archive|forecast} (free tier non-commercial; OPEN_METEO_API_KEY for commercial use) | {source: eia, route (e.g. electricity/retail-sales), frequency, facets?: {facet: value}, data_column?: value, start?, end?} (EIA_API_KEY; facets must leave one series) | {source: gb_carbon, from, to} (daily mean gCO2/kWh) | {source: pageviews, article, from, to, project?: en.wikipedia, agent?: user} | {source: url, url, format: csv|json, json_path? (e.g. data.items[*]), time, value} (https only, no credentials in the URL, ISO times) | {source: prometheus, endpoint, query, start, end, step, bearer_token_env?}. Metrics start/end are finite ordered Unix seconds (fractional allowed), step is positive seconds; endpoint may include a path prefix but no userinfo/query/fragment. bearer_token_env names a stored credential, never its value." },
                 "output": { "type": "string", "description": "CSV file to write." }
             }, "required": ["request", "output"] },
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": true },
@@ -1566,6 +1566,26 @@ pub fn trial_values(a: &Value) -> Result<Value, String> {
         out.entry(x.name.clone()).or_insert(json!(x.values));
     }
     Ok(Value::Object(out))
+}
+
+#[cfg(test)]
+mod fetch_data_tests {
+    /// The request shapes the `fetch_data` description documents for the e20 weather, energy,
+    /// URL and pageviews sources parse as connector requests.
+    #[test]
+    fn documented_weather_energy_url_and_pageviews_requests_deserialise() {
+        for request in [
+            r#"{"source":"nasa_power","lat":51.5,"lon":-0.1,"parameter":"T2M","start":"2024-01-01","end":"2024-12-31","temporal":"monthly"}"#,
+            r#"{"source":"open_meteo","lat":51.5,"lon":-0.1,"variable":"temperature_2m_mean","start":"2024-01-01","end":"2024-01-31","kind":"forecast"}"#,
+            r#"{"source":"eia","route":"electricity/retail-sales","frequency":"monthly","facets":{"stateid":"CO","sectorid":"RES"},"data_column":"price","start":"2020-01"}"#,
+            r#"{"source":"gb_carbon","from":"2024-01-01","to":"2024-01-31"}"#,
+            r#"{"source":"pageviews","article":"Monte Carlo method","from":"2024-01-01","to":"2024-01-31"}"#,
+            r#"{"source":"url","url":"https://example.org/x.json","format":"json","json_path":"data.items[*]","time":"date","value":"v"}"#,
+        ] {
+            let parsed: Result<eightball_connectors::Request, _> = serde_json::from_str(request);
+            assert!(parsed.is_ok(), "{request}: {parsed:?}");
+        }
+    }
 }
 
 #[cfg(test)]

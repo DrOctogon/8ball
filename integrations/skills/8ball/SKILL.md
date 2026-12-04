@@ -11,7 +11,7 @@ description: Use 8ball's local MCP tools for Monte Carlo decision models, foreca
 claude mcp add 8ball -- 8ball mcp      # or any MCP client: command `8ball mcp` over stdio
 ```
 
-The server also offers guided prompts (`forecast_pipeline`, `inventory_plan`, `decision_under_uncertainty`). This skill restates them so any agent can follow them.
+The server also offers guided prompts (`forecast_pipeline`, `inventory_plan`, `decision_under_uncertainty`, `enrich_model`). This skill restates them so any agent can follow them.
 
 ## Rules
 
@@ -39,6 +39,10 @@ The server also offers guided prompts (`forecast_pipeline`, `inventory_plan`, `d
 ## Financial risk
 
 Add `risk: { confidence: 0.95 }` to an output for VaR, CVaR and (per-period outputs) max drawdown in `run_simulation`. Price and rate paths are `process` assumptions (`gbm`, `mean_reverting`, `jump_diffusion`; parameters per period) and can be correlated. `stat: cvar` works in `optimize` objectives/requirements and `decision_table`. Templates: `european-option` (checked against Black–Scholes), `portfolio-var` (correlated assets, 10-day VaR), `cvar-allocation` (return subject to a CVaR floor).
+
+## Public data
+
+`list_data_sources` lists the admitted sources (key need, licence, attribution, example request). Check the licence: the Open-Meteo free tier and Nager.Date are non-commercial; use `nasa_power` and `holidays` with `provider: govuk` for commercial work. Try a request with `fetch_data`, add it to the model as a data entry with `fetch:` and a snapshot `source`, save, then `refresh_data`. Use it as a forecast `series`, `regressors` or `events_from`, align frequencies with `resample`, and fix `W010`/`W011`/`W012` from `validate_model`. Report the `attribution` that `run_simulation` returns. Templates: `fx-exposed-cash-flow`, `weather-driven-demand`, `holiday-aware-sales`, `cpi-indexed-contract`.
 
 ## Decision models
 

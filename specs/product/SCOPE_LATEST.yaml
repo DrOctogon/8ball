@@ -61,7 +61,7 @@ in_scope:
     item: Forecast and distribution quality — aggregate interval coverage (backtest coverage of the sum or mean over the horizon that forecast-backed assumptions sample) and new distributions (Johnson SU, kernel density from data, mixtures) in the gallery and in fitting (merges the former e18 and e19)
     wsjf: 1.5
   - id: e21
-    item: v2 follow-ups — extra oracle coverage for e06 tests (Mann-Whitney ties with n <= 8, Wilcoxon branches, Kendall n > 33) and progress/cancel for the desktop frontier
+    item: v2 follow-ups — extra oracle coverage for e06 tests (Mann-Whitney ties with n <= 8, Wilcoxon branches, Kendall n > 33) and progress/cancel for the desktop frontier; cache forecast fits across optimizer candidates (forecasts do not depend on decisions, but are refitted per candidate: beauty-ingredient-cost-risk needed a 25-cell grid to stay fast); desktop UX deferrals from specs/ux/AUDIT-2026-12.md (keyboard opening of assumption rows, focus trap in dialogs, header overflow below ~1000px)
     wsjf: 1.3
 
 release_cadence: >

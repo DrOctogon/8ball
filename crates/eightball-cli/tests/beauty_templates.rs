@@ -93,3 +93,10 @@ fn beauty_trade_promotion_roi_reports_tail_risk_of_incremental_profit() {
     );
     assert!(cvar < var && var < 0.0, "VaR {var} CVaR {cvar}");
 }
+
+#[test]
+fn beauty_influencer_marketing_mix_runs_an_even_split() {
+    let run = clean_run("beauty-influencer-marketing-mix");
+    let m = mean(&run, "incremental_contribution");
+    assert!((0.6e6..1.0e6).contains(&m), "contribution {m}");
+}

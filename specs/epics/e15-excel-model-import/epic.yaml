@@ -59,12 +59,27 @@ stories:
     (`<switch>_is_yes`); display blanks (a text literal branch such as `" "`) import as 0 and are reported
     approximated; text-valued cells not read by an imported cell are reported as presentation; a lookup with
     a constant text key folds to a constant input (reported folded); other text use is refused.'
+  notes: 'As built (importer): a constant cell compared with a literal folds whenever the cell or the literal
+    is text, so `B5=0` on a text cell is a switch too (Excel: FALSE). A text-valued formula cell an imported
+    cell reads is refused (text value), not presentation. Comparisons with a formula cell that returns
+    sentinel text (`IF(C47="NA", …)`) are refused; the spike counted them convertible. Spike sample with
+    every formula cell an output: 61.5% converted, 68.9% imported (converted + approximated + folded),
+    72.0% handled incl. presentation, against the spike''s 72.3% for e15s02+s03+s04; the gap is lookup
+    tables that contain formulas (327 cells incl. dependents), a `#REF!` table argument (165) and text-value
+    refusals, mostly sentinel text comparisons (127), partly offset by cells the spike did not count.'
 - id: e15s04
   title: Lookup tables and missing functions
   what: 'Engine: 2-D constant table inputs (a constant range becomes one table, not many inputs); VLOOKUP and
     HLOOKUP with approximate (sorted) and exact match on numeric keys; NORMSDIST/NORM.S.DIST(z, TRUE) and
     STDEV/STDEV.S. Each matches Excel on fixtures (lookups exactly, NORMSDIST to 1e-12). Functions beyond
     these wait for a second measured sample.'
+  notes: 'Importer side as built: a lookup with a constant text key folds to a reference to the cell it finds
+    (an input holding the found value when that cell is a constant; the formula node when it is a formula,
+    instead of freezing its value). Approximate text match folds only when the key is in the table and the
+    text keys are sorted case-insensitively (Excel''s text collation is not imitated); otherwise refused
+    (text lookup key / lookup table not sorted). A constant number or blank key on a text-keyed table is
+    Excel''s #N/A and imports as NaN (approximated). Text cells of a numeric table in columns no lookup
+    returns are stored as 0.'
 - id: e15s05
   title: Iterated circular references
   what: 'Opt-in (`--iterate` / option): each cycle is evaluated per trial by fixed-point iteration with the

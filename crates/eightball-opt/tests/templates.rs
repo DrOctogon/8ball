@@ -120,3 +120,12 @@ fn beauty_shade_range_meets_the_fill_floor_with_safety_stock_in_every_group() {
     assert!(req[0] >= 0.95, "worst-group fill {}", req[0]);
     assert!((500e3..600e3).contains(&profit), "profit {profit}");
 }
+
+#[test]
+fn beauty_gift_sets_build_up_to_the_sell_through_limit() {
+    let (d, _, req) = best("beauty-holiday-gift-sets");
+    // P(sell-through < 70%) ≤ 10% caps the build at q₀.₁(keepsake demand) / 0.7 ≈ 43,050.
+    assert_eq!(d["packaging"], 2.0, "{d:?}");
+    assert!((40e3..=44e3).contains(&d["build_qty"]), "{d:?}");
+    assert!(req[0] <= 0.1);
+}

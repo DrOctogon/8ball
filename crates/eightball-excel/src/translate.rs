@@ -605,8 +605,22 @@ impl Emitter<'_> {
             });
         };
         let mut r = r?;
+        let index = match &args[2] {
+            Node::NumberKind(v) => Some(v.trunc()),
+            _ => None,
+        };
         let max = self.book.sheets[r.sheet].max;
+        let whole = r.to;
         r.to = (r.to.0.min(max.0), r.to.1.min(max.1));
+        // Blank columns (rows) past the used range up to a constant index stay: Excel reads 0.
+        if let Some(i) = index.filter(|i| *i >= 1.0) {
+            let last = |from: u32, to: u32| (from as f64 + i - 1.0).min(to as f64) as u32;
+            if horizontal {
+                r.to.0 = r.to.0.max(last(r.from.0, whole.0));
+            } else {
+                r.to.1 = r.to.1.max(last(r.from.1, whole.1));
+            }
+        }
         if r.from.0 > r.to.0 || r.from.1 > r.to.1 {
             return Err(Reason::UnsupportedConstruct); // the range is entirely blank
         }
@@ -622,10 +636,6 @@ impl Emitter<'_> {
             (cells.len(), cells[0].len())
         };
         let value = |i: usize, j: usize| self.book.sheets[r.sheet].value(at(i, j));
-        let index = match &args[2] {
-            Node::NumberKind(v) => Some(v.trunc()),
-            _ => None,
-        };
         let exact = match args.get(3) {
             None => false,
             Some(Node::EmptyArgKind) => true,

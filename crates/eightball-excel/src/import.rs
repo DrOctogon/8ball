@@ -1,5 +1,6 @@
-//! The import: translate every formula cell, walk the outputs' precedents, refuse cycles and
-//! everything that depends on a refused cell, name the nodes, and build the model and report.
+//! The import: translate every formula cell, walk the outputs' precedents, refuse cycles (or
+//! keep them for iteration) and everything that depends on a refused cell, name the nodes, and
+//! build the model and report.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
@@ -88,7 +89,15 @@ pub fn import(path: &Path, options: &ImportOptions) -> Result<(Model, ImportRepo
     let mut forced: HashMap<Key, Reason> = HashMap::new();
     loop {
         let (mut model, report, node_of) = build(
-            path, &book, &defined, &formulas, &outputs, main, &forced, &marks,
+            path,
+            &book,
+            &defined,
+            &formulas,
+            &outputs,
+            main,
+            &forced,
+            &marks,
+            options.iterate,
         );
         marks.apply(&mut model, &report)?;
         let errors: Vec<String> = validate(&model)
@@ -147,6 +156,7 @@ fn build(
     main: usize,
     forced: &HashMap<Key, Reason>,
     marks: &Marks,
+    iterate: bool,
 ) -> (Model, ImportReport, HashMap<Key, String>) {
     let ok = |k: &Key| -> Option<&Translation> {
         match formulas.get(k) {
@@ -246,11 +256,14 @@ fn build(
             (*k, succ)
         })
         .collect();
+    // Members of each iterated cycle (sorted), by member.
+    let mut cycle_of: HashMap<Key, Vec<Key>> = HashMap::new();
     for comp in sccs(&pending, &edges) {
         let k = comp[0];
-        if comp.len() > 1 || edges[&k].contains(&k) {
-            let mut members = comp.clone();
-            members.sort_unstable();
+        let cyclic = comp.len() > 1 || edges[&k].contains(&k);
+        let mut members = comp.clone();
+        members.sort_unstable();
+        if cyclic && !iterate {
             for m in comp {
                 state.insert(
                     m,
@@ -262,18 +275,26 @@ fn build(
             }
             continue;
         }
-        let t = ok(&k).expect("pending cells translate");
-        let refused = t
-            .cells()
-            .find(|p| matches!(state.get(p), Some(State::Refused { .. })));
-        let s = match refused {
-            Some(p) => State::Refused {
-                reason: Reason::DependsOnRefused(display(book, p)),
-                cycle: vec![],
-            },
-            None => State::Ok,
-        };
-        state.insert(k, s);
+        // Precedents outside the component are settled (components come precedents first).
+        let refused = members.iter().find_map(|m| {
+            ok(m)
+                .expect("pending cells translate")
+                .cells()
+                .find(|p| matches!(state.get(p), Some(State::Refused { .. })))
+        });
+        for &m in &members {
+            let s = match refused {
+                Some(p) => State::Refused {
+                    reason: Reason::DependsOnRefused(display(book, p)),
+                    cycle: vec![],
+                },
+                None => State::Ok,
+            };
+            state.insert(m, s);
+            if cyclic && refused.is_none() {
+                cycle_of.insert(m, members.clone());
+            }
+        }
     }
 
     // Nodes: converted formulas, the constants they read, and constant outputs; plus a table
@@ -401,6 +422,14 @@ fn build(
             cycle: cycle.iter().map(|&m| display(book, m)).collect(),
         };
         match &state[&k] {
+            State::Ok if cycle_of.contains_key(&k) => {
+                summary.approximated += 1;
+                cells.push(entry(
+                    Status::Approximated,
+                    Reason::IteratedToTolerance,
+                    &cycle_of[&k],
+                ));
+            }
             State::Ok => {
                 let notes = &ok(&k).expect("converted cells translate").notes;
                 // One entry per cell: the first approximation, else the first folding.
@@ -461,7 +490,10 @@ fn build(
         name: stem,
         description: None,
         units: None,
-        settings: Settings::default(),
+        settings: Settings {
+            iteration: (!cycle_of.is_empty()).then_some(book.iteration),
+            ..Settings::default()
+        },
         timeline: None,
         inputs,
         assumptions: NamedMap::new(),

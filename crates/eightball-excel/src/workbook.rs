@@ -8,6 +8,7 @@ use std::io::{BufReader, Read};
 use std::path::Path;
 
 use calamine::{Data, Reader, SheetType, open_workbook_auto};
+use eightball_model::Iteration;
 
 use crate::ImportError;
 
@@ -43,6 +44,9 @@ pub(crate) struct Book {
     pub sheets: Vec<Sheet>,
     /// Defined names: (name, reference text in Excel syntax).
     pub names: Vec<(String, String)>,
+    /// Iteration count and max change from the .xlsx `calcPr` (whether or not iteration is on
+    /// there); Excel's defaults when absent and for .xls/.ods.
+    pub iteration: Iteration,
 }
 
 pub(crate) fn read(path: &Path) -> Result<Book, ImportError> {
@@ -59,10 +63,10 @@ pub(crate) fn read(path: &Path) -> Result<Book, ImportError> {
         return Err(ImportError::Unsupported(ext));
     }
     let ods = ext == "ods";
-    let mut special = if matches!(ext.as_str(), "xlsx" | "xlsm") {
+    let (mut special, iteration) = if matches!(ext.as_str(), "xlsx" | "xlsm") {
         xlsx_special(path).map_err(|e| open_err(&e))?
     } else {
-        HashMap::new()
+        (HashMap::new(), Iteration::default())
     };
     let mut wb = open_workbook_auto(path).map_err(|e| open_err(&e))?;
     let names = wb
@@ -125,11 +129,18 @@ pub(crate) fn read(path: &Path) -> Result<Book, ImportError> {
             .fold((0, 0), |(mr, mc), &(r, c)| (mr.max(r), mc.max(c)));
         sheets.push(sheet);
     }
-    Ok(Book { sheets, names })
+    Ok(Book {
+        sheets,
+        names,
+        iteration,
+    })
 }
 
-/// Cells of array formulas and data tables per sheet name, from the .xlsx package.
-fn xlsx_special(path: &Path) -> Result<HashMap<String, HashMap<Pos, Special>>, String> {
+type SpecialCells = HashMap<String, HashMap<Pos, Special>>;
+
+/// Cells of array formulas and data tables per sheet name, and the iteration settings, from the
+/// .xlsx package.
+fn xlsx_special(path: &Path) -> Result<(SpecialCells, Iteration), String> {
     use quick_xml::XmlVersion::Implicit1_0;
     use quick_xml::events::Event;
 
@@ -168,11 +179,12 @@ fn xlsx_special(path: &Path) -> Result<HashMap<String, HashMap<Pos, Special>>, S
         attrs.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone())
     };
 
+    let mut iteration = Iteration::default();
     let (Some(workbook), Some(rels)) = (
         part("xl/workbook.xml")?,
         part("xl/_rels/workbook.xml.rels")?,
     ) else {
-        return Ok(HashMap::new());
+        return Ok((HashMap::new(), iteration));
     };
     let mut targets = HashMap::new();
     scan(&rels, |tag, a| {
@@ -193,6 +205,20 @@ fn xlsx_special(path: &Path) -> Result<HashMap<String, HashMap<Pos, Special>>, S
             && let Some(t) = targets.get(&id)
         {
             sheets.push((name, t.clone()));
+        }
+        if tag == "calcPr" {
+            // Out-of-range values (which 8ball would reject) keep the default.
+            if let Some(n) = attr(a, "iterateCount").and_then(|v| v.parse().ok())
+                && n >= 1
+            {
+                iteration.max_iterations = n;
+            }
+            if let Some(d) = attr(a, "iterateDelta").and_then(|v| v.parse::<f64>().ok())
+                && d >= 0.0
+                && d.is_finite()
+            {
+                iteration.max_change = d;
+            }
         }
     })?;
     let mut out = HashMap::new();
@@ -223,7 +249,7 @@ fn xlsx_special(path: &Path) -> Result<HashMap<String, HashMap<Pos, Special>>, S
             out.insert(name, cells);
         }
     }
-    Ok(out)
+    Ok((out, iteration))
 }
 
 /// `B12` → (11, 1), 0-based; `$` signs are ignored.

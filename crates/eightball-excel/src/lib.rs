@@ -48,10 +48,18 @@
 //! copy, a warning, a rating) is not imported: presentation when no imported cell reads it, else
 //! refused (text value). Every other use of text is refused (text value).
 //!
+//! Circular references: refused (circular reference, members listed) unless
+//! [`ImportOptions::iterate`] is set. Then each cycle's cells become ordinary formulas, the model
+//! gets `settings.iteration` with the workbook's iteration count and max change (`calcPr`
+//! `iterateCount`/`iterateDelta` in .xlsx; Excel's 100 and 0.001 when absent and for .xls/.ods),
+//! and every member is reported approximated (iterated to tolerance, members listed): 8ball
+//! iterates from 0 in name order, Excel from its last values in its own order, so they agree to the
+//! iteration tolerance, not exactly. A cycle that reads a refused cell is refused whole.
+//!
 //! A cell with several notes is listed once: its first approximation, else its first folding.
 //! Refused, each with its own [`Reason`]: other functions, references to other workbooks or
-//! missing sheets, data tables, array formulas, `INDIRECT`/`OFFSET`, circular references, and every
-//! cell that depends on a refused cell.
+//! missing sheets, data tables, array formulas, `INDIRECT`/`OFFSET`, circular references (without
+//! `iterate`), and every cell that depends on a refused cell.
 
 use std::fmt;
 use std::str::FromStr;
@@ -111,7 +119,7 @@ impl fmt::Display for CellRef {
 }
 
 /// What to import. Construct with `ImportOptions::default()` and set fields; more options
-/// (iterated cycles) are added by later releases.
+/// are added by later releases.
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct ImportOptions {
@@ -123,6 +131,9 @@ pub struct ImportOptions {
     pub sheet: Option<String>,
     /// Imported inputs to turn into assumptions.
     pub uncertain: Vec<Uncertain>,
+    /// Import circular references as formulas solved by iteration (`settings.iteration` with
+    /// the workbook's iteration count and max change). Default: refuse them.
+    pub iterate: bool,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -176,6 +187,9 @@ pub enum Reason {
     ArrayFormula,
     IndirectOrOffset,
     CircularReference,
+    /// On a circular reference imported with [`ImportOptions::iterate`]: solved by iteration, so
+    /// the value matches Excel's to the iteration tolerance.
+    IteratedToTolerance,
     /// Text used where 8ball needs a number (a text constant read by a formula, a text literal
     /// outside the patterns below, a text-valued formula cell an imported cell reads).
     TextValue,
@@ -235,6 +249,7 @@ impl fmt::Display for Reason {
             Reason::ArrayFormula => write!(f, "array formula"),
             Reason::IndirectOrOffset => write!(f, "INDIRECT or OFFSET reference"),
             Reason::CircularReference => write!(f, "circular reference"),
+            Reason::IteratedToTolerance => write!(f, "iterated to tolerance"),
             Reason::TextValue => write!(f, "text value"),
             Reason::DisplayTextAsZero => write!(f, "display text treated as 0"),
             Reason::TextSwitch { cell, text, input } => {

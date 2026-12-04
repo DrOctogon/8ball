@@ -1,14 +1,20 @@
 //! Imported share over a folder of workbooks (by hand on the e15 spike sample):
-//! `cargo run -p eightball-excel --example measure -- DIR`
+//! `cargo run -p eightball-excel --example measure -- DIR [--iterate]`
 //!
+//! `--iterate` imports circular references for iteration and also runs each imported model
+//! deterministically, counting imported cells whose value matches the workbook's cached number
+//! (relative 1e-6, and 1e-3 for cells on iterated cycles) and listing the cycle cells that do not
+//! (`SHOW=cells` lists every non-matching cell).
 //! Every formula cell is an output. A cell counts as imported when it is converted, approximated
 //! or folded, and as handled when imported or presentation (the spike's "convertible", e15s00).
 //! Report entries are grouped by their root reason (a cell that depends on a refused cell counts
 //! under that cell's reason); `SHOW=phrase` also lists the entries whose reason contains it.
 use std::collections::HashMap;
 
-use calamine::{Reader, open_workbook_auto};
-use eightball_excel::{CellRef, ImportOptions, Reason, Status, import};
+use calamine::{Data, Reader, open_workbook_auto};
+use eightball_excel::{CellRef, ImportOptions, ImportReport, Reason, Status, import};
+use eightball_model::Model;
+use eightball_sim::{RunOptions, run};
 
 /// Every formula cell of every sheet, so the share covers the whole workbook.
 fn all_formula_cells(p: &std::path::Path) -> Vec<CellRef> {
@@ -43,8 +49,79 @@ fn group(r: &Reason) -> String {
     }
 }
 
+/// Imported cells whose deterministic value matches the cached number: (compared, within 1e-6
+/// relative, cycle cells compared, cycle cells within 1e-3 relative).
+fn compare(p: &std::path::Path, model: &Model, r: &ImportReport) -> (usize, usize, usize, usize) {
+    let res = match run(
+        model,
+        &RunOptions {
+            trials: Some(1),
+            seed: Some(1),
+            ..Default::default()
+        },
+    ) {
+        Ok(res) => res,
+        Err(e) => {
+            println!("  run failed: {e}");
+            return (0, 0, 0, 0);
+        }
+    };
+    let value: HashMap<&str, f64> = res
+        .outputs
+        .iter()
+        .map(|o| (o.name.as_str(), o.values[0]))
+        .collect();
+    let on_cycle: HashMap<&str, usize> = r
+        .cells
+        .iter()
+        .filter(|e| e.reason == Reason::IteratedToTolerance)
+        .map(|e| (e.cell.as_str(), e.cycle.len()))
+        .collect();
+    let show = std::env::var("SHOW").is_ok_and(|s| s == "cells");
+    let mut wb = open_workbook_auto(p).unwrap();
+    let (mut n, mut ok, mut nc, mut okc) = (0, 0, 0, 0);
+    for sheet in wb.sheet_names().to_vec() {
+        let Ok(range) = wb.worksheet_range(&sheet) else {
+            continue;
+        };
+        let (r0, c0) = range.start().unwrap_or((0, 0));
+        for (i, j, v) in range.used_cells() {
+            let cell = CellRef {
+                sheet: sheet.clone(),
+                row: r0 + i as u32,
+                col: c0 + j as u32,
+            }
+            .to_string();
+            let cached = match v {
+                Data::Float(x) => *x,
+                Data::Int(x) => *x as f64,
+                _ => continue,
+            };
+            let Some(&got) = r.names.get(&cell).and_then(|node| value.get(node.as_str())) else {
+                continue;
+            };
+            let rel = (got - cached).abs() / cached.abs().max(1e-9);
+            n += 1;
+            ok += usize::from(rel <= 1e-6);
+            if let Some(&size) = on_cycle.get(cell.as_str()) {
+                nc += 1;
+                okc += usize::from(rel <= 1e-3);
+                if !(rel <= 1e-3) {
+                    println!(
+                        "  cycle cell {cell} (cycle of {size}): 8ball {got}, workbook {cached}"
+                    );
+                }
+            } else if show && !(rel <= 1e-6) {
+                println!("  {cell}: 8ball {got}, workbook {cached}");
+            }
+        }
+    }
+    (n, ok, nc, okc)
+}
+
 fn main() {
     let dir = std::env::args().nth(1).expect("DIR");
+    let iterate = std::env::args().any(|a| a == "--iterate");
     let (mut cells, mut converted, mut imported, mut handled) = (0usize, 0usize, 0usize, 0usize);
     let mut reasons: HashMap<String, usize> = HashMap::new();
     let mut paths: Vec<_> = std::fs::read_dir(&dir)
@@ -61,7 +138,8 @@ fn main() {
         let name = p.file_name().unwrap().to_string_lossy().into_owned();
         let mut o = ImportOptions::default();
         o.outputs = all_formula_cells(&p);
-        let (_, r) = match import(&p, &o) {
+        o.iterate = iterate;
+        let (model, r) = match import(&p, &o) {
             Ok(x) => x,
             Err(e) => {
                 println!("{name:<32} error: {e}");
@@ -80,6 +158,13 @@ fn main() {
             ok + s.presentation,
             s.formula_cells
         );
+        if iterate {
+            let (n, ok, nc, okc) = compare(&p, &model, &r);
+            println!(
+                "  values: {ok} of {n} imported cells match the workbook (1e-6), \
+                 {okc} of {nc} iterated cells (1e-3)"
+            );
+        }
         let by_cell: HashMap<&str, &Reason> = r
             .cells
             .iter()

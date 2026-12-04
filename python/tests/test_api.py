@@ -520,3 +520,14 @@ def test_fetched_data_templates_run_offline_from_their_snapshots(template_id, tm
         assert m.validate() == []
         r = m.run(trials=500, seed=1)
         assert len(r.attribution) == 1
+
+
+@pytest.mark.parametrize("template_id, sources", [
+    ("beauty-product-launch", 0), ("beauty-shade-range-inventory", 0), ("beauty-holiday-gift-sets", 0),
+    ("beauty-trade-promotion-roi", 0), ("beauty-influencer-marketing-mix", 0), ("beauty-ingredient-cost-risk", 2),
+])
+def test_beauty_templates_validate_and_run(template_id, sources, tmp_path):
+    for m in (eb.Model.from_template(template_id), eb.Model.from_template(template_id, write_to=str(tmp_path))):
+        assert m.validate() == []
+        r = m.run(trials=500, seed=1)
+        assert len(r.attribution) == sources

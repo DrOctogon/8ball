@@ -43,7 +43,7 @@ Then validate, run, and create a report:
 8ball report launch.8ball.yaml -o launch-report.html
 ```
 
-Example models and datasets are in [`templates/`](templates/).
+Example models and datasets are in [`templates/`](templates/), including six [beauty & cosmetics decision models](docs/v2.md#beauty--cosmetics-templates).
 
 ## Command line
 

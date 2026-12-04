@@ -140,7 +140,7 @@ outputs:
   next_year_sales: {}
 ```
 
-Model validation checks references and configuration; running this example also needs `data/sales.parquet` with `month`/`units` columns. `chronos_bolt` is opt-in and requires installed weights. Metrics are `rmse`, `mad`, `mape`, `mase`, `crps` and, on `v2`, `wape` and `smape`. Methods also include `croston`, `sba` and `tsb` for intermittent demand (see the `spare-parts` template). Model validation kinds are `holdout`, `simple_lead`, `weighted_lead`, legacy `rolling_origin`, and `rolling_windows` (expanding-window refits over the last `size` periods, optional `stride`; also measures interval coverage, see `docs/v2.md` section 5).
+Model validation checks references and configuration; running this example also needs `data/sales.parquet` with `month`/`units` columns. `chronos_bolt` is opt-in and requires installed weights. Metrics are `rmse`, `mad`, `mape`, `mase`, `crps` and, on `v2`, `wape` and `smape`. Methods also include `croston`, `sba` and `tsb` for intermittent demand (see the `spare-parts` template). Model validation kinds are `holdout`, `simple_lead`, `weighted_lead`, legacy `rolling_origin`, and `rolling_windows` (expanding-window refits over the last `size` periods, optional `stride`; also measures interval coverage, see `docs/v2.md` section 5). On a FRED-backed series, `holdout` and `rolling_windows` take `vintages: true` to fit each window on the values published at its cut-off. A forecast's `events` (known periods) can also come from dated data entries with `events_from: <data entry>` (e.g. fetched holidays); both are described in `docs/data-sources.md`.
 
 ## Timeline (multi-period models)
 

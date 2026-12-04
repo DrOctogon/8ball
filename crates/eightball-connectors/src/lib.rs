@@ -36,7 +36,7 @@ pub use sdmx::{SdmxAgency, parse_sdmx_csv};
 pub use treasury::{TreasuryPage, parse_treasury_page, treasury_fetched};
 
 pub use catalog::{SourceInfo, catalog, source_info};
-pub use refresh::{Refreshed, refresh, snapshot_meta};
+pub use refresh::{Refreshed, backtest_cutoffs, refresh, snapshot_meta, vintage_rows};
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;

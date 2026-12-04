@@ -73,7 +73,7 @@ pub(crate) fn validation(
             }
         }
         // InSample prevents recursive holdout entry; even imputation and event effects are local.
-        match forecast_with_validation(&values[..split], &local, None) {
+        match forecast_with_validation(opts.training(values, split), &local, None) {
             Ok(fit) => {
                 let scale = naive_scale(&fit.history, fit.period.unwrap_or(1));
                 let validation = metrics(values, split, &fit.forecast, scale);

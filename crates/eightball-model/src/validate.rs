@@ -841,6 +841,34 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
             );
         }
         if let Some(v) = &f.validation
+            && v.vintages
+        {
+            let fred = model
+                .data
+                .get(&f.series)
+                .and_then(|d| d.fetch.as_ref())
+                .is_some_and(|r| r["source"] == "fred" && r.get("vintage").is_none());
+            if !matches!(
+                v.kind,
+                ValidationKind::Holdout | ValidationKind::RollingWindows
+            ) {
+                c.err(
+                    "E012",
+                    format!("{path}.validation.vintages"),
+                    "vintages apply to kinds 'holdout' and 'rolling_windows'",
+                );
+            } else if !fred {
+                c.err(
+                    "E012",
+                    format!("{path}.validation.vintages"),
+                    format!(
+                        "vintages need data '{}' fetched from FRED (`fetch: {{ source: fred, series: ... }}` without `vintage`)",
+                        f.series
+                    ),
+                );
+            }
+        }
+        if let Some(v) = &f.validation
             && let Some(stride) = v.stride
         {
             if v.kind != ValidationKind::RollingWindows {

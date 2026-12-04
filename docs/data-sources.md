@@ -80,12 +80,15 @@ Each refresh writes the CSV (`date,<value column>`; `id,timestamp,value` for Pro
 | `sha256` | SHA-256 of the CSV bytes |
 | `units`, `adjustment` (`sa`, `nsa`, `unknown`), `currency`, `frequency` | from the data entry when set, else from the connector when it knows them |
 | `attribution`, `licence`, `cadence_days` | from the source's row above |
+| `description` | what the connector says the series is (holiday calendars list the holiday names) |
+| `vintages_sha256` | SHA-256 of `<source>.vintages.csv`, when a forecast backtests the entry on vintages (below) |
 
 Checks on `8ball validate`, `8ball run` and every other run:
 
 - a `fetch:` entry whose snapshot file is missing is an error (`E015`) that names `8ball data refresh MODEL NAME`;
 - a snapshot older than `max_age_days`, else twice the source's cadence, is a warning (`W008`);
-- a CSV whose SHA-256 differs from its metadata (edited by hand) or that has no metadata is a warning (`W009`).
+- a CSV whose SHA-256 differs from its metadata (edited by hand) or that has no metadata is a warning (`W009`);
+- for an entry backtested with `vintages: true`, a missing `<source>.vintages.csv` is an error (`E015`) and one that does not match `vintages_sha256` a warning (`W009`).
 
 The attribution of every fetch-backed entry is printed in the `8ball run` footer, in the HTML report and in the run JSON (`attribution`). Models without `fetch:` entries give the same results as before.
 
@@ -111,3 +114,23 @@ forecasts:
 Each `events_from` entry is one event, named after the entry. Every dated row (a row whose value is 0 is skipped) is an occurrence in the period of the forecast series that contains the date: the same date for daily data (a holiday on a day the series has no row is ignored), the containing week, month or quarter otherwise. Dates outside the history and the horizon are ignored, and several dates in one period are one occurrence. The occurrences then work exactly like an explicit `events:` entry with those periods: they are excluded from fitting, their average effect is estimated, and it is added back where they fall in the horizon (the results are bit-for-bit those of the equivalent `events:` list). All holidays of one entry share one effect; for separate effects, split them into several entries. `8ball validate` rejects an unknown entry or one without `time`; like `events`, `events_from` is not available with `rolling_windows` validation or hierarchies.
 
 Outside a model: `8ball forecast data.csv --events-from us-holidays.csv` (repeatable; the event is named after the file), MCP `forecast_data` with `events_from` (a file path or a list), Python `forecast(..., events_from="us-holidays.csv")`, and the desktop Time series view (**+ Events from data…** lists the model's dated data entries).
+
+## As-known-then backtests (ALFRED vintages)
+
+Statistics get revised, so a backtest on today's values flatters a forecast: each window is fitted on numbers its forecaster never saw. For a series fetched from FRED, `vintages: true` on a `holdout` or `rolling_windows` validation fits every window on the values as published at the time:
+
+```yaml
+data:
+  gdp: { source: data/gdp.csv, time: date, value: gdp, fetch: { source: fred, series: GDPC1 } }
+forecasts:
+  gdp_fc:
+    series: gdp
+    horizon: 4
+    validation: { kind: rolling_windows, size: 8, stride: 2, vintages: true }
+```
+
+- **Cut-off.** A window's cut-off is the date of its first held-out period (`holdout`: the first of the last `size` periods; `rolling_windows`: every `stride`-th of the last `size`).
+- **Refresh.** `8ball data refresh` fetches, besides the snapshot, the ALFRED vintage on or before every cut-off (one request each, spaced like every FRED request) and writes them to `<source>.vintages.csv` (`cutoff,date,value`), recording its SHA-256 in the metadata (`vintages_sha256`). Changing `size` or `stride`, or a refresh that adds periods, moves the cut-offs: refresh again (a run without a vintage for a cut-off stops and names the refresh command).
+- **Fit.** The window at each cut-off is fitted on that vintage, matched to the snapshot's periods by date. Periods the vintage does not have yet (publication lag: on 2019-01-01 the 2018 Q4 GDP estimate was not out) are missing and filled like any missing value (carried forward at the end). Errors are still scored against today's values, and the final forecast uses today's values.
+- **Reports.** The run summary (`forecasts[].backtest_vintages`), the `8ball run` note (`backtest on as-published vintages` or `backtest on revised data`), the HTML report and the desktop Results **Forecasts** table (column **Backtest data**) say for every validated forecast whether it was backtested on vintages; forecasts validated on today's values are flagged as backtested on revised data.
+- **Limits.** Only FRED series have vintages (no other admitted publisher serves as-of values, see the e20 spike); `vintages` is set in the model file (the desktop Time series view previews the backtest on today's values). Revisions can be large: GDPC1 was rebased from 2012 to 2017 dollars in 2023, so a 2019 vintage is about 8% below today's values for the same quarter.

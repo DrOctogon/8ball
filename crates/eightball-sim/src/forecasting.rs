@@ -38,6 +38,10 @@ pub struct ForecastSummary {
     /// `validation: { kind: rolling_windows }`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calibration: Option<eightball_forecast::calibrate::Calibration>,
+    /// With `validation`: whether the backtest fitted on as-published vintages (`true`) or on
+    /// today's revised values (`false`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backtest_vintages: Option<bool>,
 }
 
 fn method(m: ForecastMethod) -> Result<Method, String> {
@@ -223,6 +227,57 @@ pub fn date_event(
             }
         },
     }))
+}
+
+/// As-published training values per backtest window, from `<source>.vintages.csv`
+/// (`cutoff,date,value`): the window holding out from period `o` fits on the vintage of
+/// `labels[o]`, by date; periods it lacks (published later) are missing.
+pub fn backtest_vintages(
+    model: &Model,
+    base_dir: Option<&Path>,
+    spec: &eightball_model::ForecastSpec,
+    series: &eightball_data::Series,
+) -> Result<eightball_forecast::Vintages, String> {
+    let Some(v) = spec.validation.as_ref().filter(|v| v.vintages) else {
+        return Ok(vec![]);
+    };
+    let name = &spec.series;
+    let src = model
+        .data
+        .get(name)
+        .ok_or_else(|| format!("unknown data source '{name}'"))?;
+    let file = eightball_model::snapshot::vintages_path(&snapshot_path(base_dir, &src.source));
+    let refresh = format!("run `8ball data refresh MODEL {name}`");
+    let table = eightball_data::load(&file, None).map_err(|e| {
+        format!(
+            "data '{name}': vintages {}: {e} ({refresh})",
+            file.display()
+        )
+    })?;
+    let col = |c: &str| {
+        table
+            .column(c)
+            .map_err(|e| format!("{}: {e}", file.display()))
+    };
+    let (cutoffs, dates, values) = (col("cutoff")?, col("date")?, col("value")?.numbers());
+    let mut by_cutoff: BTreeMap<String, BTreeMap<String, Option<f64>>> = BTreeMap::new();
+    for ((c, d), v) in cutoffs.cells.iter().zip(&dates.cells).zip(values) {
+        by_cutoff.entry(c.text()).or_default().insert(d.text(), v);
+    }
+    v.origins(series.labels.len())
+        .into_iter()
+        .map(|origin| {
+            let cutoff = &series.labels[origin];
+            let vintage = by_cutoff.get(cutoff).ok_or_else(|| {
+                format!("data '{name}': no vintage for backtest cut-off {cutoff} ({refresh})")
+            })?;
+            let training = series.labels[..origin]
+                .iter()
+                .map(|l| vintage.get(l).copied().flatten())
+                .collect();
+            Ok((origin, training))
+        })
+        .collect()
 }
 
 /// Explicit `events` plus one event per `events_from` data entry.
@@ -429,6 +484,7 @@ fn hierarchy_run(
             observations: None,
             interval: spec.interval.unwrap_or(0.95),
             calibration: None,
+            backtest_vintages: spec.validation.as_ref().map(|v| v.vintages),
         },
     })
 }
@@ -502,6 +558,7 @@ pub fn run_forecasts(
             regressors,
             regression,
             events: spec_events(model, base_dir, spec, &series)?,
+            vintages: backtest_vintages(model, base_dir, spec, &series)?,
             chronos_model: match spec.chronos_model {
                 Some(eightball_model::ChronosModel::ChronosBoltSmall) => {
                     eightball_forecast::ChronosModel::ChronosBoltSmall
@@ -531,14 +588,20 @@ pub fn run_forecasts(
         let f = eightball_forecast::forecast(&series.values, &opts)
             .map_err(|e| format!("forecast '{name}': {e}"))?;
         let paths = f.paths.clone();
+        let backtest_vintages = spec.validation.as_ref().map(|v| v.vintages);
         let note = format!(
-            "forecast '{name}': {} on {} observations (RMSE {:.4}{})",
+            "forecast '{name}': {} on {} observations (RMSE {:.4}{}){}",
             f.best.label,
             f.history.len(),
             f.best.fit.rmse,
             f.period
                 .map(|m| format!(", season {m}"))
-                .unwrap_or_default()
+                .unwrap_or_default(),
+            match backtest_vintages {
+                Some(true) => "; backtest on as-published vintages",
+                Some(false) => "; backtest on revised data",
+                None => "",
+            }
         );
         let summary = ForecastSummary {
             name: name.clone(),
@@ -546,6 +609,7 @@ pub fn run_forecasts(
             observations: Some(f.history.len()),
             interval: f.interval,
             calibration: f.calibration.clone(),
+            backtest_vintages,
         };
         out.insert(
             name.clone(),

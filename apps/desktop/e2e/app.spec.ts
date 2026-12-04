@@ -250,6 +250,7 @@ test("rolling-window validation reports forecast interval coverage in Results", 
   await expect(cells.nth(3)).toHaveText(/^\d+% (model|conformal)$/);
   await expect(cells.nth(4)).toHaveText(/^\d+\.\d%$/);
   await expect(cells.nth(5)).toHaveText(/^\d+\.\d%$/);
+  await expect(cells.nth(6)).toHaveText("revised");
   // The Time series view analyses the same forecast with its rolling-window settings.
   await page.getByRole("tab", { name: "Time series" }).click();
   await expect(page.getByLabel("Validation", { exact: true })).toHaveValue("rolling_windows");

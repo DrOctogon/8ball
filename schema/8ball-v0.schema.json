@@ -1934,6 +1934,10 @@
           ],
           "format": "uint32",
           "minimum": 0
+        },
+        "vintages": {
+          "description": "`holdout` and `rolling_windows` on a FRED-backed series: fit each window on the values\nas published on its cut-off date (ALFRED vintages, fetched by `8ball data refresh`)\ninstead of today's revised values.",
+          "type": "boolean"
         }
       },
       "additionalProperties": false,

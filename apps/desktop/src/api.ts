@@ -82,6 +82,8 @@ export type ForecastCoverage = { level: number; model: number | null; model_n: n
 export type ForecastSummary = {
   name: string; method: string; observations?: number; interval: number;
   calibration?: { interval_method: "model" | "conformal"; min_windows: number; coverage: ForecastCoverage[]; note?: string };
+  /** With validation: backtest fitted on as-published vintages (true) or today's revised values (false). */
+  backtest_vintages?: boolean;
 };
 export type SimResult = { receipt: Receipt; outputs: OutputResult[]; warnings: string[]; notes?: string[]; forecasts?: ForecastSummary[] };
 export type Histogram = { edges: number[]; counts: number[]; below: number; above: number; total: number };

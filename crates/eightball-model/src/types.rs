@@ -922,6 +922,26 @@ pub struct Validation {
     /// `rolling_windows` only: periods between forecast origins (default 1).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stride: Option<u32>,
+    /// `holdout` and `rolling_windows` on a FRED-backed series: fit each window on the values
+    /// as published on its cut-off date (ALFRED vintages, fetched by `8ball data refresh`)
+    /// instead of today's revised values.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub vintages: bool,
+}
+
+impl Validation {
+    /// First held-out period of each backtest window over `n` periods: the last `size` periods
+    /// every `stride` (`rolling_windows`), or `n - size` (`holdout`); none for other kinds.
+    pub fn origins(&self, n: usize) -> Vec<usize> {
+        let size = (self.size as usize).min(n);
+        match self.kind {
+            ValidationKind::Holdout => vec![n - size],
+            ValidationKind::RollingWindows => (n - size..n)
+                .step_by(self.stride.unwrap_or(1).max(1) as usize)
+                .collect(),
+            _ => vec![],
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

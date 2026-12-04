@@ -174,6 +174,9 @@ fn forecast_section_shows_method_and_backtest_coverage() {
     assert!(html.contains("80% ") && html.contains(&checked.method));
     // The unvalidated forecast says how to measure coverage.
     assert!(html.contains("not measured") && html.contains("kind: rolling_windows"));
+    // The backtest ran on today's (revised) values.
+    assert_eq!(checked.backtest_vintages, Some(false));
+    assert!(html.contains("<td>revised</td>") && html.contains("<code>vintages: true</code>"));
 }
 
 #[test]
@@ -196,6 +199,7 @@ fn fetched_data_sources_are_attributed() {
         licence: "public".into(),
         cadence_days: None,
         description: None,
+        vintages_sha256: None,
     };
     std::fs::write(
         meta_path(&dir.join("cpi.csv")),

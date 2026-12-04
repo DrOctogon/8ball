@@ -328,12 +328,13 @@ function ForecastsPanel({ forecasts }: { forecasts: ForecastSummary[] }) {
   });
   const notes = forecasts.filter((f) => f.calibration?.note);
   const unmeasured = forecasts.some((f) => !f.calibration && f.observations != null);
+  const revised = forecasts.some((f) => f.backtest_vintages === false);
   return (
     <section className="panel">
       <h3>Forecasts <span className="muted">backtest interval coverage</span></h3>
       <table className="forecasts">
         <thead>
-          <tr><th>Forecast</th><th>Method</th><th className="num">History</th><th>Interval</th><th className="num">80% coverage</th><th className="num">95% coverage</th></tr>
+          <tr><th>Forecast</th><th>Method</th><th className="num">History</th><th>Interval</th><th className="num">80% coverage</th><th className="num">95% coverage</th><th>Backtest data</th></tr>
         </thead>
         <tbody>
           {rows.map(({ f, source, c80, c95 }) => (
@@ -344,6 +345,7 @@ function ForecastsPanel({ forecasts }: { forecasts: ForecastSummary[] }) {
               <td>{(100 * f.interval).toFixed(0)}% {source}</td>
               <td className="num">{c80}</td>
               <td className="num">{c95}</td>
+              <td>{f.backtest_vintages == null ? "—" : f.backtest_vintages ? "as published (vintages)" : "revised"}</td>
             </tr>
           ))}
         </tbody>
@@ -354,6 +356,7 @@ function ForecastsPanel({ forecasts }: { forecasts: ForecastSummary[] }) {
       <p className="hint">
         Coverage is the share of backtest values, period by period, that fell inside the interval; a calibrated 80% interval covers about 80%. Sums or means over the horizon are not checked separately.
         {unmeasured && <> To measure it, validate the forecast with <code>validation: {"{ kind: rolling_windows, size: N }"}</code>.</>}
+        {revised && <> Backtests on <em>revised</em> data were fitted on today's values, which later revisions may have improved; for FRED series, <code>vintages: true</code> fits each window on the values published at the time.</>}
       </p>
     </section>
   );

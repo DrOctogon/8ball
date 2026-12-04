@@ -295,11 +295,24 @@ fn validation_catches_semantic_errors() {
         ("E012", Box::new(|m| m.forecasts["sales_fc"].horizon = 0)),
         (
             "E012",
+            // Vintages need a FRED-backed series.
+            Box::new(|m| {
+                m.forecasts["sales_fc"].validation = Some(Validation {
+                    kind: ValidationKind::RollingWindows,
+                    size: 6,
+                    stride: None,
+                    vintages: true,
+                })
+            }),
+        ),
+        (
+            "E012",
             Box::new(|m| {
                 m.forecasts["sales_fc"].validation = Some(Validation {
                     kind: ValidationKind::Holdout,
                     size: 6,
                     stride: Some(2),
+                    vintages: false,
                 })
             }),
         ),
@@ -310,6 +323,7 @@ fn validation_catches_semantic_errors() {
                     kind: ValidationKind::RollingWindows,
                     size: 6,
                     stride: Some(0),
+                    vintages: false,
                 })
             }),
         ),
@@ -321,6 +335,7 @@ fn validation_catches_semantic_errors() {
                     kind: ValidationKind::RollingWindows,
                     size: 6,
                     stride: None,
+                    vintages: false,
                 });
                 f.methods = MethodSelection::List(vec![ForecastMethod::ChronosBolt]);
             }),
@@ -333,6 +348,7 @@ fn validation_catches_semantic_errors() {
                     kind: ValidationKind::RollingWindows,
                     size: 6,
                     stride: None,
+                    vintages: false,
                 });
                 f.events = vec![
                     serde_json::from_value(serde_json::json!({ "name": "promo", "start": 3 }))

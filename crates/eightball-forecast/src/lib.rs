@@ -89,6 +89,27 @@ pub struct Options {
     /// Foundation model run for `Method::ChronosBolt` (default Chronos-Bolt Tiny). Chronos-2
     /// takes the regressors as known-future covariates.
     pub chronos_model: eightball_tsfm::ChronosModel,
+    /// As-published training values per backtest window: `(origin, values)` makes the
+    /// rolling-window fold (or holdout split) at `origin` fit on `values` (length `origin`)
+    /// instead of `values[..origin]`. Scoring still uses today's values.
+    pub vintages: Vintages,
+}
+
+/// `(origin, as-published training values)` per backtest window; see [`Options::vintages`].
+pub type Vintages = Vec<(usize, Vec<Option<f64>>)>;
+
+impl Options {
+    /// Training values of the window that holds out from `origin` on.
+    pub(crate) fn training<'a>(
+        &'a self,
+        values: &'a [Option<f64>],
+        origin: usize,
+    ) -> &'a [Option<f64>] {
+        self.vintages
+            .iter()
+            .find(|(o, v)| *o == origin && v.len() == origin)
+            .map_or(&values[..origin], |(_, v)| v)
+    }
 }
 
 /// An independent variable for regression, forecast with its own best method. For Chronos-2 it
@@ -135,6 +156,7 @@ impl Default for Options {
             regression: regression::Settings::default(),
             events: vec![],
             chronos_model: eightball_tsfm::ChronosModel::default(),
+            vintages: vec![],
         }
     }
 }

@@ -4,6 +4,16 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ## [Unreleased]
 
+## [3.0.0-rc.1] - 2026-12-04
+
+First draft of v3, published as an unsigned testing prerelease: public data enrichment (e20) and desktop completeness (e14). Known limits: keyed BLS, FRED and Open-Meteo paths were not tried with real keys (EIA only with the public demo key); the IMF, BLS and BIS terms pages could not be re-read from the command line; the desktop's native save dialogs for the new views were not tried; the Excel add-in and two-machine LAN sharing remain untried (see 2.0.0-rc.1).
+
+### Fixed
+
+- `calamine` 0.39 (RUSTSEC-2026-0628): crafted `.xls`, `.xlsb` and `.ods` files could panic or exhaust memory in the spreadsheet reader used by data import.
+- Encrypted `.age` files: decryption no longer fails on a slow or busy machine (age's default work-factor bound scaled with the decrypting machine's speed); a fixed bound of 2^21 is used.
+- The CLI runs on an 8 MiB stack, so debug builds on Windows no longer overflow parsing the command line.
+
 ### Added
 
 - Data source admission gate (e20s01): `docs/data-sources.md` states the gate (primary publisher, terms allow programmatic use, free or the publisher's own free key, time-series shaped, stable API) and lists every admitted source with publisher, terms, key, rate limit, attribution, licence and update cadence; `eightball_connectors::catalog()` holds the same rows (tests keep the two and the request types in step).

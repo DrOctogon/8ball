@@ -1,0 +1,227 @@
+//! # eightball-excel
+//!
+//! Turn a spreadsheet model (.xlsx, .xlsm, .xls, .ods) into an 8ball model. Starting from the
+//! output cells, the importer walks their precedents across sheets: formula cells become
+//! `formulas` (Excel syntax, references rewritten to node names), the constants they read become
+//! `inputs` (a blank cell reads as 0), the chosen cells become `outputs`, and `grid` maps the
+//! outputs' sheet. Every cell that does not convert exactly is listed in an [`ImportReport`] with
+//! a fixed reason; nothing is dropped silently. The importer never writes files.
+//!
+//! ```no_run
+//! use eightball_excel::{ImportOptions, import};
+//!
+//! let mut options = ImportOptions::default();
+//! options.outputs = vec!["Model!C9".parse().unwrap()];
+//! let (model, report) = import("model.xlsx".as_ref(), &options).unwrap();
+//! println!("{} of {} formula cells converted", report.summary.converted, report.summary.formula_cells);
+//! # let _ = model;
+//! ```
+//!
+//! What converts: arithmetic, comparisons, `%` and `^`; the functions 8ball supports
+//! ([`eightball_formula::Func`]); ranges inside aggregates (expanded to node lists, skipping blank,
+//! text and logical cells as Excel does); `SUMPRODUCT` (a sum of products); `INDEX` on a 1-D range
+//! (`CHOOSE`); references to other sheets (node names prefixed with the sheet); `#N/A` (NaN,
+//! reported as approximated). Refused, each with its own [`Reason`]: other functions, text,
+//! references to other workbooks or missing sheets, data tables, array formulas,
+//! `INDIRECT`/`OFFSET`, circular references, and every cell that depends on a refused cell.
+
+use std::fmt;
+use std::str::FromStr;
+
+use indexmap::IndexMap;
+use serde::{Serialize, Serializer};
+
+mod import;
+mod names;
+mod translate;
+mod workbook;
+
+pub use import::import;
+
+/// A cell in a workbook, written `Sheet!A1` (quotes around the sheet name are optional).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct CellRef {
+    pub sheet: String,
+    /// 0-based row.
+    pub row: u32,
+    /// 0-based column.
+    pub col: u32,
+}
+
+impl FromStr for CellRef {
+    type Err = ImportError;
+
+    fn from_str(s: &str) -> Result<Self, ImportError> {
+        let bad = || ImportError::InvalidCell(s.to_string());
+        let (sheet, cell) = s.rsplit_once('!').ok_or_else(bad)?;
+        let sheet = match sheet.strip_prefix('\'').and_then(|q| q.strip_suffix('\'')) {
+            Some(q) => q.replace("''", "'"),
+            None => sheet.to_string(),
+        };
+        let (row, col) = workbook::parse_a1(cell).ok_or_else(bad)?;
+        if sheet.is_empty() {
+            return Err(bad());
+        }
+        Ok(CellRef { sheet, row, col })
+    }
+}
+
+impl fmt::Display for CellRef {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}!{}", self.sheet, workbook::a1((self.row, self.col)))
+    }
+}
+
+/// What to import. Construct with `ImportOptions::default()` and set fields; more options
+/// (iterated cycles, uncertain cells) are added by later releases.
+#[derive(Debug, Clone, Default)]
+#[non_exhaustive]
+pub struct ImportOptions {
+    /// Output cells. Default: every formula cell on [`sheet`](Self::sheet) that no other
+    /// formula reads.
+    pub outputs: Vec<CellRef>,
+    /// Sheet whose unread formula cells are the default outputs (default: the first sheet).
+    /// Ignored when `outputs` is given; the grid maps the first output's sheet.
+    pub sheet: Option<String>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ImportError {
+    #[error("cannot read {path}: {message}")]
+    Read { path: String, message: String },
+    #[error("unsupported file type '{0}' (supported: xlsx, xlsm, xls, ods)")]
+    Unsupported(String),
+    #[error("the workbook has no worksheets")]
+    NoWorksheets,
+    #[error("no sheet named '{0}'")]
+    UnknownSheet(String),
+    #[error("invalid cell '{0}' (expected Sheet!A1)")]
+    InvalidCell(String),
+    /// The imported model failed validation; a bug in the importer.
+    #[error("the imported model is invalid: {0}")]
+    InvalidModel(String),
+}
+
+/// How a cell came across.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Status {
+    /// Converted exactly (counted, not listed).
+    Converted,
+    /// Converted with a stated difference from Excel.
+    Approximated,
+    /// Replaced by a constant or boolean input at import.
+    Folded,
+    /// Display-only (text) cell that no imported cell reads.
+    Presentation,
+    /// Not imported.
+    Refused,
+}
+
+/// Why a cell is listed in the report. Serialized as its fixed phrase (see `Display`), so
+/// reports can be grouped by reason.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Reason {
+    /// `#N/A` imported as NaN.
+    NotAvailableAsNan,
+    /// A function 8ball does not support (Excel name).
+    UnsupportedFunction(String),
+    ExternalLink,
+    MissingSheet,
+    DataTable,
+    ArrayFormula,
+    IndirectOrOffset,
+    CircularReference,
+    TextNotYetSupported,
+    /// An error literal or error constant other than `#N/A`.
+    ErrorValue,
+    /// A multi-cell range where one value is expected (implicit intersection).
+    RangeOutsideAggregate,
+    /// `INDEX` with a row and a column, or on a 2-D range.
+    Index2D,
+    SumproductShapes,
+    /// A name that is not a defined name for a cell or range of this workbook.
+    UnknownName,
+    /// Range operator, array literal, LAMBDA, structured table reference, …
+    UnsupportedConstruct,
+    Unparseable,
+    /// The translated formula did not compile in 8ball.
+    RejectedByEngine,
+    /// A precedent (`Sheet!A1`) is refused.
+    DependsOnRefused(String),
+}
+
+impl fmt::Display for Reason {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Reason::NotAvailableAsNan => write!(f, "#N/A imported as NaN"),
+            Reason::UnsupportedFunction(name) => write!(f, "function {name} is not supported"),
+            Reason::ExternalLink => write!(f, "reference to another workbook"),
+            Reason::MissingSheet => write!(f, "reference to a missing sheet"),
+            Reason::DataTable => write!(f, "data table"),
+            Reason::ArrayFormula => write!(f, "array formula"),
+            Reason::IndirectOrOffset => write!(f, "INDIRECT or OFFSET reference"),
+            Reason::CircularReference => write!(f, "circular reference"),
+            Reason::TextNotYetSupported => write!(f, "text not yet supported"),
+            Reason::ErrorValue => write!(f, "error value"),
+            Reason::RangeOutsideAggregate => write!(f, "range outside an aggregate"),
+            Reason::Index2D => write!(f, "INDEX with row and column"),
+            Reason::SumproductShapes => write!(f, "SUMPRODUCT ranges of different sizes"),
+            Reason::UnknownName => write!(f, "unknown defined name"),
+            Reason::UnsupportedConstruct => write!(f, "unsupported construct"),
+            Reason::Unparseable => write!(f, "formula does not parse"),
+            Reason::RejectedByEngine => write!(f, "formula rejected by the 8ball engine"),
+            Reason::DependsOnRefused(cell) => write!(f, "depends on refused cell {cell}"),
+        }
+    }
+}
+
+impl Serialize for Reason {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_str(self)
+    }
+}
+
+/// One cell that is not a plain conversion.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ReportEntry {
+    /// `Sheet!A1`.
+    pub cell: String,
+    /// The cell's formula (`=…`); `None` for a constant cell.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub formula: Option<String>,
+    pub status: Status,
+    pub reason: Reason,
+    /// The node the cell became, if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub node: Option<String>,
+    /// Members (`Sheet!A1`) of the circular reference the cell is on.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub cycle: Vec<String>,
+}
+
+/// Counts over the workbook's formula cells.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Summary {
+    pub formula_cells: usize,
+    pub converted: usize,
+    pub approximated: usize,
+    pub folded: usize,
+    pub presentation: usize,
+    pub refused: usize,
+    /// Formula cells outside the precedents of the outputs (not part of this import).
+    pub not_imported: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ImportReport {
+    /// Workbook file name.
+    pub workbook: String,
+    pub summary: Summary,
+    /// Every imported cell that is not converted exactly (formula cells, and constants a formula
+    /// reads that cannot become inputs), in sheet, row, column order.
+    pub cells: Vec<ReportEntry>,
+    /// Every imported cell (`Sheet!A1`, all sheets) → its node name.
+    pub names: IndexMap<String, String>,
+}

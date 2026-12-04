@@ -15,6 +15,7 @@ JSON in `fixtures/`; Python is only needed to regenerate them.
 | `gen_resample.py` | pandas (`Series.resample` with `D`, `W-*`, `MS`, `QS`, `YS`, `sum(min_count=1)`; `merge_asof(direction="backward")`) | `fixtures/resample.json` | `eightball-data` resampling and as-of joins (`uv run --with pandas --with pyyaml python oracles/gen_resample.py`) |
 | `gen_excel_functions.py` | SciPy (`norm.cdf`, `norm.pdf`), numpy (`std`); lookup cases written from Excel's semantics and recalculated in LibreOffice (openpyxl + `soffice --headless --convert-to xlsx`) | `fixtures/excel_functions.json` | `eightball-formula` NORMSDIST, NORM.S.DIST, STDEV, VLOOKUP, HLOOKUP (`uv run --with scipy --with numpy --with openpyxl python oracles/gen_excel_functions.py`) |
 | `gen_reconcile.py` | numpy (dense formulas; shrinkage as R `hts::shrink.estim`) | `fixtures/reconcile.json` | `eightball-forecast` reconciliation methods |
+| `gen_excel_fixtures.py` | openpyxl writes the workbooks, LibreOffice (`soffice --headless --convert-to xlsx`) recalculates them so cached values exist | `crates/eightball-excel/tests/fixtures/*.xlsx` (+ `cross_sheet.ods`, `.xls`) | `eightball-excel` import tests (`uv run --with openpyxl python oracles/gen_excel_fixtures.py`) |
 
 Regenerate:
 

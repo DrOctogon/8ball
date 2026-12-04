@@ -73,6 +73,14 @@ pub const TEMPLATES: &[Template] = &[
         "beauty-product-launch",
         "Beauty: serum launch (trial and repeat)"
     ),
+    t!(
+        "beauty-shade-range-inventory",
+        "Beauty: foundation shade-range production (optimization)"
+    ),
+    t!(
+        "beauty-holiday-gift-sets",
+        "Beauty: holiday gift-set build (newsvendor)"
+    ),
 ];
 
 /// Data files the templates reference, by path relative to the template, with the snapshot

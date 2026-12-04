@@ -232,3 +232,27 @@ forecasts:
 - **Fit.** The window at each cut-off is fitted on that vintage, matched to the snapshot's periods by date. Periods the vintage does not have yet (publication lag: on 2019-01-01 the 2018 Q4 GDP estimate was not out) are missing and filled like any missing value (carried forward at the end). Errors are still scored against today's values, and the final forecast uses today's values.
 - **Reports.** The run summary (`forecasts[].backtest_vintages`), the `8ball run` note (`backtest on as-published vintages` or `backtest on revised data`), the HTML report and the desktop Results **Forecasts** table (column **Backtest data**) say for every validated forecast whether it was backtested on vintages; forecasts validated on today's values are flagged as backtested on revised data.
 - **Limits.** Only FRED series have vintages (no other admitted publisher serves as-of values, see the e20 spike); `vintages` is set in the model file (the desktop Time series view previews the backtest on today's values). Revisions can be large: GDPC1 was rebased from 2012 to 2017 dollars in 2023, so a 2019 vintage is about 8% below today's values for the same quarter.
+
+## Enrichment workflows
+
+To add public data to a model: pick a source, add a fetch-backed data entry, refresh it, then use it.
+
+1. **Pick a source.** `8ball data sources` (`--json` for the full rows), MCP `list_data_sources`, Python `eightball.data_sources()` or **Data sources…** in the desktop Time series view list every row of the table above: publisher, whether a key is needed (`none`, `optional`, `required`, and its credential name), licence, attribution, cadence and an example request. Check the licence for your purpose: the Open-Meteo free API tier and Nager.Date are non-commercial (use `nasa_power` for weather and `holidays` with `provider: govuk` for UK bank holidays in commercial work).
+2. **Add a fetch-backed entry** (`fetch:` with the request, `source:` the snapshot path; see [Snapshots and refresh](#snapshots-and-refresh)) and **refresh** it (`8ball data refresh`, MCP `refresh_data`, `Model.refresh_data()`).
+3. **Use it**: as a forecast `series` behind a `from_forecast` assumption, as `regressors`, or as `events_from`; align frequencies with `resample` and check `W010`/`W011`/`W012` ([Aligning frequencies](#aligning-frequencies)).
+4. **Credit it**: runs print the attribution of every fetch-backed entry; keep it where you publish results.
+
+The desktop catalog (Time series view, **Data sources…**) lists the sources, prefills a JSON request with the chosen source's example (a JSON text area, not a per-field form), previews the first rows fetched (nothing is written), and **Add to model and refresh** adds the entry (name and snapshot path, `time: date`, `value:` the entry name) and writes its snapshot next to the saved model.
+
+For agents, the MCP prompt `enrich_model` (arguments `model_path`, optional `goal`) walks through the same steps with `list_data_sources`, `fetch_data`, `refresh_data`, `validate_model` and `run_simulation`.
+
+### Templates
+
+Four templates show the patterns. Each ships its snapshot and metadata in `templates/data`, so it runs offline and gives the same results for its seed; `8ball data refresh` fetches the data again. Their entries set `max_age_days: 3650` so the frozen example snapshots do not warn as stale (`W008`); remove it in your own copy.
+
+| Template | Source and pattern | Snapshot (fetched 2026-12-04) |
+|---|---|---|
+| `fx-exposed-cash-flow` | `fx` EUR/USD, daily rates `resample`d to monthly means, forecast 12 months; USD value of EUR revenue, partly hedged, with a budget certainty | `eur-usd.csv`: ECB reference rates via Frankfurter, business days 2022-01-03 … 2026-11-30 (1,257 values) |
+| `weather-driven-demand` | `nasa_power` daily temperature (monthly mean) as a regressor of daily sales (monthly sum), multiple linear regression; winter-quarter contract | `chicago-temperature.csv`: NASA POWER T2M at 41.88, −87.63, daily 2023-01-01 … 2026-11-30 (1,430 values); sales `daily-drinks-demand.csv` are synthetic (formula in the template) |
+| `holiday-aware-sales` | `holidays` with `provider: govuk` as `events_from` of daily sales; December forecast with two bank holidays | `uk-bank-holidays.csv`: GOV.UK England and Wales bank holidays 2024–2026 (24 dates, OGL v3.0); sales `daily-shop-sales.csv` are synthetic |
+| `cpi-indexed-contract` | `bls` CPI-U (CUUR0000SA0, not seasonally adjusted) forecast 36 months; total value of a CPI-indexed contract with percentiles | `cpi-u.csv`: BLS monthly 2018-01 … 2026-10 (106 months; October 2025 was not published and is empty) |

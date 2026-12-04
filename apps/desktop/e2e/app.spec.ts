@@ -288,6 +288,88 @@ test("data source catalog previews a request and adds it as a refreshed fetch-ba
   }
 });
 
+test("metrics import previews a Prometheus query, saves the CLI's CSV and adds a fetch-backed entry", async ({ page }) => {
+  // A scripted Prometheus-compatible server stands in for the network (loopback only).
+  const start = 1704067200;
+  const series = (instance: string, base: number) => ({
+    metric: { __name__: "cpu", instance },
+    values: Array.from({ length: 6 }, (_, t) => [start + t * 3600, String(base + t * 0.5)]),
+  });
+  const body = JSON.stringify({ status: "success", data: { resultType: "matrix", result: [series("a", 1), series("b", 10.25)] } });
+  const queries: string[] = [];
+  const server = createServer((req, res) => {
+    queries.push(new URL(req.url ?? "", "http://x").searchParams.get("query") ?? "");
+    res.setHeader("Content-Type", "application/json");
+    res.end(body);
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  const port = (server.address() as { port: number }).port;
+  // Expected from `8ball fetch prometheus --endpoint http://127.0.0.1:PORT --query 'avg by (instance) (cpu)'
+  // --start 1704067200 --end 1704085200 --step 3600 --out cpu.csv` against the same scripted response.
+  const id = (i: string) => `"{""__name__"":""cpu"",""instance"":""${i}""}"`;
+  const cliCsv =
+    "id,timestamp,value\n" +
+    [["a", 1], ["b", 10.25]].flatMap(([i, b]) => Array.from({ length: 6 }, (_, t) => `${id(i as string)},${start + t * 3600},${(b as number) + t * 0.5}\n`)).join("");
+  const dir = mkdtempSync(join(tmpdir(), "8ball-e2e-metrics-"));
+  const file = join(dir, "metrics.8ball.yaml");
+  writeFileSync(file, `schema: 8ball/v0\nname: Metrics demo\nassumptions:\n  x: { dist: { type: normal, mean: 1, sd: 1 } }\noutputs: { x: {} }\n`);
+  try {
+    await page.goto(`/?path=${encodeURIComponent(file)}`);
+    await expect(page.locator(".model-name")).toHaveText("Metrics demo");
+    await page.getByRole("tab", { name: "Time series" }).click();
+    await page.getByRole("button", { name: "Data sources…" }).click();
+    await page.getByRole("button", { name: "Use prometheus" }).click();
+    const panel = page.locator(".data-sources");
+    // The form starts from the catalog example; there is no field for a token, only a credential name.
+    await expect(page.getByLabel("PromQL query")).toHaveValue("up");
+    await expect(page.getByLabel("Request JSON")).toHaveCount(0);
+    await page.getByLabel("Endpoint").fill(`http://127.0.0.1:${port}`);
+    await page.getByLabel("PromQL query").fill("avg by (instance) (cpu)");
+    await page.getByLabel("Start (Unix seconds)").fill(String(start));
+    await page.getByLabel("End (Unix seconds)").fill(String(start + 5 * 3600));
+    await page.getByLabel("Step (seconds)").fill("3600");
+    await expect(panel).toContainText("2024-01-01T05:00:00Z");
+    // Validated like the CLI: a bad step and a token pasted as the credential name are refused before any request.
+    await page.getByLabel("Step (seconds)").fill("0");
+    await page.getByRole("button", { name: "Preview" }).click();
+    await expect(panel.locator("[role=alert]")).toContainText("step must be finite positive seconds");
+    await page.getByLabel("Step (seconds)").fill("3600");
+    await page.getByLabel("Credential name").fill("Bearer abc.def");
+    await page.getByRole("button", { name: "Preview" }).click();
+    await expect(panel.locator("[role=alert]")).toContainText("environment/keychain identifier");
+    expect(queries).toEqual([]);
+    await page.getByLabel("Credential name").fill("");
+    await page.getByRole("button", { name: "Preview" }).click();
+    const rows = page.getByRole("table", { name: "Preview rows" }).locator("tbody tr");
+    await expect(rows).toHaveCount(12);
+    await expect(rows.first()).toContainText('{"__name__":"cpu","instance":"a"}');
+    await expect(rows.first()).toContainText(String(start));
+    await expect(rows.nth(6)).toContainText('"instance":"b"');
+    await expect(rows.nth(6)).toContainText("10.25");
+    const axe = await new AxeBuilder({ page }).include(".data-sources").analyze();
+    expect(axe.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? ""))).toEqual([]);
+    // Save the long-format CSV: the same file the CLI writes.
+    const out = join(dir, "cpu-export.csv");
+    await page.getByLabel("CSV path").fill(out);
+    await page.getByRole("button", { name: "Save CSV…" }).click();
+    await expect(panel.locator("[role=status]")).toContainText("Saved 12 values (2 series)");
+    expect(readFileSync(out, "utf8")).toBe(cliCsv);
+    // Or add it as a fetch-backed data entry whose snapshot is refreshed next to the model.
+    await page.getByLabel("Data entry name").fill("cpu");
+    await page.getByLabel("Snapshot path").fill("data/cpu.csv");
+    await page.getByRole("button", { name: "Add to model and refresh" }).click();
+    await expect(panel.locator("[role=status]")).toContainText("Added data entry cpu: 12 values");
+    expect(readFileSync(join(dir, "data/cpu.csv"), "utf8")).toBe(cliCsv);
+    expect(queries).toEqual(Array(3).fill("avg by (instance) (cpu)"));
+    await page.getByRole("tab", { name: "YAML" }).click();
+    await expect(page.locator(".cm-content")).toContainText("source: prometheus");
+    await expect(page.locator(".cm-content")).toContainText("time: timestamp");
+    await expect(page.locator(".cm-content")).not.toContainText("bearer_token_env");
+  } finally {
+    server.close();
+  }
+});
+
 test("rolling-window validation reports forecast interval coverage in Results", async ({ page }) => {
   await open(page);
   await page.getByRole("tab", { name: "YAML" }).click();

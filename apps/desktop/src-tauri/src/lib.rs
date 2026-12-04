@@ -1197,6 +1197,16 @@ pub fn fetch_preview(request: &serde_json::Value) -> Result<serde_json::Value, U
     }))
 }
 
+/// Fetch `request` (network) and write it as CSV to `output`, as `8ball fetch … --out` does (MCP
+/// `fetch_data`). Separate from [`ENGINE_TOOLS`] because it writes a file and uses the network.
+pub fn fetch_save(request: &serde_json::Value, output: &str) -> Result<serde_json::Value, UiError> {
+    eightball_mcp::call(
+        "fetch_data",
+        &serde_json::json!({ "request": request, "output": output }),
+    )
+    .map_err(err)
+}
+
 /// Tauri entry points for the plain functions above (kept in a module: the command macro
 /// cannot wrap `pub` functions at the crate root).
 mod commands {
@@ -1295,6 +1305,15 @@ mod commands {
     #[tauri::command]
     pub async fn fetch_preview(request: serde_json::Value) -> Result<serde_json::Value, UiError> {
         tauri::async_runtime::spawn_blocking(move || super::fetch_preview(&request))
+            .await
+            .map_err(err)?
+    }
+    #[tauri::command]
+    pub async fn fetch_save(
+        request: serde_json::Value,
+        output: String,
+    ) -> Result<serde_json::Value, UiError> {
+        tauri::async_runtime::spawn_blocking(move || super::fetch_save(&request, &output))
             .await
             .map_err(err)?
     }
@@ -1500,6 +1519,7 @@ pub fn run() {
             commands::refresh_data,
             commands::data_sources,
             commands::fetch_preview,
+            commands::fetch_save,
             commands::apply_solution,
             commands::ai_status,
             commands::ai_build,

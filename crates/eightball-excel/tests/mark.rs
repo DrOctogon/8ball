@@ -114,7 +114,7 @@ fn mistakes_are_errors_naming_the_cell() {
     // A parameter naming a text cell: that cell cannot be imported.
     let e = error(futura, &["Model!C7=x:{type: normal, mean: B4, sd: 1}"]);
     assert!(
-        e.contains("mean: Model!B4 is not imported (text not yet supported)"),
+        e.contains("mean: Model!B4 is not imported (text value)"),
         "{e}"
     );
     // Only cells the outputs' formulas read can be marked.

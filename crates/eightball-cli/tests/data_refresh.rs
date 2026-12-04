@@ -139,3 +139,29 @@ fn refresh_writes_snapshot_and_metadata_and_runs_stay_offline() {
 fn eightball_sha(bytes: &[u8]) -> String {
     eightball_model::snapshot::sha256_hex(bytes)
 }
+
+#[test]
+fn data_sources_lists_the_catalog() {
+    let out = Command::new(env!("CARGO_BIN_EXE_8ball"))
+        .args(["--json", "data", "sources"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let v = json(&out);
+    let rows = v["sources"].as_array().unwrap();
+    assert_eq!(rows.len(), eightball_connectors::catalog().len());
+    let govuk = rows.iter().find(|r| r["name"] == "holidays_govuk").unwrap();
+    assert_eq!(govuk["key"], "none");
+    assert!(
+        govuk["licence"]
+            .as_str()
+            .unwrap()
+            .contains("Open Government Licence")
+    );
+    let text = Command::new(env!("CARGO_BIN_EXE_8ball"))
+        .args(["data", "sources"])
+        .output()
+        .unwrap();
+    let text = String::from_utf8(text.stdout).unwrap();
+    assert!(text.contains("needs EIA_API_KEY"), "{text}");
+}

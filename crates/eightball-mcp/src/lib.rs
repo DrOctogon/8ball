@@ -189,6 +189,27 @@ pub const PROMPTS: &[Prompt] = &[
 4. If there are decisions: `optimize` (requirements for risk limits), `decision_table` to show the trade-off, `value_of_information` to see what is worth learning first.\n\
 5. `write_report`. State the assumptions you made and which numbers came from data.",
     },
+    Prompt {
+        name: "enrich_model",
+        title: "Enrich a model with public data",
+        description: "Pick admitted public sources, add them as fetch-backed data entries, refresh the snapshots, align frequencies and use them as forecast series, regressors or events.",
+        arguments: &[
+            ("model_path", "Path of the saved model file to enrich", true),
+            (
+                "goal",
+                "What the data should inform, e.g. 'EUR revenue in USD' or 'weather-driven demand'",
+                false,
+            ),
+        ],
+        text: "Enrich the model at {model_path} with public data. Goal: {goal}. Use only 8ball tools and report numbers they return, never invented ones.\n\
+1. Read the model: call `validate_model` with `path`. Decide which drivers could come from data (exchange rates, prices, inflation, weather, holidays, demand signals) and which stay assumptions.\n\
+2. Choose sources: call `list_data_sources`. Prefer the primary publisher for each driver. Check `key`: `required` means the user must store `key_env` (`8ball credentials set` or the environment variable) first; never write a key into the model. Check `licence`: the Open-Meteo free API tier (`open_meteo`) and Nager.Date (`holidays` with provider nager) are for non-commercial use only, so for commercial work use `nasa_power` for weather and `holidays` with `provider: govuk` for UK bank holidays, or ask the user. Start from the row's `example` request.\n\
+3. Check the request: call `fetch_data` with it and a scratch `output` CSV; read `description`, `first` and `last` to confirm it is the series you meant.\n\
+4. Add a fetch-backed data entry to the model file: `data.<name>: { source: data/<name>.csv, time: date, value: <name>, fetch: <request> }`, plus `units:` and `adjustment: sa|nsa` when you know them. Save the file, then call `refresh_data` with `path` = {model_path} and `names: [<name>]`. It writes the snapshot CSV and `<source>.meta.json`; runs and validation only read them.\n\
+5. Use the data: as the `series` of a forecast behind a `from_forecast` assumption; as `regressors: [{ series: <name> }]` of a forecast (multiple linear regression); or as `events_from: <name>` for holiday dates. Align frequencies with `resample: { to: daily|weekly|monthly|quarterly|yearly, how: sum|mean|last|first|max|min }` on an entry: daily rates or temperatures to a monthly `mean`, daily sales to a monthly `sum`.\n\
+6. Call `validate_model` with `path` and fix what it reports: E015 (snapshot missing: refresh), W008 (snapshot stale: refresh), W009 (snapshot edited by hand: refresh), W010 (series and regressor differ in units or seasonal adjustment), W011 (regressor coarser than the series: resample the series), W012 (same row count but different dates, so rows pair in order: give both the same dates or resample both).\n\
+7. Call `run_simulation` with `path`; its `attribution` lists every fetched source and `write_report` prints it. Tell the user each source's attribution and licence, which numbers came from data and which are assumptions. The templates `fx-exposed-cash-flow`, `weather-driven-demand`, `holiday-aware-sales` and `cpi-indexed-contract` (`get_template`) show each pattern.",
+    },
 ];
 
 fn get_prompt(params: &Value) -> Result<Value, (i64, String)> {
@@ -525,6 +546,13 @@ pub fn tools() -> Vec<Value> {
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": true },
         }),
         json!({
+            "name": "list_data_sources",
+            "title": "List admitted data sources",
+            "description": "The admitted public data sources (docs/data-sources.md): name, publisher, terms URL, whether a key is needed (`none`, `optional`, `required`, with its credential name), licence, attribution, update cadence in days, and an example `fetch:` request. Check the licence before use: the Open-Meteo free tier and Nager.Date are non-commercial.",
+            "inputSchema": { "type": "object", "properties": {} },
+            "annotations": ro(),
+        }),
+        json!({
             "name": "refresh_data",
             "title": "Refresh fetched data snapshots",
             "description": "For data entries with a `fetch:` request, download the data and rewrite the snapshot file (`source`) and its `<source>.meta.json` (request, URL without credentials, fetched_at, sha256, units, adjustment, attribution, licence). Runs and validation never fetch; a missing snapshot is a validation error until this runs. Returns each refreshed entry with its metadata.",
@@ -627,6 +655,15 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
             json!({ "templates": eightball_templates::TEMPLATES.iter().map(|t| json!({
             "id": t.id, "name": t.name,
             "description": t.text.lines().find_map(|l| l.strip_prefix("description:")).map(str::trim),
+        })).collect::<Vec<_>>() }),
+        ),
+        "list_data_sources" => Ok(
+            json!({ "sources": eightball_connectors::catalog().iter().map(|r| json!({
+            "name": r.name, "publisher": r.publisher, "terms_url": r.terms_url,
+            "key": match (r.key_env, r.key_required) { (None, _) => "none", (Some(_), false) => "optional", (Some(_), true) => "required" },
+            "key_env": r.key_env, "licence": r.licence, "attribution": r.attribution,
+            "cadence_days": r.cadence_days,
+            "example": serde_json::from_str::<Value>(r.example).expect("catalog examples are JSON"),
         })).collect::<Vec<_>>() }),
         ),
         "get_template" => {
@@ -1607,6 +1644,25 @@ mod fetch_data_tests {
             let parsed: Result<eightball_connectors::Request, _> = serde_json::from_str(request);
             assert!(parsed.is_ok(), "{request}: {parsed:?}");
         }
+    }
+
+    /// `list_data_sources` gives one row per catalog source with its key need and licence.
+    #[test]
+    fn list_data_sources_has_every_catalog_row() {
+        let v = super::call("list_data_sources", &serde_json::json!({})).unwrap();
+        let rows = v["sources"].as_array().unwrap();
+        assert_eq!(rows.len(), eightball_connectors::catalog().len());
+        let row = |n: &str| rows.iter().find(|r| r["name"] == n).unwrap();
+        assert_eq!(row("eia")["key"], "required");
+        assert_eq!(row("fred")["key"], "optional");
+        assert_eq!(row("nasa_power")["key"], "none");
+        assert!(
+            row("open_meteo")["licence"]
+                .as_str()
+                .unwrap()
+                .contains("non-commercial")
+        );
+        assert_eq!(row("holidays_govuk")["example"]["provider"], "govuk");
     }
 }
 

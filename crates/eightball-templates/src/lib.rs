@@ -53,7 +53,10 @@ pub const TEMPLATES: &[Template] = &[
     ),
     t!("portfolio-var", "Portfolio VaR and expected shortfall"),
     t!("cvar-allocation", "Mean-CVaR allocation (optimization)"),
-    t!("fx-exposed-cash-flow", "FX-exposed cash flow (fetched ECB rates)"),
+    t!(
+        "fx-exposed-cash-flow",
+        "FX-exposed cash flow (fetched ECB rates)"
+    ),
     t!(
         "weather-driven-demand",
         "Weather-driven demand (fetched NASA POWER temperature)"
@@ -62,7 +65,10 @@ pub const TEMPLATES: &[Template] = &[
         "holiday-aware-sales",
         "Holiday-aware sales (fetched GOV.UK bank holidays)"
     ),
-    t!("cpi-indexed-contract", "CPI-indexed contract (fetched BLS CPI)"),
+    t!(
+        "cpi-indexed-contract",
+        "CPI-indexed contract (fetched BLS CPI)"
+    ),
 ];
 
 /// Data files the templates reference, by path relative to the template, with the snapshot

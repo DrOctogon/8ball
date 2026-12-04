@@ -24,7 +24,7 @@ __version__ = _native.__version__
 
 __all__ = [
     "Model", "Result", "OutputStats", "ModelError", "call", "tools", "templates",
-    "forecast", "forecast_hierarchy", "reconcile", "classify", "fit", "fetch", "schema", "test",
+    "forecast", "forecast_hierarchy", "reconcile", "classify", "fit", "fetch", "data_sources", "schema", "test",
 ]
 
 
@@ -54,6 +54,13 @@ def tools() -> List[dict]:
 def templates() -> List[dict]:
     """Bundled example models (id, name, description)."""
     return call("list_templates")["templates"]
+
+
+def data_sources() -> List[dict]:
+    """The admitted public data sources: name, publisher, terms_url, key (``none``, ``optional``
+    or ``required``) and key_env, licence, attribution, cadence_days and an example ``fetch:``
+    request. Check the licence: the Open-Meteo free tier and Nager.Date are non-commercial."""
+    return call("list_data_sources")["sources"]
 
 
 def schema() -> dict:

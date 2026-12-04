@@ -294,7 +294,7 @@ def test_interface_parity_with_mcp():
         "write_report": eb.Model.report, "scenario_discovery": eb.Model.discover,
         "value_of_information": eb.Model.value_of_information, "fetch_data": eb.fetch,
         "bootstrap": eb.Model.bootstrap, "statistical_test": eb.test,
-        "refresh_data": eb.Model.refresh_data,
+        "refresh_data": eb.Model.refresh_data, "list_data_sources": eb.data_sources,
     }
     assert {t["name"] for t in eb.tools()} == set(covered)
 
@@ -505,3 +505,18 @@ def test_forecast_resample_daily_to_monthly_matches_monthly_totals(tmp_path):
     assert f["forecast"] == eb.forecast(totals, labels=months, **kw)["forecast"]
     with pytest.raises(eb.ModelError, match="upsampling"):
         eb.forecast(totals, labels=months, resample={"to": "weekly", "how": "mean"}, **kw)
+
+
+def test_data_sources_lists_the_catalog():
+    rows = {r["name"]: r for r in eb.data_sources()}
+    assert rows["bls"]["key"] == "optional" and rows["eia"]["key"] == "required"
+    assert "non-commercial" in rows["open_meteo"]["licence"]
+    assert rows["holidays_govuk"]["example"]["provider"] == "govuk"
+
+
+@pytest.mark.parametrize("template_id", ["fx-exposed-cash-flow", "weather-driven-demand", "holiday-aware-sales", "cpi-indexed-contract"])
+def test_fetched_data_templates_run_offline_from_their_snapshots(template_id, tmp_path):
+    for m in (eb.Model.from_template(template_id), eb.Model.from_template(template_id, write_to=str(tmp_path))):
+        assert m.validate() == []
+        r = m.run(trials=500, seed=1)
+        assert len(r.attribution) == 1

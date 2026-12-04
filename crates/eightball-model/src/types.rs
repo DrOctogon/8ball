@@ -871,7 +871,8 @@ fn is_one(v: &u32) -> bool {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RegressorSpec {
-    /// Name of a `data` entry (same rows as the dependent series).
+    /// Name of a `data` entry: used row for row when its labels are the dependent series' (or
+    /// either has no time column), else joined by date (latest value on or before each period).
     pub series: String,
     /// Periods by which this variable leads the dependent one.
     #[serde(default, skip_serializing_if = "is_zero")]

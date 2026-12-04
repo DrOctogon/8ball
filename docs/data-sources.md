@@ -124,6 +124,71 @@ Checks on `8ball validate`, `8ball run` and every other run:
 
 The attribution of every fetch-backed entry is printed in the `8ball run` footer, in the HTML report and in the run JSON (`attribution`). Models without `fetch:` entries give the same results as before.
 
+## Aligning frequencies
+
+Fetched series rarely share a calendar: daily sales, monthly CPI, weekly fuel prices. Two tools line them up.
+
+### `resample:` on a data entry
+
+```yaml
+data:
+  sales:
+    source: data/daily-sales.csv
+    time: date
+    value: units
+    resample: { to: monthly, how: sum }    # to: daily | weekly | monthly | quarterly | yearly
+                                           # how: sum | mean | last | first | max | min
+  fuel:
+    source: data/fuel.csv
+    time: date
+    value: price
+    resample: { to: weekly, how: mean, week_end: fri }   # mon … sun, default sun
+```
+
+The series is downsampled when it is read, for forecasts and regressors (`8ball validate` rejects it on a hierarchy forecast's entry, with `vintages`, and `week_end` without `to: weekly`; `events_from` reads the raw dates). Rules:
+
+- **Calendar periods, labelled `YYYY-MM-DD`.** Weeks are labelled by their **last** day (`week_end`, default Sunday); months, quarters (January, April, July, October) and years by their **first** day, the same period-start convention the connectors write. A daily row belongs to the period that contains its date (time of day is ignored).
+- **Missing stays missing.** Missing values are skipped. A period inside the range with no values (a gap in the file, or only empty cells) is missing, not zero, for every `how`, including `sum`; the forecast fills it like any missing value. The range runs from the period of the first row to the period of the last.
+- **`first`/`last`** are the first and last non-missing values by date (file order within a day).
+- **No upsampling.** Resampling to a finer frequency than the data's (monthly to daily) is refused with an error; the same frequency is allowed (to merge duplicate days or move week ends).
+
+The same rules in pandas (the test fixtures in `oracles/fixtures/resample.json` come from `oracles/gen_resample.py`, matched to 1e-12):
+
+| `to` | pandas rule | label |
+|---|---|---|
+| `daily` | `'D'` | the date |
+| `weekly` | `'W-SUN'` (`'W-MON'` … with `week_end`) | week's last day (pandas default for `W-*`) |
+| `monthly` | `'MS'` | first day of the month |
+| `quarterly` | `'QS'` (`'QS-JAN'`) | first day of the quarter |
+| `yearly` | `'YS'` | 1 January |
+
+`how: sum` is `resample(rule).sum(min_count=1)` (plain `.sum()` gives 0 for empty periods); the others are `.mean()`, `.first()`, `.last()`, `.max()`, `.min()`. Note pandas' `'M'`/`'ME'`, `'Q'` and `'Y'` label by period **end**: use the start rules above to compare.
+
+Ad hoc, outside a model: `8ball data resample FILE --time COL --value COL --to monthly --how mean [--week-end sun] [--sheet S] [--out FILE]` writes `<time>,<value>` CSV (`--json` for the series). MCP `forecast_data` and Python `forecast(..., resample={"to": "monthly", "how": "sum"})` resample the series and its regressor columns before forecasting (not for panels). The desktop app has no data entry editor: set `resample` in the model file (the Time series view previews the file as it is).
+
+### Regressors from other data entries (as-of join)
+
+```yaml
+forecasts:
+  sales_fc:
+    series: sales                 # monthly, labelled 2024-01-01, 2024-02-01, …
+    horizon: 12
+    regressors: [{ series: cpi }] # another entry with its own dates
+```
+
+A regressor whose dated rows are not the series' rows is aligned by date: each period of the series takes the **latest regressor value dated on or before the period's label** (no look-ahead; `pandas.merge_asof(left, right, on="date", direction="backward")`). Periods before the regressor's first row are missing; a missing regressor value is taken as missing; of several rows on one date the last wins. `lag` then shifts the aligned values by whole periods as before. Mind the labels: with period-start labels a monthly regressor labelled at month end (`2024-01-31`) is first used for February.
+
+Regressors with exactly the same labels as the series, or where either side has no `time` column, are used row for row as before (same row count required), so existing models give bit-identical results.
+
+Known future values keep working: for `chronos_model: chronos-2-small` the join continues past the last period of the series for up to `horizon` periods, while the regressor has rows dated on or before each future period's label (covariates that end earlier are refused as before). Other methods forecast each regressor themselves and use only the aligned history.
+
+### Warnings
+
+`8ball validate`, every run (`warnings`) and MCP `validate_model` warn, for each forecast regressor:
+
+- `W010` when the series and the regressor both have known **units** and they differ, or both have a known **seasonal adjustment** (`sa`/`nsa`) and it differs. Units and adjustment come from the data entry (`units:`, `adjustment:`), else its snapshot metadata.
+- `W011` when the regressor is **coarser** than the series (monthly CPI against weekly sales) and the regressor has no `resample:`: the as-of join repeats each value until the next, so consider resampling the series to the regressor's frequency. Frequencies are inferred from the dates after any resampling.
+
 ## Holidays as forecast events
 
 A forecast can take its events from a data entry of dates, such as fetched holidays:

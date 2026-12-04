@@ -12,6 +12,7 @@ JSON in `fixtures/`; Python is only needed to regenerate them.
 | `gen_chronos_bolt_small.py` | chronos-forecasting 2.3.2 (`amazon/chronos-bolt-small@772f3d25`, 64-step `predict_quantiles`) | `fixtures/chronos_bolt_small.json` | `eightball-tsfm` Small export (test skips unless installed); pass an ONNX path to also check the export |
 | `export_chronos2_small.py` | chronos-forecasting 2.3.2, torch 2.15.0 (`torch.onnx` dynamo, opset 18) | the hosted `chronos-2-small-ddec0131.onnx` (not committed) | `eightball-tsfm` Chronos-2 Small registry entry; one graph whose output patch count follows the length of `future_covariates` |
 | `gen_chronos2_small.py` | chronos-forecasting 2.3.2 (`autogluon/chronos-2-small@ddec0131`, `Chronos2Pipeline.predict_quantiles` with and without known-future covariates) | `fixtures/chronos2_small.json` (h = 12) | `eightball-tsfm` Chronos-2 Small (test skips unless installed); pass an ONNX path to gate the export at h = 1, 12, 64, 200, 672 (and report 1024); see `specs/epics/e09-more-foundation-models/e09s02-findings.md` |
+| `gen_resample.py` | pandas (`Series.resample` with `D`, `W-*`, `MS`, `QS`, `YS`, `sum(min_count=1)`; `merge_asof(direction="backward")`) | `fixtures/resample.json` | `eightball-data` resampling and as-of joins (`uv run --with pandas --with pyyaml python oracles/gen_resample.py`) |
 | `gen_reconcile.py` | numpy (dense formulas; shrinkage as R `hts::shrink.estim`) | `fixtures/reconcile.json` | `eightball-forecast` reconciliation methods |
 
 Regenerate:

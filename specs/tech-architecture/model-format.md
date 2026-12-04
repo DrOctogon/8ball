@@ -142,6 +142,22 @@ outputs:
 
 Model validation checks references and configuration; running this example also needs `data/sales.parquet` with `month`/`units` columns. `chronos_bolt` is opt-in and requires installed weights. Metrics are `rmse`, `mad`, `mape`, `mase`, `crps` and, on `v2`, `wape` and `smape`. Methods also include `croston`, `sba` and `tsb` for intermittent demand (see the `spare-parts` template). Model validation kinds are `holdout`, `simple_lead`, `weighted_lead`, legacy `rolling_origin`, and `rolling_windows` (expanding-window refits over the last `size` periods, optional `stride`; also measures interval coverage, see `docs/v2.md` section 5). On a FRED-backed series, `holdout` and `rolling_windows` take `vintages: true` to fit each window on the values published at its cut-off. A forecast's `events` (known periods) can also come from dated data entries with `events_from: <data entry>` (e.g. fetched holidays); both are described in `docs/data-sources.md`.
 
+A data entry can be downsampled when its series is read with `resample: { to: daily|weekly|monthly|quarterly|yearly, how: sum|mean|last|first|max|min, week_end: mon|…|sun }` (`week_end` only with `to: weekly`, default `sun`). Weeks are labelled by their last day, months, quarters and years by their first day (`YYYY-MM-DD`); periods without values are missing, never zero; upsampling is refused. It applies to forecast series and regressors (not to hierarchies, `events_from` or `vintages`, which are rejected or unaffected). A regressor (`regressors: [{ series, lag }]`) whose dated rows differ from the series' is aligned by an as-of join: each period takes the latest regressor value dated on or before it; regressors with the same labels, or without a time column, are used row for row as before. Validation warns `W010` when a forecast's series and regressor have different known units or seasonal adjustment (data entry fields, else snapshot metadata) and `W011` when a regressor is coarser than the series without `resample:`. Details and pandas equivalents: `docs/data-sources.md#aligning-frequencies`.
+
+```yaml
+schema: 8ball/v0
+name: Monthly sales with CPI
+data:
+  sales: { source: data/daily-sales.csv, time: date, value: units, resample: { to: monthly, how: sum } }
+  cpi:   { source: data/cpi.csv, time: date, value: cpi, fetch: { source: fred, series: CPIAUCSL } }
+forecasts:
+  sales_fc: { series: sales, horizon: 12, regressors: [{ series: cpi }] }   # cpi joined by date
+assumptions:
+  next_year_sales: { from_forecast: { forecast: sales_fc, aggregate: sum } }
+outputs:
+  next_year_sales: {}
+```
+
 ## Timeline (multi-period models)
 
 ```yaml

@@ -5,10 +5,10 @@ use std::collections::HashMap;
 
 use calamine::Data;
 use eightball_formula::Func;
-use eightball_formula::ast::func_of;
 use ironcalc_base::expressions::parser::{Node, Parser};
 use ironcalc_base::expressions::token::{Error as IcError, OpCompare, OpProduct, OpSum, OpUnary};
 use ironcalc_base::expressions::types::CellReferenceRC;
+use ironcalc_base::language::get_default_language;
 
 use crate::Reason;
 use crate::workbook::{Book, Pos};
@@ -379,7 +379,11 @@ impl Emitter<'_> {
                 let name = name
                     .trim_start_matches("_xlfn.")
                     .trim_start_matches("_xlws.");
-                self.call(func_of(kind), name, args)?;
+                self.call(
+                    Func::from_name(&kind.to_localized_name(get_default_language())),
+                    name,
+                    args,
+                )?;
             }
             Node::NamedFunctionKind { name, .. } => {
                 let upper = name.to_ascii_uppercase();

@@ -1,4 +1,4 @@
-import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -227,6 +227,62 @@ test("refresh data rewrites a fetch-backed snapshot from the time series view", 
     expect(requests).toBe(1);
     expect(readFileSync(join(dir, "load.csv"), "utf8")).toContain("id,timestamp,value");
     expect(JSON.parse(readFileSync(join(dir, "load.csv.meta.json"), "utf8")).request.source).toBe("prometheus");
+  } finally {
+    server.close();
+  }
+});
+
+test("data source catalog previews a request and adds it as a refreshed fetch-backed entry", async ({ page }) => {
+  // A scripted CSV server stands in for the network: the generic `url` source reads it over loopback.
+  const csv = "day,visits\n" + Array.from({ length: 20 }, (_, i) => `2024-01-${String(i + 1).padStart(2, "0")},${100 + i}`).join("\n") + "\n";
+  let requests = 0;
+  const server = createServer((_req, res) => {
+    requests++;
+    res.setHeader("Content-Type", "text/csv");
+    res.end(csv);
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  const port = (server.address() as { port: number }).port;
+  const dir = mkdtempSync(join(tmpdir(), "8ball-e2e-sources-"));
+  const file = join(dir, "sources.8ball.yaml");
+  writeFileSync(file, `schema: 8ball/v0\nname: Sources demo\nassumptions:\n  x: { dist: { type: normal, mean: 1, sd: 1 } }\noutputs: { x: {} }\n`);
+  try {
+    await page.goto(`/?path=${encodeURIComponent(file)}`);
+    await expect(page.locator(".model-name")).toHaveText("Sources demo");
+    await page.getByRole("tab", { name: "Time series" }).click();
+    await page.getByRole("button", { name: "Data sources…" }).click();
+    const panel = page.locator(".data-sources");
+    // Publisher, key need and licence for every admitted source.
+    await expect(panel.locator("tr", { hasText: "nasa_power" })).toContainText("NASA Langley");
+    await expect(panel.locator("tr", { hasText: "eia" }).first()).toContainText("required EIA_API_KEY");
+    await expect(panel.locator("tr", { hasText: "open_meteo" })).toContainText("non-commercial");
+    // The request form starts from the source's example.
+    await page.getByRole("button", { name: "Use holidays_govuk" }).click();
+    await expect(page.getByLabel("Request JSON")).toHaveValue(/"provider": "govuk"/);
+    await page.getByRole("button", { name: "Use url" }).click();
+    await page.getByLabel("Request JSON").fill(
+      JSON.stringify({ source: "url", url: `http://127.0.0.1:${port}/visits.csv`, format: "csv", time: "day", value: "visits" }),
+    );
+    await page.getByRole("button", { name: "Preview" }).click();
+    const rows = page.getByRole("table", { name: "Preview rows" }).locator("tbody tr");
+    await expect(rows).toHaveCount(12);
+    await expect(rows.first()).toContainText("2024-01-01");
+    await expect(rows.first()).toContainText("100");
+    await expect(panel).toContainText("first 12 of 20 values");
+    expect(existsSync(join(dir, "data"))).toBe(false);
+    const axe = await new AxeBuilder({ page }).include(".data-sources").analyze();
+    expect(axe.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? ""))).toEqual([]);
+    // Add it as a fetch-backed entry and refresh the snapshot next to the model.
+    await page.getByLabel("Data entry name").fill("visits");
+    await page.getByLabel("Snapshot path").fill("data/visits.csv");
+    await page.getByRole("button", { name: "Add to model and refresh" }).click();
+    await expect(panel.locator("[role=status]")).toContainText("Added data entry visits: 20 values");
+    expect(requests).toBe(2);
+    expect(readFileSync(join(dir, "data/visits.csv"), "utf8")).toContain("date,visits\n2024-01-01,100");
+    expect(JSON.parse(readFileSync(join(dir, "data/visits.csv.meta.json"), "utf8")).request.source).toBe("url");
+    await page.getByRole("tab", { name: "YAML" }).click();
+    await expect(page.locator(".cm-content")).toContainText("data/visits.csv");
+    await expect(page.locator(".cm-content")).toContainText(`http://127.0.0.1:${port}/visits.csv`);
   } finally {
     server.close();
   }

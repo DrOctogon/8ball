@@ -44,6 +44,7 @@ eightball-ai = { path = "../../../crates/eightball-ai" }
 eightball-forecast = { path = "../../../crates/eightball-forecast" }
 eightball-mcp = { path = "../../../crates/eightball-mcp" }
 eightball-share = { path = "../../../crates/eightball-share" }
+eightball-connectors = { path = "../../../crates/eightball-connectors" }
 tauri-plugin-dialog = "2"
 tiny_http = { version = "0.12", optional = true }
 tauri = { version = "2", features = [] }

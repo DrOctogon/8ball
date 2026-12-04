@@ -1164,6 +1164,39 @@ pub fn refresh_data(
     .map_err(err)
 }
 
+/// The admitted data sources (the MCP `list_data_sources` rows: key need, licence, example request).
+pub fn data_sources() -> Result<serde_json::Value, UiError> {
+    eightball_mcp::call("list_data_sources", &serde_json::json!({})).map_err(err)
+}
+
+/// Rows shown by the source catalog's preview.
+const PREVIEW_ROWS: usize = 12;
+
+/// Fetch `request` (network) and return its first rows without writing anything, so the user can
+/// check the series before adding it to the model as a fetch-backed data entry.
+pub fn fetch_preview(request: &serde_json::Value) -> Result<serde_json::Value, UiError> {
+    let req: eightball_connectors::Request =
+        serde_json::from_value(request.clone()).map_err(|e| err(format!("request: {e}")))?;
+    let f = eightball_connectors::fetch(&req).map_err(err)?;
+    let ids = f.series_ids.as_deref();
+    let rows: Vec<serde_json::Value> = (0..f.labels.len().min(PREVIEW_ROWS))
+        .map(|i| serde_json::json!([ids.map(|s| s[i].clone()), f.labels[i], f.values[i]]))
+        .collect();
+    let info = eightball_connectors::source_info(req.catalog_name());
+    Ok(serde_json::json!({
+        "description": f.description,
+        "column": f.name,
+        "long": ids.is_some(),
+        "values": f.values.len(),
+        "first": f.labels.first(),
+        "last": f.labels.last(),
+        "rows": rows,
+        "url": f.url,
+        "attribution": info.map(|i| i.attribution),
+        "licence": info.map(|i| i.licence),
+    }))
+}
+
 /// Tauri entry points for the plain functions above (kept in a module: the command macro
 /// cannot wrap `pub` functions at the crate root).
 mod commands {
@@ -1254,6 +1287,16 @@ mod commands {
         })
         .await
         .map_err(err)?
+    }
+    #[tauri::command]
+    pub fn data_sources() -> Result<serde_json::Value, UiError> {
+        super::data_sources()
+    }
+    #[tauri::command]
+    pub async fn fetch_preview(request: serde_json::Value) -> Result<serde_json::Value, UiError> {
+        tauri::async_runtime::spawn_blocking(move || super::fetch_preview(&request))
+            .await
+            .map_err(err)?
     }
     #[tauri::command]
     pub fn apply_solution(
@@ -1455,6 +1498,8 @@ pub fn run() {
             commands::analyze_series,
             commands::engine_call,
             commands::refresh_data,
+            commands::data_sources,
+            commands::fetch_preview,
             commands::apply_solution,
             commands::ai_status,
             commands::ai_build,

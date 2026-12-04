@@ -53,6 +53,8 @@ fn main() {
                 &arg::<Vec<String>>(&args, "names").unwrap_or_default(),
             )
             .map_err(|e| json!(e)),
+            "data_sources" => app::data_sources().map_err(|e| json!(e)),
+            "fetch_preview" => app::fetch_preview(&args["request"]).map_err(|e| json!(e)),
             "dist_preview" => app::dist_preview(args["dist"].clone(), arg(&args, "truncate"))
                 .map(|v| json!(v))
                 .map_err(|e| json!(e)),

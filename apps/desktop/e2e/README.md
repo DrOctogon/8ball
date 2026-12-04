@@ -36,25 +36,29 @@ Open `http://localhost:1420`. Reuse an existing test server only when it serves 
 
 ## Current coverage
 
-The 28 Playwright tests include:
+The 32 Playwright tests include:
 
 - no serious/critical axe findings in the main authoring view;
-- Futura simulation/certainty, distribution editing and blocking YAML diagnostics;
+- the first-launch welcome screen (three steps, opens the template gallery, shown once, reopened from **File**), with an axe check;
+- the template gallery: search, category filter, descriptions from each template and opening one, with an axe check;
+- plain-language problems that jump to the Sheet row (or focused formula cell) or the YAML line of a syntax error;
+- the analysis tabs grouped by task (Results, Forecasting, Decisions, Data, History): arrow keys, Home/End, Tab into a group's views, remembered views, command palette names, with an axe check;
+- Futura simulation/certainty (seed set in **Run settings**), results flagged after an edit until **Run again**, distribution editing and blocking YAML diagnostics;
 - tornado, overlay/scatter views and history/result differences;
 - single-series forecasting, data profiles, events and forecast-backed assumptions;
 - regression coefficients/driver selection (regression is pinned explicitly; unbiased holdout may select ARIMA instead);
 - single/multi-objective optimization, applying a solution and the efficient-frontier sweep;
 - assistant authoring/explanation through a scripted local-compatible endpoint;
-- LAN sharing: a second page opens a model shared by the first (the bridge shares on 127.0.0.1), rejects a wrong pairing code, follows a saved edit read-only and makes an editable copy;
+- LAN sharing through the **File** menu: a second page opens a model shared by the first (the bridge shares on 127.0.0.1), rejects a wrong pairing code, follows a saved edit read-only and makes an editable copy;
 - **Refresh data** on a fetch-backed data entry rewrites its snapshot from a scripted Prometheus-compatible server, then the forecast refits;
-- the **Data sources…** catalog lists publisher, key need and licence, prefills a source's example request, previews the first rows fetched from a scripted loopback CSV server (`url` source) and adds a fetch-backed data entry whose snapshot it refreshes, with an axe check;
-- the Panel view: long-format backtests, pooled coverage, per-series results and top-down reconciliation, with an axe check;
-- the **Classify** tab: ABC/XYZ matrix counts, sorting and a CSV export byte-identical to `8ball classify --out` on `templates/data/store-sales.csv`, with an axe check;
-- the **Decision table · 2D** tab: cells and best cell of `inventory-order` and the 2D bands of `futura-apartments` as printed by `8ball decision-table` / `8ball sim2d`, with an axe check;
-- the metrics (Prometheus-compatible) form in **Data sources…** against a scripted loopback server: validation errors before any request, preview, **Save CSV…** identical to `8ball fetch prometheus --out`, and a fetch-backed entry, with an axe check;
-- the Optimize view's **Islands** field: written to `optimize.islands` and used by Optimize and Frontier (results as `8ball optimize`/`frontier --islands`), with an axe check.
+- the **Data sources…** catalog (Time series view → **Data → Data sources**) lists publisher, key need and licence, prefills a source's example request, previews the first rows fetched from a scripted loopback CSV server (`url` source) and adds a fetch-backed data entry whose snapshot it refreshes, with an axe check;
+- the **Forecasting → Many series (panel)** view: long-format backtests, pooled coverage, per-series results and top-down reconciliation, with an axe check;
+- the **Data → Classify (ABC/XYZ)** view: ABC/XYZ matrix counts, sorting and a CSV export byte-identical to `8ball classify --out` on `templates/data/store-sales.csv`, with an axe check;
+- the **Decisions → Decision table · 2D** view: cells and best cell of `inventory-order` and the 2D bands of `futura-apartments` as printed by `8ball decision-table` / `8ball sim2d`, with an axe check;
+- the metrics (Prometheus-compatible) form in **Data sources** against a scripted loopback server: validation errors before any request, preview, **Save CSV…** identical to `8ball fetch prometheus --out`, and a fetch-backed entry, with an axe check;
+- the **Decisions → Optimize** view's **Islands** field: written to `optimize.islands` and used by Optimize and Frontier (results as `8ball optimize`/`frontier --islands`), with an axe check.
 
-Proof is browser DOM assertions and axe checks, not just screenshots. All 12 passed on 2026-11-02. The Panel view calls an allow-listed `engine_call` command, which the bridge serves the same way.
+Proof is browser DOM assertions and axe checks, not just screenshots. All 32 passed on 2026-12-04. The Panel view calls an allow-listed `engine_call` command, which the bridge serves the same way.
 
 ## Native-only gaps
 

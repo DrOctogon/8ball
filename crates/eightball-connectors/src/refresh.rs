@@ -93,7 +93,7 @@ pub fn snapshot_meta(
     csv: &[u8],
     now_unix: i64,
 ) -> SnapshotMeta {
-    let info = source_info(req.source_name());
+    let info = source_info(req.catalog_name());
     SnapshotMeta {
         request: serde_json::to_value(req).expect("request serializes"),
         url: strip_credentials(&f.url),

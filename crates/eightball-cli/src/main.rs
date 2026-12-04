@@ -161,7 +161,7 @@ enum Command {
     /// apply to every point. Infeasible and dominated points are dropped.
     Frontier(frontiercmd::Args),
     /// Download a public time series to CSV: FRED, World Bank, SEC EDGAR, Alpha Vantage,
-    /// Polygon or Tiingo.
+    /// Polygon, Tiingo, SDMX (ECB, Eurostat, IMF, BIS), BLS or US Treasury Fiscal Data.
     Fetch(fetchcmd::Args),
     /// Fetch-backed data snapshots: `data refresh MODEL [NAME...]`.
     Data {

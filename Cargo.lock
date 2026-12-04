@@ -1551,6 +1551,7 @@ dependencies = [
 name = "eightball-connectors"
 version = "2.0.0-rc.1"
 dependencies = [
+ "csv",
  "eightball-model",
  "eightball-secrets",
  "serde",

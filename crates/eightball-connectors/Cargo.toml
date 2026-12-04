@@ -1,6 +1,6 @@
 [package]
 name = "eightball-connectors"
-description = "8ball data connectors: FRED, World Bank, SEC EDGAR, Alpha Vantage, Polygon, Tiingo"
+description = "8ball data connectors: FRED, World Bank, SEC EDGAR, Alpha Vantage, Polygon, Tiingo, SDMX, BLS, US Treasury"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,6 +9,7 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+csv = "1"
 eightball-model.workspace = true
 eightball-secrets = { path = "../eightball-secrets" }
 serde.workspace = true

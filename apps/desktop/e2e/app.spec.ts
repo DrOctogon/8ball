@@ -514,6 +514,56 @@ test("panel view backtests many series, reports coverage and reconciles a hierar
   expect(results.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? ""))).toEqual([]);
 });
 
+test("classify view shows the ABC/XYZ matrix, sorts items and exports the CLI's CSV", async ({ page }) => {
+  // Expected from `8ball classify templates/data/store-sales.csv --id store --value sales --time month --x 0.18 --y 0.19 --out classes.csv`.
+  const cliCsv = [
+    "id,abc,xyz,total,share,cumulative_share,mean,cv,demand_class",
+    "north,A,Y,12583.500000000004,0.3409423431234422,0.3409423431234422,262.15625000000006,0.18625031018220514,smooth",
+    "shop_a,A,Z,7623.800000000001,0.20656226292402735,0.5475046060474695,158.82916666666668,0.1950682127511069,smooth",
+    "south,A,X,5870.5,0.15905765687655793,0.7065622629240275,122.30208333333333,0.17030978208138128,smooth",
+    "shop_b,A,Y,4959.700000000001,0.13438008019941478,0.8409423431234422,103.32708333333335,0.18490231993923964,smooth",
+    "shop_c,B,X,3554.3999999999996,0.09630432426574183,0.937246667389184,74.05,0.16544667736389207,smooth",
+    "shop_d,B,Z,2316.0999999999995,0.06275333261081607,1.0000000000000002,48.252083333333324,0.19112938463242424,smooth",
+  ].join("\n") + "\n";
+  await open(page);
+  await page.getByRole("tab", { name: "Classify" }).click();
+  // The tool's defaults are prefilled.
+  await expect(page.getByLabel("Cut-off a")).toHaveValue("0.8");
+  await expect(page.getByLabel("Cut-off y")).toHaveValue("1");
+  await page.getByLabel("Classification data file").fill(join(templates, "data/store-sales.csv"));
+  await page.getByLabel("Item ID column").fill("store");
+  await page.getByLabel("Value column").fill("sales");
+  await page.getByLabel("Period column").fill("month");
+  await page.getByLabel("Cut-off x").fill("0.18");
+  await page.getByLabel("Cut-off y").fill("0.19");
+  await page.getByRole("button", { name: "Classify", exact: true }).click();
+  const matrix = page.getByRole("table", { name: "ABC/XYZ matrix" });
+  const cell = (c: string) => matrix.locator(`[data-cell=${c}]`);
+  await expect(cell("AX")).toHaveText("1");
+  await expect(cell("AY")).toHaveText("2");
+  await expect(cell("AZ")).toHaveText("1");
+  await expect(cell("BX")).toHaveText("1");
+  await expect(cell("BY")).toHaveText("0");
+  await expect(cell("BZ")).toHaveText("1");
+  await expect(cell("CX")).toHaveText("0");
+  const items = page.getByRole("table", { name: "Item classes" }).locator("tbody tr");
+  await expect(items).toHaveCount(6);
+  await expect(items.first()).toContainText("north");
+  await expect(items.first()).toContainText("34.1%");
+  // Sort by CV, lowest first.
+  await page.getByRole("button", { name: "CV" }).click();
+  await page.getByRole("button", { name: /^CV/ }).click();
+  await expect(items.first()).toContainText("shop_c");
+  await expect(items.first()).toContainText("0.165");
+  const out = join(mkdtempSync(join(tmpdir(), "8ball-e2e-classify-")), "classes.csv");
+  await page.getByLabel("Export path").fill(out);
+  await page.getByRole("button", { name: "Export CSV…" }).click();
+  await expect(page.locator(".classify [role=status]")).toContainText("Exported 6 items");
+  expect(readFileSync(out, "utf8")).toBe(cliCsv);
+  const results = await new AxeBuilder({ page }).include('[data-testid="classify-view"]').analyze();
+  expect(results.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? ""))).toEqual([]);
+});
+
 test("an encrypted model opens through the passphrase dialog and saves encrypted", async ({ page, request }) => {
   const bridge = "http://127.0.0.1:1430/invoke";
   const file = join(mkdtempSync(join(tmpdir(), "8ball-e2e-age-")), "futura.8ball.yaml.age");

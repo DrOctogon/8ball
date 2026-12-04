@@ -960,3 +960,77 @@ test("analysis views are grouped by task and navigable by keyboard", async ({ pa
   await page.keyboard.press("Enter");
   await expect(page.getByRole("tablist", { name: "Decisions views" }).getByRole("tab", { name: "Optimize" })).toHaveAttribute("aria-selected", "true");
 });
+
+test("Import Excel imports a workbook, marks uncertain inputs and runs like the template", async ({ page }) => {
+  const workbook = fileURLToPath(new URL("../../../specs/epics/e15-excel-model-import/spike/fixtures/futura-apartments.xlsx", import.meta.url));
+  await open(page);
+  await page.getByRole("button", { name: "File" }).click();
+  await page.getByRole("menuitem", { name: "Import Excel…" }).click();
+  const dialog = page.getByRole("dialog", { name: /Import Excel/ });
+  await dialog.getByLabel(/Workbook path/).fill(workbook);
+  await dialog.getByRole("button", { name: "Open workbook" }).click();
+  // Formula cells grouped by sheet; the default output (the unread formula cell) is ticked.
+  const sheet = dialog.getByRole("group", { name: "Model" });
+  await expect(sheet.getByRole("checkbox")).toHaveCount(2);
+  await expect(sheet.getByRole("checkbox", { name: /^C9 / })).toBeChecked();
+  await expect(sheet.getByRole("checkbox", { name: /^C6 / })).not.toBeChecked();
+  expect(serious(await new AxeBuilder({ page }).include(".import-excel").analyze())).toEqual([]);
+  await dialog.getByRole("button", { name: "Import" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("2 formula cells: 2 converted, 0 approximated, 0 folded, 0 presentation, 0 refused, 0 not imported");
+  await expect(dialog).toContainText("Model: 3 inputs, 0 assumptions, 2 formulas, 1 output");
+  expect(serious(await new AxeBuilder({ page }).include(".import-excel").analyze())).toEqual([]);
+
+  // Mark C7 and C5 uncertain under the template's names (sampling streams are keyed by name).
+  await dialog.getByRole("button", { name: "Make uncertain Model!C7" }).click();
+  let editor = page.getByRole("dialog", { name: /Make .* uncertain/ });
+  await editor.getByLabel("Assumption name").fill("operating_costs");
+  await editor.getByLabel("Mean").fill("15000");
+  await editor.getByLabel("Std. dev.").fill("1000");
+  await editor.getByRole("button", { name: "Apply" }).click();
+  await expect(dialog.locator('[data-cell="Model!C7"]')).toContainText("operating_costs");
+  await expect(dialog.getByRole("button", { name: "Edit uncertain Model!C7" })).toBeFocused();
+  await dialog.getByRole("button", { name: "Make uncertain Model!C5" }).click();
+  editor = page.getByRole("dialog", { name: /Make .* uncertain/ });
+  await editor.getByLabel("Assumption name").fill("units_rented");
+  await editor.locator(".chip", { hasText: /^Discrete uniform$/ }).click();
+  await editor.getByLabel("Minimum", { exact: true }).fill("30");
+  await editor.getByLabel("Maximum", { exact: true }).fill("40");
+  await editor.getByRole("button", { name: "Apply" }).click();
+  await expect(dialog).toContainText("Model: 1 input, 2 assumptions, 2 formulas, 1 output");
+  await dialog.getByRole("button", { name: "Load model" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".model-name")).toHaveText("futura-apartments");
+  await expect(page.locator(".file")).toHaveText("unsaved");
+  await expect(page.locator(".sheet .name", { hasText: "operating_costs" })).toBeVisible();
+
+  // Seed 1: the same statistics as the template.
+  await page.getByRole("button", { name: "Run settings" }).click();
+  await page.getByRole("dialog", { name: "Run settings" }).getByLabel("Seed").fill("1");
+  await page.keyboard.press("Escape");
+  await run(page);
+  // The template declares USD; the imported model has no units.
+  const stat = async (k: string) =>
+    (await page.locator(".stats-grid .stat", { has: page.getByText(k, { exact: true }) }).locator("dd").first().innerText()).replace("$", "");
+  const imported = [await stat("Mean"), await stat("Std. dev."), await stat("P5")];
+  await page.getByRole("button", { name: "Templates", exact: true }).click();
+  await page.locator('.template-card[data-template="futura-apartments"]').click();
+  await expect(page.locator(".model-name")).toHaveText("Futura Apartments");
+  await run(page);
+  expect([await stat("Mean"), await stat("Std. dev."), await stat("P5")]).toEqual(imported);
+});
+
+test("Import Excel shows an error for an unreadable workbook", async ({ page }) => {
+  const file = join(mkdtempSync(join(tmpdir(), "8ball-import-")), "broken.xlsx");
+  writeFileSync(file, "not a workbook");
+  await open(page);
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+K" : "Control+K");
+  await page.keyboard.type("import excel");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: /Import Excel/ });
+  await expect(dialog.getByLabel(/Workbook path/)).toBeFocused();
+  await dialog.getByLabel(/Workbook path/).fill(file);
+  await dialog.getByRole("button", { name: "Open workbook" }).click();
+  await expect(dialog.getByRole("alert")).toContainText(`cannot read ${file}`);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+});

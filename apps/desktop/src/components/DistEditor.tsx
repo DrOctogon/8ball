@@ -7,14 +7,17 @@ import { Chart, themeColors } from "./Chart";
 type Props = {
   name: string;
   assumption: Assumption;
-  onApply: (a: Assumption) => void;
+  /** Marking an imported input uncertain: the name is editable (it keys the sampling stream); no label or per-period draw. */
+  marking?: boolean;
+  onApply: (a: Assumption, name: string) => void;
   onClose: () => void;
 };
 
 const GROUPS = ["Basic", "Continuous", "Discrete"] as const;
 
 /// Distribution gallery: pick a type, set parameters, see the shape update live.
-export function DistEditor({ name, assumption, onApply, onClose }: Props) {
+export function DistEditor({ name, assumption, marking, onApply, onClose }: Props) {
+  const [newName, setNewName] = useState(name);
   const [dist, setDist] = useState<Dist>(assumption.dist ?? defaultDist("normal"));
   const [label, setLabel] = useState(assumption.label ?? "");
   const [tmin, setTmin] = useState<string>(assumption.truncate?.min?.toString() ?? "");
@@ -101,15 +104,22 @@ export function DistEditor({ name, assumption, onApply, onClose }: Props) {
     else delete a.label;
     if (!truncate) delete a.truncate;
     if (!perPeriod) delete a.per_period;
-    onApply(a);
+    onApply(a, newName.trim());
   };
 
   return (
-    <div className="drawer" role="dialog" aria-label={`Define assumption ${name}`}>
+    <div className="drawer" role="dialog" aria-label={marking ? `Make ${name} uncertain` : `Define assumption ${name}`}>
       <header className="drawer-head">
         <div>
-          <div className="eyebrow">Define assumption</div>
-          <h2>{name}</h2>
+          <div className="eyebrow">{marking ? "Make uncertain" : "Define assumption"}</div>
+          {marking ? (
+            <label className="field">
+              <span>Assumption name</span>
+              <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} spellCheck={false} />
+            </label>
+          ) : (
+            <h2>{name}</h2>
+          )}
         </div>
         <button className="ghost" onClick={onClose} aria-label="Close">✕</button>
       </header>
@@ -130,10 +140,12 @@ export function DistEditor({ name, assumption, onApply, onClose }: Props) {
         </div>
         <div className="dist-detail">
           <p className="muted">{spec?.blurb ?? `Custom definition (${dist.type}); edit it in YAML.`}</p>
-          <label className="field">
-            <span>Label</span>
-            <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={name} />
-          </label>
+          {!marking && (
+            <label className="field">
+              <span>Label</span>
+              <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={name} />
+            </label>
+          )}
           <div className="param-grid">
             {spec?.params.map((ps) => (
               <label key={ps.key} className="field">
@@ -155,10 +167,12 @@ export function DistEditor({ name, assumption, onApply, onClose }: Props) {
               <input value={tmax} onChange={(e) => setTmax(e.target.value)} placeholder="none" inputMode="decimal" />
             </label>
           </div>
-          <label className="check">
-            <input type="checkbox" checked={perPeriod} onChange={(e) => setPerPeriod(e.target.checked)} />
-            Draw again every period (timeline models)
-          </label>
+          {!marking && (
+            <label className="check">
+              <input type="checkbox" checked={perPeriod} onChange={(e) => setPerPeriod(e.target.checked)} />
+              Draw again every period (timeline models)
+            </label>
+          )}
           <div className="preview">
             {option ? (
               <Chart option={option} height={180} />
@@ -179,7 +193,7 @@ export function DistEditor({ name, assumption, onApply, onClose }: Props) {
       </div>
       <footer className="drawer-foot">
         <button className="ghost" onClick={onClose}>Cancel</button>
-        <button className="primary" onClick={apply} disabled={!!error && !hasFormula}>Apply</button>
+        <button className="primary" onClick={apply} disabled={(!!error && !hasFormula) || (marking && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(newName.trim()))}>Apply</button>
       </footer>
     </div>
   );

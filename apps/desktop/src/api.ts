@@ -225,6 +225,17 @@ export type FetchPreview = {
   description: string; column: string; long: boolean; values: number; first: string | null; last: string | null;
   rows: [string | null, string, number | null][]; url: string; attribution: string | null; licence: string | null;
 };
+/** A workbook formula cell (`eightball_excel::FormulaCell`). */
+export type ExcelCell = { cell: string; formula: string; default_output: boolean };
+/** `eightball_excel::ImportReport`: every cell not converted exactly, and cell → node names. */
+export type ImportReport = {
+  workbook: string;
+  summary: { formula_cells: number; converted: number; approximated: number; folded: number; presentation: number; refused: number; not_imported: number };
+  cells: { cell: string; formula?: string; status: "approximated" | "folded" | "presentation" | "refused"; reason: string; node?: string; cycle?: string[] }[];
+  names: Record<string, string>;
+};
+/** An imported input to turn into an assumption (`eightball_excel::Uncertain`). */
+export type UncertainCell = { cell: string; name: string; dist: Dist; truncate?: Bounds };
 export type UiError = { kind: "invalid"; diagnostics: Diagnostic[] } | { kind: "error"; message: string };
 
 export function errorText(e: unknown): string {
@@ -280,6 +291,11 @@ export const api = {
   /** Fetch a request and write it as CSV to `output` (network; writes that file), as `8ball fetch --out`. */
   fetchSave: (request: unknown, output: string) =>
     invoke<{ written: string; values: number; series?: number }>("fetch_save", { request, output }),
+  /** Every formula cell of a workbook, default outputs flagged. */
+  excelCells: (path: string) => invoke<ExcelCell[]>("excel_cells", { path }),
+  /** Import a workbook (writes nothing): the model's YAML and the conversion report. */
+  importExcel: (path: string, outputs: string[], uncertain: UncertainCell[]) =>
+    invoke<{ model: string; report: ImportReport }>("import_excel", { path, outputs, uncertain }),
   engineCall: <T,>(tool: string, args: Record<string, unknown>) => invoke<T>("engine_call", { tool, args }),
   optimize: (text: string, path?: string | null, maxCandidates?: number, trials?: number) =>
     invoke<OptimizeView>("optimize", { text, path: path ?? undefined, maxCandidates, trials }),

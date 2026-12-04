@@ -335,3 +335,35 @@ fn risk_reports_var_and_cvar_only_when_declared() {
     assert_eq!(out("z")["risk"]["tail"], "lower");
     assert!(out("z")["risk"].get("max_drawdown").is_none());
 }
+
+#[test]
+fn iterated_cycles_solve_per_trial_and_warn_when_they_do_not_converge() {
+    // debt = 0.5 * value, interest = rate * debt, value = 100 - interest: a fixed point per trial.
+    let yaml = |g: &str| {
+        format!(
+            "schema: 8ball/v0\nname: t\nsettings: {{ iteration: {{ max_change: 1.0e-9 }} }}\nassumptions:\n  rate: {{ dist: {{ type: uniform, min: 0, max: {g} }} }}\nformulas:\n  debt: 0.5 * value\n  interest: rate * debt\n  value: 100 - interest\noutputs:\n  value: {{}}\n"
+        )
+    };
+    let r = run(&model(&yaml("0.1")), &opts(500, 3)).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    let rates = &r.assumptions[0].values;
+    for (v, rate) in r.output("value").unwrap().values.iter().zip(rates) {
+        assert!((v - 100.0 / (1.0 + 0.5 * rate)).abs() < 1e-8);
+    }
+    // rate above 2 diverges (|0.5 * rate| > 1); above 1.5 may converge too slowly.
+    let r = run(&model(&yaml("4")), &opts(500, 3)).unwrap();
+    let diverging = r.assumptions[0].values.iter().filter(|&&x| x > 2.0).count();
+    let slow = r.assumptions[0].values.iter().filter(|&&x| x > 1.5).count();
+    let [w] = r.warnings.as_slice() else {
+        panic!("{:?}", r.warnings)
+    };
+    let n: usize = w
+        .strip_prefix("circular reference among debt, interest, value: ")
+        .and_then(|w| w.split_once(" of 500 trial(s) did not converge within 100 iterations (max change 0.000000001); they keep the last iteration's values"))
+        .and_then(|(n, rest)| rest.is_empty().then(|| n.parse().ok())?)
+        .unwrap_or_else(|| panic!("{w}"));
+    assert!(
+        diverging > 0 && (diverging..=slow).contains(&n),
+        "{n} {diverging} {slow}"
+    );
+}

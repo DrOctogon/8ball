@@ -120,6 +120,10 @@ pub struct Settings {
     pub seed: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub precision: Option<Precision>,
+    /// Iterative calculation: when set, formulas may form circular references, solved per trial
+    /// by fixed-point iteration. Without it a circular reference is an error.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub iteration: Option<Iteration>,
 }
 
 fn default_trials() -> u64 {
@@ -133,6 +137,36 @@ impl Default for Settings {
             sampling: Sampling::default(),
             seed: None,
             precision: None,
+            iteration: None,
+        }
+    }
+}
+
+/// Excel's iterative calculation settings (names and defaults as in Excel's options).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Iteration {
+    /// Sweeps over a circular reference before giving up (Excel default: 100).
+    #[serde(default = "default_max_iterations")]
+    pub max_iterations: u32,
+    /// Converged when no member changes by more than this between sweeps (Excel default: 0.001).
+    #[serde(default = "default_max_change")]
+    pub max_change: f64,
+}
+
+fn default_max_iterations() -> u32 {
+    100
+}
+
+fn default_max_change() -> f64 {
+    0.001
+}
+
+impl Default for Iteration {
+    fn default() -> Self {
+        Self {
+            max_iterations: default_max_iterations(),
+            max_change: default_max_change(),
         }
     }
 }

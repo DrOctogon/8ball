@@ -51,6 +51,14 @@ pub fn compile_constraints(model: &Model, program: &Program) -> Result<Vec<Const
 fn deterministic_env(program: &Program, decisions: &BTreeMap<String, f64>) -> Vec<Val> {
     let mut env = vec![Val::Const(f64::NAN); program.nodes.len()];
     for &i in &program.order {
+        match program.cycle_of[i] {
+            Some(c) if program.cycles[c][0] == i => {
+                program.iterate_cycle(c, &mut env, 1);
+                continue;
+            }
+            Some(_) => continue,
+            None => {}
+        }
         let node = &program.nodes[i];
         env[i] = match &node.def {
             Def::Const(v) => v.clone(),

@@ -249,6 +249,8 @@ pub(crate) struct BlockOut {
     /// Row-major trials × periods for per-period outputs.
     pub(crate) period_outputs: Vec<Option<Vec<f64>>>,
     pub(crate) assumptions: Vec<Vec<f64>>,
+    /// Per iterated cycle, the trials that did not converge.
+    pub(crate) unconverged: Vec<usize>,
 }
 
 pub fn default_decision_value(d: &Decision) -> f64 {
@@ -474,9 +476,17 @@ impl<'m> Plan<'m> {
     pub(crate) fn evaluate(&self, u: &[Vec<f64>], start: u64, len: usize) -> BlockOut {
         let p = &self.program;
         let mut env: Vec<Val> = vec![Val::Const(f64::NAN); p.nodes.len()];
+        let mut unconverged = vec![0; p.cycles.len()];
         for &i in &p.order {
             if p.nodes[i].phase == Phase::Pre {
-                env[i] = self.eval_node(i, &env, u, start, len, Ctx::default());
+                match p.cycle_of[i] {
+                    // Compile keeps cycles in the Pre phase, members contiguous in `order`.
+                    Some(c) if p.cycles[c][0] == i => {
+                        unconverged[c] = p.iterate_cycle(c, &mut env, len);
+                    }
+                    Some(_) => {}
+                    None => env[i] = self.eval_node(i, &env, u, start, len, Ctx::default()),
+                }
             }
         }
         let mut period_outputs: Vec<Option<Vec<f64>>> = vec![None; self.outputs.len()];
@@ -565,6 +575,7 @@ impl<'m> Plan<'m> {
                 .iter()
                 .map(|s| per_trial_mean(&env[s.node], len))
                 .collect(),
+            unconverged,
         }
     }
 
@@ -888,6 +899,7 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
     let mut outputs: Vec<Vec<f64>> = vec![Vec::new(); plan.outputs.len()];
     let mut assumptions: Vec<Vec<f64>> = vec![Vec::new(); plan.sampled.len()];
     let mut period_values: Vec<Option<Vec<f64>>> = vec![None; plan.outputs.len()];
+    let mut unconverged = vec![0usize; plan.program.cycles.len()];
     let mut done: u64 = 0;
     let mut stop = StopReason::TrialsReached;
 
@@ -913,6 +925,9 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
             }
             for (dst, src) in assumptions.iter_mut().zip(b.assumptions) {
                 dst.extend(src);
+            }
+            for (dst, src) in unconverged.iter_mut().zip(b.unconverged) {
+                *dst += src;
             }
             for (dst, src) in period_values.iter_mut().zip(b.period_outputs) {
                 if let Some(src) = src {
@@ -948,6 +963,17 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
         .any(|c| c.repaired)
     {
         warnings.push("the correlation matrix was not consistent (not positive definite) and was adjusted to the nearest valid matrix".into());
+    }
+    let it = plan.program.iteration;
+    for (members, &n) in plan.program.cycles.iter().zip(&unconverged) {
+        if n > 0 {
+            warnings.push(format!(
+                "circular reference among {}: {n} of {done} trial(s) did not converge within {} iterations (max change {}); they keep the last iteration's values",
+                plan.program.cycle_names(members),
+                it.max_iterations,
+                it.max_change
+            ));
+        }
     }
     let assumption_results: Vec<AssumptionResult> = plan
         .sampled

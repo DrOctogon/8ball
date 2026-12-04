@@ -15,7 +15,7 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
   return body as T;
 }
 
-export type Severity = "error" | "warning";
+export type Severity = "error" | "warning" | "info";
 export type Diagnostic = { severity: Severity; code: string; path: string; message: string };
 export type ParseError = { message: string; line: number | null; column: number | null };
 

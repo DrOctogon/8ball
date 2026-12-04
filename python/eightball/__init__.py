@@ -349,6 +349,7 @@ def forecast(
     events: Optional[Iterable[dict]] = None,
     events_from: Union[None, str, os.PathLike, Iterable[Union[str, os.PathLike]]] = None,
     chronos_model: Optional[str] = None,
+    resample: Optional[dict] = None,
 ) -> dict:
     """Forecast values, a pandas Series, or a data file.
 
@@ -380,6 +381,14 @@ def forecast(
     ``"chronos-2-small"`` (~114 MB, horizon at most 672). Chronos-2 takes ``regressors`` as
     known-future covariates: the file rows after the last target value must give their values
     for the whole horizon.
+
+    ``resample={"to": "monthly", "how": "sum"}`` first downsamples the dated series (and
+    regressor columns) to calendar periods, like a model data entry's ``resample:`` (``to``:
+    daily, weekly, monthly, quarterly, yearly; ``how``: sum, mean, last, first, max, min;
+    optional ``week_end``: mon … sun, default sun). Weeks are labelled by their last day
+    (pandas ``'W-SUN'``), months, quarters and years by their first day (``'MS'``, ``'QS'``,
+    ``'YS'``); periods without values are missing (pandas ``sum(min_count=1)``). Upsampling
+    is refused; not for panels.
     """
     if id is not None and not isinstance(data, (str, os.PathLike)):
         raise ValueError("panel forecasting requires a data file path")
@@ -408,6 +417,7 @@ def forecast(
             else [os.fspath(f) for f in events_from] if events_from else None
         ),
         chronos_model=chronos_model,
+        resample=resample,
     )
 
 

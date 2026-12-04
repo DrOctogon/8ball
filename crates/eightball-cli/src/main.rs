@@ -164,7 +164,8 @@ enum Command {
     /// Polygon, Tiingo, SDMX (ECB, Eurostat, IMF, BIS), BLS, US Treasury Fiscal Data, NASA
     /// POWER, Open-Meteo, EIA, GB carbon intensity, Wikimedia pageviews or a CSV/JSON URL.
     Fetch(fetchcmd::Args),
-    /// Fetch-backed data snapshots: `data refresh MODEL [NAME...]`.
+    /// Data entries: `data refresh MODEL [NAME...]` rewrites fetch-backed snapshots; `data
+    /// resample FILE --to monthly --how mean` downsamples a dated series.
     Data {
         #[command(subcommand)]
         action: datacmd::Action,
@@ -420,6 +421,10 @@ fn cmd_validate(files: &[PathBuf], strict: bool, as_json: bool) -> ExitCode {
                     run::base_dir(f).as_deref(),
                     &f.display().to_string(),
                     eightball_model::snapshot::now_unix(),
+                ));
+                diags.extend(eightball_sim::forecasting::alignment_warnings(
+                    &model,
+                    run::base_dir(f).as_deref(),
                 ));
                 // Formula checks need well-formed unique names; report them with schema problems.
                 if diags.iter().all(|d| !matches!(d.code, "E002" | "E003")) {

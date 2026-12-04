@@ -1722,6 +1722,17 @@
             "string",
             "null"
           ]
+        },
+        "resample": {
+          "description": "Downsample the series to calendar periods when it is read (forecast series and regressors).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Resample"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -1748,6 +1759,68 @@
           "type": "string",
           "const": "nsa"
         }
+      ]
+    },
+    "Resample": {
+      "description": "Calendar downsampling of a dated series, e.g. `{to: monthly, how: mean}`. Weeks are labelled\nby their last day, months, quarters and years by their first day; periods without values\nare missing. Upsampling is refused.",
+      "type": "object",
+      "properties": {
+        "to": {
+          "$ref": "#/$defs/ResampleFrequency"
+        },
+        "how": {
+          "$ref": "#/$defs/ResampleHow"
+        },
+        "week_end": {
+          "description": "Last day of a week (weekly only; default `sun`).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Weekday"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "to",
+        "how"
+      ]
+    },
+    "ResampleFrequency": {
+      "type": "string",
+      "enum": [
+        "daily",
+        "weekly",
+        "monthly",
+        "quarterly",
+        "yearly"
+      ]
+    },
+    "ResampleHow": {
+      "description": "How the values of one period combine (missing values are skipped).",
+      "type": "string",
+      "enum": [
+        "sum",
+        "mean",
+        "last",
+        "first",
+        "max",
+        "min"
+      ]
+    },
+    "Weekday": {
+      "type": "string",
+      "enum": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
       ]
     },
     "ForecastSpec": {

@@ -634,6 +634,56 @@ pub struct DataSource {
     /// Observation frequency (overrides the connector's), e.g. `monthly`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frequency: Option<String>,
+    /// Downsample the series to calendar periods when it is read (forecast series and regressors).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resample: Option<Resample>,
+}
+
+/// Calendar downsampling of a dated series, e.g. `{to: monthly, how: mean}`. Weeks are labelled
+/// by their last day, months, quarters and years by their first day; periods without values
+/// are missing. Upsampling is refused.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Resample {
+    pub to: ResampleFrequency,
+    pub how: ResampleHow,
+    /// Last day of a week (weekly only; default `sun`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub week_end: Option<Weekday>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ResampleFrequency {
+    Daily,
+    Weekly,
+    Monthly,
+    Quarterly,
+    Yearly,
+}
+
+/// How the values of one period combine (missing values are skipped).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ResampleHow {
+    Sum,
+    Mean,
+    Last,
+    First,
+    Max,
+    Min,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Weekday {
+    Mon,
+    Tue,
+    Wed,
+    Thu,
+    Fri,
+    Sat,
+    Sun,
 }
 
 // The request type lives in eightball-connectors (network code the model crate must not depend

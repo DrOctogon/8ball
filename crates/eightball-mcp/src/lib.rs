@@ -347,7 +347,8 @@ pub fn tools() -> Vec<Value> {
                 "stride": { "type": "integer", "minimum": 1, "default": 1, "description": "Periods between expanding-window origins; requires backtest_length." },
                 "regressors": { "type": "array", "description": "Regressor columns for regression. With chronos_model chronos-2-small they are known-future covariates: the rows after the last value of the target must give their values for the whole horizon.", "items": { "type": "object", "properties": { "column": { "type": "string" }, "lag": { "type": "integer", "minimum": 0 } }, "required": ["column"] } },
                 "events": { "type": "array", "description": "Known events: { name, start (date label or 1-based period), duration, every }.", "items": { "type": "object" } },
-                "events_from": { "type": ["string", "array"], "items": { "type": "string" }, "description": "Data file(s) of event dates, e.g. from fetch_data with source holidays: each dated row is an occurrence of one event named after the file, in the period that contains the date (daily data: that date); dates outside the history and horizon are ignored. Needs dated labels." }
+                "events_from": { "type": ["string", "array"], "items": { "type": "string" }, "description": "Data file(s) of event dates, e.g. from fetch_data with source holidays: each dated row is an occurrence of one event named after the file, in the period that contains the date (daily data: that date); dates outside the history and horizon are ignored. Needs dated labels." },
+                "resample": { "type": "object", "description": "Downsample the series (and regressor columns) to calendar periods first, as a model data entry's `resample:`: weeks labelled by their last day, months/quarters/years by their first day; periods without values are missing; upsampling is refused. Needs dated labels; not for panels.", "properties": { "to": { "type": "string", "enum": ["daily", "weekly", "monthly", "quarterly", "yearly"] }, "how": { "type": "string", "enum": ["sum", "mean", "last", "first", "max", "min"] }, "week_end": { "type": "string", "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "description": "Last day of a week (weekly only; default sun)." } }, "required": ["to", "how"] }
             } },
             "annotations": ro(),
         }),
@@ -653,6 +654,10 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
                 base.as_deref(),
                 s(a, "path").unwrap_or("MODEL"),
                 eightball_model::snapshot::now_unix(),
+            ));
+            diags.extend(eightball_sim::forecasting::alignment_warnings(
+                &m,
+                base.as_deref(),
             ));
             if diags.iter().all(|d| !matches!(d.code, "E002" | "E003")) {
                 match eightball_formula::Program::compile(&m) {
@@ -1061,12 +1066,13 @@ fn forecast_data(a: &Value) -> Result<Value, String> {
         if s(a, "file").is_none() {
             return Err("panel forecasting requires `file` and an `id` column".into());
         }
-        for name in ["regressors", "events", "events_from"] {
+        for name in ["regressors", "events", "events_from", "resample"] {
             if let Some(v) = a.get(name)
                 && v.as_array().is_none_or(|items| !items.is_empty())
             {
                 return Err(
-                    "regressors and events are not supported for panel forecasts yet".into(),
+                    "regressors, events and resample are not supported for panel forecasts yet"
+                        .into(),
                 );
             }
         }
@@ -1109,10 +1115,23 @@ fn forecast_data(a: &Value) -> Result<Value, String> {
         .map(|id| eightball_data::panel(&table, id, s(a, "time"), s(a, "value")))
         .transpose()
         .map_err(|e| e.to_string())?;
+    let resample: Option<eightball_model::Resample> = match a.get("resample") {
+        None | Some(Value::Null) => None,
+        Some(r) => Some(serde_json::from_value(r.clone()).map_err(|e| format!("resample: {e}"))?),
+    };
+    // The series (or a regressor column), resampled when asked.
+    let read = |value: Option<&str>| -> Result<eightball_data::Series, String> {
+        let s = eightball_data::series(&table, s(a, "time"), value).map_err(|e| e.to_string())?;
+        match &resample {
+            Some(r) => {
+                eightball_sim::forecasting::resample(&s, r).map_err(|e| format!("resample: {e}"))
+            }
+            None => Ok(s),
+        }
+    };
     let series = match &panel {
         Some(p) => p.first().cloned().ok_or("the file has no rows")?,
-        None => eightball_data::series(&table, s(a, "time"), s(a, "value"))
-            .map_err(|e| e.to_string())?,
+        None => read(s(a, "value"))?,
     };
     let horizon = u(a, "horizon").unwrap_or(12).clamp(1, 1000) as usize;
     let regressors = a
@@ -1122,10 +1141,13 @@ fn forecast_data(a: &Value) -> Result<Value, String> {
             rs.iter()
                 .map(|r| {
                     let col = s(r, "column").ok_or("each regressor needs `column`")?;
-                    let c = table.column(col).map_err(|e| e.to_string())?;
+                    let values = match &resample {
+                        Some(_) => read(Some(col))?.values,
+                        None => table.column(col).map_err(|e| e.to_string())?.numbers(),
+                    };
                     Ok(RegressorInput {
                         name: col.to_string(),
-                        values: c.numbers(),
+                        values,
                         lag: u(r, "lag").unwrap_or(0) as usize,
                     })
                 })
@@ -1585,6 +1607,50 @@ mod fetch_data_tests {
             let parsed: Result<eightball_connectors::Request, _> = serde_json::from_str(request);
             assert!(parsed.is_ok(), "{request}: {parsed:?}");
         }
+    }
+}
+
+#[cfg(test)]
+mod forecast_data_resample_tests {
+    use super::*;
+
+    /// `resample` on daily values forecasts exactly like the monthly totals; panels refuse it.
+    #[test]
+    fn resampled_daily_values_forecast_like_monthly_totals() {
+        let (mut labels, mut values, mut months, mut totals) = (vec![], vec![], vec![], vec![]);
+        for m in 0..36 {
+            let (y, mo) = (2021 + m / 12, m % 12 + 1);
+            let mut total = 0.0;
+            for d in 1..=28 {
+                let v = f64::from(40 + m % 12 * 2 + d % 5);
+                total += v;
+                labels.push(format!("{y}-{mo:02}-{d:02}"));
+                values.push(v);
+            }
+            months.push(format!("{y}-{mo:02}-01"));
+            totals.push(total);
+        }
+        let run = |v: Value| call("forecast_data", &v).unwrap()["forecast"].clone();
+        let methods = json!(["single_exponential_smoothing"]);
+        let resampled = run(json!({ "values": values, "labels": labels, "horizon": 3,
+            "methods": methods, "resample": { "to": "monthly", "how": "sum" } }));
+        let monthly =
+            run(json!({ "values": totals, "labels": months, "horizon": 3, "methods": methods }));
+        assert_eq!(resampled, monthly);
+        let up = call(
+            "forecast_data",
+            &json!({ "values": totals, "labels": months,
+            "resample": { "to": "daily", "how": "sum" } }),
+        )
+        .unwrap_err();
+        assert!(up.contains("upsampling"), "{up}");
+        let panel = call(
+            "forecast_data",
+            &json!({ "file": "x.csv", "id": "store",
+            "resample": { "to": "monthly", "how": "sum" } }),
+        )
+        .unwrap_err();
+        assert!(panel.contains("resample"), "{panel}");
     }
 }
 

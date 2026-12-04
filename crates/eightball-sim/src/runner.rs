@@ -240,7 +240,7 @@ pub(crate) struct Plan<'m> {
     by_node: BTreeMap<usize, usize>,
     notes: Vec<String>,
     forecasts: Vec<crate::forecasting::ForecastSummary>,
-    /// Stale or edited data snapshots.
+    /// Stale or edited data snapshots; regressors that may not line up with their series.
     snapshot_warnings: Vec<String>,
 }
 
@@ -444,6 +444,10 @@ impl<'m> Plan<'m> {
             forecasts: forecast_summaries,
             snapshot_warnings: snapshot_warnings
                 .into_iter()
+                .chain(crate::forecasting::alignment_warnings(
+                    model,
+                    opts.base_dir.as_deref(),
+                ))
                 .map(|d| format!("{}: {}", d.path, d.message))
                 .collect(),
         })

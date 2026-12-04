@@ -1,0 +1,102 @@
+# Beauty influencer marketing mix: how should a skincare brand split a fixed $2M quarterly
+# budget across TikTok creators, Instagram creators, retail media (ads on retailers' sites),
+# paid search and sampling? Each channel has diminishing returns: incremental revenue =
+# ceiling × (1 − e^(−spend / scale)), so the first dollars earn ceiling / scale per dollar and
+# later dollars less. How effective each channel will be is uncertain: creator content can go
+# viral or fall flat (wide, right-skewed ceilings), while retail media and search capture
+# existing demand (narrow ranges). Maximize the expected incremental contribution with a floor
+# on CVaR 95%, so a flop does not sink the quarter. Sampling gets whatever the other four leave.
+#
+# With these inputs, maximizing the mean alone puts about 34% into TikTok (expected contribution
+# about $0.98M, CVaR about −$0.27M). The floor (the worst 5% of quarters lose at most $150,000 on
+# average) cuts TikTok to about 24% and moves the money to retail media and search: about $0.93M
+# expected, all five channels funded (sampling gets about 18%). The whole trade-off between the
+# mean and the tail (efficient frontier) comes from `8ball frontier MODEL --points 8`; the
+# requirement's statistic becomes the second objective.
+#
+# Where the numbers come from: every number (ceilings, scales, their spreads, correlations and
+# the contribution margin) is an illustrative assumption for a mid-size skincare brand; none is
+# fetched or taken from a market study or media benchmark. Estimate them from your own
+# marketing-mix model or geo tests. Creator channels are correlated (+0.6; the same trends lift
+# or sink both), and so are retail media and search (+0.3; both harvest existing demand).
+schema: 8ball/v0
+name: Beauty influencer marketing mix
+description: Split a fixed marketing budget across creator, retail-media, search and sampling channels with diminishing returns and a CVaR floor.
+units:
+  currency: USD
+
+settings:
+  trials: 3000
+  sampling: latin_hypercube
+  seed: 2020
+
+inputs:
+  budget: 2000000
+  contribution_margin: 0.62     # contribution per dollar of incremental net sales
+  scale_tiktok: 700000          # spend at which 63% of the ceiling is reached
+  scale_instagram: 600000
+  scale_retail_media: 500000
+  scale_search: 200000
+  scale_sampling: 500000
+
+assumptions:
+  ceiling_tiktok:
+    label: TikTok creators, incremental-sales ceiling
+    dist: { type: lognormal, mean: 2800000, sd: 2800000 }
+  ceiling_instagram:
+    label: Instagram creators, incremental-sales ceiling
+    dist: { type: lognormal, mean: 1800000, sd: 700000 }
+  ceiling_retail_media:
+    label: Retail media, incremental-sales ceiling
+    dist: { type: triangular, min: 1400000, mode: 1800000, max: 2200000 }
+  ceiling_search:
+    label: Paid search, incremental-sales ceiling
+    dist: { type: triangular, min: 700000, mode: 900000, max: 1100000 }
+  ceiling_sampling:
+    label: Sampling, incremental-sales ceiling
+    dist: { type: lognormal, mean: 1300000, sd: 400000 }
+
+correlations:
+  method: gaussian_copula
+  pairs:
+    - [ceiling_tiktok, ceiling_instagram, 0.6]
+    - [ceiling_retail_media, ceiling_search, 0.3]
+
+decisions:
+  share_tiktok: { type: continuous, min: 0, max: 0.6, initial: 0.2 }
+  share_instagram: { type: continuous, min: 0, max: 0.6, initial: 0.2 }
+  share_retail_media: { type: continuous, min: 0, max: 0.6, initial: 0.2 }
+  share_search: { type: continuous, min: 0, max: 0.6, initial: 0.2 }
+
+formulas:
+  share_sampling: 1 - share_tiktok - share_instagram - share_retail_media - share_search
+  sales_tiktok: ceiling_tiktok * (1 - EXP(-share_tiktok * budget / scale_tiktok))
+  sales_instagram: ceiling_instagram * (1 - EXP(-share_instagram * budget / scale_instagram))
+  sales_retail_media: ceiling_retail_media * (1 - EXP(-share_retail_media * budget / scale_retail_media))
+  sales_search: ceiling_search * (1 - EXP(-share_search * budget / scale_search))
+  sales_sampling: ceiling_sampling * (1 - EXP(-share_sampling * budget / scale_sampling))
+  incremental_sales: sales_tiktok + sales_instagram + sales_retail_media + sales_search + sales_sampling
+  incremental_contribution: contribution_margin * incremental_sales - budget
+  roas: incremental_sales / budget
+
+outputs:
+  incremental_contribution:
+    label: Incremental contribution after the budget
+    format: currency
+    certainty: { min: 0 }
+    risk: { confidence: 0.95 }
+  roas:
+    label: Incremental sales per dollar of budget (iROAS)
+
+optimize:
+  objectives:
+    - maximize: { output: incremental_contribution, stat: mean }
+  requirements:
+    - { output: incremental_contribution, stat: cvar, op: ge, value: -150000 }
+  constraints:
+    - share_tiktok + share_instagram + share_retail_media + share_search <= 1
+  trials_per_candidate: 3000
+
+meta:
+  created_by: human
+  tags: [template, beauty, cpg, marketing, optimization, risk, correlations]

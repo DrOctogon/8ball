@@ -85,6 +85,10 @@ pub const TEMPLATES: &[Template] = &[
         "beauty-trade-promotion-roi",
         "Beauty: trade promotion ROI (depth and duration)"
     ),
+    t!(
+        "beauty-influencer-marketing-mix",
+        "Beauty: influencer and media budget mix (mean-CVaR)"
+    ),
 ];
 
 /// Data files the templates reference, by path relative to the template, with the snapshot

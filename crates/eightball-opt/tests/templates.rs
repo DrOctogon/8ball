@@ -138,3 +138,15 @@ fn beauty_trade_promotion_trades_a_little_profit_for_a_better_tail() {
     assert!(profit > 10e3, "incremental profit {profit}");
     assert!(req[0] >= -20e3, "CVaR {}", req[0]);
 }
+
+#[test]
+fn beauty_marketing_mix_cuts_tiktok_to_meet_the_cvar_floor() {
+    // Mean alone puts ≈ 34% into TikTok with CVaR ≈ −270,000; the −150,000 floor binds.
+    let (d, mean, req) = best("beauty-influencer-marketing-mix");
+    let tiktok = d["share_tiktok"];
+    assert!((0.15..0.30).contains(&tiktok), "{d:?}");
+    let sampling = 1.0 - d.values().sum::<f64>();
+    assert!(sampling > 0.05, "{d:?}");
+    assert!((0.85e6..0.98e6).contains(&mean), "mean {mean}");
+    assert!((-150e3..-130e3).contains(&req[0]), "CVaR {}", req[0]);
+}

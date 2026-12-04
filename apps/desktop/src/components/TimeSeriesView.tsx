@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { api, errorText, isTauri, type DataSourceRow, type FetchPreview, type FcMethod, type FcMethodResult, type ChronosModel, type EventSpec, type FcValidation, type Model, type RegSelection, type SeriesAnalysis, type SeriesRequest } from "../api";
 import { Chart, themeColors } from "./Chart";
 import { fmt } from "../format";
@@ -610,6 +610,21 @@ export function TimeSeriesView({ model, path, onChange }: Props) {
   );
 }
 
+/** Form fields of a Prometheus-compatible metrics request (strings while typed). */
+type PromForm = { endpoint: string; query: string; start: string; end: string; step: string; credential: string };
+
+/** The `fetch:` request for a metrics form; the connector validates the rest as `8ball fetch prometheus` does. */
+function promRequest(f: PromForm) {
+  const [start, end, step] = [f.start, f.end, f.step].map((v) => (v.trim() === "" ? NaN : Number(v)));
+  if (![start, end, step].every(Number.isFinite)) throw { kind: "error", message: "Start, end and step must be numbers (Unix seconds)." };
+  return {
+    source: "prometheus", endpoint: f.endpoint.trim(), query: f.query, start, end, step,
+    ...(f.credential.trim() ? { bearer_token_env: f.credential.trim() } : {}),
+  };
+}
+
+const unixDate = (v: string) => (v.trim() !== "" && Number.isFinite(Number(v)) ? new Date(Number(v) * 1000).toISOString().replace(".000Z", "Z") : "");
+
 /// Source catalog: the admitted public sources with key need and licence. A chosen source's request
 /// is edited as JSON (prefilled with the catalog's example), previewed (first rows, nothing written)
 /// and added to the model as a fetch-backed data entry whose snapshot is then refreshed.
@@ -617,6 +632,8 @@ function DataSourcesPanel({ model, path, onChange, onClose }: { model: Model; pa
   const [sources, setSources] = useState<DataSourceRow[]>([]);
   const [chosen, setChosen] = useState<DataSourceRow | null>(null);
   const [request, setRequest] = useState("");
+  const [prom, setProm] = useState<PromForm | null>(null);
+  const [csvPath, setCsvPath] = useState("");
   const [preview, setPreview] = useState<FetchPreview | null>(null);
   const [name, setName] = useState("");
   const [snapshot, setSnapshot] = useState("");
@@ -633,6 +650,8 @@ function DataSourcesPanel({ model, path, onChange, onClose }: { model: Model; pa
     const n = unique(ident(s.name), data);
     setChosen(s);
     setRequest(JSON.stringify(s.example, null, 2));
+    const ex = s.example as Record<string, unknown>;
+    setProm(s.name === "prometheus" ? { endpoint: String(ex.endpoint ?? ""), query: String(ex.query ?? ""), start: String(ex.start ?? ""), end: String(ex.end ?? ""), step: String(ex.step ?? ""), credential: "" } : null);
     setPreview(null);
     setNote(null);
     setError(null);
@@ -641,6 +660,7 @@ function DataSourcesPanel({ model, path, onChange, onClose }: { model: Model; pa
   };
 
   const parsedRequest = (): unknown => {
+    if (prom) return promRequest(prom);
     try {
       return JSON.parse(request);
     } catch (e) {
@@ -690,6 +710,31 @@ function DataSourcesPanel({ model, path, onChange, onClose }: { model: Model; pa
     }
   };
 
+  const saveCsv = async () => {
+    setError(null);
+    setNote(null);
+    try {
+      const request = parsedRequest();
+      const out = isTauri ? await save({ defaultPath: `${ident(name || "series")}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }] }) : csvPath.trim();
+      if (!out) return;
+      setBusy(true);
+      const r = await api.fetchSave(request, out);
+      setNote(`Saved ${r.values} values${r.series ? ` (${r.series} series)` : ""} → ${r.written}`);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const promField = (k: keyof PromForm, label: string, width: number, placeholder = "", hint = "") => (
+    <label className="field inline compact">
+      <span>{label}</span>
+      <input aria-label={label} value={prom?.[k] ?? ""} placeholder={placeholder} style={{ width }} spellCheck={false}
+        onChange={(e) => { setProm({ ...prom!, [k]: e.target.value }); setPreview(null); }} />
+      {hint && <span className="muted">{hint}</span>}
+    </label>
+  );
+
   return (
     <div className="panel data-sources">
       <h3>
@@ -716,10 +761,26 @@ function DataSourcesPanel({ model, path, onChange, onClose }: { model: Model; pa
       </div>
       {chosen && (
         <div className="source-request">
-          <label className="field">
-            <span>Request for <code>{chosen.name}</code> (JSON, as in a data entry's <code>fetch:</code>)</span>
-            <textarea aria-label="Request JSON" rows={6} spellCheck={false} value={request} onChange={(e) => { setRequest(e.target.value); setPreview(null); }} />
-          </label>
+          {prom ? (
+            <div className="metrics-form" role="group" aria-label="Metrics query">
+              <div className="certainty-bar">
+                {promField("endpoint", "Endpoint", 240, "https://prometheus.example:9090")}
+                {promField("query", "PromQL query", 280, "sum(rate(http_requests_total[5m]))")}
+              </div>
+              <div className="certainty-bar">
+                {promField("start", "Start (Unix seconds)", 110, "", unixDate(prom.start))}
+                {promField("end", "End (Unix seconds)", 110, "", unixDate(prom.end))}
+                {promField("step", "Step (seconds)", 70)}
+                {promField("credential", "Credential name", 150, "optional, e.g. PROM_TOKEN")}
+              </div>
+              <div className="hint">Credential name: an environment variable or OS keychain entry (e.g. <code>METRICS_TOKEN</code>) that holds the bearer token, never the token itself; the token is sent over HTTPS only (or to a loopback address).</div>
+            </div>
+          ) : (
+            <label className="field">
+              <span>Request for <code>{chosen.name}</code> (JSON, as in a data entry's <code>fetch:</code>)</span>
+              <textarea aria-label="Request JSON" rows={6} spellCheck={false} value={request} onChange={(e) => { setRequest(e.target.value); setPreview(null); }} />
+            </label>
+          )}
           <div className="hint">{chosen.attribution} · <a href={chosen.terms_url} target="_blank" rel="noreferrer">terms</a></div>
           <div className="certainty-bar">
             <button className="ghost small" onClick={runPreview} disabled={busy}>{busy && !preview ? "Fetching…" : "Preview"}</button>
@@ -743,6 +804,11 @@ function DataSourcesPanel({ model, path, onChange, onClose }: { model: Model; pa
             <label className="field inline compact"><span>Snapshot</span><input aria-label="Snapshot path" value={snapshot} onChange={(e) => setSnapshot(e.target.value)} style={{ width: 200 }} /></label>
             <button className="primary small" onClick={add} disabled={busy || !path}>Add to model and refresh</button>
             {!path && <span className="muted">Save the model first: the snapshot is written next to it.</span>}
+          </div>
+          <div className="certainty-bar">
+            {!isTauri && <input className="path-input" aria-label="CSV path" placeholder="/path/to/series.csv" value={csvPath} onChange={(e) => setCsvPath(e.target.value)} />}
+            <button className="ghost small" onClick={saveCsv} disabled={busy || (!isTauri && !csvPath.trim())} title={preview.long ? "Long format: id,timestamp,value" : "date,value"}>Save CSV…</button>
+            <span className="muted">or save the full series as a CSV file{preview.long ? " (long format: id, timestamp, value)" : ""}</span>
           </div>
         </div>
       )}

@@ -277,6 +277,9 @@ export const api = {
   dataSources: () => invoke<{ sources: DataSourceRow[] }>("data_sources"),
   /** Fetch a request and return its first rows (network; writes nothing). */
   fetchPreview: (request: unknown) => invoke<FetchPreview>("fetch_preview", { request }),
+  /** Fetch a request and write it as CSV to `output` (network; writes that file), as `8ball fetch --out`. */
+  fetchSave: (request: unknown, output: string) =>
+    invoke<{ written: string; values: number; series?: number }>("fetch_save", { request, output }),
   engineCall: <T,>(tool: string, args: Record<string, unknown>) => invoke<T>("engine_call", { tool, args }),
   optimize: (text: string, path?: string | null, maxCandidates?: number, trials?: number) =>
     invoke<OptimizeView>("optimize", { text, path: path ?? undefined, maxCandidates, trials }),

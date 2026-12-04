@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, errorText, type ForecastSummary, type Histogram, type Model, type OutputResult, type SimResult, type SobolResult } from "../api";
 import { fmt, pct } from "../format";
 import { Chart, themeColors } from "./Chart";
+import { Help } from "./Help";
 
 type Props = {
   model: Model | null;
@@ -12,11 +13,14 @@ type Props = {
   onSelect: (name: string) => void;
   text: string;
   path: string | null;
+  onRun: () => void;
+  /** Why the model cannot run (errors), or null. */
+  runBlocked: string | null;
 };
 
 const num = (s: string): number | null => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Number(s));
 
-export function Results({ model, result, histograms, running, selected, onSelect, text, path }: Props) {
+export function Results({ model, result, histograms, running, selected, onSelect, text, path, onRun, runBlocked }: Props) {
   const outputs = Object.keys(model?.outputs ?? {});
   const name = selected && outputs.includes(selected) ? selected : outputs[0] ?? null;
   const out = result?.outputs.find((o) => o.name === name) ?? null;
@@ -48,6 +52,8 @@ export function Results({ model, result, histograms, running, selected, onSelect
           out={out}
           hist={hist}
           running={running}
+          onRun={onRun}
+          runBlocked={runBlocked}
         />
       )}
       {result && !running && !!result.forecasts?.length && <ForecastsPanel forecasts={result.forecasts} />}
@@ -75,6 +81,8 @@ function OutputView({
   out,
   hist,
   running,
+  onRun,
+  runBlocked,
 }: {
   name: string;
   format?: string;
@@ -82,6 +90,8 @@ function OutputView({
   out: OutputResult | null;
   hist?: Histogram;
   running: boolean;
+  onRun: () => void;
+  runBlocked: string | null;
 }) {
   const [lo, setLo] = useState(defaultRange?.min?.toString() ?? "");
   const [hi, setHi] = useState(defaultRange?.max?.toString() ?? "");
@@ -163,8 +173,9 @@ function OutputView({
         </label>
         {out?.periods && <span className="muted">final period · {out.periods[out.periods.length - 1]?.label}</span>}
         <div className="certainty" aria-live="polite">
-          <span className="big">{running || certainty == null ? "…" : pct(certainty, 2)}</span>
+          <span className="big">{!out && !running ? "—" : running || certainty == null ? "…" : pct(certainty, 2)}</span>
           <span className="muted">certainty</span>
+          <Help term="certainty" label="certainty" />
         </div>
       </div>
       <div className="chart-box">
@@ -179,7 +190,14 @@ function OutputView({
             }}
           />
         ) : (
-          <div className="chart-empty">{running ? "Running…" : "Run the simulation to see the forecast."}</div>
+          <div className="chart-empty">
+            {running ? "Running…" : (
+              <div>
+                <p>Run the model to see the range of possible outcomes and the chance of landing in the range above.</p>
+                {runBlocked ? <p className="warn">{runBlocked}</p> : <button className="primary" onClick={onRun}>Run simulation</button>}
+              </div>
+            )}
+          </div>
         )}
         {hist && (hist.below > 0 || hist.above > 0) && (
           <div className="hint right">{(hist.below + hist.above).toLocaleString()} extreme trials not shown</div>
@@ -384,6 +402,7 @@ function SobolPanel({ text, path }: { text: string; path: string | null }) {
     <section className="panel">
       <h3>
         Variance analysis <span className="muted">Sobol indices, including interactions</span>
+        <Help term="sobol_indices" label="Sobol indices" />
         <button className="ghost small" onClick={run} disabled={busy}>{busy ? "Analysing…" : res ? "Re-run" : "Analyse"}</button>
       </h3>
       {error && <p className="warn">{error}</p>}

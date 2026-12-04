@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, errorText, type Frontier, type Model, type OptCandidate, type OptimizeView as View } from "../api";
 import { Chart, themeColors } from "./Chart";
+import { Help } from "./Help";
 import { fmt } from "../format";
 
 type Props = { text: string; path: string | null; model: Model | null; errors: number; onApply: (text: string) => void; onChange: (m: Model) => void };
@@ -138,6 +139,7 @@ export function OptimizeView({ text, path, model, errors, onApply, onChange }: P
           <span>Islands</span>
           <input type="number" min={1} step={1} value={islands} onChange={(e) => editIslands(e.target.value)} aria-invalid={!islandsOk} style={{ width: 56 }} aria-label="Islands" />
         </label>
+        <Help term="islands" label="islands" />
         {running ? (
           <button className="danger" onClick={() => api.cancel()}>■ Stop</button>
         ) : (

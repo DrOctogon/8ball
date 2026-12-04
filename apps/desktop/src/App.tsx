@@ -14,7 +14,7 @@ import {
   type Template,
   type Validation,
 } from "./api";
-import { CodeEditor } from "./components/CodeEditor";
+import { CodeEditor, lineForPath } from "./components/CodeEditor";
 import { DistEditor } from "./components/DistEditor";
 import { ModelSheet } from "./components/ModelSheet";
 import { Results } from "./components/Results";
@@ -22,12 +22,17 @@ import { CommandPalette, type Command } from "./components/CommandPalette";
 import { ChartsView } from "./components/ChartsView";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { TornadoView } from "./components/TornadoView";
-import { TimeSeriesView } from "./components/TimeSeriesView";
+import { DataSourcesPanel, TimeSeriesView } from "./components/TimeSeriesView";
 import { OptimizeView } from "./components/OptimizeView";
 import { PanelView } from "./components/PanelView";
 import { ClassifyView } from "./components/ClassifyView";
 import { WhatIfView } from "./components/WhatIfView";
 import { AssistantPanel } from "./components/AssistantPanel";
+import { Tabs } from "./components/Tabs";
+import { MenuButton } from "./components/MenuButton";
+import { RunSettings } from "./components/RunSettings";
+import { TemplateGallery, type Category } from "./components/TemplateGallery";
+import { WELCOME_KEY, Welcome } from "./components/Welcome";
 import "./App.css";
 
 const BLANK = `schema: 8ball/v0
@@ -42,6 +47,31 @@ formulas:
 outputs:
   revenue: {}
 `;
+
+type View = "distribution" | "tornado" | "charts" | "timeseries" | "panel" | "optimize" | "whatif" | "classify" | "sources" | "history";
+type Group = "results" | "forecasting" | "decisions" | "data" | "history";
+
+/** The analysis pane: task groups, each with its views (first = default). */
+const GROUPS: { id: Group; label: string; views: { id: View; label: string }[] }[] = [
+  { id: "results", label: "Results", views: [{ id: "distribution", label: "Distribution" }, { id: "tornado", label: "Tornado" }, { id: "charts", label: "Overlay & scatter" }] },
+  { id: "forecasting", label: "Forecasting", views: [{ id: "timeseries", label: "Time series" }, { id: "panel", label: "Many series (panel)" }] },
+  { id: "decisions", label: "Decisions", views: [{ id: "optimize", label: "Optimize" }, { id: "whatif", label: "Decision table · 2D" }] },
+  { id: "data", label: "Data", views: [{ id: "classify", label: "Classify (ABC/XYZ)" }, { id: "sources", label: "Data sources" }] },
+  { id: "history", label: "History", views: [{ id: "history", label: "History" }] },
+];
+const groupOf = (v: View) => GROUPS.find((g) => g.views.some((x) => x.id === v))!;
+
+const SECTION_NAMES: Record<string, string> = {
+  inputs: "input", assumptions: "assumption", formulas: "formula", outputs: "output", decisions: "decision", data: "data entry",
+  forecasts: "forecast", correlations: "correlations", settings: "settings", optimize: "optimization", timeline: "timeline",
+};
+
+/** Where a problem is, in words: `assumptions.cost.dist.sd` → "assumption cost (dist.sd)". */
+function describeLocation(path: string): string {
+  const [section, name, ...rest] = path.split(".");
+  if (!(section in SECTION_NAMES)) return path;
+  return `${SECTION_NAMES[section]}${name ? ` ${name}` : ""}${rest.length ? ` (${rest.join(".")})` : ""}`;
+}
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
@@ -70,12 +100,20 @@ export default function App() {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [result, setResult] = useState<SimResult | null>(null);
+  // The model text the shown result was run on, to flag results that no longer match the model.
+  const [resultText, setResultText] = useState("");
   const [histograms, setHistograms] = useState<Record<string, Histogram>>({});
   const [error, setError] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
   const [assistant, setAssistant] = useState(false);
   const [ready, setReady] = useState(false);
-  const [rightView, setRightView] = useState<"forecast" | "charts" | "tornado" | "timeseries" | "panel" | "classify" | "optimize" | "whatif" | "history">("forecast");
+  const [rightView, setRightView] = useState<View>("distribution");
+  // The view last shown in each group, so switching groups returns to it.
+  const [lastViews, setLastViews] = useState<Partial<Record<Group, View>>>({});
+  const [gallery, setGallery] = useState<{ category?: Category } | null>(null);
+  const [welcome, setWelcome] = useState(() => !localStorage.getItem(WELCOME_KEY));
+  const [jump, setJump] = useState<{ line: number } | null>(null);
+  const [flash, setFlash] = useState<{ node: string; path: string } | null>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
   const passphraseAnswer = useRef<Promise<string | null> | null>(null);
   const passphraseVersion = useRef(0);
@@ -130,6 +168,7 @@ export default function App() {
         if (devPath) {
           start = await withPassphrase(devPath, () => api.readText(devPath)).catch(() => start);
           setPath(devPath);
+          setWelcome(false);
         }
         setText(start);
         setSavedText(start);
@@ -226,6 +265,7 @@ export default function App() {
       );
       if (path) setHistoryVersion((v) => v + 1);
       setResult(r.result);
+      setResultText(text);
       setHistograms(Object.fromEntries(r.histograms.map((h) => [h.output, h.histogram])));
     } catch (e) {
       setError(errorText(e));
@@ -362,6 +402,51 @@ export default function App() {
     ...(validation?.diagnostics ?? []),
   ];
   const errors = problems.filter((p) => p.severity === "error").length;
+  const runBlocked = errors > 0 ? `Fix the ${errors === 1 ? "error" : `${errors} errors`} listed under the sheet to run the model.` : null;
+
+  const showView = (v: View) => {
+    setRightView(v);
+    setLastViews((l) => ({ ...l, [groupOf(v).id]: v }));
+  };
+  const showGroup = (g: Group) => showView(lastViews[g] ?? GROUPS.find((x) => x.id === g)!.views[0].id);
+  const group = groupOf(rightView);
+
+  /** Show a problem where it can be fixed: its row in the sheet, else its line in the YAML. */
+  const jumpToProblem = (p: { code: string; path: string }) => {
+    const [section, name] = p.path.split(".");
+    // An output is shown on its formula (or assumption) row.
+    const rowSection = section === "outputs" ? (name in (model?.formulas ?? {}) ? "formulas" : "assumptions") : section;
+    const row = p.code !== "YAML" && validation?.model && name && ["inputs", "assumptions", "formulas", "decisions"].includes(rowSection) ? `${rowSection}.${name}` : null;
+    if (row) {
+      setView("sheet");
+      setFlash({ node: row, path: p.path });
+      return;
+    }
+    setView("code");
+    setJump({ line: p.code === "YAML" ? validation?.parse_error?.line ?? 1 : (lineForPath(text, p.path) ?? 0) + 1 });
+  };
+
+  useEffect(() => {
+    if (!flash || view !== "sheet") return;
+    setFlash(null);
+    const row = document.querySelector<HTMLElement>(`.sheet [data-node="${CSS.escape(flash.node)}"]`);
+    if (!row) {
+      // Not a row in the sheet after all: show it in the YAML.
+      setView("code");
+      setJump({ line: (lineForPath(text, flash.path) ?? 0) + 1 });
+      return;
+    }
+    row.scrollIntoView({ block: "center" });
+    (row.querySelector<HTMLElement>("input.cell") ?? row).focus();
+    row.classList.add("flash");
+    setTimeout(() => row.classList.remove("flash"), 1600);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flash, view]);
+
+  const dismissWelcome = () => {
+    localStorage.setItem(WELCOME_KEY, "1");
+    setWelcome(false);
+  };
 
   const commands: Command[] = [
     { id: "run", label: "Run simulation", hint: "⌘↵", action: run },
@@ -373,15 +458,18 @@ export default function App() {
     { id: "follow", label: "Open shared model…", action: () => setFollowAsk({ error: null }) },
     { id: "new", label: "New model", action: () => loadText(BLANK, null) },
     { id: "report", label: "Export HTML report…", action: exportReport },
-    { id: "v-forecast", label: "Show forecast", action: () => setRightView("forecast") },
-    { id: "v-tornado", label: "Show tornado / spider", action: () => setRightView("tornado") },
-    { id: "v-charts", label: "Show overlay & scatter", action: () => setRightView("charts") },
-    { id: "v-timeseries", label: "Show time series (forecast data)", action: () => setRightView("timeseries") },
-    { id: "v-panel", label: "Show panel forecasting (many series, backtests, reconciliation)", action: () => setRightView("panel") },
-    { id: "v-classify", label: "Show ABC/XYZ classification", action: () => setRightView("classify") },
-    { id: "v-optimize", label: "Show optimization (OptQuest)", action: () => setRightView("optimize") },
-    { id: "v-whatif", label: "Show decision table and 2D simulation", action: () => setRightView("whatif") },
-    { id: "v-history", label: "Show history", action: () => setRightView("history") },
+    { id: "templates", label: "Browse templates…", action: () => setGallery({}) },
+    { id: "welcome", label: "Show welcome screen (how 8ball works)", action: () => setWelcome(true) },
+    { id: "v-distribution", label: "Results: distribution and certainty", action: () => showView("distribution") },
+    { id: "v-tornado", label: "Results: tornado / spider", action: () => showView("tornado") },
+    { id: "v-charts", label: "Results: overlay & scatter", action: () => showView("charts") },
+    { id: "v-timeseries", label: "Forecasting: time series", action: () => showView("timeseries") },
+    { id: "v-panel", label: "Forecasting: many series (panel, backtests, reconciliation)", action: () => showView("panel") },
+    { id: "v-optimize", label: "Decisions: optimize (OptQuest)", action: () => showView("optimize") },
+    { id: "v-whatif", label: "Decisions: decision table and 2D simulation", action: () => showView("whatif") },
+    { id: "v-classify", label: "Data: ABC/XYZ classification", action: () => showView("classify") },
+    { id: "v-sources", label: "Data: data sources", action: () => showView("sources") },
+    { id: "v-history", label: "History", action: () => showView("history") },
     { id: "assistant", label: "Open assistant (build, explain, review with AI)", action: () => setAssistant(true) },
     { id: "sheet", label: "Show sheet", action: () => setView("sheet") },
     { id: "code", label: "Show YAML", action: () => setView("code") },
@@ -432,47 +520,36 @@ export default function App() {
           <span className="model-name">{model?.name ?? "Untitled model"}</span>
           <span className="file muted">{path ? path.split("/").pop() : "unsaved"}{dirty ? " •" : ""}</span>
         </div>
-        <select
-          className="template-select"
-          value=""
-          onChange={(e) => {
-            const t = templates.find((x) => x.id === e.target.value);
-            if (t) loadText(t.text, null);
-          }}
-          aria-label="Open template"
-        >
-          <option value="">Templates…</option>
-          {templates.map((t) => (
-            <option key={t.id} value={t.id}>{t.name}</option>
-          ))}
-        </select>
+        <button className="ghost" onClick={() => setGallery({})} title="Start from a worked example">Templates</button>
         <button className="ghost" onClick={openFile} title="Open (⌘O)">Open</button>
         <button className="ghost" onClick={() => saveOrCopy()} title="Save (⌘S)">Save</button>
-        <button className="ghost" onClick={shareLan} title="Share the saved model read-only on the local network">Share on LAN</button>
-        <button className="ghost" onClick={() => setFollowAsk({ error: null })} title="Follow a model shared on the local network">Open shared model…</button>
-        <button className="ghost" onClick={exportReport} title="Export an HTML report" disabled={!isTauri || errors > 0}>Report</button>
+        <MenuButton
+          label="File"
+          items={[
+            { label: "New blank model", action: () => loadText(BLANK, null) },
+            { label: "Templates…", action: () => setGallery({}) },
+            { label: "Open…", hint: "⌘O", action: openFile },
+            { label: "Save", hint: "⌘S", action: () => saveOrCopy() },
+            { label: "Save as…", hint: "⇧⌘S", action: () => saveOrCopy(true) },
+            "separator",
+            { label: "Share on LAN", action: shareLan },
+            { label: "Open shared model…", action: () => setFollowAsk({ error: null }) },
+            "separator",
+            { label: "Export HTML report…", action: exportReport, disabled: !isTauri || errors > 0 },
+            "separator",
+            { label: "Welcome & how it works", action: () => setWelcome(true) },
+          ]}
+        />
         <div className="spacer" />
         <label className="field inline compact">
           <span>Trials</span>
           <input value={trials} onChange={(e) => setTrials(e.target.value.replace(/[^\d]/g, ""))} placeholder={String(model?.settings?.trials ?? 1000)} inputMode="numeric" />
         </label>
-        <label className="field inline compact">
-          <span>Sampling</span>
-          <select value={sampling} onChange={(e) => setSampling(e.target.value as Sampling | "")}>
-            <option value="">{model?.settings?.sampling?.replace("_", " ") ?? "monte carlo"}</option>
-            <option value="monte_carlo">Monte Carlo</option>
-            <option value="latin_hypercube">Latin hypercube</option>
-            <option value="sobol">Sobol</option>
-          </select>
-        </label>
-        <label className="field inline compact">
-          <span>Seed</span>
-          <input value={seed} onChange={(e) => setSeed(e.target.value.replace(/[^\d]/g, ""))} placeholder={model?.settings?.seed?.toString() ?? "random"} inputMode="numeric" />
-        </label>
+        <RunSettings sampling={sampling} setSampling={setSampling} seed={seed} setSeed={setSeed} modelSampling={model?.settings?.sampling} modelSeed={model?.settings?.seed} />
         {running ? (
           <button className="danger" onClick={stop} title="Stop (Esc)">■ Stop</button>
         ) : (
-          <button className="primary" onClick={run} disabled={errors > 0} title="Run (⌘↵)">▶ Run</button>
+          <button className="primary" onClick={run} disabled={errors > 0} title={runBlocked ?? "Run (⌘↵)"}>▶ Run</button>
         )}
       </header>
       <div className="progress" aria-hidden={!running}>
@@ -513,7 +590,7 @@ export default function App() {
           </nav>
           <div className="pane-body">
             {view === "code" ? (
-              <CodeEditor key={following ? "read-only" : "editable"} readOnly={!!following} value={text} onChange={editText} parseError={validation?.parse_error ?? null} diagnostics={validation?.diagnostics ?? []} />
+              <CodeEditor key={following ? "read-only" : "editable"} readOnly={!!following} value={text} onChange={editText} parseError={validation?.parse_error ?? null} diagnostics={validation?.diagnostics ?? []} jump={jump} />
             ) : model ? (
               <>
                 {!validation?.model && <div className="banner warn">The YAML has a syntax error; showing the last valid model. Fix it in the YAML tab.</div>}
@@ -536,41 +613,68 @@ export default function App() {
             {problems.length === 0 ? (
               <span className="ok">✓ Model is valid</span>
             ) : (
-              <ul>
-                {problems.slice(0, 6).map((p, i) => (
-                  <li key={i} className={p.severity}>
-                    <b>{p.code}</b> <code>{p.path}</code> {p.message}
-                  </li>
-                ))}
-                {problems.length > 6 && <li className="muted">… {problems.length - 6} more</li>}
-              </ul>
+              <>
+                <p className="problems-title">
+                  {errors > 0 ? `${errors} ${errors === 1 ? "error blocks" : "errors block"} running` : `${problems.length} ${problems.length === 1 ? "warning" : "warnings"}`}
+                  <span className="muted"> · select one to go to it</span>
+                </p>
+                <ul>
+                  {problems.slice(0, 6).map((p, i) => (
+                    <li key={i} className={p.severity}>
+                      <button className="problem" onClick={() => jumpToProblem(p)}>
+                        <span className="sev">{p.severity === "error" ? "Error" : "Warning"}:</span> {p.message.charAt(0).toUpperCase() + p.message.slice(1)}
+                        <span className="where"> — {p.code === "YAML" ? `YAML ${p.path}` : describeLocation(p.path)} <code>{p.code}</code></span>
+                      </button>
+                    </li>
+                  ))}
+                  {problems.length > 6 && <li className="muted">… {problems.length - 6} more (all are marked in the YAML tab)</li>}
+                </ul>
+              </>
             )}
           </footer>
         </section>
 
         <section className="pane right">
-          <nav className="tabs view-tabs" role="tablist" aria-label="Analysis">
-            {(["forecast", "charts", "tornado", "timeseries", "panel", "classify", "optimize", "whatif", "history"] as const).map((v) => (
-              <button key={v} role="tab" aria-selected={rightView === v} className={rightView === v ? "active" : ""} onClick={() => setRightView(v)}>
-                {{ forecast: "Forecast", charts: "Overlay & scatter", tornado: "Tornado", timeseries: "Time series", panel: "Panel", classify: "Classify", optimize: "Optimize", whatif: "Decision table · 2D", history: "History" }[v]}
-              </button>
-            ))}
+          <nav className="tabs view-tabs">
+            <Tabs label="Analysis" idPrefix="group" tabs={GROUPS} selected={group.id} onSelect={showGroup} />
           </nav>
-          {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
-          {rightView === "forecast" && (
-            <Results model={model} result={result} histograms={histograms} running={running} selected={selected} onSelect={setSelected} text={text} path={path} />
-          )}
-          {rightView === "charts" && <ChartsView model={model} result={result} />}
-          {rightView === "tornado" && errors === 0 && <TornadoView text={text} path={path} model={model} selected={selected} onSelect={setSelected} />}
-          {rightView === "tornado" && errors > 0 && <div className="empty muted">Fix the model's errors to compute the tornado.</div>}
-          {rightView === "timeseries" && <TimeSeriesView model={model} path={path} onChange={editModel} />}
-          {rightView === "panel" && <PanelView />}
-          {rightView === "classify" && <ClassifyView />}
-          {rightView === "optimize" && <OptimizeView text={text} path={path} model={model} errors={errors} onApply={editText} onChange={editModel} />}
-          {rightView === "whatif" && <WhatIfView text={text} path={path} model={model} errors={errors} />}
-          {rightView === "history" && (
-            <HistoryPanel path={path} text={text} model={model} selected={selected} version={historyVersion} onLoadText={editText} />
-          )}
+          <div role="tabpanel" id="group-panel" aria-labelledby={`group-${group.id}`} className="group-panel">
+            {group.views.length > 1 && (
+              <nav className="tabs sub-tabs">
+                <Tabs label={`${group.label} views`} idPrefix="view" tabs={group.views} selected={rightView} onSelect={showView} />
+              </nav>
+            )}
+            <div {...(group.views.length > 1 ? { role: "tabpanel", id: "view-panel", "aria-labelledby": `view-${rightView}` } : {})}>
+              {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+              {result && !running && resultText !== text && ["distribution", "charts"].includes(rightView) && (
+                <div className="banner warn stale" role="status">
+                  <span>The model has changed since this run, so these results may not match it.</span>
+                  {runBlocked ? <span className="warn">{runBlocked}</span> : <button className="small" onClick={run}>Run again</button>}
+                </div>
+              )}
+              {rightView === "distribution" && (
+                <Results model={model} result={result} histograms={histograms} running={running} selected={selected} onSelect={setSelected} text={text} path={path} onRun={run} runBlocked={runBlocked} />
+              )}
+              {rightView === "charts" && (result ? <ChartsView model={model} result={result} /> : (
+                <div className="empty">
+                  <p>Run the model to compare forecasts side by side and see how each assumption relates to them.</p>
+                  {runBlocked ? <p className="warn">{runBlocked}</p> : <button className="primary" onClick={run} disabled={running}>Run simulation</button>}
+                </div>
+              ))}
+              {rightView === "tornado" && (runBlocked ? <div className="empty warn">{runBlocked}</div> : <TornadoView text={text} path={path} model={model} selected={selected} onSelect={setSelected} />)}
+              {rightView === "timeseries" && (
+                <TimeSeriesView model={model} path={path} onChange={editModel} onShowDataSources={() => showView("sources")} onBrowseTemplates={() => setGallery({ category: "Forecasting & data" })} />
+              )}
+              {rightView === "panel" && <PanelView />}
+              {rightView === "classify" && <ClassifyView />}
+              {rightView === "sources" && (model ? <DataSourcesPanel model={model} path={path} onChange={editModel} /> : <div className="empty">Fix the YAML to add data sources.</div>)}
+              {rightView === "optimize" && <OptimizeView text={text} path={path} model={model} errors={errors} onApply={editText} onChange={editModel} />}
+              {rightView === "whatif" && <WhatIfView text={text} path={path} model={model} errors={errors} />}
+              {rightView === "history" && (
+                <HistoryPanel path={path} text={text} model={model} selected={selected} version={historyVersion} onLoadText={editText} />
+              )}
+            </div>
+          </div>
         </section>
       </main>
 
@@ -613,6 +717,40 @@ export default function App() {
             </div>
           </form>
         </div>
+      )}
+      {gallery && (
+        <TemplateGallery
+          templates={templates}
+          initialCategory={gallery.category}
+          onOpen={(t) => {
+            loadText(t.text, null);
+            setGallery(null);
+          }}
+          onBlank={() => {
+            loadText(BLANK, null);
+            setGallery(null);
+          }}
+          onClose={() => setGallery(null)}
+        />
+      )}
+      {welcome && (
+        <Welcome
+          exampleName={model?.name ?? "the example"}
+          canOpenFile={isTauri}
+          onTemplates={() => {
+            dismissWelcome();
+            setGallery({});
+          }}
+          onOpenFile={() => {
+            dismissWelcome();
+            void openFile();
+          }}
+          onBlank={() => {
+            dismissWelcome();
+            loadText(BLANK, null);
+          }}
+          onClose={dismissWelcome}
+        />
       )}
       {assistant && <AssistantPanel text={text} path={path} onUse={editText} onClose={() => setAssistant(false)} />}
     </div>

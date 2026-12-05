@@ -8,10 +8,12 @@ Methods are SciPy's `method="auto"` choices; each case records the method and th
 checks that the explicit method reproduces the auto p-value:
 - Mann-Whitney U: exact when there are no ties and either sample has ≤ 8 values, else
   normal approximation with tie correction and continuity correction.
-- Wilcoxon signed-rank (zero_method="wilcox", no continuity correction): exact when
-  n ≤ 50 with no ties and no zero differences; exact sign-flip permutation when there are
-  ties or zeros and n ≤ 13; otherwise normal approximation with tie correction.
-- Kendall tau-b: exact when there are no ties and n ≤ 33, else normal approximation.
+- Wilcoxon signed-rank (zero_method="wilcox", the only one 8ball implements; no continuity
+  correction): exact when n ≤ 50 with no ties and no zero differences; exact sign-flip
+  permutation when there are ties or zeros and n ≤ 13; otherwise normal approximation with
+  tie correction. n counts the zero differences.
+- Kendall tau-b: exact when there are no ties and n ≤ 33 or at most one pair is discordant
+  (or concordant), else normal approximation.
 - chi2_contingency: Yates continuity correction when df = 1; Cramér's V uncorrected.
 - t-tests: Welch is `equal_var=False`, Student is `equal_var=True`.
 - Levene: center="median" (Brown-Forsythe).
@@ -67,6 +69,40 @@ S["p10a"] = np.array([3, 5, 2, 8, 6, 4, 7, 5, 9, 4], float)
 S["p10b"] = np.array([4, 5, 1, 6, 6, 2, 5, 4, 6, 3], float)
 S["p20a"] = np.round(rng.normal(10, 3, 20))
 S["p20b"] = np.round(S["p20a"] + rng.normal(0.8, 1.5, 20))
+# Branch edges (e21s01). Mann-Whitney with ties and a sample of ≤ 8 values (asymptotic), and
+# the exact U at the centre of its null distribution (p clipped to 1).
+S["mt5"] = np.array([1, 2, 2, 3, 5], float)
+S["mt7"] = np.array([2.5, 4, 6, 7, 8, 9, 11], float)
+S["mx4"] = np.array([1, 3, 6, 8], float)
+S["mx6"] = np.array([2, 4, 5, 6, 9, 10], float)
+S["mc2"] = np.array([1, 4], float)
+S["mc2b"] = np.array([2, 3], float)
+S["mt20"] = np.round(rng.normal(3, 1, 20))
+# Wilcoxon: R+ at the centre (exact and permutation p clipped to 1), zeros without ties
+# (n ≤ 13 permutation, n > 13 asymptotic), ties without zeros (n > 13), the n = 50 / 51
+# boundary, and ties with zeros beyond 50.
+S["wc4"] = np.array([1, -2, -3, 4], float)
+S["wc4t"] = np.array([1, -1, 2, -2], float)
+S["wz9"] = np.array([0.4, -1.3, 0, 2.2, 0.9, -0.1, 1.7, 0, 3.1])
+S["wz20"] = np.concatenate([rng.normal(0.4, 1, 17), [0.0, 0.0, 0.0]])
+S["wt16"] = np.round(rng.normal(0.5, 2, 16)) + 0.5
+S["w50"] = rng.normal(0.2, 1, 50)
+S["w51"] = rng.normal(0.2, 1, 51)
+S["wt60"] = np.round(rng.normal(0.3, 1.5, 60))
+# Kendall n > 33: no ties with at most one discordant pair (exact), n = 33 / 34 boundary,
+# and ties (asymptotic).
+S["kx40"] = rng.normal(0, 1, 40)
+S["ky40"] = 2 * S["kx40"] + 1
+_o = np.argsort(S["kx40"])
+S["ky40s"] = S["ky40"].copy()
+S["ky40s"][_o[10]], S["ky40s"][_o[11]] = S["ky40"][_o[11]], S["ky40"][_o[10]]
+S["kn40"] = -S["ky40s"]
+S["kx33"] = rng.normal(0, 1, 33)
+S["ky33"] = 0.3 * S["kx33"] + rng.normal(0, 1, 33)
+S["kx34"] = rng.normal(0, 1, 34)
+S["ky34"] = 0.3 * S["kx34"] + rng.normal(0, 1, 34)
+S["kt40"] = np.round(rng.normal(0, 2, 40))
+S["kt40y"] = np.round(S["kt40"] + rng.normal(0, 2, 40))
 
 T = {
     "t2x2": [[12, 5], [7, 14]],
@@ -105,7 +141,10 @@ def ttests():
 
 def mann_whitney():
     for x, y, method in (("a30", "b25", "asymptotic"), ("s6", "s7", "exact"), ("tie12", "tie15", "asymptotic"),
-                         ("tiny4", "big40", "exact"), ("big40", "tiny4", "exact")):
+                         ("tiny4", "big40", "exact"), ("big40", "tiny4", "exact"),
+                         ("mt5", "mt7", "asymptotic"), ("mx4", "mx6", "asymptotic"),
+                         ("mt5", "mt20", "asymptotic"), ("mt20", "mt5", "asymptotic"),
+                         ("mc2", "mc2b", "exact"), ("s6", "mt7", "exact")):
         r = stats.mannwhitneyu(S[x], S[y])
         assert r.pvalue == stats.mannwhitneyu(S[x], S[y], method=method).pvalue, (x, y)
         n1, n2 = len(S[x]), len(S[y])
@@ -116,12 +155,16 @@ def mann_whitney():
 def wilcoxon():
     pairs = (("pre20", "post20", 0.0, "exact"), ("w60a", "w60b", 0.0, "asymptotic"),
              ("p10a", "p10b", 0.0, "permutation"), ("p20a", "p20b", 0.0, "asymptotic"),
-             ("s7", None, 0.25, "exact"))
+             ("s7", None, 0.25, "exact"), ("wc4", None, 0.0, "exact"),
+             ("wc4t", None, 0.0, "permutation"), ("wz9", None, 0.0, "permutation"),
+             ("wz20", None, 0.0, "asymptotic"), ("wt16", None, 0.0, "asymptotic"),
+             ("w50", None, 0.0, "exact"), ("w51", None, 0.0, "asymptotic"),
+             ("wt60", None, 0.0, "asymptotic"))
     for x, y, mu, method in pairs:
         d = S[x] - (S[y] if y else mu)
         r = stats.wilcoxon(d)
         m = stats.PermutationMethod() if method == "permutation" else method
-        assert r.pvalue == stats.wilcoxon(d, method=m).pvalue, (x, y)
+        assert r.pvalue == stats.wilcoxon(d, zero_method="wilcox", method=m).pvalue, (x, y)
         nz = d[d != 0]
         rk = stats.rankdata(np.abs(nz))
         rp, rm = rk[nz > 0].sum(), rk[nz < 0].sum()
@@ -166,12 +209,24 @@ def correlations():
         r = stats.spearmanr(S[x], S[y])
         cases.append({"kind": "spearman", "x": x, "y": y, "statistic": f(r.statistic), "df": n - 2,
                       "p_value": f(r.pvalue), "effect": f(r.statistic)})
-        r = stats.kendalltau(S[x], S[y])
-        ties = len(np.unique(S[x])) < n or len(np.unique(S[y])) < n
-        method = "asymptotic" if ties or n > 33 else "exact"
-        assert r.pvalue == stats.kendalltau(S[x], S[y], method=method).pvalue, (x, y)
-        cases.append({"kind": "kendall", "x": x, "y": y, "method": method, "statistic": f(r.statistic),
-                      "p_value": f(r.pvalue), "effect": f(r.statistic)})
+        kendall(x, y)
+    for x, y in (("kx40", "ky40"), ("kx40", "ky40s"), ("kx40", "kn40"), ("kx33", "ky33"),
+                 ("kx34", "ky34"), ("kt40", "kt40y")):
+        kendall(x, y)
+
+
+def kendall(x, y):
+    a, b = S[x], S[y]
+    n = len(a)
+    r = stats.kendalltau(a, b)
+    ties = len(np.unique(a)) < n or len(np.unique(b)) < n
+    i, j = np.triu_indices(n, 1)
+    dis = int(np.sum(np.sign(a[i] - a[j]) * np.sign(b[i] - b[j]) < 0))
+    tot = n * (n - 1) // 2
+    method = "exact" if not ties and (n <= 33 or min(dis, tot - dis) <= 1) else "asymptotic"
+    assert r.pvalue == stats.kendalltau(a, b, method=method).pvalue, (x, y)
+    cases.append({"kind": "kendall", "x": x, "y": y, "method": method, "statistic": f(r.statistic),
+                  "p_value": f(r.pvalue), "effect": f(r.statistic)})
 
 
 ttests()

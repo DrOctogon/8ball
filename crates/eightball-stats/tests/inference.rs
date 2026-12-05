@@ -91,7 +91,7 @@ fn compute(f: &Value, c: &Value) -> TestStat {
 fn tests_match_scipy() {
     let f = fixture();
     let cases = f["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 37);
+    assert_eq!(cases.len(), 57);
     let mut failures = Vec::new();
     for c in cases {
         let got = compute(&f, c);

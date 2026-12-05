@@ -7,6 +7,12 @@
 //! the simulated distribution; expected value only needs the payoff means. The Monte Carlo
 //! standard error of the root value comes from the per-trial contributions under the optimal
 //! policy (delta method for the certainty equivalent, the Rockafellar–Uryasev form for CVaR).
+//!
+//! Sensitivity sweeps each branch probability from 0 to 1, rescaling its siblings
+//! proportionally, and reports where the optimal policy (the best options at the decisions it
+//! reaches) changes. EVPI of a chance node is the value with its outcome known before the first
+//! decision minus the optimal value; overall EVPI reveals every chance node, taken as
+//! independent of the others.
 
 use eightball_model::{Diagnostic, Model, Param, Severity, TreeCriterion, TreeNode};
 use eightball_sim::{RunOptions, SimError, run};
@@ -81,6 +87,58 @@ pub struct TreeResult {
     /// Present when an expression varies across trials.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub simulation: Option<TreeSimulation>,
+    /// One-way sensitivity of the policy to each branch probability (the first branch only
+    /// of a two-branch node, whose other branch is its complement).
+    pub sensitivity: Vec<ProbabilitySensitivity>,
+    pub evpi: Evpi,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PolicyChange {
+    pub node: String,
+    /// Option before and after the break-even point; `None` where the node is not reached.
+    pub from: Option<String>,
+    pub to: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BreakEven {
+    pub p: f64,
+    /// Root value at the break-even point.
+    pub value: f64,
+    pub changes: Vec<PolicyChange>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ProbabilitySensitivity {
+    pub node: String,
+    pub branch: usize,
+    pub child: String,
+    pub p: f64,
+    /// Range of this probability over which the optimal policy stays the same.
+    pub stable_from: f64,
+    pub stable_to: f64,
+    /// Where the policy changes, ascending (located to 1e-12 from a 0.01 grid, so two changes
+    /// closer than 0.01 can show as one).
+    pub break_even: Vec<BreakEven>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct NodeEvpi {
+    pub node: String,
+    /// Criterion value with this node's outcome known before the first decision.
+    pub value_with_information: f64,
+    pub evpi: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Evpi {
+    /// Every chance node revealed (`None` past 1,024 outcome combinations).
+    pub overall: Option<f64>,
+    pub value_with_information: Option<f64>,
+    pub nodes: Vec<NodeEvpi>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -106,6 +164,11 @@ enum Kind {
     End(usize),
 }
 
+/// Outcome combinations enumerated for EVPI.
+const MAX_SCENARIOS: usize = 1024;
+/// Grid steps of a probability sweep before break-even points are bisected.
+const SWEEP_GRID: usize = 100;
+
 /// Branch probabilities of every node (empty for decision and end nodes).
 type Probs = Vec<Vec<f64>>;
 
@@ -118,6 +181,8 @@ struct Tree {
     /// Payoff samples of each end node (one value when it is a constant).
     leaves: Vec<Vec<f64>>,
     means: Vec<f64>,
+    /// Every sample of every end node, ascending, with its end node.
+    sorted: Vec<(f64, usize)>,
     criterion: TreeCriterion,
 }
 
@@ -139,16 +204,39 @@ impl Tree {
             TreeCriterion::ExpectedValue => self.expected(q),
             TreeCriterion::CertaintyEquivalent { risk_tolerance: r } => {
                 // Shift by the smallest payoff so the exponentials cannot overflow.
-                let m = self.atoms(q).map(|(x, _)| x).fold(f64::INFINITY, f64::min);
+                let m = self.lowest(q);
                 let s: f64 = self.atoms(q).map(|(x, w)| w * (-(x - m) / r).exp()).sum();
                 m - r * s.ln()
             }
-            TreeCriterion::Cvar { alpha } => {
-                let mut atoms: Vec<(f64, f64)> = self.atoms(q).collect();
-                atoms.sort_by(|a, b| a.0.total_cmp(&b.0));
-                cvar_lower(&atoms, alpha).1
-            }
+            TreeCriterion::Cvar { alpha } => self.tail(q, alpha).1,
         }
+    }
+
+    /// Smallest payoff with positive weight.
+    fn lowest(&self, q: &[f64]) -> f64 {
+        self.sorted
+            .iter()
+            .find(|(_, e)| q[*e] > 0.0)
+            .map_or(f64::NAN, |(x, _)| *x)
+    }
+
+    /// Lower-tail VaR and CVaR at `alpha` of the mixture `q`: CVaR is the mean of the worst
+    /// `alpha` probability mass, splitting the sample at the boundary.
+    fn tail(&self, q: &[f64], alpha: f64) -> (f64, f64) {
+        let (mut mass, mut sum, mut var) = (0.0, 0.0, f64::NAN);
+        for &(x, e) in &self.sorted {
+            let take = (q[e] / self.leaves[e].len() as f64).min(alpha - mass);
+            if take <= 0.0 {
+                if mass >= alpha {
+                    break;
+                }
+                continue;
+            }
+            sum += take * x;
+            mass += take;
+            var = x;
+        }
+        (var, sum / mass)
     }
 
     /// (payoff, probability) of every sample of every end node with positive weight.
@@ -229,16 +317,135 @@ impl Tree {
         match self.criterion {
             TreeCriterion::ExpectedValue => mean_sd(&per_trial(&|x| x)).1 / root_n,
             TreeCriterion::CertaintyEquivalent { risk_tolerance: r } => {
-                let m = self.atoms(q).map(|(x, _)| x).fold(f64::INFINITY, f64::min);
+                let m = self.lowest(q);
                 let (mean, sd) = mean_sd(&per_trial(&|x| (-(x - m) / r).exp()));
                 r * sd / (root_n * mean)
             }
             TreeCriterion::Cvar { alpha } => {
-                let mut atoms: Vec<(f64, f64)> = self.atoms(q).collect();
-                atoms.sort_by(|a, b| a.0.total_cmp(&b.0));
-                let var = cvar_lower(&atoms, alpha).0;
+                let var = self.tail(q, alpha).0;
                 mean_sd(&per_trial(&|x| (var - x).max(0.0))).1 / (alpha * root_n)
             }
+        }
+    }
+
+    /// Criterion value when the outcomes of `resolved` chance nodes are known before the first
+    /// decision: the mixture over their outcome combinations of each combination's optimal
+    /// end-node distribution. `None` past `MAX_SCENARIOS` combinations.
+    fn with_information(&self, probs: &Probs, resolved: &[usize]) -> Option<f64> {
+        let counts: Vec<usize> = resolved.iter().map(|&c| probs[c].len()).collect();
+        let total = counts
+            .iter()
+            .try_fold(1usize, |a, &n| a.checked_mul(n))
+            .filter(|&t| t <= MAX_SCENARIOS)?;
+        let mut mix = vec![0.0; self.leaves.len()];
+        for k in 0..total {
+            let (mut p, mut w, mut rest) = (probs.clone(), 1.0, k);
+            for (&c, &n) in resolved.iter().zip(&counts) {
+                let b = rest % n;
+                rest /= n;
+                w *= probs[c][b];
+                p[c] = (0..n).map(|j| f64::from(u8::from(j == b))).collect();
+            }
+            if w > 0.0 {
+                let r = self.rollback(&p);
+                for (m, d) in mix.iter_mut().zip(&r.dist[self.root]) {
+                    *m += w * d;
+                }
+            }
+        }
+        Some(self.score(&mix))
+    }
+
+    /// Best option of every decision node the policy reaches (`None` elsewhere).
+    fn signature(&self, probs: &Probs) -> (Vec<Option<usize>>, f64) {
+        let r = self.rollback(probs);
+        let (_, on) = self.reach(probs, &r);
+        let sig = (0..self.names.len())
+            .map(|i| r.best[i].filter(|_| on[i]))
+            .collect();
+        (sig, r.value[self.root])
+    }
+
+    /// Sweep branch `b` of chance node `c` over [0, 1] with its siblings rescaled.
+    fn sweep(&self, probs: &Probs, c: usize, b: usize) -> ProbabilitySensitivity {
+        let at = |x: f64| {
+            let mut p = probs.clone();
+            let others: f64 = (0..probs[c].len())
+                .filter(|&j| j != b)
+                .map(|j| probs[c][j])
+                .sum();
+            let k = (probs[c].len() - 1) as f64;
+            for (j, v) in p[c].iter_mut().enumerate() {
+                *v = if j == b {
+                    x
+                } else if others > 0.0 {
+                    probs[c][j] / others * (1.0 - x)
+                } else {
+                    (1.0 - x) / k
+                };
+            }
+            self.signature(&p)
+        };
+        let p0 = probs[c][b];
+        let mut xs: Vec<f64> = (0..=SWEEP_GRID)
+            .map(|g| g as f64 / SWEEP_GRID as f64)
+            .chain([p0])
+            .collect();
+        xs.sort_by(f64::total_cmp);
+        xs.dedup();
+        let sigs: Vec<Vec<Option<usize>>> = xs.iter().map(|&x| at(x).0).collect();
+        let name = |i: usize, o: Option<usize>| match (&self.kinds[i], o) {
+            (Kind::Decision(opts), Some(o)) => Some(opts[o].0.clone()),
+            _ => None,
+        };
+        let mut break_even = Vec::new();
+        for j in 0..xs.len() - 1 {
+            if sigs[j] == sigs[j + 1] {
+                continue;
+            }
+            let (mut lo, mut hi) = (xs[j], xs[j + 1]);
+            for _ in 0..60 {
+                let mid = (lo + hi) / 2.0;
+                if at(mid).0 == sigs[j] {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            let after = at(hi).0;
+            let x = (lo + hi) / 2.0;
+            break_even.push(BreakEven {
+                p: x,
+                value: at(x).1,
+                changes: (0..self.names.len())
+                    .filter(|&i| sigs[j][i] != after[i])
+                    .map(|i| PolicyChange {
+                        node: self.names[i].clone(),
+                        from: name(i, sigs[j][i]),
+                        to: name(i, after[i]),
+                    })
+                    .collect(),
+            });
+        }
+        let Kind::Chance(children) = &self.kinds[c] else {
+            unreachable!("sweeps chance nodes")
+        };
+        ProbabilitySensitivity {
+            node: self.names[c].clone(),
+            branch: b,
+            child: self.names[children[b]].clone(),
+            p: p0,
+            stable_from: break_even
+                .iter()
+                .map(|e| e.p)
+                .filter(|&x| x <= p0)
+                .fold(0.0, f64::max),
+            stable_to: break_even
+                .iter()
+                .map(|e| e.p)
+                .filter(|&x| x >= p0)
+                .fold(1.0, f64::min),
+            break_even,
         }
     }
 
@@ -273,23 +480,6 @@ fn mean_sd(v: &[f64]) -> (f64, f64) {
     let mean = v.iter().sum::<f64>() / n;
     let ss: f64 = v.iter().map(|x| (x - mean).powi(2)).sum();
     (mean, (ss / (n - 1.0).max(1.0)).sqrt())
-}
-
-/// Lower-tail (VaR, CVaR) at `alpha` of a discrete distribution given as ascending
-/// (value, probability) atoms: CVaR is the mean of the worst `alpha` probability mass,
-/// splitting the atom at the boundary.
-fn cvar_lower(sorted: &[(f64, f64)], alpha: f64) -> (f64, f64) {
-    let (mut mass, mut sum, mut var) = (0.0, 0.0, f64::NAN);
-    for &(x, w) in sorted {
-        let take = w.min(alpha - mass);
-        if take <= 0.0 {
-            break;
-        }
-        sum += take * x;
-        mass += take;
-        var = x;
-    }
-    (var, sum / mass)
 }
 
 fn invalid(code: &'static str, path: String, message: String) -> SimError {
@@ -448,6 +638,12 @@ fn build(model: &Model, values: &[(String, Vec<f64>)]) -> Result<(Tree, Probs), 
             None => {}
         }
     }
+    let mut sorted: Vec<(f64, usize)> = leaves
+        .iter()
+        .enumerate()
+        .flat_map(|(e, xs)| xs.iter().map(move |&x| (x, e)))
+        .collect();
+    sorted.sort_by(|a, b| a.0.total_cmp(&b.0));
     let means = leaves
         .iter()
         .map(|v| v.iter().sum::<f64>() / v.len() as f64)
@@ -460,6 +656,7 @@ fn build(model: &Model, values: &[(String, Vec<f64>)]) -> Result<(Tree, Probs), 
             order,
             leaves,
             means,
+            sorted,
             criterion: tree.criterion.clone(),
         },
         probs,
@@ -509,6 +706,41 @@ pub fn decision_tree(model: &Model, opts: &RunOptions) -> Result<TreeResult, Sim
             .collect(),
     });
     let std_error = varies.then(|| tree.std_error(&r.dist[tree.root], sim.trials as usize));
+    let chance: Vec<usize> = (0..tree.names.len())
+        .filter(|&i| matches!(&tree.kinds[i], Kind::Chance(c) if c.len() > 1))
+        .collect();
+    let sensitivity = chance
+        .iter()
+        .flat_map(|&c| {
+            let n = probs[c].len();
+            let tree = &tree;
+            let probs = &probs;
+            (0..if n == 2 { 1 } else { n }).map(move |b| tree.sweep(probs, c, b))
+        })
+        .collect();
+    let value = r.value[tree.root];
+    let mut warnings = vec![];
+    let overall = tree.with_information(&probs, &chance);
+    if overall.is_none() {
+        warnings.push(format!(
+            "overall EVPI skipped: more than {MAX_SCENARIOS} combinations of chance outcomes"
+        ));
+    }
+    let evpi = Evpi {
+        overall: overall.map(|v| v - value),
+        value_with_information: overall,
+        nodes: chance
+            .iter()
+            .filter_map(|&c| {
+                let v = tree.with_information(&probs, &[c])?;
+                Some(NodeEvpi {
+                    node: tree.names[c].clone(),
+                    value_with_information: v,
+                    evpi: v - value,
+                })
+            })
+            .collect(),
+    };
     let nodes: Vec<NodeResult> = (0..tree.names.len())
         .map(|i| {
             let (kind, best, options, branches) = match &tree.kinds[i] {
@@ -564,11 +796,14 @@ pub fn decision_tree(model: &Model, opts: &RunOptions) -> Result<TreeResult, Sim
     Ok(TreeResult {
         root: tree.names[tree.root].clone(),
         criterion: tree.criterion.clone(),
-        value: r.value[tree.root],
+        value,
         expected_value: tree.expected(&r.dist[tree.root]),
         std_error,
         policy,
         nodes,
         simulation,
+        sensitivity,
+        evpi,
+        warnings,
     })
 }

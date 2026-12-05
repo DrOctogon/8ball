@@ -4,7 +4,7 @@ A task-pane add-in for desktop Excel: read model inputs and decisions from workb
 
 Files: `manifest.xml` (Excel task-pane add-in, `ReadWriteDocument`), `taskpane.html` and `taskpane.js` (plain HTML/JS, no build step; Office.js comes from Microsoft's CDN). `8ball serve` embeds and serves the page, so the page and the engine API share the origin `https://localhost:4888`.
 
-> **Status:** tested headlessly only (a mock Office/Excel object model against a real `8ball serve`, `taskpane.test.mjs`). Loading the add-in in Excel for Mac or Windows has not been verified yet.
+> **Status:** tested headlessly only (a mock Office/Excel object model against a real `8ball serve`, `taskpane.test.mjs`). Loading the add-in in Excel for Mac or Windows is a manual step: [docs/excel-addin-manual-check.md](../../docs/excel-addin-manual-check.md) (why no headless Excel harness, and the checklist).
 
 ## 1. Trust a localhost certificate (once)
 

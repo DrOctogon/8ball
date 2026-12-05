@@ -99,13 +99,12 @@ function workbook(sheets, names, selected) {
   return context;
 }
 
-/** Load taskpane.js into a page-like global scope; returns the form elements and fetch calls. */
-function loadTaskPane(context) {
+/** Load taskpane.js into a page-like global scope (sharing `store` as local storage); returns the form elements, fetch calls and storage. */
+function loadTaskPane(context, store = new Map()) {
   const ids = [...html.matchAll(/id="(\w+)"/g)].map((m) => m[1]);
   const elements = Object.fromEntries(ids.map((id) => [id, { value: "", textContent: "" }]));
   const calls = [];
   let ready;
-  const store = new Map();
   const page = {
     Office: { onReady: (cb) => (ready = cb) },
     Excel: { run: (fn) => fn(context) },
@@ -122,7 +121,7 @@ function loadTaskPane(context) {
   };
   vm.runInNewContext(script, page);
   ready();
-  return { elements, calls };
+  return { elements, calls, store };
 }
 
 test("served task pane matches the checked-in page", async () => {
@@ -206,4 +205,45 @@ test("reports a wrong token and empty or non-numeric cells without writing", asy
   assert.match(await run({ inputs: "rent_per_unit" }), /Error: mapping "rent_per_unit"/);
   assert.match(await run({ inputs: "nope = A1" }), /Error: unknown input 'nope'/);
   assert.deepEqual(Object.keys(sheets.Sheet1), ["A1"]);
+});
+
+test("a quoted sheet name and a range read as a list; fields are remembered", async () => {
+  const yaml = `schema: 8ball/v0
+name: Plan
+inputs:
+  units: [1, 1, 1]
+assumptions:
+  price: { dist: { type: uniform, min: 9, max: 11 } }
+formulas:
+  revenue: SUM(units) * price
+outputs:
+  revenue: {}
+`;
+  const sheets = { "Q1 plan": { B2: 1, B3: 2, B4: 3 }, Sheet1: {} };
+  const context = workbook(sheets, {}, "Sheet1!A1");
+  const { elements: el, calls, store } = loadTaskPane(context);
+  el.token.value = token;
+  el.yaml.value = yaml;
+  el.inputs.value = "units = 'Q1 plan'!B2:B4";
+  el.target.value = "'Q1 plan'!D2";
+  await el.run.onclick();
+  assert.match(el.status.textContent, /^Done/, el.status.textContent);
+  assert.deepEqual(calls[0].body.inputs, { units: [1, 2, 3] });
+  assert.equal(sheets["Q1 plan"].D3, "revenue");
+  assert.ok(Math.abs(sheets["Q1 plan"].E3 - 60) < 2, `mean ${sheets["Q1 plan"].E3}`);
+  // A reopened task pane restores every field from local storage.
+  const reopened = loadTaskPane(context, store).elements;
+  assert.equal(reopened.token.value, token);
+  assert.equal(reopened.inputs.value, "units = 'Q1 plan'!B2:B4");
+  assert.equal(reopened.target.value, "'Q1 plan'!D2");
+});
+
+test("asks for the token and a model before calling the engine", async () => {
+  const { elements: el, calls } = loadTaskPane(workbook({ Sheet1: {} }, {}, "Sheet1!A1"));
+  await el.run.onclick();
+  assert.match(el.status.textContent, /^Error: Paste the token printed by `8ball serve`/);
+  el.token.value = token;
+  await el.run.onclick();
+  assert.match(el.status.textContent, /^Error: Give a model file path or paste the model YAML/);
+  assert.equal(calls.length, 0);
 });

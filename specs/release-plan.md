@@ -138,7 +138,7 @@ Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_be
 |---|---|---|---|
 | 1 | e20 public data enrichment (gate + unit-aware snapshots with staleness warnings; SDMX: Eurostat/OECD/IMF/ECB/BIS; BLS; US Treasury; FX; holidays → events; NASA POWER, Open-Meteo, EIA, GB grid; generic CSV/JSON URL source; vintage data via ALFRED; resample + as-of join; keys/attribution/rate limits) | 3.4 | implemented (2026-12-04), merged into `v2` |
 | 2 | e14 desktop completeness (classify, decision table, 2D simulation, metrics import, islands) | 3.2 | implemented (2026-12-04), merged into `v2` — **rc.1 after e20 + e14** |
-| 3 | e15 Excel model import (spike first; conversion report of unsupported cells) | 2.4 | proposed |
+| 3 | e15 Excel model import (spike first; conversion report of unsupported cells) | 2.4 | implemented (2026-12-05), merged into `v2`; released in draft `3.0.0-rc.2` (82.2% of the spike sample's formula cells import with `--iterate`) |
 | 4 | e16 data preparation (compute, recode, filter, sort, aggregate, reshape; reuses e20 resample/join) | 2.0 | proposed — **rc.2 after e15 + e16** |
 | 5 | e17 statistics follow-ups (Tukey HSD, Dunn, one-sided tests, linear/logistic regression) | 1.8 | proposed |
 | 6 | e18 forecast and distribution quality (aggregate coverage; Johnson SU, KDE, mixtures) | 1.5 | proposed |

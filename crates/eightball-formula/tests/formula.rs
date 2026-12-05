@@ -192,6 +192,34 @@ fn templates_and_fixture_compile() {
     }
 }
 
+#[test]
+fn decision_tree_expressions_compile_against_model_names() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../eightball-model/tests/fixtures_all_sections.8ball.yaml"
+    );
+    let text = std::fs::read_to_string(path)
+        .unwrap()
+        .replace("payoff: npv", "payoff: npv_typo")
+        .replace("\"1 - 0.25\"", "\"1 - \"");
+    let m = eightball_model::io::from_yaml_str(&text).unwrap();
+    let errs: Vec<(&str, String)> = Program::compile(&m)
+        .unwrap_err()
+        .into_iter()
+        .map(|d| (d.code, d.path))
+        .collect();
+    assert_eq!(
+        errs,
+        [
+            (
+                "E020",
+                "decision_tree.nodes.market.chance.branches.1.p".into()
+            ),
+            ("E021", "decision_tree.nodes.boom.end.payoff".into()),
+        ]
+    );
+}
+
 /// Compile with iteration on and solve every cycle over `env` (inputs filled by the caller).
 fn solve(p: &Program, env: &mut [Val], n: usize) -> Vec<usize> {
     let mut unconverged = vec![];

@@ -69,6 +69,23 @@ fn fixture_parses_every_section() {
     assert!(m.assumptions["next_year_sales"].from_forecast.is_some());
     assert_eq!(m.correlations.as_ref().unwrap().pairs.len(), 2);
     assert_eq!(m.optimize.as_ref().unwrap().objectives.len(), 2);
+    let tree = m.decision_tree.as_ref().unwrap();
+    assert_eq!(
+        tree.criterion,
+        eightball_model::TreeCriterion::CertaintyEquivalent {
+            risk_tolerance: 500.0
+        }
+    );
+    assert_eq!(
+        tree.expressions(),
+        [
+            (
+                "decision_tree.nodes.market.chance.branches.1.p".into(),
+                "1 - 0.25"
+            ),
+            ("decision_tree.nodes.boom.end.payoff".into(), "npv"),
+        ]
+    );
     // Author order is preserved.
     let keys: Vec<&String> = m.formulas.keys().collect();
     assert_eq!(keys, ["discount", "revenue", "cost", "npv"]);
@@ -857,4 +874,71 @@ data:
     assert_eq!(codes_after(vintages), ["E012"]);
     assert!(io::from_yaml_str("schema: 8ball/v0\nname: t\ndata:\n  s: { source: s.csv, prepare: [ { shuffle: {} } ] }\n").is_err());
     assert!(io::from_yaml_str("schema: 8ball/v0\nname: t\ndata:\n  s: { source: s.csv, prepare: [ { sort: { by: [a], order: up } } ] }\n").is_err());
+}
+
+#[test]
+fn decision_tree_structure_and_probabilities_are_validated() {
+    use eightball_model::{TreeBranch, TreeCriterion, TreeNode};
+    fn tree(m: &mut Model) -> &mut eightball_model::DecisionTree {
+        m.decision_tree.as_mut().unwrap()
+    }
+    fn chance(m: &mut Model) -> &mut Vec<TreeBranch> {
+        match tree(m).nodes.get_mut("market").unwrap() {
+            TreeNode::Chance { branches } => branches,
+            _ => unreachable!(),
+        }
+    }
+    assert_eq!(codes_after(|_| {}), Vec::<&str>::new());
+    assert_eq!(codes_after(|m| tree(m).root = "nope".into()), ["E017"]);
+    // Unknown child; `bust` is then unreachable.
+    assert_eq!(
+        codes_after(|m| chance(m)[1].child = "nope".into()),
+        ["E017", "E017"]
+    );
+    // A cycle back to the root.
+    assert_eq!(
+        codes_after(|m| chance(m)[1].child = "go".into()),
+        ["E017", "E017"]
+    );
+    assert_eq!(
+        codes_after(|m| chance(m)[1].p = Param::Number(0.7)),
+        ["E018"]
+    );
+    assert_eq!(
+        codes_after(|m| chance(m)[1].p = Param::Number(0.75 + 1e-12)),
+        Vec::<&str>::new(),
+        "within 1e-9"
+    );
+    assert_eq!(
+        codes_after(|m| chance(m)[0].p = Param::Number(-0.25)),
+        ["E018"]
+    );
+    assert_eq!(
+        codes_after(|m| chance(m).push(TreeBranch {
+            p: Param::Number(0.0),
+            child: "boom".into()
+        })),
+        Vec::<&str>::new()
+    );
+    assert_eq!(
+        codes_after(|m| tree(m).criterion = TreeCriterion::Cvar { alpha: 0.0 }),
+        ["E017"]
+    );
+    assert_eq!(
+        codes_after(|m| tree(m).criterion = TreeCriterion::CertaintyEquivalent {
+            risk_tolerance: -1.0
+        }),
+        ["E017"]
+    );
+    assert_eq!(
+        codes_after(|m| {
+            tree(m).nodes.insert(
+                "orphan".into(),
+                TreeNode::End {
+                    payoff: Param::Number(1.0),
+                },
+            );
+        }),
+        ["E017"]
+    );
 }

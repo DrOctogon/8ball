@@ -1618,7 +1618,7 @@ fn statistical_test(a: &Value) -> Result<Value, String> {
         (K::ChiSquare, None, _) => {
             return Err("chi_square needs `value` and `group` (two categorical columns)".into());
         }
-        (K::T | K::MannWhitney | K::Anova | K::Kruskal, Some(g), _) => {
+        (K::T | K::MannWhitney | K::Anova | K::Kruskal | K::Tukey | K::Dunn, Some(g), _) => {
             let mut groups: Vec<Sample> = Vec::new();
             for i in rows {
                 match (num(&x.cells[i]), cat(&g.cells[i])) {
@@ -1657,7 +1657,7 @@ fn statistical_test(a: &Value) -> Result<Value, String> {
             };
             TestData::Samples(vec![one(x), one(y)])
         }
-        (K::T | K::MannWhitney | K::Anova | K::Kruskal, None, _) => {
+        (K::T | K::MannWhitney | K::Anova | K::Kruskal | K::Tukey | K::Dunn, None, _) => {
             return Err(format!(
                 "{name} needs `group` (a grouping column){}",
                 if matches!(kind, K::T | K::MannWhitney) {
@@ -1706,6 +1706,7 @@ fn statistical_test(a: &Value) -> Result<Value, String> {
     let opts = TestOptions {
         mu: a.get("mu").and_then(Value::as_f64).unwrap_or(0.0),
         equal_var: a.get("equal_var").and_then(Value::as_bool).unwrap_or(false),
+        ..Default::default()
     };
     let mut report = inference::run(kind, &data, opts).map_err(|e| e.to_string())?;
     report.missing = missing;

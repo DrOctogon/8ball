@@ -500,11 +500,22 @@ fn format_from_path() {
 
 #[test]
 fn oracle_fixtures_use_model_syntax_and_cover_every_parametric_distribution() {
-    let text =
-        std::fs::read_to_string(repo_root().join("oracles/fixtures/distributions.json")).unwrap();
-    let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let mut cases = Vec::new();
+    for file in ["distributions.json", "dists_e18.json"] {
+        let text =
+            std::fs::read_to_string(repo_root().join("oracles/fixtures").join(file)).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+        cases.extend(
+            v["cases"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|c| c["dist"]["type"] == "johnson_su" || file == "distributions.json")
+                .cloned(),
+        );
+    }
     let mut kinds = std::collections::BTreeSet::new();
-    for c in v["cases"].as_array().unwrap() {
+    for c in &cases {
         let d: Distribution = serde_json::from_value(c["dist"].clone())
             .unwrap_or_else(|e| panic!("fixture dist {} does not parse: {e}", c["dist"]));
         assert!(
@@ -537,6 +548,7 @@ fn oracle_fixtures_use_model_syntax_and_cover_every_parametric_distribution() {
         "pareto",
         "max_extreme",
         "min_extreme",
+        "johnson_su",
         "binomial",
         "poisson",
         "geometric",

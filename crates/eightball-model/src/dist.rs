@@ -82,6 +82,14 @@ pub enum Distribution {
         mode: Param,
         scale: Param,
     },
+    /// Johnson SU (unbounded): `gamma + delta·asinh((x − xi)/lambda)` is standard normal.
+    /// Same parameters as SciPy's `johnsonsu(a=gamma, b=delta, loc=xi, scale=lambda)`.
+    JohnsonSu {
+        gamma: Param,
+        delta: Param,
+        xi: Param,
+        lambda: Param,
+    },
     /// Metalog fitted through quantile pairs `[p, x]` (used by expert elicitation).
     Metalog {
         quantiles: Vec<(f64, f64)>,
@@ -172,6 +180,7 @@ impl Distribution {
             Pareto { .. } => "pareto",
             MaxExtreme { .. } => "max_extreme",
             MinExtreme { .. } => "min_extreme",
+            JohnsonSu { .. } => "johnson_su",
             Metalog { .. } => "metalog",
             Binomial { .. } => "binomial",
             Poisson { .. } => "poisson",
@@ -240,6 +249,17 @@ impl Distribution {
             MaxExtreme { mode, scale } | MinExtreme { mode, scale } => {
                 vec![("mode", mode), ("scale", scale)]
             }
+            JohnsonSu {
+                gamma,
+                delta,
+                xi,
+                lambda,
+            } => vec![
+                ("gamma", gamma),
+                ("delta", delta),
+                ("xi", xi),
+                ("lambda", lambda),
+            ],
             Binomial { p, trials } => vec![("p", p), ("trials", trials)],
             Geometric { p } | YesNo { p } => vec![("p", p)],
             Hypergeometric {
@@ -348,6 +368,10 @@ impl Distribution {
             Pareto { location, shape } => {
                 positive("location", location, &mut out);
                 positive("shape", shape, &mut out);
+            }
+            JohnsonSu { delta, lambda, .. } => {
+                positive("delta", delta, &mut out);
+                positive("lambda", lambda, &mut out);
             }
             Binomial { p, trials } => {
                 probability("p", p, &mut out, false);

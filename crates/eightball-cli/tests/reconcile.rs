@@ -68,5 +68,30 @@ fn reconcile_cli_sums_leaf_forecasts_and_rejects_missing_members() {
         .find(|s| s["id"] == "a")
         .unwrap();
     assert_eq!(a["forecast"], json!([2.0, 4.0]));
+    // --non-negative zeroes a negative leaf and keeps the total its sum.
+    request["series"][0]["forecast"] = json!([-10, 2]);
+    std::fs::write(&input, request.to_string()).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_8ball"))
+        .args(["--json", "reconcile", "--method", "ols", "--non-negative"])
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let result: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let get = |id: &str| -> Vec<f64> {
+        let s = result["series"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["id"] == id)
+            .unwrap();
+        serde_json::from_value(s["forecast"].clone()).unwrap()
+    };
+    assert_eq!(get("a")[0], 0.0);
+    assert!((get("total")[0] - get("b")[0]).abs() < 1e-12);
     std::fs::remove_dir_all(dir).unwrap();
 }

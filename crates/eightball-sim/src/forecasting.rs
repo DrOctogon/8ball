@@ -703,6 +703,7 @@ fn hierarchy_run(
             ..Options::default()
         },
         paths: PATHS,
+        non_negative: h.non_negative,
     })
     .map_err(|e| format!("forecast '{name}': {e}"))?;
     let node = r

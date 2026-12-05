@@ -8,7 +8,7 @@ use eightball_forecast::reconcile::{Method, ReconcileRequest, reconcile};
 #[derive(clap::Args)]
 pub struct Args {
     /// JSON with hierarchy [{parent,child}], series [{id,labels,forecast,paths?,residuals?}],
-    /// interval?, method?, level?.
+    /// interval?, method?, level?, non_negative?.
     file: PathBuf,
     /// Override the request's method: bottom_up, top_down, middle_out, ols, wls_struct,
     /// wls_var or mint_shrink.
@@ -17,6 +17,9 @@ pub struct Args {
     /// Middle-out anchor depth (0 = roots).
     #[arg(long)]
     level: Option<usize>,
+    /// Constrain reconciled forecasts and paths to be ≥ 0.
+    #[arg(long)]
+    non_negative: bool,
 }
 
 pub fn cmd(args: Args, as_json: bool) -> ExitCode {
@@ -32,6 +35,7 @@ pub fn cmd(args: Args, as_json: bool) -> ExitCode {
         if args.level.is_some() {
             request.level = args.level;
         }
+        request.non_negative |= args.non_negative;
         reconcile(&request)
     };
     let result = match run() {

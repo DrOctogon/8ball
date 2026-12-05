@@ -40,6 +40,8 @@ pub struct Request<'a> {
     pub options: Options,
     /// Joint sample paths (0 = point forecasts only).
     pub paths: usize,
+    /// Constrain reconciled forecasts and paths to be ≥ 0.
+    pub non_negative: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -431,6 +433,7 @@ pub fn forecast(req: &Request) -> Result<HierarchyForecast, String> {
         interval: req.options.interval,
         method: req.method,
         level: req.level,
+        non_negative: req.non_negative,
     })?;
     // The reconciler's generic note assumes caller-supplied paths; here dependence comes from
     // the shared-date bootstrap.

@@ -1214,6 +1214,9 @@ pub struct HierarchySpec {
     /// Middle-out anchor depth.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level: Option<u32>,
+    /// Constrain reconciled forecasts and paths to be ≥ 0 (demand, counts).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub non_negative: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

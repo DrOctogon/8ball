@@ -48,6 +48,7 @@ fn request() -> BottomUpRequest {
         method: Default::default(),
         level: None,
         aggregates: vec![],
+        non_negative: false,
         interval: 0.8,
     }
 }
@@ -140,6 +141,7 @@ fn forests_and_deep_hierarchies_are_iterative_and_do_not_mix_roots() {
         method: Default::default(),
         level: None,
         aggregates: vec![],
+        non_negative: false,
         interval: 0.95,
     };
     let result = bottom_up(&req).unwrap();
@@ -182,6 +184,7 @@ fn joint_paths_cannot_amplify_small_inputs_into_unbounded_output() {
         method: Default::default(),
         level: None,
         aggregates: vec![],
+        non_negative: false,
         interval: 0.95,
     };
     assert!(bottom_up(&request).unwrap_err().contains("memory budget"));
@@ -280,6 +283,7 @@ fn oracle_request(method: Method, level: Option<usize>) -> ReconcileRequest {
         method,
         level,
         aggregates: vec![],
+        non_negative: false,
     }
 }
 
@@ -354,6 +358,7 @@ fn two_leaf(total: f64, a: f64, b: f64, method: Method) -> ReconcileRequest {
         method,
         level: None,
         aggregates: vec![],
+        non_negative: false,
     }
 }
 
@@ -426,6 +431,7 @@ fn grouped(method: Method) -> ReconcileRequest {
     ReconcileRequest {
         hierarchy: vec![],
         aggregates: serde_json::from_value(g["aggregates"].clone()).unwrap(),
+        non_negative: false,
         series: serde_json::from_value(g["series"].clone()).unwrap(),
         interval: 0.9,
         method,
@@ -498,4 +504,158 @@ fn grouped_structures_reject_tree_only_methods_and_bad_aggregates() {
         child: "y".into(),
     }];
     assert!(reconcile(&r).unwrap_err().contains("not both"));
+}
+
+fn nonneg_oracle() -> serde_json::Value {
+    serde_json::from_str(include_str!(
+        "../../../oracles/fixtures/reconcile_nonneg.json"
+    ))
+    .unwrap()
+}
+
+fn nonneg_request(method: Method, non_negative: bool) -> ReconcileRequest {
+    let o = nonneg_oracle();
+    ReconcileRequest {
+        hierarchy: serde_json::from_value(o["hierarchy"].clone()).unwrap(),
+        series: serde_json::from_value(o["series"].clone()).unwrap(),
+        interval: 0.9,
+        method,
+        level: None,
+        aggregates: vec![],
+        non_negative,
+    }
+}
+
+/// Every reconciled value is ≥ 0 and every parent equals the sum of its children, for the
+/// point forecast and every scenario row.
+fn assert_nonnegative_and_coherent(r: &eightball_forecast::reconcile::Reconciliation) {
+    let get = |id: &str| r.series.iter().find(|s| s.id == id).unwrap();
+    for s in &r.series {
+        assert!(
+            s.forecast
+                .iter()
+                .chain(s.paths.iter().flatten())
+                .all(|v| *v >= 0.0),
+            "{} {}",
+            r.method,
+            s.id
+        );
+        if s.children.is_empty() {
+            continue;
+        }
+        for k in 0..s.forecast.len() {
+            let sum: f64 = s.children.iter().map(|c| get(c).forecast[k]).sum();
+            assert!((s.forecast[k] - sum).abs() < 1e-9);
+            for (row, path) in s.paths.iter().enumerate() {
+                let sum: f64 = s.children.iter().map(|c| get(c).paths[row][k]).sum();
+                assert!((path[k] - sum).abs() < 1e-9);
+            }
+        }
+    }
+}
+
+/// Projection methods with `non_negative` solve min (ŷ − Sb)ᵀW⁻¹(ŷ − Sb) s.t. b ≥ 0 and match
+/// scipy.optimize.nnls on the whitened problem (oracles/gen_reconcile_nonneg.py).
+#[test]
+fn non_negative_projection_matches_the_scipy_nnls_fixture() {
+    let o = nonneg_oracle();
+    assert!(o["unconstrained_negative_values"].as_u64().unwrap() > 0);
+    let nodes: Vec<String> = serde_json::from_value(o["nodes"].clone()).unwrap();
+    for key in ["ols", "wls_struct", "wls_var", "mint_shrink"] {
+        let method: Method = serde_json::from_value(serde_json::json!(key)).unwrap();
+        let free = reconcile(&nonneg_request(method, false)).unwrap();
+        assert!(
+            free.series.iter().any(|s| s
+                .forecast
+                .iter()
+                .chain(s.paths.iter().flatten())
+                .any(|v| *v < 0.0)),
+            "{key}: the fixture must go negative without the constraint"
+        );
+        let r = reconcile(&nonneg_request(method, true)).unwrap();
+        assert_nonnegative_and_coherent(&r);
+        assert!(r.notes.iter().any(|n| n.starts_with("Non-negative")));
+        let want = &o["expected"][key];
+        for (i, id) in nodes.iter().enumerate() {
+            let got = r.series.iter().find(|s| &s.id == id).unwrap();
+            for k in 0..3 {
+                let w = want["forecast"][i][k].as_f64().unwrap();
+                assert!(
+                    (got.forecast[k] - w).abs() < 1e-8,
+                    "{key} {id} {k}: {} vs {w}",
+                    got.forecast[k]
+                );
+                for row in 0..4 {
+                    let w = want["paths"][i][row][k].as_f64().unwrap();
+                    assert!(
+                        (got.paths[row][k] - w).abs() < 1e-8,
+                        "{key} {id} path {row}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn non_negative_sets_negative_leaves_to_zero_for_bottom_up_and_proportions() {
+    let mut req = request();
+    req.series[1].forecast = vec![-3.0, 6.0];
+    req.series[2].paths = vec![vec![-1.0, 2.0], vec![3.0, -4.0]];
+    req.non_negative = true;
+    let r = reconcile(&req).unwrap();
+    assert_nonnegative_and_coherent(&r);
+    let get = |id: &str| r.series.iter().find(|s| s.id == id).unwrap();
+    assert_eq!(get("shop_b").forecast, [0.0, 6.0]);
+    assert_eq!(get("north").forecast, [10.0, 26.0]);
+    assert_eq!(get("shop_c").paths, [[0.0, 2.0], [3.0, 0.0]]);
+    // A negative top-down anchor would split into negative leaves; they are zeroed.
+    let mut r = two_leaf(-2.0, 4.0, 5.0, Method::TopDown);
+    r.non_negative = true;
+    let out = reconcile(&r).unwrap();
+    assert_nonnegative_and_coherent(&out);
+    assert!(out.series.iter().all(|s| s.forecast == [0.0]));
+}
+
+/// The constraint is a projection onto a convex set holding every non-negative coherent
+/// truth, so with OLS weights it never increases the summed squared error over all nodes.
+#[test]
+fn non_negative_ols_never_increases_squared_error_against_nonnegative_truth() {
+    let mut req = two_leaf(1.0, -2.0, 0.5, Method::Ols);
+    let truth = [1.5, 0.0, 1.5]; // T, A, B
+    let sse = |r: &eightball_forecast::reconcile::Reconciliation| -> f64 {
+        ["T", "A", "B"]
+            .iter()
+            .zip(truth)
+            .map(|(id, y)| (r.series.iter().find(|s| s.id == *id).unwrap().forecast[0] - y).powi(2))
+            .sum()
+    };
+    let free = reconcile(&req).unwrap();
+    req.non_negative = true;
+    let constrained = reconcile(&req).unwrap();
+    assert_nonnegative_and_coherent(&constrained);
+    assert!(sse(&constrained) <= sse(&free));
+    // Hand check: with A bound at 0, B minimises (1 − B)² + (0.5 − B)² → B = 0.75.
+    let get = |id: &str| {
+        constrained
+            .series
+            .iter()
+            .find(|s| s.id == id)
+            .unwrap()
+            .forecast[0]
+    };
+    assert_eq!(get("A"), 0.0);
+    assert!((get("B") - 0.75).abs() < 1e-12);
+}
+
+#[test]
+fn non_negative_is_off_by_default_and_round_trips() {
+    let r: ReconcileRequest = serde_json::from_value(serde_json::json!({
+        "hierarchy": [{"parent": "T", "child": "A"}],
+        "series": [{"id": "A", "labels": ["t"], "forecast": [-1.0]}]
+    }))
+    .unwrap();
+    assert!(!r.non_negative);
+    assert_eq!(reconcile(&r).unwrap().series[0].forecast, [-1.0]);
+    assert!(!serde_json::to_string(&r).unwrap().contains("non_negative"));
 }

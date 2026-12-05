@@ -7,7 +7,10 @@ use eightball_model::{Model, io};
 use eightball_sim::forecasting::{load_data_entry, run_forecasts};
 
 fn dir() -> PathBuf {
-    let d = std::env::temp_dir().join(format!("8ball-prepare-sim-{}", std::process::id()));
+    // One directory per call: tests run in parallel and would rewrite each other's files.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let d = std::env::temp_dir().join(format!("8ball-prepare-sim-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     d
 }

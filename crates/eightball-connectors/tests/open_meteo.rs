@@ -1,6 +1,6 @@
 //! Open-Meteo parsing on a recorded archive response.
 
-use eightball_connectors::{OpenMeteoKind, Request, fetch, parse_open_meteo};
+use eightball_connectors::{OpenMeteoKind, Request, fetch, open_meteo_has_key, parse_open_meteo};
 
 fn fixture(name: &str) -> String {
     std::fs::read_to_string(format!(
@@ -77,7 +77,19 @@ fn live_open_meteo() {
     })
     .unwrap();
     assert_eq!(f.labels.len(), 31);
-    assert!(f.url.starts_with("https://archive-api.open-meteo.com/"));
+    // With OPEN_METEO_API_KEY (CI job sources-live) the customer endpoint; the key is never shown.
+    let host = if open_meteo_has_key() {
+        "customer-archive-api"
+    } else {
+        "archive-api"
+    };
+    assert!(
+        f.url
+            .starts_with(&format!("https://{host}.open-meteo.com/")),
+        "{}",
+        f.url
+    );
+    assert!(!f.url.contains("apikey"), "{}", f.url);
     let today = std::process::Command::new("date")
         .args(["-u", "+%Y-%m-%d"])
         .output()

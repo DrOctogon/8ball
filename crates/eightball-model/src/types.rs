@@ -143,7 +143,7 @@ impl Default for Settings {
 }
 
 /// Excel's iterative calculation settings (names and defaults as in Excel's options).
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Iteration {
     /// Sweeps over a circular reference before giving up (Excel default: 100).
@@ -152,6 +152,10 @@ pub struct Iteration {
     /// Converged when no member changes by more than this between sweeps (Excel default: 0.001).
     #[serde(default = "default_max_change")]
     pub max_change: f64,
+    /// Start values of circular-reference members by formula name (others start at 0), e.g. a
+    /// workbook's last calculated values, as Excel iterates from them.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub initial: std::collections::BTreeMap<String, f64>,
 }
 
 fn default_max_iterations() -> u32 {
@@ -167,6 +171,7 @@ impl Default for Iteration {
         Self {
             max_iterations: default_max_iterations(),
             max_change: default_max_change(),
+            initial: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -224,7 +229,19 @@ pub enum InputValue {
     Vector(Vec<f64>),
     /// Rows of numbers (all the same length), e.g. a lookup table for VLOOKUP/HLOOKUP.
     Table(Vec<Vec<f64>>),
+    /// A lookup table whose cells are numbers or names of other nodes (formulas, inputs,
+    /// assumptions, decisions), read per trial: rows of the same length.
+    RefTable(Vec<Vec<TableCell>>),
     Text(String),
+}
+
+/// A cell of a [`InputValue::RefTable`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum TableCell {
+    Number(f64),
+    /// Name of a node whose value fills the cell.
+    Node(String),
 }
 
 /// A distribution parameter: a literal number or an expression over other nodes.

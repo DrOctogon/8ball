@@ -26,9 +26,10 @@
 //!
 //! Lookups: the table of `VLOOKUP`/`HLOOKUP` with a numeric key becomes one table input (named
 //! from the range's defined name, else the label left of its top-left cell, else
-//! `<sheet>_<A1>_<B9>`; the report's `names` maps `Sheet!A1:B9` to it). The range must hold
-//! constants (else refused: lookup table contains formulas); blank cells read 0, and text in a
-//! column no lookup returns is stored as 0. An empty 4th argument (`VLOOKUP(k,t,2,)`) becomes
+//! `<sheet>_<A1>_<B9>`; the report's `names` maps `Sheet!A1:B9` to it). Formula cells in the key
+//! column/row or a column/row a lookup returns become node references of the table (an
+//! `InputValue::RefTable`, read per trial); blank cells read 0, and text in a column no lookup
+//! returns is stored as 0. An empty 4th argument (`VLOOKUP(k,t,2,)`) becomes
 //! `FALSE`. Approximate match needs the key column/row sorted ascending, as in 8ball; on an
 //! unsorted table Excel's answer is arbitrary, so the lookup is refused (lookup table not sorted
 //! for approximate match) unless it is the whole formula, its key and column are constants or
@@ -52,14 +53,16 @@
 //! [`ImportOptions::iterate`] is set. Then each cycle's cells become ordinary formulas, the model
 //! gets `settings.iteration` with the workbook's iteration count and max change (`calcPr`
 //! `iterateCount`/`iterateDelta` in .xlsx; Excel's 100 and 0.001 when absent and for .xls/.ods),
-//! and every member is reported approximated (iterated to tolerance, members listed): 8ball
-//! iterates from 0 in name order, Excel from its last values in its own order, so they agree to the
+//! and every member is reported approximated (iterated to tolerance, members listed). Like Excel,
+//! 8ball iterates from the workbook's last values (`settings.iteration.initial`, from the cached
+//! values; members without a number start at 0), but in name order, so they agree to the
 //! iteration tolerance, not exactly. A cycle that reads a refused cell is refused whole.
 //!
 //! A cell with several notes is listed once: its first approximation, else its first folding.
 //! Refused, each with its own [`Reason`]: other functions, references to other workbooks or
 //! missing sheets, data tables, array formulas, `INDIRECT`/`OFFSET`, circular references (without
-//! `iterate`), and every cell that depends on a refused cell.
+//! `iterate`), `#REF!` (a literal, an error constant or a table argument: "#REF! (reference to
+//! deleted cells)") and other error values, and every cell that depends on a refused cell.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -249,8 +252,6 @@ pub enum Reason {
     },
     /// A lookup whose key is text but not a constant (a formula, or a key the table lacks).
     TextLookupKey,
-    /// A VLOOKUP/HLOOKUP table range with formula cells.
-    LookupTableFormulas,
     /// Approximate match on a table whose key column/row is not sorted ascending.
     LookupNotSorted,
     /// Approximate match on an unsorted table imported as exact match because the workbook's
@@ -258,8 +259,10 @@ pub enum Reason {
     UnsortedLookupAsExact,
     /// A text-valued formula cell no imported cell reads.
     PresentationText,
-    /// An error literal or error constant other than `#N/A`.
+    /// An error literal or error constant other than `#N/A` and `#REF!`.
     ErrorValue,
+    /// `#REF!`: a reference whose cells were deleted (literal, constant or table argument).
+    BrokenReference,
     /// A multi-cell range where one value is expected (implicit intersection).
     RangeOutsideAggregate,
     /// `INDEX` with a row and a column, or on a 2-D range.
@@ -300,7 +303,6 @@ impl fmt::Display for Reason {
                 write!(f, "lookup of constant text key {key:?} folded to {cell}")
             }
             Reason::TextLookupKey => write!(f, "text lookup key"),
-            Reason::LookupTableFormulas => write!(f, "lookup table contains formulas"),
             Reason::LookupNotSorted => write!(f, "lookup table not sorted for approximate match"),
             Reason::UnsortedLookupAsExact => write!(
                 f,
@@ -308,6 +310,7 @@ impl fmt::Display for Reason {
             ),
             Reason::PresentationText => write!(f, "text not read by an imported cell"),
             Reason::ErrorValue => write!(f, "error value"),
+            Reason::BrokenReference => write!(f, "#REF! (reference to deleted cells)"),
             Reason::RangeOutsideAggregate => write!(f, "range outside an aggregate"),
             Reason::Index2D => write!(f, "INDEX with row and column"),
             Reason::SumproductShapes => write!(f, "SUMPRODUCT ranges of different sizes"),

@@ -68,6 +68,10 @@ pub enum Func {
     Vlookup,
     /// HLOOKUP(key, table, row, [approximate]); evaluated by [`lookup`].
     Hlookup,
+    /// `TABLE(columns, cells…)`, row-major: the value of a table input whose cells name other
+    /// nodes (`InputValue::RefTable`). Built by the compiler, not callable from formulas (not in
+    /// [`Func::ALL`]).
+    Table,
     // finance
     Npv,
     Irr,
@@ -164,6 +168,7 @@ impl Func {
             | Atan | Sinh | Cosh | Tanh | Normsdist => (1, Some(1)),
             Atan2 | NormSDist => (2, Some(2)),
             Vlookup | Hlookup => (3, Some(4)),
+            Table => (1, None),
             Log | Trunc => (1, Some(2)),
             Round | Roundup | Rounddown | Power | Mod | Ceiling | Floor | Mround | Iferror => {
                 (2, Some(2))
@@ -333,7 +338,7 @@ impl Func {
                     (-0.5 * z * z).exp() / (2.0 * std::f64::consts::PI).sqrt()
                 }
             }
-            Vlookup | Hlookup => f64::NAN,
+            Vlookup | Hlookup | Table => f64::NAN,
             Index => {
                 let k = x(1);
                 if k >= 1.0 && k.fract() == 0.0 {
@@ -415,8 +420,7 @@ impl Func {
 /// non-zero = the last key <= `key` (the key column must be sorted ascending, which the
 /// compiler checks), zero = the first key equal to `key`. Not found or a bad index → NaN.
 pub fn lookup(table: &[Vec<f64>], horizontal: bool, key: f64, index: f64, approximate: f64) -> f64 {
-    let at = |i: usize, j: usize| {
-        let (r, c) = if horizontal { (j, i) } else { (i, j) };
+    let cell = |r: usize, c: usize| {
         table
             .get(r)
             .and_then(|row| row.get(c))
@@ -424,10 +428,36 @@ pub fn lookup(table: &[Vec<f64>], horizontal: bool, key: f64, index: f64, approx
             .unwrap_or(f64::NAN)
     };
     let width = table.first().map_or(0, Vec::len);
+    lookup_cells(
+        table.len(),
+        width,
+        cell,
+        horizontal,
+        key,
+        index,
+        approximate,
+    )
+}
+
+/// [`lookup`] on a `rows` × `cols` table read through `cell(row, column)`. For a table with
+/// node references the keys are not checked for order: an unsorted key column gives an
+/// arbitrary row under approximate match, as in Excel.
+pub fn lookup_cells(
+    rows: usize,
+    cols: usize,
+    cell: impl Fn(usize, usize) -> f64,
+    horizontal: bool,
+    key: f64,
+    index: f64,
+    approximate: f64,
+) -> f64 {
+    let at = |i: usize, j: usize| {
+        if horizontal { cell(j, i) } else { cell(i, j) }
+    };
     let (keys, across) = if horizontal {
-        (width, table.len())
+        (cols, rows)
     } else {
-        (table.len(), width)
+        (rows, cols)
     };
     let index = index.trunc();
     if key.is_nan() || approximate.is_nan() || !(index >= 1.0 && index <= across as f64) {

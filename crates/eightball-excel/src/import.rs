@@ -8,7 +8,8 @@ use std::path::Path;
 use calamine::Data;
 use eightball_formula::Program;
 use eightball_model::{
-    Grid, InputValue, Model, NamedMap, Output, SCHEMA_V0, Settings, Severity, validate,
+    Grid, InputValue, Iteration, Model, NamedMap, Output, SCHEMA_V0, Settings, Severity, TableCell,
+    validate,
 };
 use indexmap::IndexMap;
 use ironcalc_base::expressions::parser::new_parser_english;
@@ -271,8 +272,12 @@ fn build(
                     reason: Reason::TextValue,
                     cycle: vec![],
                 },
-                Data::Error(_) => State::Refused {
-                    reason: Reason::ErrorValue,
+                Data::Error(e) => State::Refused {
+                    reason: if *e == calamine::CellErrorType::Ref {
+                        Reason::BrokenReference
+                    } else {
+                        Reason::ErrorValue
+                    },
                     cycle: vec![],
                 },
             },
@@ -341,7 +346,8 @@ fn build(
     // Nodes: converted formulas, the constants they read, and constant outputs; plus a table
     // input per lookup table and a boolean input per text switch.
     let mut needed: BTreeSet<Key> = BTreeSet::new();
-    let mut tables: BTreeSet<Rect> = BTreeSet::new();
+    // Lookup tables with the formula cells they hold as node references.
+    let mut tables: std::collections::BTreeMap<Rect, BTreeSet<Key>> = Default::default();
     let mut switches: BTreeSet<Switch> = BTreeSet::new();
     for (&k, s) in &state {
         match s {
@@ -352,8 +358,9 @@ fn build(
                         Piece::Cell(c) => {
                             needed.insert(*c);
                         }
-                        Piece::Table(r) => {
-                            tables.insert(*r);
+                        Piece::Table(r, refs) => {
+                            needed.extend(refs);
+                            tables.entry(*r).or_default().extend(refs);
                         }
                         Piece::Switch(w) => {
                             switches.insert(w.clone());
@@ -379,7 +386,7 @@ fn build(
     }
     let mut used: HashSet<String> = node_of.values().map(|n| n.to_lowercase()).collect();
     let table_of: HashMap<Rect, String> = tables
-        .iter()
+        .keys()
         .map(|&r| (r, names::extra(&namer.table(r), "", &mut used)))
         .collect();
     let switch_of: HashMap<&Switch, String> = switches
@@ -413,7 +420,7 @@ fn build(
                     .map(|p| match p {
                         Piece::Text(s) => s.as_str(),
                         Piece::Cell(c) => node_of[c].as_str(),
-                        Piece::Table(r) => table_of[r].as_str(),
+                        Piece::Table(r, _) => table_of[r].as_str(),
                         Piece::Switch(w) => switch_of[w].as_str(),
                     })
                     .collect();
@@ -425,12 +432,34 @@ fn build(
         }
         names.insert(display(book, k), name);
     }
-    for r in &tables {
+    for (r, refs) in &tables {
         let name = table_of[r].clone();
-        inputs.insert(
-            name.clone(),
-            InputValue::Table(translate::table_input(book, *r)),
-        );
+        let values = translate::table_input(book, *r);
+        let value = if refs.is_empty() {
+            InputValue::Table(values)
+        } else {
+            let cell = |row: usize, col: usize, v: f64| {
+                let k = (r.sheet, (r.from.0 + row as u32, r.from.1 + col as u32));
+                if refs.contains(&k) {
+                    TableCell::Node(node_of[&k].clone())
+                } else {
+                    TableCell::Number(v)
+                }
+            };
+            InputValue::RefTable(
+                values
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, row)| {
+                        row.into_iter()
+                            .enumerate()
+                            .map(|(j, v)| cell(i, j, v))
+                            .collect()
+                    })
+                    .collect(),
+            )
+        };
+        inputs.insert(name.clone(), value);
         let range = format!(
             "{}:{}",
             display(book, (r.sheet, r.from)),
@@ -532,7 +561,17 @@ fn build(
         description: None,
         units: None,
         settings: Settings {
-            iteration: (!cycle_of.is_empty()).then_some(book.iteration),
+            // Iterate from the workbook's last values, as Excel does.
+            iteration: (!cycle_of.is_empty()).then(|| Iteration {
+                initial: cycle_of
+                    .keys()
+                    .filter_map(|k| {
+                        let v = translate::number_of(book.sheets[k.0].value(k.1))?;
+                        (v != 0.0 && v.is_finite()).then(|| (node_of[k].clone(), v))
+                    })
+                    .collect(),
+                ..book.iteration.clone()
+            }),
             ..Settings::default()
         },
         timeline: None,

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use calamine::{Data, Reader, open_workbook_auto};
 use eightball_excel::{CellRef, ImportOptions, ImportReport, Status, Uncertain, import};
-use eightball_model::{InputValue, Model, Severity, io, validate};
+use eightball_model::{InputValue, Model, Severity, TableCell, io, validate};
 use eightball_sim::{RunOptions, run};
 
 fn fixture(name: &str) -> PathBuf {
@@ -222,6 +222,10 @@ fn refused_cells_carry_their_reason() {
     for c in ["D2", "D3", "D4"] {
         assert_eq!(reason(c), "data table");
     }
+    // #REF! has its own reason, as a literal and as a lookup table.
+    assert_eq!(reason("B5"), "#REF! (reference to deleted cells)");
+    assert_eq!(reason("B6"), "#REF! (reference to deleted cells)");
+    assert_eq!(reason("B7"), "depends on refused cell Model!B5");
 }
 
 /// Status and reason of every reported cell, importing every formula cell of `name`.
@@ -403,7 +407,49 @@ fn lookup_tables_become_table_inputs() {
         Status::Refused,
         "lookup table not sorted for approximate match",
     );
-    is("B16", Status::Refused, "lookup table contains formulas");
+    // Tables with formula cells: those a lookup can read become node references.
+    let ref_tables: Vec<(&str, &InputValue)> = model
+        .inputs
+        .iter()
+        .filter(|(_, v)| matches!(v, InputValue::RefTable(_)))
+        .map(|(n, v)| (n.as_str(), v))
+        .collect();
+    let n = |s: &str| TableCell::Node(s.into());
+    let x = TableCell::Number;
+    assert_eq!(
+        ref_tables,
+        [
+            (
+                "tables_d",
+                &InputValue::RefTable(vec![
+                    vec![x(1.0), n("tables_d_o2")],
+                    vec![x(2.0), n("tables_b_o3")],
+                    vec![x(3.0), n("tables_bbb_o4")],
+                ])
+            ),
+            // Formula keys; the text formula column no lookup returns holds 0.
+            (
+                "tables_h30_j32",
+                &InputValue::RefTable(vec![
+                    vec![n("tables_h30"), x(200.0), x(0.0)],
+                    vec![n("tables_h31"), x(300.0), x(0.0)],
+                    vec![n("tables_h32"), x(400.0), x(0.0)],
+                ])
+            ),
+        ]
+    );
+    assert_eq!(f("formula_table"), "VLOOKUP(2, tables_d, 2)");
+    assert_eq!(
+        f("formula_keys_exact"),
+        "VLOOKUP(exact_key + 4, tables_h30_j32, 2, FALSE)"
+    );
+    assert_eq!(
+        f("formula_column_across"),
+        "HLOOKUP(10, tables_d, 3, FALSE)"
+    );
+    for c in ["B16", "B23", "B24", "B25"] {
+        assert!(!r.contains_key(&format!("Model!{c}")), "{c} is converted");
+    }
     is(
         "B17",
         Status::Presentation,
@@ -589,7 +635,7 @@ fn iterated_cycles_import_and_reach_the_fixed_point() {
     assert_valid(&model);
     check_report(&path, &report, &cells, false);
     // The workbook's calcPr: iterateCount 200, iterateDelta 1e-6.
-    let it = model.settings.iteration.unwrap();
+    let it = model.settings.iteration.clone().unwrap();
     assert_eq!((it.max_iterations, it.max_change), (200, 1e-6));
     let entry = |c: &str| {
         let c = format!("Model!{c}");
@@ -609,15 +655,32 @@ fn iterated_cycles_import_and_reach_the_fixed_point() {
         assert!(entry(c).is_none(), "{c} is converted");
     }
 
+    // Iteration starts from the workbook's cached values (zeros are left out).
+    let cached = |c: &str| match &cells.iter().find(|(r, _)| r.to_string() == c).unwrap().1 {
+        Data::Float(x) => *x,
+        Data::Int(x) => *x as f64,
+        other => panic!("{c}: {other:?}"),
+    };
+    let node = |c: &str| report.names[c].clone();
+    let mut want: Vec<(String, f64)> = loop_cells
+        .iter()
+        .map(|c| format!("Model!{c}"))
+        .chain(["Model!B11".to_string()])
+        .map(|c| (node(&c), cached(&c)))
+        .filter(|(_, v)| *v != 0.0)
+        .collect();
+    want.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(it.initial.into_iter().collect::<Vec<_>>(), want);
+
     // LibreOffice's headless recalculation does not settle the five-cell loop (its cached debt,
     // 450, is not 0.4 × its cached value, 861.19), so the loop is checked against the fixed
     // point worked out by hand. Value V = 1125 − 8.375 × interest, interest = 0.4 × r × V, and the
-    // cost of debt r = 0.04 + the spread of the coverage band. Iterating up from 0, coverage
-    // settles in the 5–8.5 band (r = 0.055, coverage 5.74); the 3–5 band (r = 0.07, coverage
-    // 4.70) is consistent too, which is why the iteration order and start matter.
+    // cost of debt r = 0.04 + the spread of the coverage band. Two bands are consistent: 5–8.5
+    // (r = 0.055, coverage 5.74), where iterating up from 0 settles, and 3–5 (r = 0.07, coverage
+    // 4.70), where iterating from the cached values settles: the start matters.
     let values = evaluate(&model);
     let at = |c: &str| values[&report.names[&format!("Model!{c}")]];
-    let r = 0.055;
+    let r = 0.07;
     let v = 1125.0 / (1.0 + 8.375 * 0.4 * r);
     let expected = [
         ("B4", v),

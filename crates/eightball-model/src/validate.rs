@@ -223,25 +223,39 @@ fn check_identifiers(model: &Model, c: &mut Ctx) {
 
 fn check_tables(model: &Model, c: &mut Ctx) {
     for (name, v) in &model.inputs {
-        let InputValue::Table(rows) = v else { continue };
+        // Row lengths and the numbers of a table (names in a RefTable are resolved by the compiler).
+        let rows: Vec<(usize, Vec<f64>)> = match v {
+            InputValue::Table(rows) => rows.iter().map(|r| (r.len(), r.clone())).collect(),
+            InputValue::RefTable(rows) => rows
+                .iter()
+                .map(|r| {
+                    let numbers = r.iter().filter_map(|c| match c {
+                        TableCell::Number(x) => Some(*x),
+                        TableCell::Node(_) => None,
+                    });
+                    (r.len(), numbers.collect())
+                })
+                .collect(),
+            _ => continue,
+        };
         let path = format!("inputs.{name}");
-        let width = rows.first().map_or(0, Vec::len);
+        let width = rows.first().map_or(0, |r| r.0);
         if width == 0 {
             c.err(
                 "E016",
                 &path,
                 "a table needs at least one row and one column",
             );
-        } else if let Some(i) = rows.iter().position(|r| r.len() != width) {
+        } else if let Some(i) = rows.iter().position(|r| r.0 != width) {
             c.err(
                 "E016",
                 format!("{path}.{i}"),
                 format!(
                     "every row needs {width} values like the first (got {})",
-                    rows[i].len()
+                    rows[i].0
                 ),
             );
-        } else if rows.iter().flatten().any(|x| !x.is_finite()) {
+        } else if rows.iter().flat_map(|r| &r.1).any(|x| !x.is_finite()) {
             c.err("E016", &path, "table values must be finite");
         }
     }
@@ -266,6 +280,14 @@ fn check_settings(model: &Model, c: &mut Ctx) {
                 "settings.iteration.max_change",
                 "max_change must be a finite number >= 0",
             );
+        }
+        for (name, v) in &it.initial {
+            let path = format!("settings.iteration.initial.{name}");
+            if !model.formulas.contains_key(name) {
+                c.err("E009", &path, format!("'{name}' is not a formula"));
+            } else if !v.is_finite() {
+                c.err("E009", &path, "start values must be finite");
+            }
         }
     }
     if let Some(p) = &s.precision {

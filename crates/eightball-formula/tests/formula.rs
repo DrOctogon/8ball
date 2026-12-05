@@ -296,3 +296,83 @@ fn cycles_without_iteration_or_through_non_formulas_are_errors() {
         "{e:?}"
     );
 }
+
+#[test]
+fn iteration_starts_from_initial_values() {
+    // From 0 the logarithm gives -inf, then NaN; from 3 it settles at x = LN(x) + 3 ≈ 4.5052.
+    let yaml = |initial: &str| {
+        format!(
+            "schema: 8ball/v0\nname: t\nsettings: {{ iteration: {{ max_change: 1.0e-12{initial} }} }}\nformulas:\n  x: LN(x) + 3\n"
+        )
+    };
+    let mut env = vec![Val::Const(f64::NAN)];
+    solve(&program(&yaml("")), &mut env, 1);
+    assert!(env[0].at(0).is_nan());
+    let p = program(&yaml(", initial: { x: 3 }"));
+    let mut env = vec![Val::Const(f64::NAN)];
+    assert_eq!(solve(&p, &mut env, 1), [0]);
+    let x = env[0].at(0);
+    assert!((x - x.ln() - 3.0).abs() < 1e-11, "{x}");
+}
+
+#[test]
+fn ref_table_lookups_read_node_values_per_trial() {
+    let p = program(
+        "schema: 8ball/v0\nname: t\ninputs:\n  base: 1\n  cover: 0\n  spreads:\n    - [0, v1]\n    - [k2, 0.25]\n    - [4, 0.3]\nformulas:\n  k2: base + 1\n  v1: base * 0.1\n  spread: VLOOKUP(cover, spreads, 2)\n  exact: VLOOKUP(2, spreads, 2, FALSE)\n  across: HLOOKUP(0, spreads, 2)\n",
+    );
+    let mut env: Vec<Val> = p
+        .nodes
+        .iter()
+        .map(|n| match &n.def {
+            Def::Const(v) => v.clone(),
+            _ => Val::Const(f64::NAN),
+        })
+        .collect();
+    env[p.index_of("base").unwrap()] = Val::Trials(vec![1.0, 2.0]);
+    env[p.index_of("cover").unwrap()] = Val::Trials(vec![2.5, 2.5]);
+    solve(&p, &mut env, 2);
+    let at = |n: &str| env[p.index_of(n).unwrap()].to_trials(2);
+    // Keys [0, 2, 4] in trial 0, [0, 3, 4] in trial 1.
+    assert_eq!(at("spread"), [0.25, 0.2]);
+    let exact = at("exact");
+    assert!(exact[0] == 0.25 && exact[1].is_nan());
+    assert_eq!(at("across"), [2.0, 3.0]);
+}
+
+#[test]
+fn ref_table_on_an_iterated_cycle() {
+    // rate → cover → lookup row 2, whose spread is a formula of rate: rate = rate / 2 + 0.005.
+    let p = program(
+        "schema: 8ball/v0\nname: t\nsettings: { iteration: { max_change: 1.0e-12 } }\ninputs:\n  spreads: [[0, 0.08], [40, floor]]\nformulas:\n  cover: 3 / rate\n  floor: rate / 2 + 0.005\n  rate: VLOOKUP(cover, spreads, 2)\n",
+    );
+    assert_eq!(p.cycles.len(), 1);
+    let mut env = vec![Val::Const(f64::NAN); p.nodes.len()];
+    assert_eq!(solve(&p, &mut env, 1), [0]);
+    let rate = env[p.index_of("rate").unwrap()].at(0);
+    assert!((rate - 0.01).abs() < 1e-10, "{rate}");
+}
+
+#[test]
+fn ref_table_misuse_is_a_compile_error() {
+    let errs = |cells: &str, formula: &str| {
+        Program::compile(&from_yaml_str(&format!("schema: 8ball/v0\nname: t\ninputs:\n  list: [1, 2]\n  t: {cells}\nformulas:\n  f: {formula}\n")).unwrap())
+            .unwrap_err()
+            .into_iter()
+            .map(|d| format!("{} {} {}", d.code, d.path, d.message))
+            .collect::<Vec<_>>()
+    };
+    let e = errs("[[0, ghost]]", "VLOOKUP(0, t, 2)");
+    assert!(
+        e[0].starts_with("E021 inputs.t.0.1 unknown name 'ghost'"),
+        "{e:?}"
+    );
+    let e = errs("[[0, list]]", "VLOOKUP(0, t, 2)");
+    assert!(e[0].starts_with("E024 inputs.t.0.1"), "{e:?}");
+    let e = errs("[[0, f]]", "VLOOKUP(0, t, 3)");
+    assert!(
+        e[0].contains("column 3 is outside table 't' (1 to 2)"),
+        "{e:?}"
+    );
+    let e = errs("[[0, f]]", "t + 1");
+    assert!(e[0].contains("'t' is a table"), "{e:?}");
+}

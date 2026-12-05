@@ -20,8 +20,9 @@ pub(crate) type Key = (usize, Pos);
 pub(crate) enum Piece {
     Text(String),
     Cell(Key),
-    /// A VLOOKUP/HLOOKUP table of constants: one table input.
-    Table(Rect),
+    /// A VLOOKUP/HLOOKUP table: one table input, with node references to the formula cells
+    /// the lookup can read (its key line and returned column/row).
+    Table(Rect, Vec<Key>),
     /// A constant cell compared with a literal: one boolean input.
     Switch(Switch),
 }
@@ -59,11 +60,16 @@ pub(crate) struct Translation {
 }
 
 impl Translation {
+    /// The cells this formula reads (formula cells of its lookup tables included).
     pub fn cells(&self) -> impl Iterator<Item = Key> + '_ {
-        self.pieces.iter().filter_map(|p| match p {
-            Piece::Cell(k) => Some(*k),
-            _ => None,
-        })
+        self.pieces
+            .iter()
+            .flat_map(|p| match p {
+                Piece::Cell(k) => std::slice::from_ref(k),
+                Piece::Table(_, refs) => refs.as_slice(),
+                _ => &[],
+            })
+            .copied()
     }
 }
 
@@ -247,7 +253,7 @@ pub(crate) fn is_text(v: &Data) -> bool {
 }
 
 /// A cell's value as a number, the way a table input or lookup key holds it (blank → 0).
-fn number_of(v: &Data) -> Option<f64> {
+pub(crate) fn number_of(v: &Data) -> Option<f64> {
     match v {
         Data::Int(v) => Some(*v as f64),
         Data::Float(v) => Some(*v),
@@ -266,7 +272,8 @@ pub(crate) fn table_values(book: &Book, r: Rect) -> Vec<Vec<&Data>> {
         .collect()
 }
 
-/// The table as a table input: text and error cells (which no imported lookup returns) are 0.
+/// The table as a table input: text and error cells (which no imported lookup returns) are 0;
+/// formula cells hold their cached values.
 pub(crate) fn table_input(book: &Book, r: Rect) -> Vec<Vec<f64>> {
     table_values(book, r)
         .into_iter()
@@ -395,6 +402,7 @@ impl Emitter<'_> {
                 self.notes.push(Note::NotAvailable);
                 self.text("(0/0)");
             }
+            Node::ErrorKind(IcError::REF) => return Err(Reason::BrokenReference),
             Node::ErrorKind(_) => return Err(Reason::ErrorValue),
             Node::ReferenceKind { .. }
             | Node::RangeKind { .. }
@@ -591,8 +599,9 @@ impl Emitter<'_> {
     }
 
     /// VLOOKUP/HLOOKUP. A constant text key folds to the cell it finds; a numeric key looks up a
-    /// table input made of the range, which must hold constants, with the key column/row sorted
-    /// ascending for approximate match (else see [`Note::UnsortedAsExact`]).
+    /// table input made of the range, whose formula cells in the key line and the returned
+    /// columns/rows become node references, with the key column/row sorted ascending (by cached
+    /// value) for approximate match (else see [`Note::UnsortedAsExact`]).
     fn lookup(&mut self, f: Func, args: &[Node], top: bool) -> Result<(), Reason> {
         if !(3..=4).contains(&args.len()) {
             return Err(Reason::UnsupportedConstruct);
@@ -600,6 +609,7 @@ impl Emitter<'_> {
         let horizontal = f == Func::Hlookup;
         let Some(r) = self.rect(&args[1]) else {
             return Err(match &args[1] {
+                Node::ErrorKind(IcError::REF) => Reason::BrokenReference,
                 Node::ErrorKind(_) => Reason::ErrorValue,
                 _ => Reason::UnsupportedConstruct,
             });
@@ -710,22 +720,26 @@ impl Emitter<'_> {
             return Ok(());
         }
 
-        // Numeric key: a table of constants.
-        if (0..lines).any(|i| {
-            (0..across).any(|j| self.book.sheets[r.sheet].formulas.contains_key(&at(i, j)))
-        }) {
-            return Err(Reason::LookupTableFormulas);
-        }
-        // The key line and every column/row a lookup can return must be numbers.
-        let read: Vec<usize> = match index {
+        // Numeric key. The key line and every column/row a lookup can return must be numbers;
+        // their formula cells are read per trial.
+        let mut read: Vec<usize> = match index {
             Some(i) if i >= 1.0 && i <= across as f64 => vec![0, i as usize - 1],
             Some(_) => vec![0], // the engine refuses the index
             None => (0..across).collect(),
         };
+        read.dedup();
+        let refs: Vec<Key> = (0..lines)
+            .flat_map(|i| read.iter().map(move |&j| at(i, j)))
+            .filter(|p| self.book.sheets[r.sheet].formulas.contains_key(p))
+            .map(|p| (r.sheet, p))
+            .collect();
         for i in 0..lines {
             for &j in &read {
                 match value(i, j) {
                     v if is_text(v) => return Err(Reason::TextValue),
+                    Data::Error(calamine::CellErrorType::Ref) => {
+                        return Err(Reason::BrokenReference);
+                    }
                     Data::Error(_) => return Err(Reason::ErrorValue),
                     _ => {}
                 }
@@ -764,7 +778,7 @@ impl Emitter<'_> {
         self.text(format!("{}(", f.name()));
         self.expr(&args[0])?;
         self.text(", ");
-        self.out.push(Piece::Table(r));
+        self.out.push(Piece::Table(r, refs));
         self.text(", ");
         self.expr(&args[2])?;
         match args.get(3) {

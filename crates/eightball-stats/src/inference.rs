@@ -2,9 +2,10 @@
 //! chi-square independence and correlation tests, with effect sizes and assumption checks, and
 //! post-hoc pairwise comparisons (Tukey HSD after ANOVA, Dunn after Kruskal–Wallis).
 //!
-//! All tests are two-sided and follow `scipy.stats` defaults, including its automatic choice
-//! between exact and normal-approximation p-values (see `oracles/gen_stats.py`). Assumption
-//! checks are reported, never used to switch tests.
+//! Tests follow `scipy.stats` defaults, including its automatic choice between exact and
+//! normal-approximation p-values (see `oracles/gen_stats.py`); t, rank and correlation tests
+//! also take scipy's one-sided `alternative`s (`oracles/gen_stats2.py`). Assumption checks are
+//! reported, never used to switch tests.
 
 use serde::{Deserialize, Serialize};
 use statrs::function::{beta::beta_reg, erf::erfc, erf::erfc_inv, gamma::gamma_ur};
@@ -46,6 +47,18 @@ pub enum TestKind {
     Kendall,
 }
 
+/// Alternative hypothesis (scipy's `alternative`): the first sample, the paired difference or
+/// the correlation is less or greater than under the null.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Alternative {
+    #[default]
+    #[serde(alias = "two-sided")]
+    TwoSided,
+    Less,
+    Greater,
+}
+
 /// How a rank test's p-value was computed (scipy's `method="auto"` choice).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -57,7 +70,7 @@ pub enum PValueMethod {
     Asymptotic,
 }
 
-/// Result of one test: statistic, degrees of freedom, two-sided p-value and effect size.
+/// Result of one test: statistic, degrees of freedom, p-value and effect size.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TestStat {
     pub statistic: f64,
@@ -106,6 +119,26 @@ fn chi2_sf(x: f64, df: f64) -> f64 {
 /// Two-sided p-value of a standard normal z.
 fn z_two_sided(z: f64) -> f64 {
     erfc(z.abs() / std::f64::consts::SQRT_2)
+}
+
+/// P(Z > z) for a standard normal.
+fn z_sf(z: f64) -> f64 {
+    0.5 * erfc(z / std::f64::consts::SQRT_2)
+}
+
+/// One- or two-sided p-value of a statistic with a symmetric null distribution, from its
+/// two-sided p-value.
+fn tail(two_sided: f64, statistic: f64, alt: Alternative) -> f64 {
+    let toward = match alt {
+        Alternative::TwoSided => return two_sided,
+        Alternative::Greater => statistic > 0.0,
+        Alternative::Less => statistic < 0.0,
+    };
+    if toward {
+        two_sided / 2.0
+    } else {
+        1.0 - two_sided / 2.0
+    }
 }
 
 fn ndtri(p: f64) -> f64 {
@@ -187,7 +220,12 @@ fn pooled_sd(x: &[f64], y: &[f64]) -> f64 {
 
 /// Independent two-sample t-test: Welch (default) or Student (`equal_var`). Effect: Cohen's d
 /// with the pooled standard deviation.
-pub fn t_test(x: &[f64], y: &[f64], equal_var: bool) -> Result<TestStat, TestError> {
+pub fn t_test(
+    x: &[f64],
+    y: &[f64],
+    equal_var: bool,
+    alt: Alternative,
+) -> Result<TestStat, TestError> {
     need(x, 2, "the first group")?;
     need(y, 2, "the second group")?;
     let (nx, ny) = (x.len() as f64, y.len() as f64);
@@ -214,13 +252,13 @@ pub fn t_test(x: &[f64], y: &[f64], equal_var: bool) -> Result<TestStat, TestErr
     Ok(stat(
         t,
         Some(df),
-        t_two_sided(t, df),
+        tail(t_two_sided(t, df), t, alt),
         diff / pooled_sd(x, y),
     ))
 }
 
 /// One-sample t-test against `mu`. Effect: Cohen's d = (mean − mu) / sd.
-pub fn one_sample_t(x: &[f64], mu: f64) -> Result<TestStat, TestError> {
+pub fn one_sample_t(x: &[f64], mu: f64, alt: Alternative) -> Result<TestStat, TestError> {
     need(x, 2, "the sample")?;
     let sd = var(x).sqrt();
     if constant(x) {
@@ -231,14 +269,19 @@ pub fn one_sample_t(x: &[f64], mu: f64) -> Result<TestStat, TestError> {
     let n = x.len() as f64;
     let d = mean(x) - mu;
     let t = d / (sd / n.sqrt());
-    Ok(stat(t, Some(n - 1.0), t_two_sided(t, n - 1.0), d / sd))
+    Ok(stat(
+        t,
+        Some(n - 1.0),
+        tail(t_two_sided(t, n - 1.0), t, alt),
+        d / sd,
+    ))
 }
 
 /// Paired t-test (one-sample t on x − y). Effect: Cohen's d_z of the differences.
-pub fn paired_t(x: &[f64], y: &[f64]) -> Result<TestStat, TestError> {
+pub fn paired_t(x: &[f64], y: &[f64], alt: Alternative) -> Result<TestStat, TestError> {
     same_len(x, y)?;
     let d: Vec<f64> = x.iter().zip(y).map(|(a, b)| a - b).collect();
-    one_sample_t(&d, 0.0).map_err(|e| match e {
+    one_sample_t(&d, 0.0, alt).map_err(|e| match e {
         TestError::TooSmall(_) => too_small("the paired t-test needs at least 2 pairs"),
         TestError::Invalid(_) => {
             invalid("the differences are constant; the t statistic is undefined")
@@ -262,7 +305,7 @@ fn same_len(x: &[f64], y: &[f64]) -> Result<(), TestError> {
 /// Mann–Whitney U test. Statistic: U of `x`. Exact when there are no ties and either sample
 /// has ≤ 8 values, else normal approximation with tie and continuity corrections. Effect:
 /// rank-biserial r = 2U/(n1·n2) − 1 (positive when `x` tends to be larger).
-pub fn mann_whitney(x: &[f64], y: &[f64]) -> Result<TestStat, TestError> {
+pub fn mann_whitney(x: &[f64], y: &[f64], alt: Alternative) -> Result<TestStat, TestError> {
     need(x, 1, "the first group")?;
     need(y, 1, "the second group")?;
     let (n1, n2) = (x.len() as f64, y.len() as f64);
@@ -271,17 +314,25 @@ pub fn mann_whitney(x: &[f64], y: &[f64]) -> Result<TestStat, TestError> {
     let u1 = r[..x.len()].iter().sum::<f64>() - n1 * (n1 + 1.0) / 2.0;
     let u2 = n1 * n2 - u1;
     let effect = 2.0 * u1 / (n1 * n2) - 1.0;
+    // scipy: the upper tail of U1 (greater), U2 (less) or the larger of the two, doubled.
+    let (u, factor) = match alt {
+        Alternative::Greater => (u1, 1.0),
+        Alternative::Less => (u2, 1.0),
+        Alternative::TwoSided => (u1.max(u2), 2.0),
+    };
     let (p, method) = if (x.len() > 8 && y.len() > 8) || !ties.is_empty() {
         let n = n1 + n2;
         let s = (n1 * n2 / 12.0 * ((n + 1.0) - tie_term(&ties) / (n * (n - 1.0)))).sqrt();
-        let mut num = u1 - n1 * n2 / 2.0;
-        num -= 0.5 * sign(num);
-        (z_two_sided(num / s), PValueMethod::Asymptotic)
+        (
+            factor * z_sf((u - n1 * n2 / 2.0 - 0.5) / s),
+            PValueMethod::Asymptotic,
+        )
     } else {
-        let k = u1.min(u2) as usize;
+        // P(U ≥ u) = P(U ≤ n1·n2 − u) by symmetry.
+        let k = (n1 * n2 - u) as usize;
         let total = binom(x.len() + y.len(), x.len().min(y.len()));
         let cdf: f64 = mwu_counts(x.len(), y.len(), k).iter().sum::<f64>() / total;
-        (2.0 * cdf, PValueMethod::Exact)
+        (factor * cdf, PValueMethod::Exact)
     };
     let mut s = stat(u1, None, p, effect);
     s.method = Some(method);
@@ -326,10 +377,10 @@ fn mwu_counts(n1: usize, n2: usize, k: usize) -> Vec<f64> {
 // ---------- Wilcoxon signed-rank
 
 /// Wilcoxon signed-rank test of differences `d` (zeros dropped, scipy's "wilcox"). Statistic:
-/// min(R+, R−). Exact when n ≤ 50 with no ties and no zeros; exact sign-flip permutation when
+/// min(R+, R−) two-sided, R+ one-sided. Exact when n ≤ 50 with no ties and no zeros; exact sign-flip permutation when
 /// there are ties or zeros and n ≤ 13; otherwise normal approximation with tie correction (no
 /// continuity correction). Effect: matched-pairs rank-biserial r = (R+ − R−)/(R+ + R−).
-pub fn wilcoxon(d: &[f64]) -> Result<TestStat, TestError> {
+pub fn wilcoxon(d: &[f64], alt: Alternative) -> Result<TestStat, TestError> {
     let nz: Vec<f64> = d.iter().copied().filter(|v| *v != 0.0).collect();
     if nz.is_empty() {
         return Err(too_small(
@@ -357,12 +408,19 @@ pub fn wilcoxon(d: &[f64]) -> Result<TestStat, TestError> {
     } else {
         PValueMethod::Asymptotic
     };
+    // Lower and upper tail probabilities of R+, combined per the alternative.
+    let combine = |cdf: f64, sf: f64| match alt {
+        Alternative::TwoSided => 2.0 * cdf.min(sf),
+        Alternative::Less => cdf,
+        Alternative::Greater => sf,
+    };
     let p = match method {
         PValueMethod::Asymptotic => {
             let c = count as f64;
             let mn = c * (c + 1.0) * 0.25;
             let se = ((c * (c + 1.0) * (2.0 * c + 1.0) - tie_term(&ties) / 2.0) / 24.0).sqrt();
-            z_two_sided((r_plus - mn) / se)
+            let z = (r_plus - mn) / se;
+            combine(z_sf(-z), z_sf(z))
         }
         PValueMethod::Exact => {
             // Subset-sum counts of ranks 1..=n; exact in u64 for n ≤ 50 (sum ≤ 2^50).
@@ -378,7 +436,7 @@ pub fn wilcoxon(d: &[f64]) -> Result<TestStat, TestError> {
             let k = r_plus as usize;
             let cdf = c[..=k].iter().sum::<u64>() as f64 / total;
             let sf = c[k..].iter().sum::<u64>() as f64 / total;
-            2.0 * cdf.min(sf)
+            combine(cdf, sf)
         }
         PValueMethod::Permutation => {
             let gamma = (r_plus * 100.0 * f64::EPSILON).abs();
@@ -391,10 +449,16 @@ pub fn wilcoxon(d: &[f64]) -> Result<TestStat, TestError> {
                 less += u32::from(s <= r_plus + gamma);
                 greater += u32::from(s >= r_plus - gamma);
             }
-            2.0 * f64::from(less.min(greater)) / f64::from(1u32 << count)
+            let total = f64::from(1u32 << count);
+            combine(f64::from(less) / total, f64::from(greater) / total)
         }
     };
-    let mut s = stat(r_plus.min(r_minus), None, p, effect);
+    let statistic = if alt == Alternative::TwoSided {
+        r_plus.min(r_minus)
+    } else {
+        r_plus
+    };
+    let mut s = stat(statistic, None, p, effect);
     s.method = Some(method);
     Ok(s)
 }
@@ -690,29 +754,33 @@ fn corr(x: &[f64], y: &[f64]) -> f64 {
 }
 
 /// Pearson correlation test (exact under bivariate normality). Effect: r.
-pub fn pearson(x: &[f64], y: &[f64]) -> Result<TestStat, TestError> {
+pub fn pearson(x: &[f64], y: &[f64], alt: Alternative) -> Result<TestStat, TestError> {
     need_pairs(x, y)?;
     let r = corr(x, y);
     let n = x.len() as f64;
     // scipy: r ~ Beta(n/2 − 1, n/2 − 1) on [−1, 1] under the null.
     let a = n / 2.0 - 1.0;
-    let p = 2.0 * beta_reg(a, a, (1.0 - r.abs()) / 2.0);
+    let p = match alt {
+        Alternative::TwoSided => 2.0 * beta_reg(a, a, (1.0 - r.abs()) / 2.0),
+        Alternative::Greater => beta_reg(a, a, (1.0 - r) / 2.0),
+        Alternative::Less => beta_reg(a, a, (1.0 + r) / 2.0),
+    };
     Ok(stat(r, Some(n - 2.0), p, r))
 }
 
 /// Spearman rank correlation test (t approximation, n − 2 df). Effect: rho.
-pub fn spearman(x: &[f64], y: &[f64]) -> Result<TestStat, TestError> {
+pub fn spearman(x: &[f64], y: &[f64], alt: Alternative) -> Result<TestStat, TestError> {
     need_pairs(x, y)?;
     let rho = corr(&ranks(x).0, &ranks(y).0);
     let df = x.len() as f64 - 2.0;
     let t = rho * (df / ((rho + 1.0) * (1.0 - rho))).max(0.0).sqrt();
-    Ok(stat(rho, Some(df), t_two_sided(t, df), rho))
+    Ok(stat(rho, Some(df), tail(t_two_sided(t, df), t, alt), rho))
 }
 
 /// Kendall tau-b test. Exact when there are no ties and n ≤ 33 (or at most one discordant /
 /// concordant pair), else normal approximation with tie correction. Effect: tau.
 // shortcut: O(n²) pair counting, fine to ~20k rows; use Knight's O(n log n) beyond that.
-pub fn kendall(x: &[f64], y: &[f64]) -> Result<TestStat, TestError> {
+pub fn kendall(x: &[f64], y: &[f64], alt: Alternative) -> Result<TestStat, TestError> {
     need_pairs(x, y)?;
     let n = x.len();
     let (mut con, mut dis) = (0i64, 0i64);
@@ -745,32 +813,43 @@ pub fn kendall(x: &[f64], y: &[f64]) -> Result<TestStat, TestError> {
     let tau = (cmd / (tot - xtie).sqrt() / (tot - ytie).sqrt()).clamp(-1.0, 1.0);
     let no_ties = xtie == 0.0 && ytie == 0.0;
     let (p, method) = if no_ties && (n <= 33 || dis.min(tot as i64 - dis) <= 1) {
-        (kendall_p_exact(n, tot as i64 - dis), PValueMethod::Exact)
+        (
+            kendall_p_exact(n, tot as i64 - dis, alt),
+            PValueMethod::Exact,
+        )
     } else {
         let nf = n as f64;
         let m = nf * (nf - 1.0);
         let var = (m * (2.0 * nf + 5.0) - x1 - y1) / 18.0
             + (2.0 * xtie * ytie) / m
             + x0 * y0 / (9.0 * m * (nf - 2.0));
-        (z_two_sided(cmd / var.sqrt()), PValueMethod::Asymptotic)
+        let z = cmd / var.sqrt();
+        (tail(z_two_sided(z), z, alt), PValueMethod::Asymptotic)
     };
     let mut s = stat(tau, None, p, tau);
     s.method = Some(method);
     Ok(s)
 }
 
-/// Two-sided exact p-value for `c` concordant pairs among n (no ties), as scipy's
-/// `_kendall_p_exact`: inversion counts of permutations (Kendall 1970).
-fn kendall_p_exact(n: usize, c: i64) -> f64 {
+/// Exact p-value for `c` concordant pairs among n (no ties), as scipy's `_kendall_p_exact`:
+/// inversion counts of permutations (Kendall 1970). One-sided: half the two-sided value toward
+/// the observed tail, else 1 − half of it plus the probability of exactly `c`.
+fn kendall_p_exact(n: usize, c: i64, alt: Alternative) -> f64 {
     let tot = (n * (n - 1) / 2) as i64;
+    let in_right_tail = c >= tot - c;
     let c = c.min(tot - c) as usize;
     let fact = |k: usize| (1..=k).fold(1.0, |a, i| a * i as f64);
-    if n <= 2 || 4 * c == n * (n - 1) {
-        1.0
+    // (two-sided p before clipping, P(exactly c))
+    let (two_sided, at_c) = if n <= 2 {
+        (1.0, 1.0 / n as f64)
     } else if c == 0 {
-        if n < 171 { 2.0 / fact(n) } else { 0.0 }
+        let p = if n < 171 { 2.0 / fact(n) } else { 0.0 };
+        (p, p / 2.0)
     } else if c == 1 {
-        if n < 172 { 2.0 / fact(n - 1) } else { 0.0 }
+        let p = if n < 172 { 2.0 / fact(n - 1) } else { 0.0 };
+        (p, (n - 1) as f64 / fact(n))
+    } else if 4 * c == n * (n - 1) && alt == Alternative::TwoSided {
+        (1.0, 0.0)
     } else {
         let mut new = vec![0.0; c + 1];
         new[0] = 1.0;
@@ -785,8 +864,14 @@ fn kendall_p_exact(n: usize, c: i64) -> f64 {
                 }
             }
         }
-        2.0 * new.iter().sum::<f64>() / fact(n)
-    }
+        (2.0 * new.iter().sum::<f64>() / fact(n), new[c] / fact(n))
+    };
+    let p = match alt {
+        Alternative::TwoSided => two_sided,
+        _ if in_right_tail == (alt == Alternative::Greater) => two_sided / 2.0,
+        _ => 1.0 - two_sided / 2.0 + at_c,
+    };
+    p.clamp(0.0, 1.0)
 }
 
 // ---------- assumption checks
@@ -929,6 +1014,8 @@ pub struct TestOptions {
     pub equal_var: bool,
     /// Adjustment of Dunn's pairwise p-values.
     pub p_adjust: PAdjust,
+    /// One-sided tests (t-tests, Mann–Whitney, Wilcoxon, correlations).
+    pub alternative: Alternative,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -971,6 +1058,7 @@ pub struct TestReport {
     /// Full test name, e.g. "Welch two-sample t-test".
     pub test: &'static str,
     pub statistic_name: &'static str,
+    pub alternative: Alternative,
     #[serde(flatten)]
     pub result: TestStat,
     pub effect_size_name: &'static str,
@@ -1094,6 +1182,17 @@ fn two_numeric(kind: TestKind, s: &[Sample]) -> Result<(&Sample, &Sample), TestE
 /// Run a test and assemble a report with sample summaries, assumption checks and a reading.
 pub fn run(kind: TestKind, data: &TestData, opts: TestOptions) -> Result<TestReport, TestError> {
     use TestKind as K;
+    if opts.alternative != Alternative::TwoSided
+        && matches!(
+            kind,
+            K::Anova | K::Kruskal | K::Tukey | K::Dunn | K::ChiSquare
+        )
+    {
+        return Err(invalid(
+            "one-sided alternatives apply to t-tests, Mann-Whitney, Wilcoxon and correlation tests",
+        ));
+    }
+    let alt = opts.alternative;
     let samples = match (kind, data) {
         (K::ChiSquare, TestData::Categories(cols)) => return chi_square_report(cols),
         (K::ChiSquare, _) => return Err(invalid("chi_square needs two categorical columns")),
@@ -1119,7 +1218,7 @@ pub fn run(kind: TestKind, data: &TestData, opts: TestOptions) -> Result<TestRep
             let (a, b) = two_numeric(kind, samples)?;
             checks.extend(normality(&a.name, &a.values));
             checks.extend(normality(&b.name, &b.values));
-            let r = t_test(&a.values, &b.values, opts.equal_var)?;
+            let r = t_test(&a.values, &b.values, opts.equal_var, alt)?;
             checks.extend(equal_variances(samples, opts.equal_var));
             let test = if opts.equal_var {
                 "Student two-sample t-test (equal variances)"
@@ -1130,7 +1229,7 @@ pub fn run(kind: TestKind, data: &TestData, opts: TestOptions) -> Result<TestRep
         }
         K::PairedT => {
             let (a, b) = two_numeric(kind, samples)?;
-            let r = paired_t(&a.values, &b.values)?;
+            let r = paired_t(&a.values, &b.values, alt)?;
             let d: Vec<f64> = a.values.iter().zip(&b.values).map(|(x, y)| x - y).collect();
             checks.extend(normality(&format!("{} − {}", a.name, b.name), &d));
             ("paired t-test", "t", "cohens_d", r)
@@ -1139,13 +1238,13 @@ pub fn run(kind: TestKind, data: &TestData, opts: TestOptions) -> Result<TestRep
             let [a] = samples.as_slice() else {
                 return Err(invalid("one_sample_t needs exactly one sample"));
             };
-            let r = one_sample_t(&a.values, opts.mu)?;
+            let r = one_sample_t(&a.values, opts.mu, alt)?;
             checks.extend(normality(&a.name, &a.values));
             ("one-sample t-test", "t", "cohens_d", r)
         }
         K::MannWhitney => {
             let (a, b) = two_numeric(kind, samples)?;
-            let r = mann_whitney(&a.values, &b.values)?;
+            let r = mann_whitney(&a.values, &b.values, alt)?;
             ("Mann-Whitney U test", "U", "rank_biserial", r)
         }
         K::Wilcoxon => {
@@ -1161,7 +1260,7 @@ pub fn run(kind: TestKind, data: &TestData, opts: TestOptions) -> Result<TestRep
                 "Wilcoxon signed-rank test",
                 "W",
                 "rank_biserial",
-                wilcoxon(&d)?,
+                wilcoxon(&d, alt)?,
             )
         }
         K::Anova | K::Tukey => {
@@ -1197,7 +1296,7 @@ pub fn run(kind: TestKind, data: &TestData, opts: TestOptions) -> Result<TestRep
             let (a, b) = two_numeric(kind, samples)?;
             match kind {
                 K::Pearson => {
-                    let r = pearson(&a.values, &b.values)?;
+                    let r = pearson(&a.values, &b.values, alt)?;
                     checks.extend(normality(&a.name, &a.values));
                     checks.extend(normality(&b.name, &b.values));
                     ("Pearson correlation test", "r", "r", r)
@@ -1206,13 +1305,13 @@ pub fn run(kind: TestKind, data: &TestData, opts: TestOptions) -> Result<TestRep
                     "Spearman rank correlation test",
                     "rho",
                     "rho",
-                    spearman(&a.values, &b.values)?,
+                    spearman(&a.values, &b.values, alt)?,
                 ),
                 _ => (
                     "Kendall tau-b correlation test",
                     "tau",
                     "tau",
-                    kendall(&a.values, &b.values)?,
+                    kendall(&a.values, &b.values, alt)?,
                 ),
             }
         }
@@ -1227,6 +1326,7 @@ pub fn run(kind: TestKind, data: &TestData, opts: TestOptions) -> Result<TestRep
         kind,
         test,
         statistic_name,
+        alternative: alt,
         effect_magnitude: magnitude(effect_name, result.effect_size),
         result,
         effect_size_name: effect_name,
@@ -1342,6 +1442,7 @@ fn chi_square_report(cols: &[(String, Vec<String>); 2]) -> Result<TestReport, Te
         kind: TestKind::ChiSquare,
         test: "chi-square test of independence",
         statistic_name: "chi2",
+        alternative: Alternative::TwoSided,
         effect_size_name: "cramers_v",
         effect_magnitude: magnitude("cramers_v", result.effect_size),
         result,
@@ -1393,7 +1494,7 @@ fn interpret(
             .collect::<Vec<_>>()
             .join(", ")
     };
-    match kind {
+    let reading = match kind {
         K::T => format!(
             "The mean of '{}' ({:.4}) vs '{}' ({:.4}): the difference is {verdict}. {effect}.",
             s[0].name,
@@ -1455,5 +1556,33 @@ fn interpret(
                 r.statistic
             )
         }
-    }
+    };
+    let side = match opts.alternative {
+        Alternative::TwoSided => return reading,
+        Alternative::Greater => "greater",
+        Alternative::Less => "less",
+    };
+    let h1 = match kind {
+        K::T => format!(
+            "the mean of '{}' is {side} than that of '{}'",
+            s[0].name, s[1].name
+        ),
+        K::PairedT => format!(
+            "the mean difference '{}' − '{}' is {side} than 0",
+            s[0].name, s[1].name
+        ),
+        K::OneSampleT => format!("the mean of '{}' is {side} than {}", s[0].name, opts.mu),
+        K::MannWhitney => format!(
+            "values in '{}' tend to be {side} than in '{}'",
+            s[0].name, s[1].name
+        ),
+        K::Wilcoxon if s.len() == 2 => format!(
+            "the differences '{}' − '{}' tend to be {side} than 0",
+            s[0].name, s[1].name
+        ),
+        K::Wilcoxon => format!("'{}' tends to be {side} than {}", s[0].name, opts.mu),
+        _ if opts.alternative == Alternative::Greater => "the association is positive".into(),
+        _ => "the association is negative".into(),
+    };
+    format!("{reading} One-sided test: the alternative is that {h1}.")
 }

@@ -1,6 +1,8 @@
 //! e17 statistics vs SciPy/statsmodels (oracles/fixtures/stats2.json, oracles/gen_stats2.py).
 
-use eightball_stats::inference::{self, PAdjust, Sample, TestData, TestKind, TestOptions};
+use eightball_stats::inference::{
+    self, Alternative, PAdjust, PValueMethod, Sample, TestData, TestKind, TestOptions,
+};
 use eightball_stats::studentized_range;
 use serde_json::Value;
 
@@ -178,4 +180,93 @@ fn posthoc_reports_name_the_pairs_that_differ() {
     ]);
     let e = inference::run(TestKind::Tukey, &small, TestOptions::default()).unwrap_err();
     assert!(e.to_string().contains("group 'B' has 1 value"), "{e}");
+}
+
+#[test]
+fn one_sided_tests_match_scipy() {
+    let f = fixture();
+    let mut bad = Vec::new();
+    let cases = f["one_sided"].as_array().unwrap();
+    assert_eq!(cases.len(), 46);
+    for c in cases {
+        let s = |k: &str| floats(&f["samples"][c[k].as_str().unwrap()]);
+        let alt = match c["alternative"].as_str().unwrap() {
+            "less" => Alternative::Less,
+            _ => Alternative::Greater,
+        };
+        let got = match c["kind"].as_str().unwrap() {
+            "t" => inference::t_test(&s("x"), &s("y"), c["equal_var"].as_bool().unwrap(), alt),
+            "paired_t" => inference::paired_t(&s("x"), &s("y"), alt),
+            "one_sample_t" => inference::one_sample_t(&s("x"), c["mu"].as_f64().unwrap(), alt),
+            "mann_whitney" => inference::mann_whitney(&s("x"), &s("y"), alt),
+            "wilcoxon" => {
+                let d: Vec<f64> = s("x").iter().zip(s("y")).map(|(a, b)| a - b).collect();
+                inference::wilcoxon(&d, alt)
+            }
+            "pearson" => inference::pearson(&s("x"), &s("y"), alt),
+            "spearman" => inference::spearman(&s("x"), &s("y"), alt),
+            "kendall" => inference::kendall(&s("x"), &s("y"), alt),
+            k => panic!("unknown kind {k}"),
+        }
+        .unwrap();
+        let label = format!("{} {} {} {}", c["kind"], c["x"], c["y"], c["alternative"]);
+        let (ws, wp) = (
+            c["statistic"].as_f64().unwrap(),
+            c["p_value"].as_f64().unwrap(),
+        );
+        if !close(got.statistic, ws) {
+            bad.push(format!(
+                "{label} statistic: got {}, want {ws}",
+                got.statistic
+            ));
+        }
+        if !close_p(got.p_value, wp) {
+            bad.push(format!("{label} p: got {}, want {wp}", got.p_value));
+        }
+        if let Some(m) = c["method"].as_str() {
+            let want = match m {
+                "exact" => PValueMethod::Exact,
+                "permutation" => PValueMethod::Permutation,
+                _ => PValueMethod::Asymptotic,
+            };
+            if got.method != Some(want) {
+                bad.push(format!("{label} method: got {:?}, want {m}", got.method));
+            }
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} mismatches:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
+}
+
+#[test]
+fn one_sided_reports_state_the_alternative() {
+    let data = TestData::Samples(vec![
+        Sample {
+            name: "A".into(),
+            values: vec![5.1, 4.9, 5.6, 5.8, 6.0, 5.2],
+        },
+        Sample {
+            name: "B".into(),
+            values: vec![6.2, 6.8, 7.1, 6.5, 7.4, 6.9],
+        },
+    ]);
+    let opts = |alternative| TestOptions {
+        alternative,
+        ..Default::default()
+    };
+    let less = inference::run(TestKind::T, &data, opts(Alternative::Less)).unwrap();
+    let two = inference::run(TestKind::T, &data, TestOptions::default()).unwrap();
+    assert!((less.result.p_value - two.result.p_value / 2.0).abs() < 1e-15);
+    assert!(
+        less.interpretation
+            .contains("the alternative is that the mean of 'A' is less than that of 'B'"),
+        "{}",
+        less.interpretation
+    );
+    let e = inference::run(TestKind::Anova, &data, opts(Alternative::Greater)).unwrap_err();
+    assert!(e.to_string().contains("one-sided"), "{e}");
 }

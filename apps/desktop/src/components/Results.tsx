@@ -205,7 +205,7 @@ function OutputView({
       </div>
 
       {s && (
-        <div className="stats-grid">
+        <dl className="stats-grid">
           <Stat k="Mean" v={f(s.mean)} />
           <Stat k="Median" v={f(s.median)} />
           <Stat k="Std. dev." v={f(s.std)} />
@@ -215,7 +215,7 @@ function OutputView({
           <Stat k="Max" v={f(s.max)} />
           <Stat k="Skewness" v={fmt(s.skewness, { digits: 3 })} />
           <Stat k="Mean std. error" v={f(s.mean_std_error)} />
-        </div>
+        </dl>
       )}
       {out?.capability && <CapabilityView c={out.capability} />}
       {out?.risk && <RiskView r={out.risk} f={f} />}
@@ -239,7 +239,7 @@ function RiskView({ r, f }: { r: NonNullable<OutputResult["risk"]>; f: (v: numbe
   return (
     <section className="panel">
       <h3>Tail risk</h3>
-      <div className="stats-grid">
+      <dl className="stats-grid">
         <Stat k={`VaR ${c}%`} v={f(r.var)} />
         <Stat k={`CVaR ${c}%`} v={f(r.cvar)} />
         {r.max_drawdown && (
@@ -250,7 +250,7 @@ function RiskView({ r, f }: { r: NonNullable<OutputResult["risk"]>; f: (v: numbe
             <Stat k="Max drawdown P99" v={f(r.max_drawdown.p99)} />
           </>
         )}
-      </div>
+      </dl>
       <p className="hint">
         In {c}% of cases the value is {r.tail === "upper" ? "at most" : "at least"} the VaR. CVaR is the average of the worst {rest}% of cases.
         {r.max_drawdown && " Max drawdown is the largest fall from a peak to a later period within one trial."}
@@ -264,14 +264,14 @@ function CapabilityView({ c }: { c: NonNullable<OutputResult["capability"]> }) {
   return (
     <section className="panel">
       <h3>Process capability</h3>
-      <div className="stats-grid">
+      <dl className="stats-grid">
         <Stat k="Cp" v={d(c.cp)} />
         <Stat k="Cpk" v={d(c.cpk)} />
         <Stat k="Cpm" v={d(c.cpm)} />
         <Stat k="Z-LSL" v={d(c.z_lsl)} />
         <Stat k="Z-USL" v={d(c.z_usl)} />
         <Stat k="PPM out of spec" v={fmt(c.ppm_total, { digits: 0 })} />
-      </div>
+      </dl>
     </section>
   );
 }

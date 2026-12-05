@@ -29,7 +29,7 @@ async function show(page: Page, group: string, view?: string) {
   if (view) await page.getByRole("tablist", { name: `${group} views` }).getByRole("tab", { name: view, exact: true }).click();
 }
 
-const serious = (r: { violations: { impact?: string | null }[] }) => r.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? ""));
+const serious = <V extends { impact?: string | null }>(r: { violations: V[] }) => r.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? ""));
 
 async function run(page: Page) {
   await page.getByRole("button", { name: "▶ Run" }).click();
@@ -1425,4 +1425,75 @@ test("header keeps Run and moves Templates, Open and Save into the File menu bel
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1280, height: 860 });
   await expect(header.getByRole("button", { name: "Templates", exact: true })).toBeVisible();
+});
+
+test("warnings show alongside errors in the problems list", async ({ page }) => {
+  await open(page);
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
+  // An unknown name stops the formula graph from compiling; the distribution lint still runs.
+  await page.keyboard.insertText(
+    "schema: 8ball/v0\nname: mixed\nassumptions:\n  units: { dist: { type: normal, mean: 1, sd: 2 } }\nformulas:\n  rev: units * price\noutputs:\n  rev: {}\n",
+  );
+  const problems = page.locator(".problems");
+  await expect(problems.locator(".problems-title")).toContainText("1 error blocks running · 1 warning");
+  await expect(problems.locator("li.error")).toContainText("Unknown name 'price'");
+  await expect(problems.locator("li.warning")).toContainText("Units can go negative");
+  await expect(problems.locator("li.warning code")).toHaveText("W104");
+  // What a screen reader gets: the count, then each problem as a button that names its severity.
+  await expect(problems).toMatchAriaSnapshot(`
+    - paragraph: /1 error blocks running · 1 warning/
+    - list:
+      - listitem:
+        - "button /^Error: Unknown name 'price'/"
+      - listitem:
+        - "button /^Warning: Units can go negative/"
+  `);
+  // The YAML editor and the problems list in the light theme (the dark theme is checked below).
+  expect(serious(await new AxeBuilder({ page }).include(".pane.left").analyze())).toEqual([]);
+});
+
+test.describe("dark theme", () => {
+  test.use({ colorScheme: "dark" });
+
+  test("has no serious axe findings (including color contrast) across the main surfaces", async ({ page }) => {
+    const check = async (name: string, include?: string) => {
+      const axe = new AxeBuilder({ page });
+      if (include) axe.include(include);
+      // One line per finding; soft, so one run lists every surface's findings.
+      const found = serious(await axe.analyze()).flatMap((v) => v.nodes.map((n) => `${v.id} ${n.target.join(" ")}: ${n.any[0]?.message ?? n.failureSummary}`));
+      expect.soft(found, name).toEqual([]);
+      await test.info().attach(`dark: ${name}`, { body: await page.screenshot(), contentType: "image/png" });
+    };
+    await open(page);
+    expect(await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches)).toBe(true);
+    await check("authoring view");
+    await page.getByRole("button", { name: "File" }).click();
+    await check("File menu", ".menu");
+    await page.getByRole("menuitem", { name: "Welcome & how it works" }).click();
+    await check("welcome", ".welcome");
+    await page.getByRole("button", { name: "Browse templates" }).click();
+    await check("template gallery", ".gallery-dialog");
+    await page.keyboard.press("Escape");
+    await run(page);
+    await expect(page.locator(".certainty .big")).toHaveText(/\d/);
+    await check("results");
+    for (const group of ["Forecasting", "Decisions", "Data", "History"]) {
+      await show(page, group);
+      await check(`${group} group`, ".pane.right");
+    }
+    await page.locator(".sheet tr.clickable", { hasText: "units_rented" }).click();
+    await expect(page.locator(".drawer .preview canvas")).toBeVisible();
+    await check("distribution editor", ".drawer");
+    await page.keyboard.press("Escape");
+    await page.getByRole("tab", { name: "YAML" }).click();
+    await page.locator(".cm-content").click();
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
+    await page.keyboard.insertText(
+      "schema: 8ball/v0\nname: mixed\nassumptions:\n  units: { dist: { type: normal, mean: 1, sd: 2 } }\nformulas:\n  rev: units * price\noutputs:\n  rev: {}\n",
+    );
+    await expect(page.locator(".problems li.warning")).toBeVisible();
+    await check("YAML editor and problems with errors and warnings");
+  });
 });

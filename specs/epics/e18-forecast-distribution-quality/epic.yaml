@@ -1,0 +1,17 @@
+id: e18
+title: Forecast and distribution quality
+status: sliced
+wsjf: 1.5
+depends_on: []
+goal: Forecast validation checks the quantities assumptions actually sample (sums/means over the horizon), and the
+  distribution gallery and fitting gain Johnson SU, kernel density from data and mixtures.
+stories:
+- {id: e18s01, title: Aggregate interval coverage, what: 'rolling_windows/holdout backtests also report coverage of the sum and the mean over each window horizon (from joint paths), next to per-period coverage in run summary, HTML report, desktop and Python'}
+- {id: e18s02, title: Johnson SU, what: 'pdf/cdf/ppf/sampling/moments; fitting by MLE; matches scipy.stats.johnsonsu to 1e-10'}
+- {id: e18s03, title: Kernel density from data, what: 'dist {type: kde, data: entry or values, bandwidth: scott|silverman|number}; Gaussian kernel; sampling exact; cdf/ppf numeric; matches scipy gaussian_kde'}
+- {id: e18s04, title: Mixtures, what: 'dist {type: mixture, components: [{weight, dist}]}; sampling, pdf/cdf/ppf; correlation via copula on the mixture cdf'}
+- {id: e18s05, title: Surfaces, what: 'gallery entries, fitting candidates, desktop DistEditor, docs'}
+acceptance:
+- Aggregate coverage matches a direct backtest of the aggregate
+- New distributions match scipy densities/quantiles to 1e-10 (KDE to 1e-8) and work in fitting and correlation
+- Existing models bit-identical

@@ -355,6 +355,7 @@ fn sort(t: Table, by: &[String], descending: bool) -> Result<Table, String> {
 }
 
 /// Row groups by the key columns, in first-seen order.
+#[allow(clippy::needless_range_loop)] // `r` indexes every key column, not one slice
 fn groups(t: &Table, cols: &[usize]) -> Vec<Vec<usize>> {
     let mut index: HashMap<Vec<String>, usize> = HashMap::new();
     let mut out: Vec<Vec<usize>> = vec![];

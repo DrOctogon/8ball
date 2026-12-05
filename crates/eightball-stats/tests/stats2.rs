@@ -432,3 +432,110 @@ fn ols_reports_references_and_clear_errors() {
     let e = regress::linear("y", &y, &bad_ref).unwrap_err();
     assert!(e.to_string().contains("reference level 'south'"), "{e}");
 }
+
+#[test]
+fn logit_matches_statsmodels() {
+    let f = fixture();
+    let data = &f["logit_data"];
+    let y: Vec<String> = floats(&data["churn"])
+        .iter()
+        .map(|v| format!("{v}"))
+        .collect();
+    let mut bad = Vec::new();
+    for c in f["logit"].as_array().unwrap() {
+        let label = format!("logit {} {}", c["x"], c["reference"]);
+        let fit =
+            regress::logistic("churn", &y, &predictors(data, &c["x"], &c["reference"])).unwrap();
+        assert_eq!(fit.event, "1");
+        check_coefficients(&label, &fit.coefficients, &c["coefficients"], &mut bad);
+        for (g, w) in fit
+            .coefficients
+            .iter()
+            .zip(c["odds_ratios"].as_array().unwrap())
+        {
+            if !close(g.odds_ratio.unwrap(), w.as_f64().unwrap()) {
+                bad.push(format!(
+                    "{label} {} odds ratio: got {:?}, want {w}",
+                    g.term, g.odds_ratio
+                ));
+            }
+        }
+        for (what, gv, wv) in [
+            ("log_likelihood", fit.log_likelihood, &c["log_likelihood"]),
+            ("ll_null", fit.ll_null, &c["ll_null"]),
+            ("pseudo_r2", fit.pseudo_r2, &c["pseudo_r2"]),
+            ("lr", fit.lr, &c["lr"]),
+        ] {
+            if !close(gv, wv.as_f64().unwrap()) {
+                bad.push(format!("{label} {what}: got {gv}, want {wv}"));
+            }
+        }
+        if !close_p(fit.lr_p_value, c["lr_p_value"].as_f64().unwrap()) {
+            bad.push(format!(
+                "{label} lr p: got {}, want {}",
+                fit.lr_p_value, c["lr_p_value"]
+            ));
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} mismatches:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
+}
+
+#[test]
+fn logit_errors_for_separation_singular_and_non_binary() {
+    let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+    let x = Predictor::Numeric {
+        name: "dose".into(),
+        values: vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+    };
+    // Complete separation: dose ≤ 3 → no, dose ≥ 4 → yes.
+    let e = regress::logistic(
+        "ok",
+        &s(&["no", "no", "no", "yes", "yes", "yes"]),
+        std::slice::from_ref(&x),
+    )
+    .unwrap_err();
+    assert!(e.to_string().contains("perfect separation"), "{e}");
+    // Quasi-complete separation: dose ≤ 3 only "no"; overlap at 4.
+    let q = Predictor::Numeric {
+        name: "dose".into(),
+        values: vec![1.0, 2.0, 3.0, 4.0, 4.0, 5.0, 6.0],
+    };
+    let e = regress::logistic(
+        "ok",
+        &s(&["no", "no", "no", "no", "yes", "yes", "yes"]),
+        &[q],
+    )
+    .unwrap_err();
+    assert!(e.to_string().contains("separation"), "{e}");
+    let e = regress::logistic(
+        "ok",
+        &s(&["a", "b", "c", "a", "b", "c"]),
+        std::slice::from_ref(&x),
+    )
+    .unwrap_err();
+    assert!(
+        e.to_string()
+            .contains("binary outcome; 'ok' has 3 distinct value(s) (a, b, c)"),
+        "{e}"
+    );
+    let twice = Predictor::Numeric {
+        name: "dose2".into(),
+        values: vec![2.0, 4.0, 6.0, 8.0, 10.0, 12.0],
+    };
+    let e = regress::logistic(
+        "ok",
+        &s(&["0", "1", "0", "1", "1", "0"]),
+        &[x.clone(), twice],
+    )
+    .unwrap_err();
+    assert!(e.to_string().contains("singular: 'dose2'"), "{e}");
+    // Overlapping outcomes fit; text outcomes take the later level as the event.
+    let fit = regress::logistic("ok", &s(&["no", "yes", "no", "yes", "yes", "no"]), &[x]).unwrap();
+    assert_eq!((fit.event.as_str(), fit.non_event.as_str()), ("yes", "no"));
+    assert!(fit.iterations > 1 && fit.iterations < 20);
+}

@@ -1,5 +1,5 @@
-//! Regression with inference on observed data: ordinary least squares, matching statsmodels
-//! `OLS` (oracles/gen_stats2.py). Categorical predictors are treatment (dummy) coded against a
+//! Regression with inference on observed data: ordinary least squares and binary logistic
+//! regression, matching statsmodels `OLS` and `Logit` (oracles/gen_stats2.py). Categorical predictors are treatment (dummy) coded against a
 //! reference level, named `column[T.level]` as patsy does.
 
 // Index loops mirror the matrix algebra.
@@ -9,8 +9,8 @@ use serde::Serialize;
 use statrs::distribution::{ContinuousCDF, StudentsT};
 
 use crate::inference::{
-    ALPHA, Check, TestError, chi2_sf, f_sf, fmt_p, invalid, mean, shapiro_wilk, t_two_sided,
-    too_small,
+    ALPHA, Check, TestError, chi2_sf, f_sf, fmt_p, invalid, mean, ndtri, shapiro_wilk, t_two_sided,
+    too_small, z_two_sided,
 };
 
 /// Coefficients, residual sum of squares and (XᵀX)⁻¹ of a least-squares fit.
@@ -121,6 +121,13 @@ pub struct Coefficient {
     /// 95% confidence interval.
     pub ci_low: f64,
     pub ci_high: f64,
+    /// exp(estimate) and its 95% interval (logistic).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub odds_ratio: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub odds_ratio_low: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub odds_ratio_high: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -145,6 +152,34 @@ pub struct LinearFit {
     /// Residual checks (information only): Shapiro-Wilk normality, Breusch-Pagan constant
     /// variance.
     pub checks: Vec<Check>,
+    /// Plain-language reading at the 5% level.
+    pub interpretation: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct LogisticFit {
+    /// `logistic`.
+    pub model: &'static str,
+    pub outcome: String,
+    /// The outcome value modelled as 1 (the larger of the two) and the value modelled as 0.
+    pub event: String,
+    pub non_event: String,
+    pub n: usize,
+    /// Rows dropped for a missing value (set by the data layer).
+    pub missing: usize,
+    pub coefficients: Vec<Coefficient>,
+    pub references: Vec<Reference>,
+    pub log_likelihood: f64,
+    /// Log-likelihood of the intercept-only model.
+    pub ll_null: f64,
+    /// McFadden: 1 − log_likelihood / ll_null.
+    pub pseudo_r2: f64,
+    /// Likelihood-ratio test against the intercept-only model.
+    pub lr: f64,
+    pub lr_df: f64,
+    pub lr_p_value: f64,
+    /// Newton (IRLS) iterations to convergence.
+    pub iterations: usize,
     /// Plain-language reading at the 5% level.
     pub interpretation: String,
 }
@@ -286,6 +321,9 @@ pub fn linear(outcome: &str, y: &[f64], predictors: &[Predictor]) -> Result<Line
                 p_value: t_two_sided(t, df_resid),
                 ci_low: beta[j] - tq * se,
                 ci_high: beta[j] + tq * se,
+                odds_ratio: None,
+                odds_ratio_low: None,
+                odds_ratio_high: None,
             }
         })
         .collect();
@@ -387,4 +425,174 @@ fn breusch_pagan(cols: &[Vec<f64>], resid: &[f64]) -> Option<Check> {
             )
         },
     })
+}
+
+const MAX_ITERATIONS: usize = 100;
+
+/// Binary logistic regression of `y` (exactly two distinct values; the larger, numerically if
+/// both are numbers, is the event) on an intercept and the predictors, by Newton's method
+/// (IRLS) with step halving.
+pub fn logistic(
+    outcome: &str,
+    y: &[String],
+    predictors: &[Predictor],
+) -> Result<LogisticFit, TestError> {
+    let mut levels: Vec<&String> = y.iter().collect();
+    if levels.iter().all(|l| l.parse::<f64>().is_ok()) {
+        levels.sort_by(|a, b| {
+            let (a, b): (f64, f64) = (a.parse().unwrap_or(0.0), b.parse().unwrap_or(0.0));
+            a.total_cmp(&b)
+        });
+    } else {
+        levels.sort();
+    }
+    levels.dedup();
+    let [non_event, event] = levels[..] else {
+        let shown: Vec<&str> = levels.iter().take(5).map(|l| l.as_str()).collect();
+        return Err(invalid(format!(
+            "logistic regression needs a binary outcome; '{outcome}' has {} distinct value(s) ({}{})",
+            levels.len(),
+            shown.join(", "),
+            if levels.len() > 5 { ", …" } else { "" }
+        )));
+    };
+    let yv: Vec<f64> = y.iter().map(|v| f64::from(u8::from(v == event))).collect();
+    let n = y.len();
+    let d = design(n, predictors)?;
+    let x = &d.cols;
+    let k = x.len();
+    least_squares(x, &yv).map_err(|j| singular(&d.names, j))?;
+    let eta_of = |b: &[f64]| -> Vec<f64> {
+        (0..n)
+            .map(|i| (0..k).map(|j| b[j] * x[j][i]).sum())
+            .collect()
+    };
+    let loglik = |eta: &[f64]| -> f64 {
+        eta.iter()
+            .zip(&yv)
+            .map(|(e, y)| y * e - (e.max(0.0) + (-e.abs()).exp().ln_1p()))
+            .sum()
+    };
+    let sigmoid = |e: f64| {
+        if e >= 0.0 {
+            1.0 / (1.0 + (-e).exp())
+        } else {
+            e.exp() / (1.0 + e.exp())
+        }
+    };
+    // Weighted least squares of the working residuals: its solution is the Newton step and its
+    // (XᵀWX)⁻¹ the covariance.
+    let newton = |eta: &[f64]| -> Result<LeastSquares, TestError> {
+        let p: Vec<f64> = eta.iter().map(|e| sigmoid(*e)).collect();
+        let sw: Vec<f64> = p
+            .iter()
+            .map(|p| (p * (1.0 - p)).sqrt().max(1e-150))
+            .collect();
+        let xw: Vec<Vec<f64>> = x
+            .iter()
+            .map(|c| c.iter().zip(&sw).map(|(v, s)| v * s).collect())
+            .collect();
+        let r: Vec<f64> = (0..n).map(|i| (yv[i] - p[i]) / sw[i]).collect();
+        least_squares(&xw, &r).map_err(|_| separation(outcome, &yv, &p))
+    };
+    let mut beta = vec![0.0; k];
+    let mut eta = eta_of(&beta);
+    let mut ll = loglik(&eta);
+    let mut iterations = 0;
+    loop {
+        if iterations == MAX_ITERATIONS {
+            let p: Vec<f64> = eta.iter().map(|e| sigmoid(*e)).collect();
+            return Err(separation(outcome, &yv, &p));
+        }
+        iterations += 1;
+        let (step, _, _) = newton(&eta)?;
+        let mut t = 1.0;
+        let (cand, cand_eta, cand_ll) = loop {
+            let cand: Vec<f64> = beta.iter().zip(&step).map(|(b, s)| b + t * s).collect();
+            let ce = eta_of(&cand);
+            let cl = loglik(&ce);
+            if cl >= ll - 1e-12 * ll.abs() || t < 1e-10 {
+                break (cand, ce, cl);
+            }
+            t /= 2.0;
+        };
+        let done = step
+            .iter()
+            .zip(&beta)
+            .all(|(s, b)| (t * s).abs() <= 1e-10 * b.abs().max(1.0));
+        (beta, eta, ll) = (cand, cand_eta, cand_ll);
+        if done {
+            break;
+        }
+    }
+    let (_, _, cov) = newton(&eta)?;
+    let zq = -ndtri(ALPHA / 2.0);
+    let coefficients: Vec<Coefficient> = (0..k)
+        .map(|j| {
+            let se = cov[j][j].sqrt();
+            let z = beta[j] / se;
+            let (lo, hi) = (beta[j] - zq * se, beta[j] + zq * se);
+            Coefficient {
+                term: d.names[j].clone(),
+                estimate: beta[j],
+                std_error: se,
+                statistic: z,
+                p_value: z_two_sided(z),
+                ci_low: lo,
+                ci_high: hi,
+                odds_ratio: Some(beta[j].exp()),
+                odds_ratio_low: Some(lo.exp()),
+                odds_ratio_high: Some(hi.exp()),
+            }
+        })
+        .collect();
+    let pbar = mean(&yv);
+    let ll_null = n as f64 * (pbar * pbar.ln() + (1.0 - pbar) * (1.0 - pbar).ln());
+    let lr = 2.0 * (ll - ll_null);
+    let lr_df = (k - 1) as f64;
+    let lr_p_value = chi2_sf(lr, lr_df);
+    let verdict = if lr_p_value < ALPHA {
+        "statistically significant"
+    } else {
+        "not statistically significant"
+    };
+    let pseudo_r2 = 1.0 - ll / ll_null;
+    let interpretation = format!(
+        "The model gives the probability that '{outcome}' is '{event}'. McFadden pseudo-R² = {pseudo_r2:.3}; the likelihood-ratio test against no predictors is {verdict} at the 5% level (p = {}). {}",
+        fmt_p(lr_p_value),
+        significant_terms(&coefficients, |c| format!(
+            "odds ratio {:.3}",
+            c.odds_ratio.unwrap_or(f64::NAN)
+        ))
+    );
+    Ok(LogisticFit {
+        model: "logistic",
+        outcome: outcome.into(),
+        event: event.clone(),
+        non_event: non_event.clone(),
+        n,
+        missing: 0,
+        coefficients,
+        references: d.references,
+        log_likelihood: ll,
+        ll_null,
+        pseudo_r2,
+        lr,
+        lr_df,
+        lr_p_value,
+        iterations,
+        interpretation,
+    })
+}
+
+fn separation(outcome: &str, y: &[f64], p: &[f64]) -> TestError {
+    if y.iter().zip(p).all(|(y, p)| (y - p).abs() < 1e-6) {
+        invalid(format!(
+            "perfect separation: the predictors predict '{outcome}' exactly, so the coefficients are infinite; remove or merge the separating predictor"
+        ))
+    } else {
+        invalid(format!(
+            "the logistic fit did not converge in {MAX_ITERATIONS} iterations: quasi-complete separation (some predictor values occur with only one outcome); remove or merge sparse categories or predictors"
+        ))
+    }
 }

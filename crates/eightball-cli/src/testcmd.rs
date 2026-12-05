@@ -9,9 +9,9 @@ use serde_json::{Value, json};
 pub struct Args {
     /// Data file (CSV/TSV, Excel/ODS, JSON, Parquet, SQLite).
     file: PathBuf,
-    /// Test to run (two-sided).
+    /// Test to run; tukey and dunn add pairwise comparisons to anova and kruskal.
     #[arg(long, value_parser = ["t", "paired_t", "one_sample_t", "mann_whitney", "wilcoxon",
-        "anova", "kruskal", "chi_square", "pearson", "spearman", "kendall"])]
+        "anova", "kruskal", "tukey", "dunn", "chi_square", "pearson", "spearman", "kendall"])]
     kind: String,
     /// Numeric column (categorical for chi_square).
     #[arg(long)]
@@ -28,6 +28,13 @@ pub struct Args {
     /// Student's t-test (equal variances) instead of Welch's.
     #[arg(long)]
     equal_var: bool,
+    /// One-sided tests: less (or greater) means the first sample, the paired difference or
+    /// the correlation is smaller (larger).
+    #[arg(long, default_value = "two_sided", value_parser = ["two_sided", "less", "greater"])]
+    alternative: String,
+    /// Adjustment of Dunn's pairwise p-values.
+    #[arg(long, default_value = "holm", value_parser = ["holm", "bonferroni"])]
+    p_adjust: String,
     /// Sheet or SQLite table/query.
     #[arg(long)]
     sheet: Option<String>,
@@ -49,7 +56,8 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
     let r = match eightball_mcp::call(
         "statistical_test",
         &json!({ "file": a.file, "kind": a.kind, "value": a.value, "group": a.group,
-            "value2": a.value2, "mu": a.mu, "equal_var": a.equal_var, "sheet": a.sheet }),
+            "value2": a.value2, "mu": a.mu, "equal_var": a.equal_var, "alternative": a.alternative,
+            "p_adjust": a.p_adjust, "sheet": a.sheet }),
     ) {
         Ok(r) => r,
         Err(e) => {
@@ -83,6 +91,12 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         num(&r["effect_size"]),
         r["effect_magnitude"].as_str().unwrap_or_default()
     );
+    if r["alternative"] != "two_sided" {
+        println!(
+            "  one-sided: {}",
+            r["alternative"].as_str().unwrap_or_default()
+        );
+    }
     for s in r["samples"].as_array().into_iter().flatten() {
         let mut l = format!(
             "  {}: n = {}",
@@ -98,6 +112,25 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
             );
         }
         println!("{l}");
+    }
+    if let Some(pairs) = r["pairwise"].as_array() {
+        println!("pairwise comparisons (family-wise p):");
+        for c in pairs {
+            let mut l = format!(
+                "  {} vs {}: difference = {}, p = {}",
+                c["a"].as_str().unwrap_or_default(),
+                c["b"].as_str().unwrap_or_default(),
+                num(&c["difference"]),
+                num(&c["p_value"])
+            );
+            if c.get("ci_low").is_some() {
+                l += &format!(", 95% CI [{}, {}]", num(&c["ci_low"]), num(&c["ci_high"]));
+            }
+            if c["significant"].as_bool().unwrap_or(false) {
+                l += " *";
+            }
+            println!("{l}");
+        }
     }
     if r["missing"].as_u64().unwrap_or(0) > 0 {
         println!("  dropped {} row(s) with missing values", r["missing"]);

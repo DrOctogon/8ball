@@ -1200,6 +1200,7 @@ pub const ENGINE_TOOLS: &[&str] = &[
     "decision_table",
     "two_dimensional_simulation",
     "statistical_test",
+    "regression",
     "efficient_frontier",
     "prepare_data",
 ];

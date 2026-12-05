@@ -12,3 +12,6 @@ export function fmt(v: number | null | undefined, opts: { format?: string; digit
 }
 
 export const pct = (v: number | null | undefined, digits = 1) => fmt(v, { format: "percent", digits });
+
+/** A p-value as the engine's readings print it. */
+export const pValue = (p: number) => (p < 1e-4 ? p.toExponential(2) : p.toFixed(4));

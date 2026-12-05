@@ -1,0 +1,10 @@
+id: e27
+title: Excel import follow-ups
+status: sliced
+wsjf: 1.4
+stories:
+- {id: e27s01, title: Text approximate lookups, what: 'approximate VLOOKUP/HLOOKUP on text keys with Excel text collation (case-insensitive, Excel ordering rules) for keys the table lacks; fixtures cross-checked with LibreOffice and documented differences'}
+- {id: e27s02, title: '#REF! as missing (opt-in)', what: 'ImportOptions/CLI --ref-as-missing: #REF! becomes NaN, reported approximated; default unchanged; measure apv recovery'}
+- {id: e27s03, title: Second workbook sample, what: 'measure a second public sample from a different author (licence-checked, not committed), record shares next to the first, extend the function list only where measured'}
+acceptance:
+- Defaults unchanged; options documented; second-sample shares recorded in spike notes

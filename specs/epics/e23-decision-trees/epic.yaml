@@ -1,0 +1,14 @@
+id: e23
+title: Decision trees
+status: sliced
+wsjf: 3.0
+goal: Decision trees with decision, chance and end nodes, payoffs from constants, formulas or simulated outputs,
+  rollback to expected value or a risk measure, the optimal policy, policy sensitivity and EVPI.
+stories:
+- {id: e23s01, title: Tree model and rollback, what: 'model section decision_tree: {root, nodes: {name: {decision: {options: {label: child}}} | {chance: {branches: [{p, child}]}} | {end: {payoff: expr}}}, criterion: expected_value | certainty_equivalent (exponential utility, risk tolerance R) | cvar}; validation (probabilities sum to 1, acyclic, reachable); rollback, optimal policy, path probabilities'}
+- {id: e23s02, title: Simulated payoffs and probabilities, what: 'payoff or probability expressions may reference model outputs/assumptions; rollback uses their simulated means (or the criterion over the simulated distribution) with Monte Carlo error reported'}
+- {id: e23s03, title: Sensitivity and EVPI, what: 'one-way sensitivity of the optimal policy to each probability (break-even points), expected value of perfect information for each chance node and overall'}
+- {id: e23s04, title: Surfaces, what: 'CLI 8ball tree MODEL [--json], MCP decision_tree, Python Model.decision_tree(), desktop Decisions → Tree editor (add/remove nodes, probabilities, payoffs, shows rolled-back values and the optimal path) with Playwright + axe; template(s) e.g. product-launch go/no-go with test market'}
+acceptance:
+- Rollback, policy and EVPI match hand-solved references and a published textbook example exactly
+- Simulated-payoff trees match the simulation means within Monte Carlo error; existing models bit-identical

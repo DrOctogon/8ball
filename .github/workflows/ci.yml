@@ -143,6 +143,46 @@ jobs:
           node-version: 22
       - run: node --test integrations/excel/taskpane.test.mjs
 
+  sources-live:
+    # Ignored live connector tests for the keyed sources. Each step runs only when its repository secret
+    # exists (green with all skipped). Secrets reach the tests as env vars only; Actions masks them in logs.
+    runs-on: ubuntu-latest
+    env:
+      BLS_API_KEY: ${{ secrets.BLS_API_KEY }}
+      FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+      OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
+      EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
+    steps:
+      - name: Which secrets exist
+        id: keys
+        run: |
+          any=false
+          for name in BLS_API_KEY FRED_API_KEY OPEN_METEO_API_KEY EIA_API_KEY; do
+            if [ -n "${!name}" ]; then echo "$name: set"; any=true; else echo "$name: not set, its tests are skipped"; fi
+          done
+          echo "any=$any" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.keys.outputs.any == 'true'
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.keys.outputs.any == 'true'
+      - name: Linux deps (OS keychain over D-Bus)
+        if: steps.keys.outputs.any == 'true'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+      - uses: Swatinem/rust-cache@v2
+        if: steps.keys.outputs.any == 'true'
+      - name: BLS
+        if: env.BLS_API_KEY != ''
+        run: cargo test -p eightball-connectors --test bls -- --ignored live_bls
+      - name: FRED API and ALFRED real-time
+        if: env.FRED_API_KEY != ''
+        run: cargo test -p eightball-connectors --test calendar -- --ignored live_fred live_alfred
+      - name: Open-Meteo customer endpoints
+        if: env.OPEN_METEO_API_KEY != ''
+        run: cargo test -p eightball-connectors --test open_meteo -- --ignored live_open_meteo
+      - name: EIA
+        if: env.EIA_API_KEY != ''
+        run: cargo test -p eightball-connectors --test eia -- --ignored live_eia
+
   licenses:
     runs-on: ubuntu-latest
     steps:

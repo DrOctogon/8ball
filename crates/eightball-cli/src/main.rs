@@ -17,6 +17,7 @@ use serde_json::json;
 mod aicmd;
 mod analysiscmd;
 mod classifycmd;
+mod comparecmd;
 mod credentialscmd;
 mod cryptcmd;
 mod datacmd;
@@ -231,6 +232,9 @@ enum Command {
     Share(sharecmd::ShareArgs),
     /// Keep a read-only local copy of a model shared with `8ball share`.
     Follow(sharecmd::FollowArgs),
+    /// Compare saved runs side by side (result JSON files or history entries): statistics,
+    /// certainty and differences from the first run, flagged when beyond Monte Carlo error.
+    Compare(comparecmd::Args),
     /// Model history: snapshots, branches, diffs and change attribution.
     History {
         #[command(subcommand)]
@@ -351,6 +355,7 @@ fn run() -> ExitCode {
             seed,
         } => run::cmd_report(&file, &output, trials, seed),
         Command::History { action } => history::cmd(action, cli.json),
+        Command::Compare(args) => comparecmd::cmd(args, cli.json),
         Command::Forecast(args) => forecastcmd::cmd(args, cli.json),
         Command::Reconcile(args) => reconcilecmd::cmd(args, cli.json),
         Command::Classify(args) => classifycmd::cmd(args, cli.json),

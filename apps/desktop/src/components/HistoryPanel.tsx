@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, errorText, type Change, type Explanation, type HistoryEntry, type HistoryView, type Model } from "../api";
+import { api, errorText, type Change, type Comparison, type Explanation, type HistoryEntry, type HistoryView, type Model } from "../api";
 import { fmt } from "../format";
+import { CompareView } from "./CompareView";
 
 type Props = {
   path: string | null;
@@ -32,6 +33,8 @@ export function HistoryPanel({ path, text, model, selected, version, onLoadText 
   const [explanation, setExplanation] = useState<Explanation | null>(null);
   const [busy, setBusy] = useState(false);
   const [branchName, setBranchName] = useState("");
+  const [toCompare, setToCompare] = useState<string[]>([]);
+  const [comparison, setComparison] = useState<Comparison | null>(null);
 
   const refresh = useCallback(() => {
     if (!path) return;
@@ -92,6 +95,13 @@ export function HistoryPanel({ path, text, model, selected, version, onLoadText 
 
   const oe = explanation?.outputs.find((o) => o.output === out);
 
+  const toggleCompare = (id: string) => setToCompare((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  const compare = () => {
+    // Oldest first: the earliest selected run is the baseline.
+    const ids = (view?.entries ?? []).filter((e) => toCompare.includes(e.id)).sort((a, b) => a.time_ms - b.time_ms).map((e) => e.id);
+    api.historyCompare(path, ids).then(setComparison, (e) => setError(errorText(e)));
+  };
+
   return (
     <div className="output-view">
       <div className="certainty-bar">
@@ -105,6 +115,9 @@ export function HistoryPanel({ path, text, model, selected, version, onLoadText 
           <input value={branchName} onChange={(e) => setBranchName(e.target.value)} placeholder="new branch name" onKeyDown={(e) => e.key === "Enter" && newBranch()} />
         </label>
         <button className="ghost small" onClick={newBranch} disabled={!branchName.trim()}>Branch from here</button>
+        <button className="small" onClick={compare} disabled={toCompare.length < 2} title="Tick two or more runs to compare them">
+          Compare {toCompare.length >= 2 ? `${toCompare.length} runs` : "runs"}
+        </button>
       </div>
       {error && <p className="warn">{error}</p>}
       <ol className="history">
@@ -112,6 +125,15 @@ export function HistoryPanel({ path, text, model, selected, version, onLoadText 
           const s = out ? e.run?.outputs[out] : undefined;
           return (
             <li key={e.id} className={picked?.id === e.id ? "active" : ""} onClick={() => setPicked(e)}>
+              {e.run ? (
+                <input
+                  type="checkbox"
+                  aria-label={`Compare run ${e.id.slice(0, 7)} (${e.message})`}
+                  checked={toCompare.includes(e.id)}
+                  onClick={(ev) => ev.stopPropagation()}
+                  onChange={() => toggleCompare(e.id)}
+                />
+              ) : <span />}
               <span className={`kind ${e.run ? "run" : "snap"}`}>{e.run ? "run" : "save"}</span>
               <span className="msg">{e.message}</span>
               <span className="muted">{ago(e.time_ms)}</span>
@@ -122,6 +144,7 @@ export function HistoryPanel({ path, text, model, selected, version, onLoadText 
         })}
         {view && view.entries.length === 0 && <li className="muted">No history yet. Save or run the model.</li>}
       </ol>
+      {comparison && <CompareView comparison={comparison} model={model} onClose={() => setComparison(null)} />}
 
       {picked && (
         <section className="panel">

@@ -65,6 +65,7 @@ Example models and datasets are in [`templates/`](templates/), including six [be
 8ball voi MODEL --output OUT           EVPI / EVPPI value of information
 8ball bootstrap MODEL --output OUT     bootstrap uncertainty estimates
 8ball report MODEL -o report.html       self-contained local HTML report
+8ball compare RUN RUN [...]             saved runs side by side, differences beyond Monte Carlo error flagged
 8ball models status|install|remove      manage local Chronos weights (bolt tiny, bolt small, 2 small)
 8ball credentials set|delete|status     manage cloud/data keys and the file passphrase in the OS keychain
 8ball encrypt|decrypt FILE              passphrase-protect model and data files (.age)

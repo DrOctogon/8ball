@@ -26,7 +26,7 @@ __all__ = [
     "Model", "Result", "OutputStats", "ModelError", "call", "tools", "templates",
     "forecast", "forecast_hierarchy", "reconcile", "classify", "fit", "fetch", "data_sources", "schema", "test", "regress",
     "estimate_elasticity", "estimate_lift",
-    "import_excel", "prepare",
+    "import_excel", "prepare", "compare",
 ]
 
 
@@ -535,6 +535,23 @@ def prepare(
     Returns ``columns``, ``rows`` (all, or the first ``rows``), ``total_rows`` and ``steps``
     (rows in → out per step). The file is not changed."""
     return call("prepare_data", file=path, steps=list(steps), rows=rows, sheet=sheet)
+
+
+def compare(
+    *runs: Union["Result", dict, str, os.PathLike],
+    model: Optional[Union[str, os.PathLike]] = None,
+    labels: Optional[Sequence[str]] = None,
+) -> dict:
+    """Compare two or more runs side by side, as ``8ball compare``; the first is the baseline.
+
+    A run is a :class:`Result`, a result dict, a result JSON file (``8ball run --json`` output,
+    ``run --out``'s ``results.json`` or its folder) or, with ``model`` (a model file), a history
+    entry id or branch. Returns ``runs`` and, per output, ``stats`` (mean, median, std, p5, p95,
+    certainty) with ``values``, ``deltas`` from the baseline, ``delta_std_errors`` and
+    ``beyond_error``: whether the difference exceeds Monte Carlo error (|Δ| > 1.96 standard
+    errors; ``None`` where not tested, always for median, P5 and P95)."""
+    items = [r.raw if isinstance(r, Result) else os.fspath(r) if isinstance(r, os.PathLike) else r for r in runs]
+    return call("compare_runs", runs=items, model_path=model, labels=list(labels) if labels else None)
 
 
 def fetch(source: str, output: Union[str, os.PathLike], **request: Any) -> dict:

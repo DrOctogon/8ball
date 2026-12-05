@@ -210,6 +210,37 @@ test("history records runs and explains changes", async ({ page }) => {
   await expect(page.locator(".lead-line")).toContainText("mean +$1,7");
 });
 
+test("history compares recorded runs and flags differences beyond Monte Carlo error", async ({ page }) => {
+  const dir = mkdtempSync(join(tmpdir(), "8ball-e2e-"));
+  const file = join(dir, "futura.8ball.yaml");
+  copyFileSync(join(templates, "futura-apartments.8ball.yaml"), file);
+  await page.goto(`/?path=${encodeURIComponent(file)}`);
+  await expect(page.locator(".sheet table")).toBeVisible();
+  await run(page);
+  const rent = page.locator(".sheet tr", { hasText: "rent_per_unit" }).locator("input.cell");
+  await rent.fill("550");
+  await rent.press("Enter");
+  await page.getByRole("button", { name: "▶ Run" }).click();
+  await show(page, "History");
+  const runs = page.locator("ol.history li", { hasText: "run" });
+  await expect(runs).toHaveCount(2, { timeout: 30_000 });
+  const compare = page.getByRole("button", { name: /^Compare/ });
+  await expect(compare).toBeDisabled();
+  await runs.nth(0).getByRole("checkbox").check();
+  await runs.nth(1).getByRole("checkbox").check();
+  await compare.click();
+  const dialog = page.getByRole("dialog", { name: "Compare runs" });
+  await expect(dialog.locator("ol.compare-runs li").first()).toContainText("baseline");
+  // +50 rent × ~35 units ≈ +1,750 mean profit per month: far beyond Monte Carlo error.
+  const mean = dialog.locator("table.compare-table").first().locator("tr", { hasText: "Mean" });
+  await expect(mean.locator(".delta.beyond")).toContainText("+$1,7");
+  await expect(mean).toContainText("beyond Monte Carlo error");
+  await expect(dialog.locator("tr", { hasText: "P95" }).first().locator(".delta.beyond")).toHaveCount(0);
+  expect(serious(await new AxeBuilder({ page }).include(".compare").analyze())).toEqual([]);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
 test("time series view ranks methods, charts the forecast and adds it to the model", async ({ page }) => {
   await open(page, "airline-capacity");
   await show(page, "Forecasting", "Time series");

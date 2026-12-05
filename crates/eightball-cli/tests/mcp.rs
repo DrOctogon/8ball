@@ -636,3 +636,39 @@ fn decision_tree_tool_rolls_back_the_template() {
             .contains("no decision_tree")
     );
 }
+
+#[test]
+fn compare_runs_flags_a_shifted_mean_via_mcp() {
+    let mut c = Client::start();
+    let model = |mean: f64| {
+        format!(
+            "schema: 8ball/v0\nname: c\nassumptions:\n  x: {{ dist: {{ type: normal, mean: {mean}, sd: 10 }} }}\noutputs:\n  x: {{}}\n"
+        )
+    };
+    let run = |c: &mut Client, mean: f64, seed: u64| {
+        c.tool(
+            "run_simulation",
+            json!({ "model": model(mean), "trials": 10000, "seed": seed }),
+        )
+    };
+    let (a, b, shifted) = (
+        run(&mut c, 100.0, 1),
+        run(&mut c, 100.0, 2),
+        run(&mut c, 101.0, 3),
+    );
+    let file = std::env::temp_dir().join(format!("8ball-mcp-compare-{}.json", std::process::id()));
+    std::fs::write(&file, b.to_string()).unwrap();
+    let r = c.tool(
+        "compare_runs",
+        json!({ "runs": [a, file, shifted], "labels": ["base", "same"] }),
+    );
+    assert_eq!(r["runs"][0]["label"], "base");
+    assert_eq!(r["runs"][2]["label"], "run 3");
+    let mean = &r["outputs"][0]["stats"][0];
+    assert_eq!(mean["stat"], "mean");
+    assert_eq!(mean["beyond_error"], json!([null, false, true]));
+    assert!(
+        c.tool_error("compare_runs", json!({ "runs": [a] }))
+            .contains("at least two")
+    );
+}

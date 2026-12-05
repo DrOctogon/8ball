@@ -110,6 +110,15 @@ export type HistoryEntry = {
 };
 export type HistoryView = { current: string; branches: Record<string, string>; entries: HistoryEntry[] };
 export type Change = { path: string; kind: "added" | "removed" | "changed"; detail: string };
+/** `eightball_store::Comparison`: per output and statistic, one entry per run (first = baseline). */
+export type Comparison = {
+  runs: { label: string; run_id: string; trials: number; seed: number; sampling: string }[];
+  outputs: {
+    output: string;
+    stats: { stat: string; values: (number | null)[]; deltas: (number | null)[]; delta_std_errors: (number | null)[]; beyond_error: (boolean | null)[] }[];
+  }[];
+  z: number;
+};
 export type Contribution = { change: string; detail: string; delta_mean: number | null; delta_p5: number | null; delta_p95: number | null; note?: string };
 export type Explanation = {
   trials: number; seed: number; changes: Change[];
@@ -301,6 +310,7 @@ export const api = {
   historyBranch: (path: string, name: string) => invoke<void>("history_branch", { path, name }),
   historySwitch: (path: string, name: string) => invoke<string>("history_switch", { path, name }),
   historyDiff: (path: string, from: string, text: string) => invoke<Change[]>("history_diff", { path, from, text }),
+  historyCompare: (path: string, ids: string[]) => invoke<Comparison>("history_compare", { path, ids }),
   historyExplain: (path: string, from: string, text: string, trials = 20000) =>
     invoke<Explanation>("history_explain", { path, from, text, trials }),
   cancel: () => invoke<void>("cancel_simulation"),

@@ -1313,3 +1313,100 @@ fn estimate_elasticity_and_lift_from_sales_history() {
     assert_eq!(bad.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&bad.stderr).contains("units must be > 0"));
 }
+
+#[test]
+fn compare_flags_differences_beyond_monte_carlo_error() {
+    let dir = std::env::temp_dir().join(format!("8ball-compare-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let model = |mean: f64| {
+        format!(
+            "schema: 8ball/v0\nname: c\nassumptions:\n  x: {{ dist: {{ type: normal, mean: {mean}, sd: 10 }} }}\noutputs:\n  x: {{ certainty: {{ min: 100 }} }}\n"
+        )
+    };
+    let f = dir.join("m.8ball.yaml");
+    // Each run's mean has SE 10/√10 000 = 0.1; the difference's SE ≈ 0.14.
+    let save_run = |mean: f64, seed: &str, name: &str| {
+        std::fs::write(&f, model(mean)).unwrap();
+        let out = bin()
+            .args([
+                "--json", "run", "--trials", "10000", "--seed", seed, "--record",
+            ])
+            .arg(&f)
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        std::fs::write(dir.join(name), out.stdout).unwrap();
+    };
+    save_run(100.0, "1", "base.json");
+    save_run(100.0, "2", "same.json"); // same model, other seed: within error
+    save_run(101.0, "3", "shifted.json"); // mean +1 ≈ 7 standard errors: beyond
+    let out = bin()
+        .current_dir(&dir)
+        .args([
+            "--json",
+            "compare",
+            "base.json",
+            "same.json",
+            "shifted.json",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let c: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let stat = |s: &str| {
+        c["outputs"][0]["stats"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["stat"] == s)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(c["runs"][0]["label"], "base.json");
+    assert_eq!(
+        stat("mean")["beyond_error"],
+        serde_json::json!([null, false, true])
+    );
+    assert_eq!(
+        stat("certainty")["beyond_error"],
+        serde_json::json!([null, false, true])
+    );
+    assert_eq!(
+        stat("p95")["beyond_error"],
+        serde_json::json!([null, null, null])
+    );
+    let d = stat("mean")["deltas"][2].as_f64().unwrap();
+    assert!((d - 1.0).abs() < 0.5, "{d}");
+
+    // The same runs from the model's history (newest first in the log).
+    let log = bin()
+        .args(["--json", "history", "log"])
+        .arg(&f)
+        .output()
+        .unwrap();
+    let log: serde_json::Value = serde_json::from_slice(&log.stdout).unwrap();
+    let ids: Vec<&str> = log
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["run"].is_object())
+        .map(|e| e["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids.len(), 3);
+    let text = bin()
+        .args(["compare", "--model"])
+        .arg(&f)
+        .args([ids[2], ids[0]])
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&text.stdout);
+    assert!(text.contains("baseline") && text.contains(" *"), "{text}");
+    assert!(text.contains("not tested"), "{text}");
+    let missing = bin().args(["compare", "nope", ids[0]]).output().unwrap();
+    assert_eq!(missing.status.code(), Some(2));
+}

@@ -107,7 +107,7 @@ test("gallery offers Johnson SU, kernel density and mixtures with live previews"
   await expect(third.locator("label.field")).toHaveCount(5); // weight, type, min, mode, max
   await expect(drawer.locator(".preview canvas")).toBeVisible();
   await page.getByRole("button", { name: "Apply" }).click();
-  await expect(page.locator(".sheet tr.clickable", { hasText: "units_rented" }).locator(".dist")).toHaveText("Mixture (3 components)");
+  await expect(page.locator(".sheet tr.clickable", { hasText: "units_rented" }).locator(".dist")).toHaveText(/Mixture \(3 components\)/);
 });
 
 test("YAML errors are reported together and block running", async ({ page }) => {

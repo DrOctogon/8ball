@@ -106,3 +106,58 @@ fn frontier_needs_a_second_statistic() {
     let e = frontier(&m, 5, &small()).unwrap_err().to_string();
     assert!(e.contains("frontier needs two objectives"), "{e}");
 }
+
+#[test]
+fn cancel_keeps_the_finished_points_and_progress_counts_them() {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let m = template("cvar-allocation");
+    let full = frontier(&m, 4, &small()).unwrap();
+    assert!(!full.cancelled);
+    // Progress reporting alone changes nothing.
+    let seen = Mutex::new(vec![]);
+    let report = |p: eightball_opt::FrontierProgress| seen.lock().unwrap().push(p);
+    let same = eightball_opt::frontier_with_progress(&m, 4, &small(), Some(&report)).unwrap();
+    assert_eq!(
+        serde_json::to_value(&same).unwrap(),
+        serde_json::to_value(&full).unwrap()
+    );
+    let seen = seen.into_inner().unwrap();
+    let last = seen.last().unwrap();
+    assert_eq!(last.points_done, last.points_total - 1);
+    assert!(
+        seen.iter()
+            .all(|p| p.candidates_done <= p.candidates_budget)
+    );
+
+    // Cancel during the third optimization: the two ends are kept.
+    let cancel = AtomicBool::new(false);
+    let stop = |p: eightball_opt::FrontierProgress| {
+        if p.points_done == 2 && p.candidates_done > 0 {
+            cancel.store(true, Ordering::Relaxed);
+        }
+    };
+    let opts = OptOptions {
+        cancel: Some(&cancel),
+        ..small()
+    };
+    let part = eightball_opt::frontier_with_progress(&m, 4, &opts, Some(&stop)).unwrap();
+    assert!(part.cancelled);
+    assert_eq!(part.infeasible + part.dominated + part.points.len(), 2);
+    for p in &part.points {
+        assert!(
+            full.points
+                .iter()
+                .any(|q| q.seed == p.seed && q.objectives == p.objectives),
+            "{p:?}"
+        );
+    }
+    let json = serde_json::to_value(&part).unwrap();
+    assert_eq!(json["cancelled"], true);
+    assert!(
+        serde_json::to_value(&full)
+            .unwrap()
+            .get("cancelled")
+            .is_none()
+    );
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, errorText, type Frontier, type Model, type OptCandidate, type OptimizeView as View } from "../api";
+import { api, errorText, type Frontier, type FrontierProgress, type Model, type OptCandidate, type OptimizeView as View } from "../api";
 import { Chart, themeColors } from "./Chart";
 import { Help } from "./Help";
 import { fmt } from "../format";
@@ -32,6 +32,8 @@ export function OptimizeView({ text, path, model, errors, onApply, onChange }: P
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const [frontier, setFrontier] = useState<Frontier | null>(null);
+  const [sweeping, setSweeping] = useState(false);
+  const [sweepProgress, setSweepProgress] = useState<FrontierProgress | null>(null);
   const opt = model?.optimize as { objectives?: unknown[]; islands?: number } | undefined;
   const modelIslands = opt?.islands ?? 1;
   const [islands, setIslands] = useState(String(modelIslands));
@@ -84,20 +86,22 @@ export function OptimizeView({ text, path, model, errors, onApply, onChange }: P
     }
   };
 
-  // Epsilon-constraint sweep through the shared engine (max candidates apply per point).
+  // Epsilon-constraint sweep (max candidates apply per point); Cancel keeps the finished points.
   const sweep = async () => {
     setRunning(true);
+    setSweeping(true);
     setError(null);
     setProgress(null);
+    setSweepProgress(null);
+    const unlisten = await api.onFrontierProgress(setSweepProgress);
     try {
-      const base_dir = path ? path.replace(/[\\/][^\\/]*$/, "") : undefined;
-      setFrontier(await api.engineCall<Frontier>("efficient_frontier", {
-        model: text, base_dir, points: 8, max_candidates: budget ? Number(budget) : undefined, trials: trials ? Number(trials) : undefined,
-      }));
+      setFrontier(await api.frontier(text, path, 8, budget ? Number(budget) : undefined, trials ? Number(trials) : undefined));
     } catch (e) {
       setError(errorText(e));
     } finally {
+      unlisten();
       setRunning(false);
+      setSweeping(false);
     }
   };
 
@@ -141,14 +145,21 @@ export function OptimizeView({ text, path, model, errors, onApply, onChange }: P
         </label>
         <Help term="islands" label="islands" />
         {running ? (
-          <button className="danger" onClick={() => api.cancel()}>■ Stop</button>
+          <button className="danger" onClick={() => api.cancel()}>{sweeping ? "■ Cancel" : "■ Stop"}</button>
         ) : (
           <>
             <button className="primary" onClick={run} disabled={errors > 0 || !islandsOk}>▶ Optimize</button>
             <button onClick={sweep} disabled={errors > 0 || !islandsOk} title="Trade-off between two objectives, or the objective and the first requirement">Frontier</button>
           </>
         )}
-        {running && <span className="muted">{progress ? `${progress.done} / ${progress.budget} candidates…` : "searching…"}</span>}
+        {running && !sweeping && <span className="muted">{progress ? `${progress.done} / ${progress.budget} candidates…` : "searching…"}</span>}
+        {sweeping && (
+          <span className="muted" role="status">
+            {sweepProgress
+              ? `Frontier point ${Math.min(sweepProgress.points_done + 1, sweepProgress.points_total)} of ${sweepProgress.points_total} · ${sweepProgress.candidates_done} / ${sweepProgress.candidates_budget} candidates…`
+              : "Sweeping the frontier…"}
+          </span>
+        )}
       </div>
       {!islandsOk && <div className="banner warn" role="alert">Islands must be a whole number of at least 1 (1 = off).</div>}
       {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
@@ -235,8 +246,11 @@ function FrontierPanel({ frontier }: { frontier: Frontier }) {
   };
   return (
     <div className="panel frontier">
-      <b>Efficient frontier ({frontier.points.length} points)</b>
+      <b>{frontier.cancelled ? "Partial efficient frontier" : "Efficient frontier"} ({frontier.points.length} points)</b>
       <span className="muted"> · seed {frontier.seed} · dropped {frontier.infeasible} infeasible, {frontier.dominated} dominated</span>
+      {frontier.cancelled && (
+        <div className="banner warn">Cancelled: showing only the points finished before Cancel. Run Frontier again for the full sweep.</div>
+      )}
       <div className="chart-box">
         <Chart option={option} height={260} />
       </div>

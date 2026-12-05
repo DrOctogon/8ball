@@ -571,3 +571,29 @@ fn encrypted_model_and_data_open_through_mcp_with_env_passphrase() {
     let e = Client::start_with(command).tool_error("run_simulation", run);
     assert!(e.contains("wrong passphrase"), "{e}");
 }
+
+#[test]
+fn decision_tree_tool_rolls_back_the_template() {
+    let mut c = Client::start();
+    c.request(
+        "initialize",
+        json!({ "protocolVersion": "2025-06-18", "capabilities": {} }),
+    );
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../templates/product-launch-decision-tree.8ball.yaml"
+    );
+    let t = c.tool("decision_tree", json!({ "path": path }));
+    assert!((t["value"].as_f64().unwrap() - 352.5).abs() < 1e-9, "{t}");
+    assert_eq!(t["policy"][0]["option"], "test market first");
+    assert!(t.get("simulation").is_none());
+    let tree_less = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../templates/inventory-order.8ball.yaml"
+    ))
+    .unwrap();
+    assert!(
+        c.tool_error("decision_tree", json!({ "model": tree_less }))
+            .contains("no decision_tree")
+    );
+}

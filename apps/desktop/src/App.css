@@ -301,6 +301,12 @@ pre.example { text-align: left; display: inline-block; background: var(--panel);
 .whatif table.decision-table td.best { font-weight: 700; outline: 2px solid var(--ok); outline-offset: -2px; }
 .whatif .uncertain-pick { border: 0; padding: 0; margin: 0 0 8px; }
 .whatif .uncertain-pick legend { padding: 0; margin-bottom: 6px; }
+.tree-outline, .tree-outline ul { list-style: none; margin: 0; padding-left: 18px; }
+.tree-outline { padding-left: 0; }
+.tree-outline li { border-left: 2px solid var(--line); padding: 2px 0 2px 8px; }
+.tree-outline li.on-path { border-left-color: var(--ok); }
+.tree-outline li.on-path > .tree-line b { color: var(--ok); }
+.tree-view fieldset.tree-node { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 8px; padding: 6px 10px; }
 
 /* header menus and popovers */
 .menu-wrap { position: relative; }

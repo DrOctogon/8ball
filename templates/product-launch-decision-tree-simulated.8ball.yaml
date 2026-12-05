@@ -1,0 +1,116 @@
+# Product launch decision tree with simulated profits: the tree of `product-launch-decision-tree`
+# (test market first, launch now or license), but the national launch profit in each market is
+# not a single number. Units sold are uncertain within each market, so each end node's payoff is
+# a simulated output, and the tree is rolled back under a risk-averse criterion: the certainty
+# equivalent of an exponential utility with a risk tolerance of $1,000k (roughly, a gamble of
+# +R or −R/2 at even odds is as good as nothing).
+#
+# How the tree reads the simulation: probabilities enter at their simulated mean (here they are
+# formulas of fixed inputs); payoffs enter trial by trial, so the certainty equivalent is taken
+# over the whole simulated distribution, and `8ball tree` reports its Monte Carlo standard error.
+#
+# Checks (seed 23, 5,000 trials, $ thousands). The unit means give the deterministic template's
+# profits (20 × 110 − 1000 = 1200, 20 × 65 − 1000 = 300, 20 × 10 − 1000 = −800), so with
+# `criterion: expected_value` the tree gives 351.9 ± 1.7 against the exact 352.5, with the same
+# policy. Under the certainty equivalent, testing first is still best (about 195.5 ± 1.0) but
+# much closer to the sure license fee (150); launching now falls from 240 to about −69. With
+# `risk_tolerance: 500` launching after a positive test is no longer worth its risk and the
+# policy becomes: license.
+#
+# Where the numbers come from: every number is an illustrative assumption, not data.
+schema: 8ball/v0
+name: Product launch decision tree (simulated profits)
+description: Test market, launch now or license, with launch profits simulated per market and a certainty-equivalent criterion.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  seed: 23
+
+inputs:
+  margin_per_unit: 20     # $ per unit, so thousands of units × 20 = $ thousands
+  launch_fixed_cost: 1000 # $ thousands
+  license_fee: 150
+  test_cost: 60
+  prior_strong: 0.3
+  prior_moderate: 0.4
+  prior_weak: 0.3
+  positive_if_strong: 0.9
+  positive_if_moderate: 0.6
+  positive_if_weak: 0.2
+
+assumptions:
+  # Thousands of units sold in the first year, by market.
+  units_strong: { dist: { type: lognormal, mean: 110, sd: 20 } }
+  units_moderate: { dist: { type: lognormal, mean: 65, sd: 12 } }
+  units_weak: { dist: { type: lognormal, mean: 10, sd: 4 } }
+
+formulas:
+  profit_strong: margin_per_unit * units_strong - launch_fixed_cost
+  profit_moderate: margin_per_unit * units_moderate - launch_fixed_cost
+  profit_weak: margin_per_unit * units_weak - launch_fixed_cost
+  p_positive: prior_strong * positive_if_strong + prior_moderate * positive_if_moderate + prior_weak * positive_if_weak
+  strong_if_positive: prior_strong * positive_if_strong / p_positive
+  moderate_if_positive: prior_moderate * positive_if_moderate / p_positive
+  weak_if_positive: prior_weak * positive_if_weak / p_positive
+  strong_if_negative: prior_strong * (1 - positive_if_strong) / (1 - p_positive)
+  moderate_if_negative: prior_moderate * (1 - positive_if_moderate) / (1 - p_positive)
+  weak_if_negative: prior_weak * (1 - positive_if_weak) / (1 - p_positive)
+
+outputs:
+  profit_strong: { label: Launch profit if the market is strong ($k), format: currency }
+  profit_moderate: { label: Launch profit if the market is moderate ($k), format: currency }
+  profit_weak: { label: Launch profit if the market is weak ($k), format: currency }
+
+decision_tree:
+  root: plan
+  criterion: { certainty_equivalent: { risk_tolerance: 1000 } }
+  nodes:
+    plan:
+      decision:
+        options:
+          test market first: test
+          launch now: market
+          license: licensed
+    market:
+      chance:
+        branches:
+          - { p: prior_strong, child: strong }
+          - { p: prior_moderate, child: moderate }
+          - { p: prior_weak, child: weak }
+    test:
+      chance:
+        branches:
+          - { p: p_positive, child: after_positive }
+          - { p: 1 - p_positive, child: after_negative }
+    after_positive:
+      decision:
+        options:
+          launch: market_if_positive
+          license: tested_license
+    after_negative:
+      decision:
+        options:
+          launch: market_if_negative
+          license: tested_license
+    market_if_positive:
+      chance:
+        branches:
+          - { p: strong_if_positive, child: tested_strong }
+          - { p: moderate_if_positive, child: tested_moderate }
+          - { p: weak_if_positive, child: tested_weak }
+    market_if_negative:
+      chance:
+        branches:
+          - { p: strong_if_negative, child: tested_strong }
+          - { p: moderate_if_negative, child: tested_moderate }
+          - { p: weak_if_negative, child: tested_weak }
+    strong: { end: { payoff: profit_strong } }
+    moderate: { end: { payoff: profit_moderate } }
+    weak: { end: { payoff: profit_weak } }
+    licensed: { end: { payoff: license_fee } }
+    tested_strong: { end: { payoff: profit_strong - test_cost } }
+    tested_moderate: { end: { payoff: profit_moderate - test_cost } }
+    tested_weak: { end: { payoff: profit_weak - test_cost } }
+    tested_license: { end: { payoff: license_fee - test_cost } }

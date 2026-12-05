@@ -93,6 +93,14 @@ pub const TEMPLATES: &[Template] = &[
         "beauty-ingredient-cost-risk",
         "Beauty: ingredient and FX margin at risk (fetched BLS PPI, ECB rates)"
     ),
+    t!(
+        "product-launch-decision-tree",
+        "Product launch decision tree (test market, launch or license)"
+    ),
+    t!(
+        "product-launch-decision-tree-simulated",
+        "Product launch decision tree (simulated profits, risk-averse)"
+    ),
 ];
 
 /// Data files the templates reference, by path relative to the template, with the snapshot

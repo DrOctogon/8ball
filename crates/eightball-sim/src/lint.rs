@@ -41,6 +41,20 @@ pub fn lint(model: &Model) -> Vec<Diagnostic> {
         }
     }
     let outputs: HashSet<usize> = model.outputs.keys().filter_map(|o| p.index_of(o)).collect();
+    // Nodes a decision-tree payoff or probability reads count as used and as results.
+    let mut tree_refs = Vec::new();
+    for (_, src) in model
+        .decision_tree
+        .iter()
+        .flat_map(eightball_model::DecisionTree::expressions)
+    {
+        if let Ok(e) = p.compile_expr(src) {
+            e.refs(&mut tree_refs);
+        }
+    }
+    for &d in &tree_refs {
+        used_by[d] += 1;
+    }
     // Nodes each formula reads through PREV (the previous period), which `deps` leaves out.
     let prevs: Vec<Vec<usize>> = p
         .nodes
@@ -55,7 +69,7 @@ pub fn lint(model: &Model) -> Vec<Diagnostic> {
         .collect();
     // Nodes that feed some output (reverse reachability, through PREV references too).
     let mut feeds = vec![false; n];
-    let mut stack: Vec<usize> = outputs.iter().copied().collect();
+    let mut stack: Vec<usize> = outputs.iter().chain(&tree_refs).copied().collect();
     while let Some(i) = stack.pop() {
         if feeds[i] {
             continue;
@@ -99,7 +113,7 @@ pub fn lint(model: &Model) -> Vec<Diagnostic> {
         } else if !is_output
             && !feeds[i]
             && node.kind == NodeKind::Assumption
-            && !model.outputs.is_empty()
+            && (!model.outputs.is_empty() || model.decision_tree.is_some())
         {
             out.push(warn(
                 "W101",
@@ -227,6 +241,14 @@ mod tests {
             note.message,
             "circular reference among a, b is solved by iteration (at most 20 iterations, max change 0.001)"
         );
+    }
+
+    #[test]
+    fn decision_tree_expressions_count_as_uses() {
+        let c = codes(
+            "schema: 8ball/v0\nname: t\ninputs: { fee: 5, spare: 3 }\nassumptions:\n  units: { dist: { type: uniform, min: 1, max: 2 } }\nformulas:\n  rev: units * 10\n  scratch: rev * 2\noutputs: { scratch: {} }\ndecision_tree:\n  root: d\n  nodes:\n    d: { decision: { options: { a: x, b: y } } }\n    x: { end: { payoff: rev - fee } }\n    y: { end: { payoff: 0 } }\n",
+        );
+        assert_eq!(c, [("W101", "inputs.spare".to_string())]);
     }
 
     #[test]

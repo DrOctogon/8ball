@@ -1225,3 +1225,35 @@ fn test_posthoc_one_sided_and_regress_on_data_columns() {
     assert_eq!(bad.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&bad.stderr).contains("binary outcome"));
 }
+
+#[test]
+fn tree_prints_the_policy_and_json() {
+    let model = root().join("templates/product-launch-decision-tree.8ball.yaml");
+    let out = bin().arg("tree").arg(&model).output().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("value 352.5000"), "{text}");
+    assert!(text.contains("plan: test market first"), "{text}");
+    assert!(
+        text.contains("at 0.382031: plan: test market first → launch now"),
+        "{text}"
+    );
+    let out = bin().args(["--json", "tree"]).arg(&model).output().unwrap();
+    let r: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(r["criterion"], "expected_value");
+    assert!((r["evpi"]["nodes"][0]["evpi"].as_f64().unwrap() - 254.25).abs() < 1e-9);
+    let sim = root().join("templates/product-launch-decision-tree-simulated.8ball.yaml");
+    let out = bin()
+        .args(["--json", "tree", "--trials", "1000", "--seed", "3"])
+        .arg(&sim)
+        .output()
+        .unwrap();
+    let r: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(r["simulation"]["trials"], 1000);
+    assert_eq!(r["simulation"]["seed"], 3);
+    assert!(r["std_error"].as_f64().unwrap() > 0.0);
+}

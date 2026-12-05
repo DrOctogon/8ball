@@ -29,6 +29,7 @@ import { ClassifyView } from "./components/ClassifyView";
 import { PrepareView } from "./components/PrepareView";
 import { RegressionView } from "./components/RegressionView";
 import { WhatIfView } from "./components/WhatIfView";
+import { TreeView } from "./components/TreeView";
 import { AssistantPanel } from "./components/AssistantPanel";
 import { Tabs } from "./components/Tabs";
 import { MenuButton } from "./components/MenuButton";
@@ -52,14 +53,14 @@ outputs:
   revenue: {}
 `;
 
-type View = "distribution" | "tornado" | "charts" | "timeseries" | "panel" | "optimize" | "whatif" | "classify" | "regression" | "sources" | "prepare" | "history";
+type View = "distribution" | "tornado" | "charts" | "timeseries" | "panel" | "optimize" | "whatif" | "tree" | "classify" | "regression" | "sources" | "prepare" | "history";
 type Group = "results" | "forecasting" | "decisions" | "data" | "history";
 
 /** The analysis pane: task groups, each with its views (first = default). */
 const GROUPS: { id: Group; label: string; views: { id: View; label: string }[] }[] = [
   { id: "results", label: "Results", views: [{ id: "distribution", label: "Distribution" }, { id: "tornado", label: "Tornado" }, { id: "charts", label: "Overlay & scatter" }] },
   { id: "forecasting", label: "Forecasting", views: [{ id: "timeseries", label: "Time series" }, { id: "panel", label: "Many series (panel)" }] },
-  { id: "decisions", label: "Decisions", views: [{ id: "optimize", label: "Optimize" }, { id: "whatif", label: "Decision table · 2D" }] },
+  { id: "decisions", label: "Decisions", views: [{ id: "optimize", label: "Optimize" }, { id: "whatif", label: "Decision table · 2D" }, { id: "tree", label: "Tree" }] },
   { id: "data", label: "Data", views: [{ id: "classify", label: "Classify (ABC/XYZ)" }, { id: "sources", label: "Data sources" }, { id: "prepare", label: "Prepare" }, { id: "regression", label: "Regression" }] },
   { id: "history", label: "History", views: [{ id: "history", label: "History" }] },
 ];
@@ -68,6 +69,7 @@ const groupOf = (v: View) => GROUPS.find((g) => g.views.some((x) => x.id === v))
 const SECTION_NAMES: Record<string, string> = {
   inputs: "input", assumptions: "assumption", formulas: "formula", outputs: "output", decisions: "decision", data: "data entry",
   forecasts: "forecast", correlations: "correlations", settings: "settings", optimize: "optimization", timeline: "timeline",
+  decision_tree: "decision tree",
 };
 
 /** Where a problem is, in words: `assumptions.cost.dist.sd` → "assumption cost (dist.sd)". */
@@ -480,6 +482,7 @@ export default function App() {
     { id: "v-panel", label: "Forecasting: many series (panel, backtests, reconciliation)", action: () => showView("panel") },
     { id: "v-optimize", label: "Decisions: optimize (OptQuest)", action: () => showView("optimize") },
     { id: "v-whatif", label: "Decisions: decision table and 2D simulation", action: () => showView("whatif") },
+    { id: "v-tree", label: "Decisions: decision tree (policy, break-even probabilities, EVPI)", action: () => showView("tree") },
     { id: "v-classify", label: "Data: ABC/XYZ classification", action: () => showView("classify") },
     { id: "v-regression", label: "Data: Regression", action: () => showView("regression") },
     { id: "v-sources", label: "Data: data sources", action: () => showView("sources") },
@@ -688,6 +691,7 @@ export default function App() {
               {rightView === "sources" && (model ? <DataSourcesPanel model={model} path={path} onChange={editModel} /> : <div className="empty">Fix the YAML to add data sources.</div>)}
               {rightView === "optimize" && <OptimizeView text={text} path={path} model={model} errors={errors} onApply={editText} onChange={editModel} />}
               {rightView === "whatif" && <WhatIfView text={text} path={path} model={model} errors={errors} />}
+              {rightView === "tree" && <TreeView text={text} path={path} model={model} errors={errors} onChange={editModel} />}
               {rightView === "history" && (
                 <HistoryPanel path={path} text={text} model={model} selected={selected} version={historyVersion} onLoadText={editText} />
               )}

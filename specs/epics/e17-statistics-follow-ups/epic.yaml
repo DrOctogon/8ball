@@ -1,0 +1,16 @@
+id: e17
+title: Statistics follow-ups
+status: sliced
+wsjf: 1.8
+depends_on: [e06]
+goal: After a significant test, analysts can find which groups differ, test one-sided hypotheses, and fit linear and
+  logistic regressions with inference — matching statsmodels/scipy.
+stories:
+- {id: e17s01, title: Post-hoc comparisons, what: 'Tukey HSD after one-way ANOVA (studentized range p-values), Dunn after Kruskal-Wallis (Holm and Bonferroni adjustment), pairwise table'}
+- {id: e17s02, title: One-sided tests, what: 'alternative: two_sided|less|greater for t-tests, Mann-Whitney, Wilcoxon, correlation tests'}
+- {id: e17s03, title: Linear regression, what: 'OLS with intercept, coefficients, SE, t, p, CI, R², adjusted R², F test, residual checks; categorical predictors via dummy coding'}
+- {id: e17s04, title: Logistic regression, what: 'binary logit by IRLS, coefficients, SE, z, p, CI, odds ratios, log-likelihood, pseudo-R², convergence/separation errors'}
+- {id: e17s05, title: Surfaces, what: 'CLI 8ball test --kind tukey|dunn and 8ball regress; MCP statistical_test + regression; Python test()/regress(); desktop Test panel post-hoc and Regression panel'}
+acceptance:
+- Statistics, p-values and coefficients match statsmodels/scipy to 1e-8 on fixtures (oracles/gen_stats2.py)
+- Clear errors for too-small groups, perfect separation and singular designs

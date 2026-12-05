@@ -1,0 +1,28 @@
+id: e16
+title: Data preparation
+status: sliced
+wsjf: 2.0
+depends_on: [e20]
+goal: Analysts clean and reshape data files inside 8ball — compute new columns, recode, filter, sort, aggregate,
+  reshape wide/long — recorded as reproducible steps on a model data entry, so a refresh or a new file re-runs them.
+design_notes:
+- A data entry gains `prepare:` — an ordered list of steps applied after loading (and after a fetch snapshot is read,
+  before `resample`). Steps are pure and deterministic; the original file is never modified.
+- Step kinds — compute {name, expr} (8ball formula language over columns, row-wise); recode {column, map | bins:
+  [edges], labels, default}; filter {expr}; sort {by: [col], descending?}; aggregate {by: [col], columns: {out:
+  {column, how: sum|mean|min|max|count|first|last|median}}}; pivot_wider {id, names_from, values_from};
+  pivot_longer {id: [cols], columns: [cols] | all_except, names_to, values_to}; rename {old: new}; select [cols];
+  drop_missing {columns?}; fill_missing {column, value | method: previous|next|mean}.
+- Every step reports rows in → rows out; errors name the step index and column.
+- Parity: model file; CLI `8ball data prepare FILE --steps steps.yaml [-o out.csv]` and `8ball data preview MODEL ENTRY`;
+  MCP `prepare_data`; Python `eightball.prepare(path, steps)` returning rows/columns; desktop Data view step editor
+  with live preview of the first rows.
+- Oracle: pandas on fixtures (oracles/gen_prepare.py), exact for every step kind.
+stories:
+- {id: e16s01, title: Step engine and model field, what: 'eightball-data step engine + DataSource.prepare, validation, schema'}
+- {id: e16s02, title: Surfaces, what: 'CLI data prepare/preview, MCP prepare_data, Python prepare()'}
+- {id: e16s03, title: Desktop step editor, what: 'Data tab: add/reorder/remove steps with live preview and row counts'}
+acceptance:
+- Each step kind matches pandas on fixtures (oracles/gen_prepare.py)
+- A model with prepare steps re-runs bit-identically; existing models bit-identical
+- Errors name the step and column; desktop editor has a Playwright test with axe

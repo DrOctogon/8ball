@@ -147,8 +147,10 @@ export type SeriesRequest = {
   regression?: { selection: RegSelection; constant: boolean };
   events?: EventSpec[];
   /** Model data entries whose dated rows are event occurrences (one event per entry). */
-  events_from?: { name: string; file: string; sheet?: string; time?: string; value?: string }[];
+  events_from?: { name: string; file: string; sheet?: string; time?: string; value?: string; prepare?: unknown[] }[];
   chronos_model?: ChronosModel;
+  /** The data entry's `prepare:` steps. */
+  prepare?: unknown[];
 };
 export type ChronosModel = "chronos-bolt-tiny" | "chronos-bolt-small" | "chronos-2-small";
 export type EventSpec = { name: string; start: string | number; duration?: number; every?: number; dates?: (string | number)[] };

@@ -111,6 +111,11 @@ stories:
     `eightball.import_excel(...)` returning the model and the report; desktop "Import Excel…" opens the
     workbook, lets the user pick output cells, shows the report grouped by reason, and marks uncertain cells
     by clicking an input in the grid and choosing a distribution.'
+  notes: 'As built: no `iterate` argument yet (e15s05 lands on its own branch; MCP `import_excel` parses
+    its options in one place to add it). The desktop marks uncertain inputs in the import dialog (an inputs
+    table with "Make uncertain…" opening the distribution editor with an editable name), re-importing with
+    the marks as `--uncertain` does, rather than on the Sheet grid after loading: the loaded model no longer
+    knows its workbook. The desktop does not write the report file.'
 acceptance:
 - Importing the rebuilt Futura Apartments and Vision Research workbooks and marking their uncertain cells
   with the template distributions and names reproduces the templates' `outputs_sha256` with --seed 1

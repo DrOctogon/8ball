@@ -109,7 +109,7 @@ The assistant validates generated models and asks the model to repair errors bef
 
 ## AI agents (MCP)
 
-`8ball mcp` exposes model authoring, validation, simulation, sensitivity, optimization, forecasting, fitting, connectors, PRIM, value of information, bootstrap, and reports over stdio.
+`8ball mcp` exposes model authoring, validation, simulation, sensitivity, optimization, forecasting, fitting, connectors, PRIM, value of information, bootstrap, Excel model import and reports over stdio.
 
 Claude Desktop / Claude Code:
 

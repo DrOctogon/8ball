@@ -44,6 +44,10 @@ Add `risk: { confidence: 0.95 }` to an output for VaR, CVaR and (per-period outp
 
 `list_data_sources` lists the admitted sources (key need, licence, attribution, example request). Check the licence: the Open-Meteo free tier and Nager.Date are non-commercial; use `nasa_power` and `holidays` with `provider: govuk` for commercial work. Try a request with `fetch_data`, add it to the model as a data entry with `fetch:` and a snapshot `source`, save, then `refresh_data`. Use it as a forecast `series`, `regressors` or `events_from`, align frequencies with `resample`, and fix `W010`/`W011`/`W012` from `validate_model`. Report the `attribution` that `run_simulation` returns. Templates: `fx-exposed-cash-flow`, `weather-driven-demand`, `holiday-aware-sales`, `cpi-indexed-contract`, `beauty-ingredient-cost-risk` (two fetched series, correlated, with a hedging decision).
 
+## Spreadsheet models
+
+`import_excel` turns a workbook into a model: pass `outputs` (cells like `Model!C9`) and `uncertain` (`{cell, name, dist}` per uncertain input; the name keys its sampling stream). Read the report's `cells` (every cell not converted exactly, with its reason) before trusting the model, then `validate_model` and `run_simulation` on the returned YAML.
+
 ## Decision models
 
 `model_schema`, `list_templates`, `get_template` → write the model → `validate_model` → `run_simulation` → `sensitivity` / `scenario_discovery` → `optimize` / `value_of_information` → `write_report`.

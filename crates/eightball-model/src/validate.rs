@@ -713,6 +713,120 @@ fn check_optimize(model: &Model, c: &mut Ctx) {
     }
 }
 
+/// Structural checks of one preparation step; column names are checked when the data is read.
+fn check_prepare_step(step: &PrepareStep, path: &str, c: &mut Ctx) {
+    let blank = |s: &str| s.trim().is_empty();
+    let mut err = |field: &str, msg: &str| {
+        let p = if field.is_empty() {
+            path.to_string()
+        } else {
+            format!("{path}.{field}")
+        };
+        c.err("E012", p, format!("{}: {msg}", step.kind()));
+    };
+    match step {
+        PrepareStep::Compute { name, expr } => {
+            if blank(name) {
+                err("name", "name the new column");
+            }
+            if blank(expr) {
+                err("expr", "expr must not be empty");
+            }
+        }
+        PrepareStep::Recode(r) => {
+            if r.name.as_deref().is_some_and(blank) {
+                err("name", "name must not be empty");
+            }
+            match (&r.map, &r.bins) {
+                (Some(_), None) if !r.labels.is_empty() => {
+                    err("labels", "labels go with `bins`, not `map`")
+                }
+                (Some(_), None) => {}
+                (None, Some(edges)) => {
+                    if edges.len() < 2 || edges.iter().any(|e| !e.is_finite()) {
+                        err("bins", "give at least 2 finite edges");
+                    } else if edges.windows(2).any(|w| w[1] <= w[0]) {
+                        err("bins", "edges must increase");
+                    } else if r.labels.len() != edges.len() - 1 {
+                        err(
+                            "labels",
+                            &format!(
+                                "{} edges need {} labels (one per bin), got {}",
+                                edges.len(),
+                                edges.len() - 1,
+                                r.labels.len()
+                            ),
+                        );
+                    }
+                }
+                _ => err("", "give either `map` or `bins` (with `labels`)"),
+            }
+        }
+        PrepareStep::Filter(f) => {
+            let tests = usize::from(f.equals.is_some())
+                + usize::from(f.one_of.is_some())
+                + usize::from(f.not_in.is_some());
+            match (&f.expr, &f.column) {
+                (Some(e), None) if tests == 0 => {
+                    if blank(e) {
+                        err("expr", "expr must not be empty");
+                    }
+                }
+                (None, Some(_)) if tests == 1 => {}
+                _ => err(
+                    "",
+                    "give `expr`, or `column` with one of `equals`, `in` or `not_in`",
+                ),
+            }
+        }
+        PrepareStep::Sort { by, .. } => {
+            if by.is_empty() {
+                err("by", "name at least one column");
+            }
+        }
+        PrepareStep::Aggregate { columns, .. } => {
+            if columns.is_empty() {
+                err("columns", "name at least one output column");
+            }
+        }
+        PrepareStep::PivotWider { id, .. } => {
+            if id.names().is_empty() {
+                err("id", "name at least one id column");
+            }
+        }
+        PrepareStep::PivotLonger {
+            names_to,
+            values_to,
+            ..
+        } => {
+            if blank(names_to) || blank(values_to) || names_to == values_to {
+                err(
+                    "",
+                    "names_to and values_to must be two different column names",
+                );
+            }
+        }
+        PrepareStep::Rename(map) => {
+            if map.values().any(|n| blank(n)) {
+                err("", "new names must not be empty");
+            }
+        }
+        PrepareStep::Select(cols) => {
+            if cols.is_empty() {
+                err("", "name at least one column");
+            } else if cols.iter().collect::<HashSet<_>>().len() != cols.len() {
+                err("", "columns must not repeat");
+            }
+        }
+        PrepareStep::DropMissing { .. } => {}
+        PrepareStep::FillMissing(f) => {
+            if f.value.is_some() == f.method.is_some() {
+                err("", "give either `value` or `method`");
+            }
+        }
+    }
+}
+
 fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
     for (name, d) in &model.data {
         if d.source.trim().is_empty() {
@@ -740,6 +854,9 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
                 format!("data.{name}.resample.week_end"),
                 "week_end only applies to `to: weekly`",
             );
+        }
+        for (i, step) in d.prepare.iter().enumerate() {
+            check_prepare_step(step, &format!("data.{name}.prepare[{i}]"), c);
         }
     }
     for (name, f) in &model.forecasts {
@@ -845,16 +962,20 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
             }
         }
         if f.validation.as_ref().is_some_and(|v| v.vintages)
-            && model
-                .data
-                .get(&f.series)
-                .is_some_and(|d| d.resample.is_some())
+            && let Some(d) = model.data.get(&f.series)
+            && (d.resample.is_some() || !d.prepare.is_empty())
         {
+            // As-published values are read raw from the vintages file, so they cannot be transformed.
+            let field = if d.resample.is_some() {
+                "resample"
+            } else {
+                "prepare"
+            };
             c.err(
                 "E012",
                 format!("{path}.validation.vintages"),
                 format!(
-                    "vintages are not supported with `resample` (data '{}')",
+                    "vintages are not supported with `{field}` (data '{}')",
                     f.series
                 ),
             );

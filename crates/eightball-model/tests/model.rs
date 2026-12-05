@@ -744,3 +744,89 @@ fn resample_parses_and_is_refused_where_unsupported() {
     );
     assert!(typo.is_err());
 }
+
+#[test]
+fn prepare_steps_parse_round_trip_and_validate() {
+    let yaml = r#"schema: 8ball/v0
+name: t
+data:
+  sales:
+    source: sales.csv
+    prepare:
+      - compute: { name: margin, expr: (price - cost) / price }
+      - recode: { column: region, name: is_west, map: { West: 1 }, default: 0 }
+      - recode: { column: units, map: { 10: ten } }
+      - recode: { column: units, bins: [0, 5, 10], labels: [low, high] }
+      - filter: { expr: units > 0 }
+      - filter: { column: region, in: [West, North] }
+      - filter: { column: year, equals: 2024 }
+      - sort: { by: [region, units], descending: true }
+      - aggregate: { by: [region], columns: { total: { column: units, how: sum } } }
+      - pivot_wider: { id: region, names_from: month, values_from: total }
+      - pivot_longer: { id: [region], names_to: month, values_to: total }
+      - rename: { total: units }
+      - select: [region, units]
+      - drop_missing: {}
+      - fill_missing: { column: units, method: previous }
+      - fill_missing: { column: region, value: unknown }
+"#;
+    let m = io::from_yaml_str(yaml).unwrap();
+    let steps = &m.data["sales"].prepare;
+    assert_eq!(steps.len(), 16);
+    let kinds: Vec<&str> = steps.iter().map(|s| s.kind()).collect();
+    assert_eq!(kinds[..3], ["compute", "recode", "recode"]);
+    assert!(errors(&m).is_empty(), "{:?}", errors(&m));
+    let json = io::to_string(&m, Format::Json);
+    assert_eq!(io::from_str(&json, Format::Json).unwrap(), m);
+    let yaml = io::to_string(&m, Format::Yaml);
+    assert_eq!(io::from_str(&yaml, Format::Yaml).unwrap(), m);
+    let schema = jsonschema::validator_for(&json_schema()).unwrap();
+    assert!(schema.is_valid(&serde_json::to_value(&m).unwrap()));
+
+    let bad = |step: &str| {
+        let m = io::from_yaml_str(&format!(
+            "schema: 8ball/v0\nname: t\ndata:\n  s:\n    source: s.csv\n    prepare:\n      - select: [a]\n      - {step}\n"
+        ))
+        .unwrap();
+        errors(&m)
+    };
+    assert_eq!(
+        bad("filter: { column: a }"),
+        [
+            "error[E012] data.s.prepare[1]: filter: give `expr`, or `column` with one of `equals`, `in` or `not_in`"
+        ]
+    );
+    assert_eq!(
+        bad("filter: { expr: a > 1, column: a, equals: 1 }").len(),
+        1
+    );
+    assert_eq!(
+        bad("recode: { column: a, bins: [0, 1, 2], labels: [x] }"),
+        [
+            "error[E012] data.s.prepare[1].labels: recode: 3 edges need 2 labels (one per bin), got 1"
+        ]
+    );
+    assert_eq!(
+        bad("recode: { column: a, bins: [1, 0], labels: [x] }").len(),
+        1
+    );
+    assert_eq!(bad("recode: { column: a }").len(), 1);
+    assert_eq!(bad("fill_missing: { column: a }").len(), 1);
+    assert_eq!(bad("select: [a, a]").len(), 1);
+    assert_eq!(bad("sort: { by: [] }").len(), 1);
+    assert_eq!(
+        bad("pivot_longer: { id: a, names_to: v, values_to: v }").len(),
+        1
+    );
+    let vintages = |m: &mut Model| {
+        let d = m.data.get_mut("sales_history").unwrap();
+        d.prepare =
+            vec![serde_json::from_value(serde_json::json!({ "drop_missing": {} })).unwrap()];
+        d.fetch = Some(serde_json::json!({ "source": "fred", "series": "RSXFS" }));
+        let f = m.forecasts.get_mut("sales_fc").unwrap();
+        f.validation.as_mut().unwrap().vintages = true;
+    };
+    assert_eq!(codes_after(vintages), ["E012"]);
+    assert!(io::from_yaml_str("schema: 8ball/v0\nname: t\ndata:\n  s: { source: s.csv, prepare: [ { shuffle: {} } ] }\n").is_err());
+    assert!(io::from_yaml_str("schema: 8ball/v0\nname: t\ndata:\n  s: { source: s.csv, prepare: [ { sort: { by: [a], order: up } } ] }\n").is_err());
+}

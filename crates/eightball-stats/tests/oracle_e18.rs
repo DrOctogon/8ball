@@ -29,9 +29,6 @@ fn e18_distributions_match_scipy() {
     let mut checked = 0;
     let mut worst = 0.0f64;
     for c in fixture()["cases"].as_array().unwrap() {
-        if c["dist"]["type"] == "mixture" {
-            continue;
-        }
         let d: Distribution = serde_json::from_value(c["dist"].clone()).unwrap();
         let dist = Dist::from_model(&d, None).unwrap();
         let kind = d.kind();
@@ -63,7 +60,7 @@ fn e18_distributions_match_scipy() {
         check("variance".into(), v, c["variance"].as_f64().unwrap());
     }
     eprintln!("{checked} values checked, largest relative error {worst:e}");
-    assert!(checked > 50);
+    assert!(checked > 250);
     assert!(
         failures.is_empty(),
         "{} mismatches:\n{}",

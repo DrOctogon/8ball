@@ -1036,6 +1036,27 @@
           ]
         },
         {
+          "description": "Weighted mixture: a draw comes from component i with probability weight_i / Σ weights.\nComponents are any non-mixture distribution (parameters may be expressions).",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "mixture"
+            },
+            "components": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/MixtureComponent"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "components"
+          ]
+        },
+        {
           "description": "Mixture of weighted discrete values and continuous/discrete ranges.",
           "type": "object",
           "properties": {
@@ -1094,6 +1115,24 @@
           "type": "string",
           "const": "silverman"
         }
+      ]
+    },
+    "MixtureComponent": {
+      "type": "object",
+      "properties": {
+        "weight": {
+          "description": "Relative weight (normalized over the components).",
+          "type": "number",
+          "format": "double"
+        },
+        "dist": {
+          "$ref": "#/$defs/Distribution"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "weight",
+        "dist"
       ]
     },
     "CustomEntry": {

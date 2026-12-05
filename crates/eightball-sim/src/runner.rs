@@ -61,6 +61,8 @@ pub struct RunOptions<'a> {
     pub progress: Option<&'a ProgressFn<'a>>,
     /// Directory that relative data paths in the model are resolved against (the model's folder).
     pub base_dir: Option<std::path::PathBuf>,
+    /// Forecast fits shared across runs of this model (see `ForecastCache`).
+    pub forecasts: Option<&'a crate::forecasting::ForecastCache>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -301,8 +303,17 @@ impl<'m> Plan<'m> {
         let sampling = opts.sampling.unwrap_or(model.settings.sampling);
         let total = opts.trials.unwrap_or(model.settings.trials);
 
-        let forecasts = crate::forecasting::run_forecasts(model, opts.base_dir.as_deref(), seed)
-            .map_err(SimError::Unsupported)?;
+        let fit = || crate::forecasting::run_forecasts(model, opts.base_dir.as_deref(), seed);
+        let fitted;
+        let forecasts = match opts.forecasts.and_then(|c| c.get(seed, fit)) {
+            Some(cached) => cached,
+            None => {
+                fitted = fit();
+                &fitted
+            }
+        }
+        .as_ref()
+        .map_err(|e| SimError::Unsupported(e.clone()))?;
         let notes: Vec<String> = forecasts.values().map(|f| f.note.clone()).collect();
         let forecast_summaries: Vec<_> = forecasts.values().map(|f| f.summary.clone()).collect();
         let mut sampled = Vec::new();

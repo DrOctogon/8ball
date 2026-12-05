@@ -706,6 +706,34 @@ fn vintage_status(model: &Model, spec: &eightball_model::ForecastSpec) -> Option
     (v.vintages || fred).then_some(v.vintages)
 }
 
+pub type ForecastRuns = BTreeMap<String, ForecastRun>;
+
+/// Forecast fits shared by runs of one model and data folder that differ only in decisions
+/// (optimizer candidates, decision-table cells): fits read `data` and `forecasts`, never model
+/// nodes, so they depend only on the seed. Filled by the first run with this seed (after it
+/// validates the model); a run with another seed fits its own.
+pub struct ForecastCache {
+    seed: u64,
+    runs: std::sync::OnceLock<Result<ForecastRuns, String>>,
+}
+
+impl ForecastCache {
+    pub fn new(seed: u64) -> ForecastCache {
+        ForecastCache {
+            seed,
+            runs: std::sync::OnceLock::new(),
+        }
+    }
+
+    pub(crate) fn get(
+        &self,
+        seed: u64,
+        fit: impl FnOnce() -> Result<ForecastRuns, String>,
+    ) -> Option<&Result<ForecastRuns, String>> {
+        (seed == self.seed).then(|| self.runs.get_or_init(fit))
+    }
+}
+
 /// Run every forecast the model's assumptions use.
 pub fn run_forecasts(
     model: &Model,

@@ -24,6 +24,7 @@ fn with<'a>(
         cancel: o.cancel,
         progress: None,
         base_dir: o.base_dir.clone(),
+        forecasts: None,
     }
 }
 
@@ -109,6 +110,11 @@ pub fn decision_table(
     let mut cells = Vec::new();
     let (mut best, mut best_value) = (BTreeMap::new(), f64::NAN);
     let trials = opts.trials.unwrap_or(model.settings.trials);
+    // Without a seed each cell draws its own, and fits its own forecasts.
+    let forecasts = opts
+        .seed
+        .or(model.settings.seed)
+        .map(eightball_sim::forecasting::ForecastCache::new);
     for &a in &values[0] {
         let mut row = Vec::new();
         for &b in &cols {
@@ -117,8 +123,14 @@ pub fn decision_table(
             if variables.len() == 2 {
                 decisions.insert(variables[1].clone(), b);
             }
-            let r = run(model, &with(opts, opts.trials, decisions.clone()))
-                .map_err(|e| e.to_string())?;
+            let r = run(
+                model,
+                &RunOptions {
+                    forecasts: forecasts.as_ref(),
+                    ..with(opts, opts.trials, decisions.clone())
+                },
+            )
+            .map_err(|e| e.to_string())?;
             let o = r
                 .outputs
                 .iter()

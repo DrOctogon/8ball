@@ -69,7 +69,7 @@ Proof is browser DOM assertions and axe checks, not just screenshots. All 44 pas
 
 ## Native app checks (CI job `desktop-e2e`)
 
-`apps/desktop/e2e-native` drives the real debug app over WebDriver (tauri-driver; Linux under Xvfb with WebKitWebDriver, Windows with an msedgedriver matching WebView2; macOS has no WKWebView driver): launch, open a template, run, save, export the HTML report and Import Excel on the Futura Apartments workbook. Native dialogs are replaced by a debug-build-only hook: with `EIGHTBALL_TEST_DIALOG_PATH` set, Open returns that path and Save returns `EIGHTBALL_TEST_SAVE_DIR` joined with the suggested file name, so the real file commands run. Release builds do not contain the hook.
+`apps/desktop/e2e-native` drives the real debug app over WebDriver (tauri-driver; Linux under Xvfb with WebKitWebDriver, Windows with an msedgedriver matching WebView2; macOS has no WKWebView driver): launch, open a template, run, save, export the HTML report and Import Excel on the Futura Apartments workbook. Native dialogs are replaced by a debug-build-only hook: with `EIGHTBALL_TEST_DIALOG_PATH` set, Open returns that path and Save returns `EIGHTBALL_TEST_SAVE_DIR` joined with the suggested file name, so the real file commands run. Debug builds also pass `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (msedgedriver's DevTools switches) to the window, since WebView2 ignores the variable when the app sets its own arguments. Release builds contain neither.
 
 ```sh
 cd apps/desktop && npx tauri build --debug --no-bundle

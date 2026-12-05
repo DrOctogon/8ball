@@ -2,7 +2,11 @@
 import type { Dist } from "./api";
 
 export type ParamSpec = { key: string; label: string; default: number; integer?: boolean };
-export type DistSpec = { type: string; label: string; group: "Basic" | "Continuous" | "Discrete"; params: ParamSpec[]; blurb: string };
+export type DistSpec = {
+  type: string; label: string; group: "Basic" | "Continuous" | "Discrete" | "Data & mixtures"; params: ParamSpec[]; blurb: string;
+  /** Starting definition for types without numeric parameters (kernel density, mixture). */
+  initial?: Dist;
+};
 
 const p = (key: string, label: string, def: number, integer = false): ParamSpec => ({ key, label, default: def, integer });
 
@@ -22,6 +26,15 @@ export const DISTS: DistSpec[] = [
   { type: "pareto", label: "Pareto", group: "Continuous", params: [p("location", "Location", 1), p("shape", "Shape", 3)], blurb: "Power-law tails (incomes, losses)." },
   { type: "max_extreme", label: "Maximum extreme", group: "Continuous", params: [p("mode", "Likeliest", 0), p("scale", "Scale", 1)], blurb: "Largest of many values (floods, peaks)." },
   { type: "min_extreme", label: "Minimum extreme", group: "Continuous", params: [p("mode", "Likeliest", 0), p("scale", "Scale", 1)], blurb: "Smallest of many values (strengths)." },
+  { type: "johnson_su", label: "Johnson SU", group: "Continuous", params: [p("gamma", "Gamma (skew)", 0), p("delta", "Delta (tails)", 1.5), p("xi", "Xi (location)", 0), p("lambda", "Lambda (scale)", 1)], blurb: "Unbounded, with adjustable skew and tail weight; fits most smooth data." },
+  {
+    type: "kde", label: "Kernel density", group: "Data & mixtures", params: [], blurb: "Smooth curve through observed values: a data entry or a list of numbers.",
+    initial: { type: "kde", values: [8.2, 9.1, 9.7, 10.4, 10.9, 11.6, 12.8, 14.5], bandwidth: "scott" },
+  },
+  {
+    type: "mixture", label: "Mixture", group: "Data & mixtures", params: [], blurb: "Weighted blend of distributions, e.g. normal months plus occasional disruptions.",
+    initial: { type: "mixture", components: [{ weight: 0.8, dist: { type: "normal", mean: 100, sd: 10 } }, { weight: 0.2, dist: { type: "normal", mean: 60, sd: 15 } }] },
+  },
   { type: "binomial", label: "Binomial", group: "Discrete", params: [p("p", "Probability", 0.5), p("trials", "Trials", 10, true)], blurb: "Successes in a fixed number of trials." },
   { type: "poisson", label: "Poisson", group: "Discrete", params: [p("rate", "Rate", 3)], blurb: "Count of events in an interval." },
   { type: "geometric", label: "Geometric", group: "Discrete", params: [p("p", "Probability", 0.2)], blurb: "Trials until the first success." },
@@ -34,6 +47,7 @@ export const specFor = (type: string) => DISTS.find((d) => d.type === type);
 
 export function defaultDist(type: string): Dist {
   const spec = specFor(type);
+  if (spec?.initial) return structuredClone(spec.initial);
   const d: Dist = { type };
   spec?.params.forEach((ps) => (d[ps.key] = ps.default));
   return d;
@@ -56,6 +70,11 @@ export function describeDist(d: Dist | undefined): string {
     return `Custom (${n} ${n === 1 ? "entry" : "entries"})`;
   }
   if (d.type === "metalog") return "Metalog (expert quantiles)";
+  if (d.type === "kde") return typeof d.data === "string" ? `Kernel density (data ${d.data})` : `Kernel density (${Array.isArray(d.values) ? d.values.length : 0} values)`;
+  if (d.type === "mixture") {
+    const n = Array.isArray(d.components) ? d.components.length : 0;
+    return `Mixture (${n} ${n === 1 ? "component" : "components"})`;
+  }
   if (!spec) return d.type;
   const args = spec.params.map((ps) => String(d[ps.key] ?? "?"));
   return `${spec.label}(${args.join(", ")})`;

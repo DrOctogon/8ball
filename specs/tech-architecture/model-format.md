@@ -160,6 +160,19 @@ outputs:
   next_year_sales: {}
 ```
 
+## Distributions from data and mixtures
+
+Besides the Crystal Ball gallery (`normal`, `triangular`, …, `metalog`, `custom`), `dist` takes:
+
+```yaml
+assumptions:
+  r: { dist: { type: johnson_su, gamma: -0.8, delta: 1.4, xi: 2.2, lambda: 1.4 } }       # SciPy johnsonsu(a, b, loc, scale)
+  d: { dist: { type: kde, data: delays, bandwidth: silverman } }                     # or values: [..]; bandwidth scott (default) | silverman | kernel sd
+  m: { dist: { type: mixture, components: [ { weight: 3, dist: { type: normal, mean: 10, sd: 2 } }, { weight: 1, dist: { type: uniform, min: 20, max: 30 } } ] } }
+```
+
+A kernel density reads exactly one of `data` (a data entry's `value` column after `resample`, `E012` if unknown) or `values` (at least 2); a numeric bandwidth is the kernel's standard deviation in data units (> 0); more than 5,000 values warn `W013`. Mixture weights are normalized (each ≥ 0, total > 0); components are any non-mixture distribution and may use expressions. Problems are `E005`. Details: `docs/v2.md` section 20.
+
 ## Timeline (multi-period models)
 
 ```yaml

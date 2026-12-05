@@ -81,6 +81,35 @@ test("distribution gallery seeds parameters from the current distribution", asyn
   await expect(page.locator(".sheet tr.clickable .dist").first()).toHaveText(/Triangular\(30, 35, 40\)/);
 });
 
+test("gallery offers Johnson SU, kernel density and mixtures with live previews", async ({ page }) => {
+  await open(page);
+  await page.locator(".sheet tr.clickable", { hasText: "units_rented" }).click();
+  const drawer = page.locator(".drawer");
+  await expect(drawer.locator(".preview canvas")).toBeVisible();
+  await page.locator(".chip", { hasText: /^Johnson SU$/ }).click();
+  await expect(drawer.locator(".param-grid > label.field")).toHaveCount(6); // 4 parameters + truncation
+  await expect(drawer.locator(".preview canvas")).toBeVisible();
+  // Kernel density from listed values previews; over a data entry it waits for the run.
+  await page.locator(".chip", { hasText: /^Kernel density$/ }).click();
+  await drawer.getByLabel("Values").fill("3, 4.5, 5, 7, 9.5");
+  await drawer.getByLabel("Bandwidth").selectOption("silverman");
+  await expect(drawer.locator(".preview canvas")).toBeVisible();
+  await drawer.getByLabel("Or data entry").fill("delays");
+  await expect(drawer.locator(".preview-empty")).toContainText("data entry is read during the run");
+  await drawer.getByLabel("Or data entry").fill("");
+  await expect(drawer.locator(".preview canvas")).toBeVisible();
+  // Mixture: weighted components, each with its own form.
+  await page.locator(".chip", { hasText: /^Mixture$/ }).click();
+  await expect(drawer.locator(".mixture fieldset")).toHaveCount(2);
+  await drawer.getByRole("button", { name: "Add component" }).click();
+  const third = drawer.locator(".mixture fieldset").nth(2);
+  await third.getByLabel("Distribution").selectOption("triangular");
+  await expect(third.locator("label.field")).toHaveCount(5); // weight, type, min, mode, max
+  await expect(drawer.locator(".preview canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.locator(".sheet tr.clickable", { hasText: "units_rented" }).locator(".dist")).toHaveText("Mixture (3 components)");
+});
+
 test("YAML errors are reported together and block running", async ({ page }) => {
   await open(page);
   await page.getByRole("tab", { name: "YAML" }).click();

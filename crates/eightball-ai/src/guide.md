@@ -31,10 +31,13 @@ lognormal {mean, sd} (arithmetic mean and sd) · beta_pert {min, mode, max} ·
 beta {alpha, beta, min, max} · gamma {shape, scale, location} · weibull {shape, scale, location} ·
 exponential {rate} · logistic {mean, scale} · student_t {midpoint, scale, dof} ·
 pareto {location, shape} · max_extreme {mode, scale} · min_extreme {mode, scale} ·
+johnson_su {gamma, delta, xi, lambda} (unbounded, skewed, heavy tails) ·
 binomial {p, trials} · poisson {rate} · geometric {p} · negative_binomial {p, successes} ·
 hypergeometric {successes, draws, population} · uniform_discrete {min, max} · yes_no {p} ·
 metalog {quantiles: [[0.1, x10], [0.5, x50], [0.9, x90]], lower?, upper?} ·
-custom {entries: [{value, weight} | {min, max, weight}]}
+custom {entries: [{value, weight} | {min, max, weight}]} ·
+kde {data: <data entry> | values: [..], bandwidth?: scott | silverman | <kernel sd>} (smooth density from observed values) ·
+mixture {components: [{weight, dist: {...}}, ...]} (weighted blend; components are not mixtures)
 
 Formula functions: arithmetic + - * / ^, comparisons, IF, IFS, AND, OR, NOT, MIN, MAX, SUM,
 AVERAGE, PRODUCT, COUNT, MEDIAN, SUMPRODUCT, STDEV, STDEV.S, STDEV.P, INDEX, CHOOSE, ABS, SQRT,

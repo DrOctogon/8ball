@@ -14,7 +14,92 @@ type Props = {
   onClose: () => void;
 };
 
-const GROUPS = ["Basic", "Continuous", "Discrete"] as const;
+const GROUPS = ["Basic", "Continuous", "Discrete", "Data & mixtures"] as const;
+
+/// A number when the text is numeric, else the text (a formula over other names).
+const numeric = (raw: string): number | string => {
+  const n = Number(raw);
+  return raw.trim() !== "" && !Number.isNaN(n) ? n : raw;
+};
+const hasFormulaIn = (d: Dist) => Object.entries(d).some(([k, v]) => k !== "type" && typeof v === "string");
+type Component = { weight: number | string; dist: Dist };
+
+/// Kernel density: inline values or a data entry, and the bandwidth rule or width.
+function KdeFields({ dist, onChange }: { dist: Dist; onChange: (d: Dist) => void }) {
+  const [text, setText] = useState(Array.isArray(dist.values) ? (dist.values as number[]).join(", ") : "");
+  const parse = (t: string) => t.split(/[\s,;]+/).filter(Boolean).map(Number);
+  const set = (patch: Record<string, unknown>) => {
+    const next: Dist = { ...dist, ...patch };
+    for (const [k, v] of Object.entries(patch)) if (v === undefined) delete next[k];
+    onChange(next);
+  };
+  const bw = dist.bandwidth ?? "scott";
+  const rule = typeof bw === "number" ? "width" : String(bw);
+  const fromData = typeof dist.data === "string";
+  return (
+    <>
+      <label className="field wide">
+        <span>Values</span>
+        <textarea rows={3} value={text} disabled={fromData} placeholder="12.1, 9.8, 14.3, …" spellCheck={false}
+          onChange={(e) => { setText(e.target.value); set({ values: parse(e.target.value), data: undefined }); }} />
+      </label>
+      <label className="field">
+        <span>Or data entry</span>
+        <input value={String(dist.data ?? "")} placeholder="none" spellCheck={false} title="Name of a data entry; its value column is read when the model runs"
+          onChange={(e) => set(e.target.value.trim() ? { data: e.target.value.trim(), values: undefined } : { data: undefined, values: parse(text) })} />
+      </label>
+      <label className="field">
+        <span>Bandwidth</span>
+        <select value={rule} onChange={(e) => set({ bandwidth: e.target.value === "width" ? 1 : e.target.value })}>
+          <option value="scott">Scott</option>
+          <option value="silverman">Silverman</option>
+          <option value="width">Fixed width</option>
+        </select>
+      </label>
+      {rule === "width" && (
+        <label className="field">
+          <span>Kernel std. dev.</span>
+          <input value={String(bw)} inputMode="decimal" onChange={(e) => set({ bandwidth: numeric(e.target.value) })} />
+        </label>
+      )}
+    </>
+  );
+}
+
+/// Mixture: weighted components, each a gallery distribution with its own parameters.
+function MixtureFields({ dist, onChange }: { dist: Dist; onChange: (d: Dist) => void }) {
+  const comps = (dist.components as Component[] | undefined) ?? [];
+  const setComps = (next: Component[]) => onChange({ ...dist, components: next });
+  const update = (i: number, c: Component) => setComps(comps.map((x, j) => (j === i ? c : x)));
+  return (
+    <div className="mixture wide">
+      {comps.map((c, i) => (
+        <fieldset key={i} className="component">
+          <legend>Component {i + 1}</legend>
+          <label className="field">
+            <span>Weight</span>
+            <input value={String(c.weight)} inputMode="decimal" onChange={(e) => update(i, { ...c, weight: numeric(e.target.value) })} />
+          </label>
+          <label className="field">
+            <span>Distribution</span>
+            <select value={c.dist.type} onChange={(e) => update(i, { ...c, dist: defaultDist(e.target.value) })}>
+              {DISTS.filter((d) => d.params.length).map((d) => <option key={d.type} value={d.type}>{d.label}</option>)}
+            </select>
+          </label>
+          {specFor(c.dist.type)?.params.map((ps) => (
+            <label key={ps.key} className="field">
+              <span>{ps.label}</span>
+              <input value={String(c.dist[ps.key] ?? "")} inputMode="decimal" title="A number, or a formula using other names"
+                onChange={(e) => update(i, { ...c, dist: { ...c.dist, [ps.key]: numeric(e.target.value) } })} />
+            </label>
+          ))}
+          <button className="ghost" disabled={comps.length <= 1} onClick={() => setComps(comps.filter((_, j) => j !== i))}>Remove</button>
+        </fieldset>
+      ))}
+      <button onClick={() => setComps([...comps, { weight: 1, dist: defaultDist("normal") }])}>Add component</button>
+    </div>
+  );
+}
 
 /// Distribution gallery: pick a type, set parameters, see the shape update live.
 export function DistEditor({ name, assumption, marking, onApply, onClose }: Props) {
@@ -28,8 +113,13 @@ export function DistEditor({ name, assumption, marking, onApply, onClose }: Prop
   const [error, setError] = useState<string | null>(null);
   const spec = specFor(dist.type);
   const trap = useDialog(onClose);
-  // Parameters given as formulas can't be previewed before a run, but are still valid.
-  const hasFormula = Object.entries(dist).some(([k, v]) => k !== "type" && typeof v === "string");
+  // Parameters given as formulas (and kernel densities over a data entry) can't be previewed
+  // before a run, but are still valid.
+  const hasFormula =
+    dist.type === "mixture"
+      ? ((dist.components as Component[] | undefined) ?? []).some((c) => hasFormulaIn(c.dist))
+      : dist.type !== "kde" && hasFormulaIn(dist);
+  const fromData = dist.type === "kde" && typeof dist.data === "string";
 
   const truncate = useMemo(() => {
     const min = tmin.trim() === "" ? null : Number(tmin);
@@ -95,10 +185,7 @@ export function DistEditor({ name, assumption, marking, onApply, onClose }: Prop
     }
     setDist(next);
   };
-  const setParam = (key: string, raw: string) => {
-    const n = Number(raw);
-    setDist({ ...dist, [key]: raw.trim() !== "" && !Number.isNaN(n) ? n : raw });
-  };
+  const setParam = (key: string, raw: string) => setDist({ ...dist, [key]: numeric(raw) });
 
   const apply = () => {
     const a: Assumption = { ...assumption, dist, truncate, per_period: perPeriod || undefined };
@@ -160,6 +247,8 @@ export function DistEditor({ name, assumption, marking, onApply, onClose }: Prop
                 />
               </label>
             ))}
+            {dist.type === "kde" && <KdeFields key={dist.type} dist={dist} onChange={setDist} />}
+            {dist.type === "mixture" && <MixtureFields dist={dist} onChange={setDist} />}
             <label className="field">
               <span>Truncate min</span>
               <input value={tmin} onChange={(e) => setTmin(e.target.value)} placeholder="none" inputMode="decimal" />
@@ -179,7 +268,7 @@ export function DistEditor({ name, assumption, marking, onApply, onClose }: Prop
             {option ? (
               <Chart option={option} height={180} />
             ) : (
-              <div className="preview-empty">{hasFormula ? "Preview needs numeric parameters; formula parameters are evaluated during the run." : (error ?? "…")}</div>
+              <div className="preview-empty">{fromData ? "Preview needs listed values; the data entry is read during the run." : hasFormula ? "Preview needs numeric parameters; formula parameters are evaluated during the run." : (error ?? "…")}</div>
             )}
             {preview && (
               <dl className="mini-stats">
@@ -195,7 +284,7 @@ export function DistEditor({ name, assumption, marking, onApply, onClose }: Prop
       </div>
       <footer className="drawer-foot">
         <button className="ghost" onClick={onClose}>Cancel</button>
-        <button className="primary" onClick={apply} disabled={(!!error && !hasFormula) || (marking && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(newName.trim()))}>Apply</button>
+        <button className="primary" onClick={apply} disabled={(!!error && !hasFormula && !fromData) || (marking && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(newName.trim()))}>Apply</button>
       </footer>
     </div>
   );

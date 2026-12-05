@@ -208,7 +208,10 @@ export type FrontierPoint = { decisions: Record<string, number>; objectives: [nu
 export type Frontier = {
   seed: number; objectives: Record<"maximize" | "minimize", { output: string; stat: string }>[];
   points: FrontierPoint[]; infeasible: number; dominated: number;
+  /** Stopped by Cancel: only the points finished before it. */
+  cancelled?: boolean;
 };
+export type FrontierProgress = { points_done: number; points_total: number; candidates_done: number; candidates_budget: number };
 export type OptProgress = { done: number; budget: number; candidate: OptCandidate };
 export type AiStatus = { local: [string, string[]][]; provider: string | null; cloud: boolean; error: string | null };
 export type AiBuilt = { yaml: string; ok: boolean; problems: string[]; attempts: number; transcript: { role: string; content: string }[] };
@@ -300,6 +303,16 @@ export const api = {
   optimize: (text: string, path?: string | null, maxCandidates?: number, trials?: number) =>
     invoke<OptimizeView>("optimize", { text, path: path ?? undefined, maxCandidates, trials }),
   applySolution: (text: string, decisions: Record<string, number>) => invoke<string>("apply_solution", { text, decisions }),
+  /** Efficient frontier with progress events and Cancel (`cancel`); a cancelled sweep returns its finished points. */
+  frontier: (text: string, path: string | null, points: number, maxCandidates?: number, trials?: number) =>
+    invoke<Frontier>("frontier", { text, path: path ?? undefined, points, maxCandidates, trials }),
+  /** The bridge has no events: poll its latest sweep progress instead. */
+  onFrontierProgress: (cb: (p: FrontierProgress) => void): Promise<UnlistenFn> => {
+    if (isTauri) return listen<FrontierProgress>("frontier-progress", (e) => cb(e.payload));
+    if (!isBridge) return Promise.resolve(() => {});
+    const timer = setInterval(() => invoke<FrontierProgress | null>("frontier_progress").then((p) => p && cb(p)).catch(() => {}), 250);
+    return Promise.resolve(() => clearInterval(timer));
+  },
   onOptProgress: (cb: (p: OptProgress) => void): Promise<UnlistenFn> =>
     isTauri ? listen<OptProgress>("opt-progress", (e) => cb(e.payload)) : Promise.resolve(() => {}),
   aiStatus: (llm?: string) => invoke<AiStatus>("ai_status", { llm: llm || undefined }),

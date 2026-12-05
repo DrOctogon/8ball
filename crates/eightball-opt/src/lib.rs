@@ -26,7 +26,9 @@ use rayon::prelude::*;
 use serde::Serialize;
 
 pub use eval::Candidate;
-pub use frontier::{Frontier, FrontierPoint, frontier};
+pub use frontier::{
+    Frontier, FrontierPoint, FrontierProgress, FrontierProgressFn, frontier, frontier_with_progress,
+};
 pub use space::Space;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

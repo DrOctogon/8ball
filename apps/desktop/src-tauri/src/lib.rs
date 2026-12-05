@@ -391,6 +391,36 @@ async fn optimize(
 }
 
 #[tauri::command]
+async fn frontier(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    text: String,
+    path: Option<String>,
+    points: usize,
+    max_candidates: Option<u64>,
+    trials: Option<u64>,
+) -> Result<eightball_opt::Frontier, UiError> {
+    let cancel = state.cancel.clone();
+    cancel.store(false, Ordering::Relaxed);
+    tauri::async_runtime::spawn_blocking(move || {
+        let emit = |p: eightball_opt::FrontierProgress| {
+            let _ = app.emit("frontier-progress", p);
+        };
+        frontier_model(
+            &text,
+            path.as_deref(),
+            points,
+            max_candidates,
+            trials,
+            &cancel,
+            Some(&emit),
+        )
+    })
+    .await
+    .map_err(err)?
+}
+
+#[tauri::command]
 fn cancel_simulation(state: State<'_, AppState>) {
     state.cancel.store(true, Ordering::Relaxed);
 }
@@ -940,6 +970,31 @@ pub fn optimize_model(
             })
             .collect(),
         result,
+    })
+}
+
+/// Efficient frontier of the model's decisions (as MCP `efficient_frontier`); a cancelled sweep
+/// returns the points finished so far.
+pub fn frontier_model(
+    text: &str,
+    path: Option<&str>,
+    points: usize,
+    max_candidates: Option<u64>,
+    trials: Option<u64>,
+    cancel: &AtomicBool,
+    progress: Option<&eightball_opt::FrontierProgressFn>,
+) -> Result<eightball_opt::Frontier, UiError> {
+    let model = parse(text)?;
+    let opts = eightball_opt::OptOptions {
+        max_candidates,
+        trials,
+        base_dir: base_of(path),
+        cancel: Some(cancel),
+        ..Default::default()
+    };
+    eightball_opt::frontier_with_progress(&model, points, &opts, progress).map_err(|e| match e {
+        eightball_opt::OptError::Invalid(d) => UiError::Invalid { diagnostics: d },
+        other => err(other.to_string()),
     })
 }
 
@@ -1568,6 +1623,7 @@ pub fn run() {
             commands::ai_review,
             commands::ai_elicit,
             optimize,
+            frontier,
             commands::tornado,
             commands::export_report,
             commands::overlay,

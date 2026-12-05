@@ -556,6 +556,29 @@ test("frontier sweeps the mean-CVaR trade-off of the allocation template", async
   await expect(page.locator(".optimize .frontier tbody tr").first()).toContainText("risky_share=");
 });
 
+test("frontier shows progress and Cancel keeps the finished points as a partial frontier", async ({ page }) => {
+  await open(page, "cvar-allocation");
+  await show(page, "Decisions", "Optimize");
+  // Large enough that the sweep is still running when Cancel is pressed.
+  await page.getByLabel("Max candidates").fill("400");
+  await page.getByLabel("Trials per candidate").fill("4000");
+  await page.getByRole("button", { name: "Frontier", exact: true }).click();
+  const status = page.locator(".optimize [role=status]");
+  await expect(status).toContainText(/Frontier point 1 of 8 · \d+ \/ 400 candidates/, { timeout: 60_000 });
+  // Both ends are optimized first; cancel during the third point.
+  await expect(status).toContainText(/Frontier point 3 of \d+ · [1-9]\d* \/ 400 candidates/, { timeout: 120_000 });
+  await page.getByRole("button", { name: "■ Cancel" }).click();
+  const panel = page.locator(".optimize .frontier");
+  await expect(panel.locator("b")).toContainText("Partial efficient frontier", { timeout: 30_000 });
+  await expect(panel).toContainText("Cancelled: showing only the points finished before Cancel");
+  const rows = await panel.locator("tbody tr").count();
+  expect(rows).toBeGreaterThanOrEqual(1);
+  expect(rows).toBeLessThanOrEqual(2);
+  await expect(page.getByRole("button", { name: "Frontier", exact: true })).toBeEnabled();
+  const results = await new AxeBuilder({ page }).include(".optimize").analyze();
+  expect(serious(results)).toEqual([]);
+});
+
 test("islands setting is written to the model and used by optimize and frontier runs", async ({ page }) => {
   // Expected from `8ball optimize templates/cvar-allocation.8ball.yaml --max-candidates 60 --trials 1000 --islands N`
   // (model seed 5): N=3 → best risky_share 0.61891, mean 8.0960; N=1 → 0.62015, 8.1021. And from

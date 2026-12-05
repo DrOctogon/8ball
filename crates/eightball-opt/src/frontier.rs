@@ -6,7 +6,9 @@
 //! replaced by the swept bound, and its own value is swept too, so the frontier contains the
 //! model's current answer. Other requirements and constraints always apply.
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use eightball_model::{Algorithm, CompareOp, Model, Objective, Requirement};
 use serde::Serialize;
@@ -41,13 +43,38 @@ pub struct Frontier {
     pub infeasible: usize,
     /// Points dropped because another point is at least as good on both objectives.
     pub dominated: usize,
+    /// Stopped by `cancel`: only the points finished before it (a partial frontier).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub cancelled: bool,
 }
+
+/// Sweep progress: optimizations finished and planned, and candidates of the current one.
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct FrontierProgress {
+    pub points_done: usize,
+    pub points_total: usize,
+    pub candidates_done: usize,
+    pub candidates_budget: usize,
+}
+
+pub type FrontierProgressFn<'a> = dyn Fn(FrontierProgress) + Sync + 'a;
 
 const NEEDS: &str =
     "frontier needs two objectives, or one objective and a requirement on another statistic";
 
 /// Sweep `points` (≥ 2) bounds on the second objective; `opts.max_candidates` is per point.
 pub fn frontier(model: &Model, points: usize, opts: &OptOptions) -> Result<Frontier, OptError> {
+    frontier_with_progress(model, points, opts, None)
+}
+
+/// [`frontier`], reporting progress. When `opts.cancel` is set the sweep stops within the current
+/// candidate batch and returns the points finished so far, with `cancelled` set.
+pub fn frontier_with_progress(
+    model: &Model,
+    points: usize,
+    opts: &OptOptions,
+    progress: Option<&FrontierProgressFn>,
+) -> Result<Frontier, OptError> {
     let opt = model
         .optimize
         .as_ref()
@@ -78,6 +105,25 @@ pub fn frontier(model: &Model, points: usize, opts: &OptOptions) -> Result<Front
         a => a,
     };
     let budget = opts.max_candidates.unwrap_or(DEFAULT_CANDIDATES_PER_POINT);
+    let (points_done, points_total) = (AtomicUsize::new(0), AtomicUsize::new(points));
+    let report = |candidates_done: usize, candidates_budget: usize| {
+        if let Some(p) = progress {
+            p(FrontierProgress {
+                points_done: points_done.load(Ordering::Relaxed),
+                points_total: points_total.load(Ordering::Relaxed),
+                candidates_done,
+                candidates_budget,
+            });
+        }
+    };
+    let on_candidate = |c: &crate::Candidate, done: usize, of: usize| {
+        if let Some(p) = opts.progress {
+            p(c, done, of);
+        }
+        report(done, of);
+    };
+    let is_cancelled = || opts.cancel.is_some_and(|c| c.load(Ordering::Relaxed));
+    let cancelled = Cell::new(false);
 
     // Optimize `objective` (with the second bounded by `bound`), then read both statistics of the
     // chosen decisions from the same simulation.
@@ -103,6 +149,7 @@ pub fn frontier(model: &Model, points: usize, opts: &OptOptions) -> Result<Front
             });
         }
         o.algorithm = algorithm;
+        report(0, budget as usize);
         let r = optimize(
             &sub,
             &OptOptions {
@@ -113,9 +160,20 @@ pub fn frontier(model: &Model, points: usize, opts: &OptOptions) -> Result<Front
                 islands: opts.islands,
                 base_dir: opts.base_dir.clone(),
                 cancel: opts.cancel,
-                progress: opts.progress,
+                progress: Some(&on_candidate),
             },
-        )?;
+        );
+        // A point cut short by cancel is dropped, not reported as infeasible.
+        let r = match r {
+            Err(_) if is_cancelled() => None,
+            Ok(r) if r.cancelled => None,
+            r => Some(r?),
+        };
+        let Some(r) = r else {
+            cancelled.set(true);
+            return Ok(None);
+        };
+        points_done.fetch_add(1, Ordering::Relaxed);
         let Some(best) = r.best_candidate() else {
             return Ok(None);
         };
@@ -141,26 +199,47 @@ pub fn frontier(model: &Model, points: usize, opts: &OptOptions) -> Result<Front
         }))
     };
 
-    let ends = (solve(0, &first, None)?, solve(points - 1, &second, None)?);
-    let (Some(best_first), Some(best_second)) = ends else {
-        return Err(OptError::Setup(
-            "no feasible solution for one of the objectives alone; relax the constraints or requirements, or raise max_candidates".into(),
-        ));
+    let end_first = solve(0, &first, None)?;
+    let first_finished = !cancelled.get();
+    let end_second = if first_finished {
+        solve(points - 1, &second, None)?
+    } else {
+        None
     };
-    let (lo, hi) = (best_first.objectives[1], best_second.objectives[1]);
-    let mut bounds: Vec<f64> = (1..points - 1)
-        .map(|k| lo + (hi - lo) * k as f64 / (points - 1) as f64)
-        .collect();
-    if let Some(b) = own_bound.filter(|b| (lo.min(hi) < *b) && (*b < lo.max(hi))) {
-        bounds.push(b);
+    let mut all = vec![];
+    match (end_first, end_second) {
+        (Some(best_first), Some(best_second)) if !cancelled.get() => {
+            let (lo, hi) = (best_first.objectives[1], best_second.objectives[1]);
+            let mut bounds: Vec<f64> = (1..points - 1)
+                .map(|k| lo + (hi - lo) * k as f64 / (points - 1) as f64)
+                .collect();
+            if let Some(b) = own_bound.filter(|b| (lo.min(hi) < *b) && (*b < lo.max(hi))) {
+                bounds.push(b);
+            }
+            points_total.store(bounds.len() + 2, Ordering::Relaxed);
+            all.push(Some(best_first));
+            for (i, &b) in bounds.iter().enumerate() {
+                // Seeds 0 and points − 1 belong to the ends.
+                let k = if i + 1 < points - 1 { i + 1 } else { points };
+                let point = solve(k, &first, Some(b))?;
+                if cancelled.get() {
+                    break;
+                }
+                all.push(point);
+            }
+            all.push(Some(best_second));
+        }
+        (end_first, _) if cancelled.get() => {
+            if first_finished {
+                all.push(end_first);
+            }
+        }
+        _ => {
+            return Err(OptError::Setup(
+                "no feasible solution for one of the objectives alone; relax the constraints or requirements, or raise max_candidates".into(),
+            ));
+        }
     }
-    let mut all = vec![Some(best_first)];
-    for (i, &b) in bounds.iter().enumerate() {
-        // Seeds 0 and points − 1 belong to the ends.
-        let k = if i + 1 < points - 1 { i + 1 } else { points };
-        all.push(solve(k, &first, Some(b))?);
-    }
-    all.push(Some(best_second));
 
     let total = all.len();
     let feasible: Vec<FrontierPoint> = all
@@ -196,5 +275,6 @@ pub fn frontier(model: &Model, points: usize, opts: &OptOptions) -> Result<Front
         points: kept.into_iter().map(|(p, _)| p).collect(),
         infeasible,
         dominated,
+        cancelled: cancelled.get(),
     })
 }

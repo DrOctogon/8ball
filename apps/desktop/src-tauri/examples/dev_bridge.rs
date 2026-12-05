@@ -4,8 +4,8 @@
 //! Run:  cargo run -p eightball-desktop --features dev-bridge --bin dev-bridge
 //! Then: VITE_BRIDGE=1 npm run dev   (Vite proxies /invoke to this server)
 
-use std::sync::Mutex;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use eightball_desktop_lib as app;
 use serde_json::{Value, json};
@@ -17,11 +17,27 @@ fn arg<T: serde::de::DeserializeOwned>(args: &Value, key: &str) -> Option<T> {
         .and_then(|v| serde_json::from_value(v.clone()).ok())
 }
 
+fn respond(req: tiny_http::Request, out: Result<Value, Value>) {
+    let (status, payload) = match out {
+        Ok(v) => (200, v),
+        Err(e) => (400, e),
+    };
+    let header = tiny_http::Header::from_bytes("Content-Type", "application/json").expect("header");
+    let _ = req.respond(
+        tiny_http::Response::from_string(payload.to_string())
+            .with_status_code(status)
+            .with_header(header),
+    );
+}
+
 fn main() {
     let server = tiny_http::Server::http(ADDR).expect("bind 127.0.0.1:1430");
     eprintln!("8ball dev bridge on http://{ADDR}");
     let last: Mutex<Option<std::sync::Arc<eightball_sim::SimResult>>> = Mutex::new(None);
     let cancel = AtomicBool::new(false);
+    // Frontier sweeps run off the request loop, so progress polls and Cancel are served meanwhile.
+    let frontier_cancel = Arc::new(AtomicBool::new(false));
+    let frontier_progress: Arc<Mutex<Option<eightball_opt::FrontierProgress>>> = Arc::default();
     for mut req in server.incoming_requests() {
         let cmd = req.url().trim_start_matches("/invoke/").to_string();
         let mut body = String::new();
@@ -33,6 +49,28 @@ fn main() {
                 .unwrap_or_default()
                 .to_string()
         };
+        if cmd == "frontier" {
+            let (cancel, progress) = (frontier_cancel.clone(), frontier_progress.clone());
+            cancel.store(false, Ordering::Relaxed);
+            *progress.lock().expect("lock") = None;
+            let (text, path) = (s("text"), arg::<String>(&args, "path"));
+            let points = arg(&args, "points").unwrap_or(10);
+            let (max_candidates, trials) = (arg(&args, "maxCandidates"), arg(&args, "trials"));
+            std::thread::spawn(move || {
+                let report = |p| *progress.lock().expect("lock") = Some(p);
+                let out = app::frontier_model(
+                    &text,
+                    path.as_deref(),
+                    points,
+                    max_candidates,
+                    trials,
+                    &cancel,
+                    Some(&report),
+                );
+                respond(req, out.map(|v| json!(v)).map_err(|e| json!(e)));
+            });
+            continue;
+        }
         let out: Result<Value, Value> = match cmd.as_str() {
             "validate_model" => Ok(json!(app::validate_model(&s("text"), &s("format")))),
             "model_to_yaml" => app::model_to_yaml(args["model"].clone())
@@ -107,7 +145,12 @@ fn main() {
             )
             .map(|v| json!(v))
             .map_err(|e| json!(e)),
-            "cancel_simulation" => Ok(Value::Null),
+            "cancel_simulation" => {
+                frontier_cancel.store(true, Ordering::Relaxed);
+                Ok(Value::Null)
+            }
+            // Bridge only: the Tauri app emits `frontier-progress` events instead.
+            "frontier_progress" => Ok(json!(*frontier_progress.lock().expect("lock"))),
             "ai_status" => Ok(json!(app::ai_status(
                 arg::<String>(&args, "llm").as_deref()
             ))),
@@ -233,16 +276,6 @@ fn main() {
                 json!({ "kind": "error", "message": format!("dev bridge: unsupported command {other}") }),
             ),
         };
-        let (status, payload) = match out {
-            Ok(v) => (200, v),
-            Err(e) => (400, e),
-        };
-        let header =
-            tiny_http::Header::from_bytes("Content-Type", "application/json").expect("header");
-        let _ = req.respond(
-            tiny_http::Response::from_string(payload.to_string())
-                .with_status_code(status)
-                .with_header(header),
-        );
+        respond(req, out);
     }
 }

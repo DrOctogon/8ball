@@ -4,6 +4,10 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ## [Unreleased]
 
+### Added
+
+- Desktop frontier progress and Cancel (e21s02): **Frontier** in Decisions → Optimize shows the point being optimized and its candidates (“Frontier point 3 of 8 · 45 / 100 candidates…”), and **Cancel** stops the sweep within the current candidate batch, keeping the points already finished as a frontier labelled **Partial efficient frontier**. Engine: `eightball_opt::frontier_with_progress(model, points, opts, progress)` reports `FrontierProgress { points_done, points_total, candidates_done, candidates_budget }` and honours `opts.cancel`; `Frontier.cancelled` is serialized only when true. CLI, MCP and Python frontier output is byte-identical.
+
 ## [3.0.0-rc.2] - 2026-12-05
 
 Second draft of v3, published as an unsigned testing prerelease: Excel model import (e15), beauty & cosmetics templates, and an easier desktop layout. Known limits: formula cells in lookup tables, text lookup keys and `#REF!` cells are refused by the importer; iteration starts from 0 (one sample workbook's option-value loop gives NaN where Excel, iterating from its last values, does not); importer values were checked against LibreOffice's and the workbooks' cached values, not against Excel itself; the desktop's native dialogs for Excel import were not tried; earlier limits of 3.0.0-rc.1 still apply.

@@ -2,7 +2,7 @@
 
 Open-source, local-first software for **Monte Carlo simulation**, **time-series forecasting**, and **optimization under uncertainty**. 8ball provides a Tauri desktop app, one CLI, a Python package, and an MCP server for AI agents.
 
-> **Release status: draft v3.** `3.0.0-rc.1` is published as a [testing prerelease](https://github.com/DrOctogon/8ball/releases/tag/v3.0.0-rc.1) with unsigned installers; features and file formats may still change. Earlier drafts: v2 [`2.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v2.0.0-rc.1), v1 [`1.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1).
+> **Release status: draft v3.** `3.0.0-rc.2` is published as a [testing prerelease](https://github.com/DrOctogon/8ball/releases/tag/v3.0.0-rc.2) with unsigned installers; features and file formats may still change. Earlier drafts: v3 [`3.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v3.0.0-rc.1), v2 [`2.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v2.0.0-rc.1), v1 [`1.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1).
 
 - MIT licensed
 - Models are readable `.8ball.yaml` files
@@ -13,7 +13,7 @@ Open-source, local-first software for **Monte Carlo simulation**, **time-series 
 
 ## Install
 
-Download the CLI, desktop installers or Python wheels from the [3.0.0-rc.1 prerelease](https://github.com/DrOctogon/8ball/releases/tag/v3.0.0-rc.1) (unsigned; your OS may warn), or build from source. Public data sources (statistics agencies, central banks, FX, holidays, weather, energy) are listed in [docs/data-sources.md](docs/data-sources.md). See [INSTALL.md](INSTALL.md) for CLI/desktop builds, Python, MCP and optional model setup.
+Download the CLI, desktop installers or Python wheels from the [3.0.0-rc.2 prerelease](https://github.com/DrOctogon/8ball/releases/tag/v3.0.0-rc.2) (unsigned; your OS may warn), or build from source. Public data sources (statistics agencies, central banks, FX, holidays, weather, energy) are listed in [docs/data-sources.md](docs/data-sources.md). See [INSTALL.md](INSTALL.md) for CLI/desktop builds, Python, MCP and optional model setup.
 
 ## First model
 

@@ -1,0 +1,12 @@
+id: e24
+title: CPG analytics pack
+status: sliced
+wsjf: 2.6
+goal: Estimate price elasticity and promotion lift from sales history and feed estimates with uncertainty into assumptions.
+stories:
+- {id: e24s01, title: Price elasticity, what: 'log-log regression of units on price with optional promotion, seasonality (month/week dummies) and holiday terms (events_from data); elasticity estimate, SE, CI; uses e16 prepare and e17 OLS; matches statsmodels'}
+- {id: e24s02, title: Promotion lift, what: 'baseline from non-promoted periods (regression or a moving baseline), lift per promotion and average lift with CI, pantry-loading dip after promotions; matches a statsmodels/pandas reference'}
+- {id: e24s03, title: Estimates into assumptions, what: 'model data entry → estimate step producing an assumption distribution (normal on the coefficient with its SE, or t), referenced by templates; refresh re-estimates'}
+- {id: e24s04, title: Surfaces and templates, what: 'CLI 8ball estimate elasticity|lift, MCP estimate_elasticity / estimate_lift, Python, desktop Data → Estimate; beauty templates beauty-trade-promotion-roi and beauty-product-launch gain an estimate-from-data variant with synthetic documented sales data'}
+acceptance:
+- Estimates match statsmodels on fixtures to 1e-8; templates run offline; existing templates bit-identical

@@ -1,0 +1,12 @@
+id: e25
+title: Reports for managers
+status: sliced
+wsjf: 2.2
+goal: Turn results into documents a manager can read — scenario comparison, rendered PDF, results workbook.
+stories:
+- {id: e25s01, title: Scenario comparison, what: 'compare two or more saved runs/history entries side by side: outputs statistics, certainty, deltas flagged when beyond Monte Carlo error; CLI 8ball compare, MCP compare_runs, Python, desktop History compare'}
+- {id: e25s02, title: PDF report, what: 'rendered PDF of the HTML report (pure-Rust PDF writer, e.g. printpdf or krilla if deny-clean; charts as vector), CLI report --pdf, desktop Export PDF'}
+- {id: e25s03, title: Results workbook, what: '.xlsx with inputs, assumptions, output statistics, percentiles, sensitivity and charts as images (rust_xlsxwriter if deny-clean), CLI report --xlsx, desktop Export workbook, Python'}
+acceptance:
+- PDF and xlsx parse with standard readers in tests (pdf text extraction, openpyxl) and contain every output statistic
+- Comparison flags differences beyond Monte Carlo error correctly on fixtures

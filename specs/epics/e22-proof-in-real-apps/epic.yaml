@@ -1,0 +1,15 @@
+id: e22
+title: Proof in the real apps
+status: sliced
+wsjf: 3.4
+goal: Prove in CI, not only in the browser bridge, that the native desktop app, the Excel add-in and the keyed
+  data sources work; close the remaining accessibility gaps.
+stories:
+- {id: e22s01, title: Native desktop e2e in CI, what: 'tauri-driver (WebDriver) on Linux (webkit2gtk + xvfb) and Windows (msedgedriver) running the real debug app: launch, open a template, run, save to a temp path, export the HTML report, Import Excel on a fixture; native dialogs replaced by a test-only env hook that returns a path (EIGHTBALL_TEST_DIALOG_PATH) so the real command code runs; new CI job desktop-e2e'}
+- {id: e22s02, title: Keyed-source contract lane, what: 'CI job sources-live that runs the ignored live tests for BLS, FRED (API and ALFRED realtime), Open-Meteo customer endpoint and EIA when the repository secrets exist, skipped otherwise; never echoes keys'}
+- {id: e22s03, title: Excel add-in harness, what: 'run the add-in task pane against office-addin-mock or Office.js test tooling in CI beyond the current mock where available; document the manual Excel checklist'}
+- {id: e22s04, title: Accessibility passes, what: 'dark theme visual check with screenshots and contrast checks (axe color-contrast in dark mode), VoiceOver/NVDA notes, warnings shown alongside errors (engine lints on invalid models where safe)'}
+acceptance:
+- desktop-e2e passes on Linux and Windows CI against the real app
+- sources-live runs green with secrets and is skipped (not failed) without
+- axe passes in light and dark themes; warnings visible with errors

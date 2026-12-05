@@ -18,10 +18,10 @@ pub enum TestError {
     Invalid(String),
 }
 
-fn too_small(msg: impl Into<String>) -> TestError {
+pub(crate) fn too_small(msg: impl Into<String>) -> TestError {
     TestError::TooSmall(msg.into())
 }
-fn invalid(msg: impl Into<String>) -> TestError {
+pub(crate) fn invalid(msg: impl Into<String>) -> TestError {
     TestError::Invalid(msg.into())
 }
 
@@ -99,17 +99,17 @@ fn stat(statistic: f64, df: Option<f64>, p_value: f64, effect_size: f64) -> Test
 // ---------- distributions (two-sided / upper-tail p-values without 1 − cdf cancellation)
 
 /// Two-sided p-value of Student's t.
-fn t_two_sided(t: f64, df: f64) -> f64 {
+pub(crate) fn t_two_sided(t: f64, df: f64) -> f64 {
     beta_reg(df / 2.0, 0.5, df / (df + t * t))
 }
 
 /// Upper tail of F(d1, d2).
-fn f_sf(f: f64, d1: f64, d2: f64) -> f64 {
+pub(crate) fn f_sf(f: f64, d1: f64, d2: f64) -> f64 {
     beta_reg(d2 / 2.0, d1 / 2.0, d2 / (d2 + d1 * f))
 }
 
 /// Upper tail of chi-square(df).
-fn chi2_sf(x: f64, df: f64) -> f64 {
+pub(crate) fn chi2_sf(x: f64, df: f64) -> f64 {
     if x <= 0.0 {
         return 1.0;
     }
@@ -117,7 +117,7 @@ fn chi2_sf(x: f64, df: f64) -> f64 {
 }
 
 /// Two-sided p-value of a standard normal z.
-fn z_two_sided(z: f64) -> f64 {
+pub(crate) fn z_two_sided(z: f64) -> f64 {
     erfc(z.abs() / std::f64::consts::SQRT_2)
 }
 
@@ -141,13 +141,13 @@ fn tail(two_sided: f64, statistic: f64, alt: Alternative) -> f64 {
     }
 }
 
-fn ndtri(p: f64) -> f64 {
+pub(crate) fn ndtri(p: f64) -> f64 {
     -std::f64::consts::SQRT_2 * erfc_inv(2.0 * p)
 }
 
 // ---------- helpers
 
-fn mean(x: &[f64]) -> f64 {
+pub(crate) fn mean(x: &[f64]) -> f64 {
     x.iter().sum::<f64>() / x.len() as f64
 }
 
@@ -1077,7 +1077,7 @@ pub struct TestReport {
     pub interpretation: String,
 }
 
-const ALPHA: f64 = 0.05;
+pub(crate) const ALPHA: f64 = 0.05;
 
 fn summary(s: &Sample) -> SampleSummary {
     let n = s.values.len();
@@ -1143,7 +1143,7 @@ fn equal_variances(samples: &[Sample], equal_var_assumed: bool) -> Option<Check>
     })
 }
 
-fn fmt_p(p: f64) -> String {
+pub(crate) fn fmt_p(p: f64) -> String {
     if p < 1e-4 {
         format!("{p:.2e}")
     } else {

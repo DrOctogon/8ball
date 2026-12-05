@@ -5,6 +5,7 @@
 // Index loops mirror the matrix algebra.
 #![allow(clippy::needless_range_loop)]
 
+use eightball_stats::regress::least_squares;
 use serde::{Deserialize, Serialize};
 use statrs::distribution::{ContinuousCDF, FisherSnedecor, StudentsT};
 
@@ -111,75 +112,6 @@ pub struct Fit {
     pub excluded: Vec<String>,
 }
 
-/// Least squares by Householder QR. Returns coefficients, residual sum of squares and
-/// (XᵀX)⁻¹, or `None` when X is rank deficient.
-fn ols(x: &[Vec<f64>], y: &[f64]) -> Option<(Vec<f64>, f64, Vec<Vec<f64>>)> {
-    let n = y.len();
-    let k = x.len();
-    if k == 0 {
-        return Some((vec![], y.iter().map(|v| v * v).sum(), vec![]));
-    }
-    if n <= k {
-        return None;
-    }
-    // Column-major copy of X; R overwrites it.
-    let mut a: Vec<Vec<f64>> = x.to_vec();
-    let mut b = y.to_vec();
-    let scale: f64 = a
-        .iter()
-        .flat_map(|c| c.iter())
-        .fold(0.0f64, |m, v| m.max(v.abs()))
-        .max(1e-300);
-    for j in 0..k {
-        let norm = (j..n).map(|i| a[j][i] * a[j][i]).sum::<f64>().sqrt();
-        if norm <= 1e-11 * scale * (n as f64).sqrt() {
-            return None;
-        }
-        let alpha = if a[j][j] > 0.0 { -norm } else { norm };
-        let mut v: Vec<f64> = (j..n).map(|i| a[j][i]).collect();
-        v[0] -= alpha;
-        let vnorm2: f64 = v.iter().map(|x| x * x).sum();
-        if vnorm2 > 0.0 {
-            for c in j..k {
-                let dot: f64 = (j..n).map(|i| v[i - j] * a[c][i]).sum::<f64>() * 2.0 / vnorm2;
-                for i in j..n {
-                    a[c][i] -= dot * v[i - j];
-                }
-            }
-            let dot: f64 = (j..n).map(|i| v[i - j] * b[i]).sum::<f64>() * 2.0 / vnorm2;
-            for i in j..n {
-                b[i] -= dot * v[i - j];
-            }
-        }
-    }
-    // Back-substitute R β = Qᵀy.
-    let mut beta = vec![0.0; k];
-    for j in (0..k).rev() {
-        let mut s = b[j];
-        for c in j + 1..k {
-            s -= a[c][j] * beta[c];
-        }
-        beta[j] = s / a[j][j];
-    }
-    let rss: f64 = b[k..].iter().map(|v| v * v).sum();
-    // R⁻¹ (upper triangular), then (XᵀX)⁻¹ = R⁻¹ R⁻ᵀ.
-    let mut rinv = vec![vec![0.0; k]; k];
-    for j in 0..k {
-        rinv[j][j] = 1.0 / a[j][j];
-        for i in (0..j).rev() {
-            let s: f64 = (i + 1..=j).map(|c| a[c][i] * rinv[c][j]).sum();
-            rinv[i][j] = -s / a[i][i];
-        }
-    }
-    let mut cov = vec![vec![0.0; k]; k];
-    for i in 0..k {
-        for j in 0..k {
-            cov[i][j] = (i.max(j)..k).map(|c| rinv[i][c] * rinv[j][c]).sum();
-        }
-    }
-    Some((beta, rss, cov))
-}
-
 struct Design {
     y: Vec<f64>,
     /// Lagged regressor columns over the used rows.
@@ -212,7 +144,7 @@ fn rss_of(d: &Design, subset: &[usize], constant: bool) -> Option<f64> {
         x.push(vec![1.0; d.y.len()]);
     }
     x.extend(subset.iter().map(|&i| d.cols[i].clone()));
-    ols(&x, &d.y).map(|r| r.1)
+    least_squares(&x, &d.y).ok().map(|r| r.1)
 }
 
 fn r2_from(rss: f64, tss: f64, n: usize, k: usize, adjusted: bool) -> f64 {
@@ -311,7 +243,7 @@ pub fn fit(y: &[f64], regs: &[Regressor], settings: &Settings) -> Option<Fit> {
         x.push(vec![1.0; n]);
     }
     x.extend(subset.iter().map(|&i| d.cols[i].clone()));
-    let (beta, rss, cov) = ols(&x, &d.y)?;
+    let (beta, rss, cov) = least_squares(&x, &d.y).ok()?;
     let k = beta.len();
     let df = (n - k) as f64;
     let s2 = rss / df;
@@ -320,7 +252,7 @@ pub fn fit(y: &[f64], regs: &[Regressor], settings: &Settings) -> Option<Fit> {
         // Regress this column on the other regressors (with the intercept, as statsmodels).
         let target = &x[pos];
         let others: Vec<Vec<f64>> = (0..k).filter(|&j| j != pos).map(|j| x[j].clone()).collect();
-        let (_, r, _) = ols(&others, target)?;
+        let (_, r, _) = least_squares(&others, target).ok()?;
         let m = target.iter().sum::<f64>() / n as f64;
         let t: f64 = if settings.constant {
             target.iter().map(|v| (v - m).powi(2)).sum()

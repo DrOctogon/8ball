@@ -210,6 +210,8 @@ pub struct Evaluator<'m> {
     pub constraints: Vec<Constraint>,
     pub seed: u64,
     pub base_dir: Option<std::path::PathBuf>,
+    /// Forecast fits for `seed`, shared by every candidate.
+    pub forecasts: eightball_sim::forecasting::ForecastCache,
 }
 
 /// Violation of a requirement `stat op value`, scaled by the target's magnitude.
@@ -259,6 +261,7 @@ impl Evaluator<'_> {
             seed: Some(self.seed),
             decisions: cand.decisions.clone(),
             base_dir: self.base_dir.clone(),
+            forecasts: Some(&self.forecasts),
             ..Default::default()
         };
         match eightball_sim::run(self.model, &ro) {

@@ -426,3 +426,24 @@ fn event_dates_map_to_daily_and_weekly_periods() {
             .is_none()
     );
 }
+
+#[test]
+fn forecast_cache_gives_the_same_results_and_ignores_other_seeds() {
+    let dir = setup();
+    let m = io::from_yaml_str(MODEL).unwrap();
+    let opts = |seed: u64, forecasts| RunOptions {
+        trials: Some(500),
+        seed: Some(seed),
+        base_dir: Some(dir.clone()),
+        forecasts,
+        ..Default::default()
+    };
+    let sha = |o: &RunOptions| run(&m, o).unwrap().receipt.outputs_sha256;
+    let cache = eightball_sim::forecasting::ForecastCache::new(3);
+    let fresh = sha(&opts(3, None));
+    assert_eq!(sha(&opts(3, Some(&cache))), fresh);
+    // Second run reuses the fits.
+    assert_eq!(sha(&opts(3, Some(&cache))), fresh);
+    assert_eq!(sha(&opts(4, Some(&cache))), sha(&opts(4, None)));
+    assert_ne!(sha(&opts(4, None)), fresh);
+}

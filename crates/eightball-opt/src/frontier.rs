@@ -187,6 +187,7 @@ pub fn frontier_with_progress(
             constraints,
             seed: point_seed,
             base_dir: opts.base_dir.clone(),
+            forecasts: eightball_sim::forecasting::ForecastCache::new(point_seed),
         };
         let c = ev.evaluate(best.decisions.clone(), best.trials);
         Ok::<_, OptError>(Some(FrontierPoint {

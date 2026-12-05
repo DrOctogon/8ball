@@ -261,6 +261,7 @@ pub fn optimize(model: &Model, opts: &OptOptions) -> Result<OptResult, OptError>
         constraints,
         seed,
         base_dir: opts.base_dir.clone(),
+        forecasts: eightball_sim::forecasting::ForecastCache::new(seed),
     };
     let mut driver = Driver {
         ev: &ev,

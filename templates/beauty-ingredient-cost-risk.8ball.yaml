@@ -67,7 +67,7 @@ data:
     max_age_days: 3650
     resample: { to: monthly, how: mean }
 
-# Two candidate methods each instead of `auto`: every optimizer candidate refits the forecasts.
+# Two candidate methods each instead of `auto`, to keep the fits quick (fitted once per optimize run).
 forecasts:
   fragrance_ppi_path:
     series: fragrance_ppi
@@ -132,7 +132,7 @@ optimize:
     - maximize: { output: gross_profit, stat: mean }
   requirements:
     - { output: gross_profit, stat: cvar, op: ge, value: 16930000 }
-  # Every forecast is refitted for each candidate, so the grid is kept small (25 cells).
+  # Hedge ratios in 25% steps, as a treasury policy would set them (25 cells).
   trials_per_candidate: 5000
 
 meta:

@@ -101,6 +101,17 @@
         }
       ]
     },
+    "decision_tree": {
+      "description": "Decision tree rolled back by `8ball tree` (decision, chance and end nodes).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DecisionTree"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "data": {
       "description": "Tabular data sources (paths relative to the model file).",
       "type": "object",
@@ -1838,6 +1849,179 @@
         "cma_es",
         "nsga2",
         "bayes"
+      ]
+    },
+    "DecisionTree": {
+      "description": "A decision tree: decision nodes choose an option, chance nodes branch with probabilities,\nend nodes pay off. Payoffs and probabilities are numbers or expressions over model nodes.",
+      "type": "object",
+      "properties": {
+        "root": {
+          "description": "Name of the first node.",
+          "type": "string"
+        },
+        "criterion": {
+          "description": "How a decision node compares its options (default `expected_value`).",
+          "$ref": "#/$defs/TreeCriterion"
+        },
+        "nodes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/TreeNode"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "root",
+        "nodes"
+      ]
+    },
+    "TreeCriterion": {
+      "description": "Rollback criterion. Payoffs are maximized.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "expected_value"
+          ]
+        },
+        {
+          "description": "Exponential utility u(x) = -exp(-x / risk_tolerance); the value is the certainty\nequivalent -risk_tolerance * ln E[exp(-x / risk_tolerance)].",
+          "type": "object",
+          "properties": {
+            "certainty_equivalent": {
+              "type": "object",
+              "properties": {
+                "risk_tolerance": {
+                  "type": "number",
+                  "format": "double"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "risk_tolerance"
+              ]
+            }
+          },
+          "required": [
+            "certainty_equivalent"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Conditional value at risk: the mean of the worst `alpha` share of outcomes (0 < alpha <= 1).",
+          "type": "object",
+          "properties": {
+            "cvar": {
+              "type": "object",
+              "properties": {
+                "alpha": {
+                  "type": "number",
+                  "format": "double"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "alpha"
+              ]
+            }
+          },
+          "required": [
+            "cvar"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "TreeNode": {
+      "oneOf": [
+        {
+          "description": "Option label → child node.",
+          "type": "object",
+          "properties": {
+            "decision": {
+              "type": "object",
+              "properties": {
+                "options": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "options"
+              ]
+            }
+          },
+          "required": [
+            "decision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "chance": {
+              "type": "object",
+              "properties": {
+                "branches": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/TreeBranch"
+                  }
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "branches"
+              ]
+            }
+          },
+          "required": [
+            "chance"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "end": {
+              "type": "object",
+              "properties": {
+                "payoff": {
+                  "$ref": "#/$defs/Param"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "payoff"
+              ]
+            }
+          },
+          "required": [
+            "end"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "TreeBranch": {
+      "type": "object",
+      "properties": {
+        "p": {
+          "description": "Probability (0 to 1); a chance node's branches sum to 1.",
+          "$ref": "#/$defs/Param"
+        },
+        "child": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "p",
+        "child"
       ]
     },
     "DataSource": {

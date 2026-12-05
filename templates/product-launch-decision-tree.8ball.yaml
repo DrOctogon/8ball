@@ -1,0 +1,101 @@
+# Product launch decision tree: launch a new product nationally now, license it to a partner for
+# a fixed fee, or run a test market first and decide after seeing the result? The market turns
+# out strong, moderate or weak; a test market costs money and reads positive more often when the
+# market is strong. A textbook-style decision tree (test, then act), built and solved here:
+# Bayes' rule turns the prior and the test's likelihoods into the probabilities after each
+# reading, and `8ball tree` rolls the tree back to the best policy, the break-even probabilities
+# and the expected value of perfect information.
+#
+# Checks (in $ thousands). Launch now: 0.3·1200 + 0.4·300 − 0.3·800 = 240. The test reads
+# positive with probability 0.3·0.9 + 0.4·0.6 + 0.3·0.2 = 0.57. After a positive reading,
+# launching earns (0.27·1200 + 0.24·300 − 0.06·800)/0.57 − 60 = 348/0.57 − 60 ≈ 550.5; after a
+# negative one, licensing (150 − 60 = 90) beats launching (−108/0.43 − 60 ≈ −311.2). The test is
+# worth 348 − 0.57·60 + 0.43·90 = 352.5 against 240 for launching now and 150 for licensing, so:
+# test, launch if positive, license if negative. EVPI of the launch-now market is 0.3·1200 +
+# 0.4·352.5 + 0.3·352.5 − 352.5 = 254.25 (knowing it, you launch only into a strong market).
+#
+# Where the numbers come from: every number (profits, fee, test cost, prior and likelihoods) is
+# an illustrative assumption, not data. `product-launch-decision-tree-simulated` is the same
+# tree with simulated launch profits and a risk-averse criterion.
+schema: 8ball/v0
+name: Product launch decision tree
+description: Test market, launch now or license, with Bayes-updated market probabilities, break-even probabilities and EVPI.
+units:
+  currency: USD
+
+inputs:
+  # National launch profit by market ($ thousands).
+  profit_strong: 1200
+  profit_moderate: 300
+  profit_weak: -800
+  license_fee: 150
+  test_cost: 60
+  # Prior market probabilities.
+  prior_strong: 0.3
+  prior_moderate: 0.4
+  prior_weak: 0.3
+  # P(test reads positive | market).
+  positive_if_strong: 0.9
+  positive_if_moderate: 0.6
+  positive_if_weak: 0.2
+
+formulas:
+  p_positive: prior_strong * positive_if_strong + prior_moderate * positive_if_moderate + prior_weak * positive_if_weak
+  strong_if_positive: prior_strong * positive_if_strong / p_positive
+  moderate_if_positive: prior_moderate * positive_if_moderate / p_positive
+  weak_if_positive: prior_weak * positive_if_weak / p_positive
+  strong_if_negative: prior_strong * (1 - positive_if_strong) / (1 - p_positive)
+  moderate_if_negative: prior_moderate * (1 - positive_if_moderate) / (1 - p_positive)
+  weak_if_negative: prior_weak * (1 - positive_if_weak) / (1 - p_positive)
+
+decision_tree:
+  root: plan
+  criterion: expected_value
+  nodes:
+    plan:
+      decision:
+        options:
+          test market first: test
+          launch now: market
+          license: licensed
+    market:
+      chance:
+        branches:
+          - { p: prior_strong, child: strong }
+          - { p: prior_moderate, child: moderate }
+          - { p: prior_weak, child: weak }
+    test:
+      chance:
+        branches:
+          - { p: p_positive, child: after_positive }
+          - { p: 1 - p_positive, child: after_negative }
+    after_positive:
+      decision:
+        options:
+          launch: market_if_positive
+          license: tested_license
+    after_negative:
+      decision:
+        options:
+          launch: market_if_negative
+          license: tested_license
+    market_if_positive:
+      chance:
+        branches:
+          - { p: strong_if_positive, child: tested_strong }
+          - { p: moderate_if_positive, child: tested_moderate }
+          - { p: weak_if_positive, child: tested_weak }
+    market_if_negative:
+      chance:
+        branches:
+          - { p: strong_if_negative, child: tested_strong }
+          - { p: moderate_if_negative, child: tested_moderate }
+          - { p: weak_if_negative, child: tested_weak }
+    strong: { end: { payoff: profit_strong } }
+    moderate: { end: { payoff: profit_moderate } }
+    weak: { end: { payoff: profit_weak } }
+    licensed: { end: { payoff: license_fee } }
+    tested_strong: { end: { payoff: profit_strong - test_cost } }
+    tested_moderate: { end: { payoff: profit_moderate - test_cost } }
+    tested_weak: { end: { payoff: profit_weak - test_cost } }
+    tested_license: { end: { payoff: license_fee - test_cost } }

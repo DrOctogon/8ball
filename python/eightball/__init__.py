@@ -326,6 +326,12 @@ class Model:
         return call("value_of_information", **self._args(output=output, minimize=minimize, levels=levels,
                                                           trials=trials, seed=seed))
 
+    def decision_tree(self, trials: Optional[int] = None, seed: Optional[int] = None) -> dict:
+        """Roll back the model's ``decision_tree``: root ``value``, ``policy``, every node's value and
+        probability on the optimal path, break-even probabilities (``sensitivity``) and ``evpi``.
+        Payoffs or probabilities that read model values are simulated (``trials``, ``seed``)."""
+        return call("decision_tree", **self._args(trials=trials, seed=seed))
+
     def refresh_data(self, names: Optional[Sequence[str]] = None) -> List[dict]:
         """Fetch the ``fetch:`` request of data entries (default: all that have one) and rewrite
         their snapshot files and ``<source>.meta.json``. The only method that fetches: runs read

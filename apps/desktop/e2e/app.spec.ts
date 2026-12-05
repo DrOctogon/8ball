@@ -1013,6 +1013,60 @@ test("the welcome screen shows on first launch, opens the gallery and is not sho
   }
 });
 
+test("decision tree editor rolls back, highlights the optimal path and edits nodes", async ({ page }) => {
+  // Expected from `8ball tree templates/product-launch-decision-tree.8ball.yaml`: 352.5, test first,
+  // launch break-even 0.382031, EVPI of the launch-now market 254.25.
+  await open(page, "product-launch-decision-tree");
+  await show(page, "Decisions", "Tree");
+  const view = page.getByTestId("tree-view");
+  await expect(page.getByTestId("tree-value")).toHaveText("352.5");
+  await expect(page.getByTestId("tree-policy")).toContainText("plan → test market first; after_positive → launch; after_negative → license");
+  const outline = page.getByRole("list", { name: "Rolled-back tree" });
+  await expect(outline.locator('li[data-node="market_if_positive"]').first()).toHaveClass(/on-path/);
+  await expect(outline.locator('li[data-node="market"]').first()).not.toHaveClass(/on-path/);
+  await expect(outline.locator('li[data-node="after_positive"]').first()).toContainText("★ launch");
+  const sens = page.getByRole("table", { name: "Break-even probabilities" });
+  await expect(sens.locator("tr", { hasText: "market → strong" })).toContainText("0.382");
+  await expect(page.getByRole("table", { name: "EVPI" }).locator("tr", { hasText: /^market/ }).first()).toContainText("254.3");
+  expect(serious(await new AxeBuilder({ page }).include('[data-testid="tree-view"]').analyze())).toEqual([]);
+  // A better license fee changes the policy.
+  const fee = page.getByLabel("licensed payoff");
+  await expect(fee).toHaveValue("license_fee");
+  await fee.fill("400");
+  await fee.press("Enter");
+  await expect(page.getByTestId("tree-value")).toHaveText("400.0");
+  await expect(page.getByTestId("tree-policy")).toContainText("plan → license");
+
+  // A new tree: add, link, re-weight and remove nodes.
+  await open(page);
+  await show(page, "Decisions", "Tree");
+  await view.getByRole("button", { name: "Add a decision tree" }).click();
+  // go: 0.5·100 − 0.5·50 = 25 beats stop (0).
+  await expect(page.getByTestId("tree-value")).toHaveText("25.00");
+  await page.getByLabel("New node name").fill("big");
+  await page.getByLabel("New node type").selectOption("end");
+  await view.getByRole("button", { name: "Add node", exact: true }).click();
+  await page.getByLabel("big payoff").fill("300");
+  await page.getByLabel("big payoff").press("Enter");
+  await view.getByRole("button", { name: "Add option to choice" }).click();
+  await page.getByLabel("choice option 3 leads to").selectOption("big");
+  await expect(page.getByTestId("tree-value")).toHaveText("300.0");
+  await expect(page.getByTestId("tree-policy")).toContainText("choice → option 3");
+  await view.getByRole("button", { name: "Remove node big" }).click();
+  await expect(page.getByTestId("tree-value")).toHaveText("25.00");
+  // Probabilities 0.2 / 0.8: go is worth 20 − 40 = −20, so stop.
+  await page.getByLabel("outcome branch 1 probability").fill("0.2");
+  await page.getByLabel("outcome branch 1 probability").press("Enter");
+  await page.getByLabel("outcome branch 2 probability").fill("0.8");
+  await page.getByLabel("outcome branch 2 probability").press("Enter");
+  await expect(page.getByTestId("tree-policy")).toContainText("choice → stop");
+  await expect(page.getByTestId("tree-value")).toHaveText("0");
+  await view.getByRole("button", { name: "Add branch to outcome" }).click();
+  await view.getByRole("button", { name: "Remove branch 3 of outcome" }).click();
+  await expect(page.getByTestId("tree-policy")).toContainText("choice → stop");
+  expect(serious(await new AxeBuilder({ page }).include('[data-testid="tree-view"]').analyze())).toEqual([]);
+});
+
 test("template gallery searches, filters by category and opens a template", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Templates", exact: true }).click();

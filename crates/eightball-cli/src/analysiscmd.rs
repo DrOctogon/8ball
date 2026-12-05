@@ -1,4 +1,5 @@
-//! `8ball discover` (scenario discovery, PRIM) and `8ball voi` (value of information).
+//! `8ball discover` (scenario discovery, PRIM), `8ball voi` (value of information), `8ball tree`
+//! (decision trees) and other analyses over a model.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -488,6 +489,126 @@ pub fn bootstrap(a: BootstrapArgs, as_json: bool) -> ExitCode {
             f("lower"),
             f("upper")
         );
+    }
+    ExitCode::SUCCESS
+}
+
+#[derive(clap::Args)]
+pub struct TreeArgs {
+    file: PathBuf,
+    /// Trials for payoffs or probabilities that read simulated model values.
+    #[arg(long)]
+    trials: Option<u64>,
+    #[arg(long)]
+    seed: Option<u64>,
+}
+
+pub fn tree(a: TreeArgs, as_json: bool) -> ExitCode {
+    let r = match call(
+        "decision_tree",
+        json!({ "path": a.file, "trials": a.trials, "seed": a.seed }),
+    ) {
+        Ok(r) => r,
+        Err(c) => return c,
+    };
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(&r).expect("json"));
+        return ExitCode::SUCCESS;
+    }
+    let f = |v: &Value| v.as_f64().unwrap_or(f64::NAN);
+    let text = |v: &Value| v.as_str().unwrap_or("").to_string();
+    let criterion = match &r["criterion"] {
+        Value::String(s) => s.replace('_', " "),
+        Value::Object(o) => o
+            .iter()
+            .map(|(k, v)| {
+                let params: Vec<String> = v
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .map(|(p, x)| format!("{p} {x}"))
+                    .collect();
+                format!("{} ({})", k.replace('_', " "), params.join(", "))
+            })
+            .collect(),
+        _ => String::new(),
+    };
+    let se = r["std_error"]
+        .as_f64()
+        .map(|s| format!(" ± {s:.4} (Monte Carlo standard error)"))
+        .unwrap_or_default();
+    println!(
+        "decision tree · {criterion} · value {:.4}{se} · expected value {:.4}",
+        f(&r["value"]),
+        f(&r["expected_value"])
+    );
+    if let Some(s) = r.get("simulation") {
+        println!(
+            "simulated {} trials (seed {}); probabilities at their mean, payoffs per trial",
+            s["trials"], s["seed"]
+        );
+    }
+    println!("\npolicy:");
+    for c in r["policy"].as_array().into_iter().flatten() {
+        println!("  {}: {}", text(&c["node"]), text(&c["option"]));
+    }
+    println!(
+        "\n    {:<24}{:<10}{:>14}{:>14}{:>10}",
+        "node", "type", "value", "expected", "P(reach)"
+    );
+    for n in r["nodes"].as_array().into_iter().flatten() {
+        let best = n["best"]
+            .as_str()
+            .map(|b| format!("  → {b}"))
+            .unwrap_or_default();
+        println!(
+            "  {} {:<24}{:<10}{:>14.4}{:>14.4}{:>10.4}{best}",
+            if n["optimal_path"].as_bool() == Some(true) {
+                '*'
+            } else {
+                ' '
+            },
+            text(&n["name"]),
+            text(&n["type"]),
+            f(&n["value"]),
+            f(&n["expected_value"]),
+            f(&n["probability"])
+        );
+    }
+    println!("  (* on the optimal path)");
+    println!("\nbreak-even probabilities (siblings rescaled proportionally):");
+    for s in r["sensitivity"].as_array().into_iter().flatten() {
+        println!(
+            "  P({} → {}) = {:.4}: policy holds from {:.4} to {:.4}",
+            text(&s["node"]),
+            text(&s["child"]),
+            f(&s["p"]),
+            f(&s["stable_from"]),
+            f(&s["stable_to"])
+        );
+        for b in s["break_even"].as_array().into_iter().flatten() {
+            let changes: Vec<String> = b["changes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|c| {
+                    let o = |v: &Value| v.as_str().unwrap_or("(not reached)").to_string();
+                    format!("{}: {} → {}", text(&c["node"]), o(&c["from"]), o(&c["to"]))
+                })
+                .collect();
+            println!("    at {:.6}: {}", f(&b["p"]), changes.join("; "));
+        }
+    }
+    println!("\nEVPI (outcome known before the first decision):");
+    match r["evpi"]["overall"].as_f64() {
+        Some(v) => println!("  every chance node (independent): {v:.4}"),
+        None => println!("  every chance node: skipped"),
+    }
+    for e in r["evpi"]["nodes"].as_array().into_iter().flatten() {
+        println!("  {:<32}{:>14.4}", text(&e["node"]), f(&e["evpi"]));
+    }
+    for w in r["warnings"].as_array().into_iter().flatten() {
+        println!("warning: {}", text(w));
     }
     ExitCode::SUCCESS
 }

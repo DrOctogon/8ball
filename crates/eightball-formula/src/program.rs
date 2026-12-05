@@ -291,6 +291,15 @@ impl Program {
             }
             program.nodes[i].def = Def::Assumption { params };
         }
+        for (path, src) in model
+            .decision_tree
+            .iter()
+            .flat_map(eightball_model::DecisionTree::expressions)
+        {
+            if let Err(e) = program.compile_expr(src) {
+                errors.push(diag(e.code, path, e.message));
+            }
+        }
         if !errors.is_empty() {
             return Err(errors);
         }

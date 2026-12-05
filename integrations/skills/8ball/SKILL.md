@@ -50,4 +50,4 @@ Add `risk: { confidence: 0.95 }` to an output for VaR, CVaR and (per-period outp
 
 ## Decision models
 
-`model_schema`, `list_templates`, `get_template` → write the model → `validate_model` → `run_simulation` → `sensitivity` / `scenario_discovery` → `optimize` / `value_of_information` → `write_report`.
+`model_schema`, `list_templates`, `get_template` → write the model → `validate_model` → `run_simulation` → `sensitivity` / `scenario_discovery` → `optimize` / `value_of_information` → `write_report`. For staged choices with chance events (test first, then launch), write a `decision_tree` section and call `decision_tree` (policy, break-even probabilities, EVPI); templates `product-launch-decision-tree`, `product-launch-decision-tree-simulated`.

@@ -165,8 +165,9 @@ pub fn validate(model: &Model) -> Vec<Diagnostic> {
     check_data_and_forecasts(model, &mut c);
     check_grid(model, &mut c);
     check_timeline(model, &mut c);
+    check_decision_tree(model, &mut c);
 
-    if model.outputs.is_empty() {
+    if model.outputs.is_empty() && model.decision_tree.is_none() {
         c.warn(
             "W001",
             "outputs",
@@ -1252,6 +1253,160 @@ fn check_timeline(model: &Model, c: &mut Ctx) {
                     );
                 }
             }
+        }
+    }
+}
+
+/// Tree structure and criterion are `E017`; branch probabilities `E018`. Expressions are
+/// checked when the model compiles.
+fn check_decision_tree(model: &Model, c: &mut Ctx) {
+    let Some(tree) = &model.decision_tree else {
+        return;
+    };
+    let base = "decision_tree";
+    match &tree.criterion {
+        TreeCriterion::ExpectedValue => {}
+        TreeCriterion::CertaintyEquivalent { risk_tolerance: r } => {
+            if !(r.is_finite() && *r > 0.0) {
+                c.err(
+                    "E017",
+                    format!("{base}.criterion"),
+                    "risk_tolerance must be a positive number",
+                );
+            }
+        }
+        TreeCriterion::Cvar { alpha } => {
+            if !(*alpha > 0.0 && *alpha <= 1.0) {
+                c.err(
+                    "E017",
+                    format!("{base}.criterion"),
+                    "alpha must be greater than 0 and at most 1",
+                );
+            }
+        }
+    }
+    if !tree.nodes.contains_key(&tree.root) {
+        c.err(
+            "E017",
+            format!("{base}.root"),
+            format!("unknown node '{}'", tree.root),
+        );
+    }
+    for (name, node) in &tree.nodes {
+        let path = format!("{base}.nodes.{name}");
+        let child = |c: &mut Ctx, at: String, child: &str| {
+            if !tree.nodes.contains_key(child) {
+                c.err("E017", at, format!("unknown node '{child}'"));
+            }
+        };
+        match node {
+            TreeNode::Decision { options } => {
+                if options.is_empty() {
+                    c.err(
+                        "E017",
+                        format!("{path}.decision.options"),
+                        "a decision needs at least one option",
+                    );
+                }
+                for (label, ch) in options {
+                    child(c, format!("{path}.decision.options.{label}"), ch);
+                }
+            }
+            TreeNode::Chance { branches } => {
+                if branches.is_empty() {
+                    c.err(
+                        "E017",
+                        format!("{path}.chance.branches"),
+                        "a chance node needs at least one branch",
+                    );
+                }
+                let mut sum = Some(0.0);
+                for (i, b) in branches.iter().enumerate() {
+                    child(c, format!("{path}.chance.branches.{i}.child"), &b.child);
+                    match b.p.as_number() {
+                        Some(p) if !(0.0..=1.0).contains(&p) => {
+                            c.err(
+                                "E018",
+                                format!("{path}.chance.branches.{i}.p"),
+                                format!("probability {p} is not between 0 and 1"),
+                            );
+                            sum = None;
+                        }
+                        Some(p) => sum = sum.map(|s| s + p),
+                        None => sum = None,
+                    }
+                }
+                if let Some(s) = sum.filter(|s| (s - 1.0).abs() > 1e-9) {
+                    c.err(
+                        "E018",
+                        format!("{path}.chance.branches"),
+                        format!("branch probabilities sum to {s}, not 1"),
+                    );
+                }
+            }
+            TreeNode::End { payoff } => {
+                if payoff.as_number().is_some_and(|x| !x.is_finite()) {
+                    c.err(
+                        "E017",
+                        format!("{path}.end.payoff"),
+                        "payoff must be finite",
+                    );
+                }
+            }
+        }
+    }
+    // Cycles and unreachable nodes: depth-first from the root (0 new, 1 on the path, 2 done).
+    let Some(root) = tree.nodes.get_index_of(&tree.root) else {
+        return;
+    };
+    let children = |i: usize| -> Vec<usize> {
+        match &tree.nodes[i] {
+            TreeNode::Decision { options } => options
+                .values()
+                .filter_map(|ch| tree.nodes.get_index_of(ch))
+                .collect(),
+            TreeNode::Chance { branches } => branches
+                .iter()
+                .filter_map(|b| tree.nodes.get_index_of(&b.child))
+                .collect(),
+            TreeNode::End { .. } => vec![],
+        }
+    };
+    let mut state = vec![0u8; tree.nodes.len()];
+    let mut stack = vec![(root, 0usize)];
+    state[root] = 1;
+    while let Some((i, next)) = stack.pop() {
+        let ch = children(i);
+        match ch.get(next) {
+            Some(&j) => {
+                stack.push((i, next + 1));
+                match state[j] {
+                    0 => {
+                        state[j] = 1;
+                        stack.push((j, 0));
+                    }
+                    1 => c.err(
+                        "E017",
+                        format!("{base}.nodes.{}", tree.nodes.get_index(i).expect("node").0),
+                        format!(
+                            "cycle: '{}' leads back to '{}'",
+                            tree.nodes.get_index(i).expect("node").0,
+                            tree.nodes.get_index(j).expect("node").0
+                        ),
+                    ),
+                    _ => {}
+                }
+            }
+            None => state[i] = 2,
+        }
+    }
+    for (i, name) in tree.nodes.keys().enumerate() {
+        if state[i] == 0 {
+            c.err(
+                "E017",
+                format!("{base}.nodes.{name}"),
+                format!("node '{name}' cannot be reached from the root"),
+            );
         }
     }
 }

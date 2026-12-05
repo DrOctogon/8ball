@@ -49,6 +49,9 @@ pub struct Model {
     pub decisions: NamedMap<Decision>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub optimize: Option<Optimize>,
+    /// Decision tree rolled back by `8ball tree` (decision, chance and end nodes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision_tree: Option<DecisionTree>,
     /// Tabular data sources (paths relative to the model file).
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub data: NamedMap<DataSource>,
@@ -650,6 +653,86 @@ pub enum Algorithm {
     CmaEs,
     Nsga2,
     Bayes,
+}
+
+/// A decision tree: decision nodes choose an option, chance nodes branch with probabilities,
+/// end nodes pay off. Payoffs and probabilities are numbers or expressions over model nodes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DecisionTree {
+    /// Name of the first node.
+    pub root: String,
+    /// How a decision node compares its options (default `expected_value`).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub criterion: TreeCriterion,
+    pub nodes: NamedMap<TreeNode>,
+}
+
+impl DecisionTree {
+    /// Every payoff and probability written as an expression, with its model path.
+    pub fn expressions(&self) -> Vec<(String, &str)> {
+        let mut out = Vec::new();
+        for (name, node) in &self.nodes {
+            match node {
+                TreeNode::End {
+                    payoff: Param::Expr(src),
+                } => {
+                    out.push((
+                        format!("decision_tree.nodes.{name}.end.payoff"),
+                        src.as_str(),
+                    ));
+                }
+                TreeNode::Chance { branches } => {
+                    for (i, b) in branches.iter().enumerate() {
+                        if let Param::Expr(src) = &b.p {
+                            out.push((
+                                format!("decision_tree.nodes.{name}.chance.branches.{i}.p"),
+                                src.as_str(),
+                            ));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+}
+
+/// Rollback criterion. Payoffs are maximized.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum TreeCriterion {
+    #[default]
+    ExpectedValue,
+    /// Exponential utility u(x) = -exp(-x / risk_tolerance); the value is the certainty
+    /// equivalent -risk_tolerance * ln E[exp(-x / risk_tolerance)].
+    CertaintyEquivalent { risk_tolerance: f64 },
+    /// Conditional value at risk: the mean of the worst `alpha` share of outcomes (0 < alpha <= 1).
+    Cvar { alpha: f64 },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum TreeNode {
+    /// Option label → child node.
+    Decision {
+        options: NamedMap<String>,
+    },
+    Chance {
+        branches: Vec<TreeBranch>,
+    },
+    End {
+        payoff: Param,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TreeBranch {
+    /// Probability (0 to 1); a chance node's branches sum to 1.
+    pub p: Param,
+    pub child: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

@@ -10,6 +10,7 @@ export const CATEGORIES = [
   "Forecasting & data",
   "Quality & process",
   "Beauty & cosmetics",
+  "Decision analysis",
   "Other",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -39,6 +40,8 @@ const CATEGORY_BY_ID: Record<string, Category> = {
   "cpi-indexed-contract": "Forecasting & data",
   "loan-process-quality": "Quality & process",
   "loan-process-improvement": "Quality & process",
+  "product-launch-decision-tree": "Decision analysis",
+  "product-launch-decision-tree-simulated": "Decision analysis",
 };
 
 export function categoryOf(id: string): Category {

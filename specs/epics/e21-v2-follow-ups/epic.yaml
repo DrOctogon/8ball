@@ -24,8 +24,10 @@ stories:
     decision-table one when a seed is set (without one every cell draws its own seed, as before); tornado
     already fitted once; sim2d (changes the model per outer draw) and voi are unchanged. Bit-identical:
     every template with --seed 7 (run fingerprints, optimize JSON, frontier --points 3, decision-table,
-    tornado) diffed equal before/after. beauty-ingredient-cost-risk optimize, debug build, load ~30 on 10
-    cores: CPU 7.0 s -> 2.0 s (wall ~3.3 s -> ~1.2 s); its 5x5 decision table 22.9 s -> 6.3 s wall.'
+    tornado) diffed equal before/after. beauty-ingredient-cost-risk optimize, load 16-30 on 10 cores, median
+    of 5: release build (lto off, 16 codegen units) CPU 3.5 s -> 0.22 s, wall 0.6 s -> 0.15 s; debug build
+    (eightball-forecast is opt-level 3 there) CPU 7.0 s -> 2.0 s. Its 5x5 decision table: release 2.8 s ->
+    0.18 s, debug 22.9 s -> 6.3 s wall.'
 - {id: e21s04, title: Desktop UX deferrals, what: 'keyboard opening of assumption rows, focus trap in dialogs, header overflow below ~1000px (from specs/ux/AUDIT-2026-12.md)'}
 - id: e21s05
   title: Excel import gaps

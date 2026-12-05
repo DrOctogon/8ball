@@ -19,7 +19,7 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ### Changed
 
-- Forecast fits are shared across optimizer candidates (e21s03): forecasts read only data entries, so `optimize`, each `frontier` point and `decision-table` fit them once per seed and reuse them for every candidate instead of refitting per candidate (`RunOptions::forecasts`, `eightball_sim::forecasting::ForecastCache`; a run with another seed fits its own). `tornado` already fitted once. Results are bit-identical (every template with `--seed 7`: run fingerprints, optimize, frontier, decision-table and tornado output). `beauty-ingredient-cost-risk` optimize (25 candidates × 5,000 trials, debug build on a loaded machine): about 7.0 s → 2.0 s CPU, its 5 × 5 decision table 22.9 s → 6.3 s wall.
+- Forecast fits are shared across optimizer candidates (e21s03): forecasts read only data entries, so `optimize`, each `frontier` point and `decision-table` fit them once per seed and reuse them for every candidate instead of refitting per candidate (`RunOptions::forecasts`, `eightball_sim::forecasting::ForecastCache`; a run with another seed fits its own). `tornado` already fitted once. Results are bit-identical (every template with `--seed 7`: run fingerprints, optimize, frontier, decision-table and tornado output). `beauty-ingredient-cost-risk` optimize (25 candidates × 5,000 trials, release build without LTO, median of 5 on a loaded machine): 3.5 s → 0.22 s CPU, 0.6 s → 0.15 s wall; its 5 × 5 decision table 2.8 s → 0.18 s.
 
 ## [3.0.0-rc.2] - 2026-12-05
 

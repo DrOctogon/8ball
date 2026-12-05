@@ -303,6 +303,22 @@ def test_posthoc_and_regression(tmp_path):
         eb.regress(p, "plant", "dose", logistic=True)
 
 
+
+def test_estimate_elasticity_and_lift(tmp_path):
+    data = Path(__file__).resolve().parents[2] / "templates" / "data"
+    e = eb.estimate_elasticity(data / "beauty-mascara-weekly-sales.csv", "units", "price", promotion="promotion",
+                               seasonality="month", holidays=data / "us-retail-holidays.csv")
+    el = e["elasticity"]
+    assert el["term"] == "log_price" and el["ci_low"] < -2.8 < el["ci_high"]
+    assert "holiday" in [c["term"] for c in e["regression"]["coefficients"]]
+    lift = eb.estimate_lift(data / "beauty-serum-weekly-sales.csv", "units", "promotion", seasonality="month",
+                            dip_periods=2)
+    assert len(lift["promotions"]) == 11 and lift["average_lift"]["ci_low"] < 0.45 < lift["average_lift"]["ci_high"]
+    p = tmp_path / "zero.csv"
+    p.write_text("week,price,units\n2024-01-01,2,0\n2024-01-08,2.5,4\n2024-01-15,3,3\n")
+    with pytest.raises(eb.ModelError, match="units must be > 0"):
+        eb.estimate_elasticity(p, "units", "price")
+
 def test_prepare_runs_steps_and_reports_rows_per_step(tmp_path):
     p = tmp_path / "sales.csv"
     p.write_text("region,month,units\nWest,2024-01,3\nEast,2024-01,\nWest,2024-02,5\nEast,2024-02,7\n")
@@ -332,6 +348,7 @@ def test_interface_parity_with_mcp():
         "bootstrap": eb.Model.bootstrap, "statistical_test": eb.test,
         "refresh_data": eb.Model.refresh_data, "list_data_sources": eb.data_sources,
         "import_excel": eb.import_excel, "prepare_data": eb.prepare, "regression": eb.regress,
+        "estimate_elasticity": eb.estimate_elasticity, "estimate_lift": eb.estimate_lift,
     }
     assert {t["name"] for t in eb.tools()} == set(covered)
 
@@ -580,6 +597,7 @@ def test_fetched_data_templates_run_offline_from_their_snapshots(template_id, tm
 @pytest.mark.parametrize("template_id, sources", [
     ("beauty-product-launch", 0), ("beauty-shade-range-inventory", 0), ("beauty-holiday-gift-sets", 0),
     ("beauty-trade-promotion-roi", 0), ("beauty-influencer-marketing-mix", 0), ("beauty-ingredient-cost-risk", 2),
+    ("beauty-trade-promotion-roi-estimated", 0), ("beauty-product-launch-estimated", 0),
 ])
 def test_beauty_templates_validate_and_run(template_id, sources, tmp_path):
     for m in (eb.Model.from_template(template_id), eb.Model.from_template(template_id, write_to=str(tmp_path))):

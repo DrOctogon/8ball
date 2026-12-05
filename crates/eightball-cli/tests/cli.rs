@@ -1257,3 +1257,59 @@ fn tree_prints_the_policy_and_json() {
     assert_eq!(r["simulation"]["seed"], 3);
     assert!(r["std_error"].as_f64().unwrap() > 0.0);
 }
+
+#[test]
+fn estimate_elasticity_and_lift_from_sales_history() {
+    let data = |f: &str| root().join("templates/data").join(f);
+    let out = bin()
+        .args(["estimate", "elasticity"])
+        .arg(data("beauty-mascara-weekly-sales.csv"))
+        .args([
+            "--units",
+            "units",
+            "--price",
+            "price",
+            "--promotion",
+            "promotion",
+        ])
+        .args(["--seasonality", "month", "--holidays"])
+        .arg(data("us-retail-holidays.csv"))
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        text.starts_with("Price elasticity = -2.84") && text.contains("holiday"),
+        "{text}"
+    );
+    let out = bin()
+        .args(["--json", "estimate", "lift"])
+        .arg(data("beauty-serum-weekly-sales.csv"))
+        .args([
+            "--units",
+            "units",
+            "--promotion",
+            "promotion",
+            "--seasonality",
+            "month",
+        ])
+        .args(["--dip-periods", "2"])
+        .output()
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["promotions"].as_array().unwrap().len(), 11);
+    assert_eq!(v["dip_periods"], 2);
+    assert!(v["average_dip"]["ci_high"].as_f64().unwrap() < 0.0, "{v}");
+    let bad = bin()
+        .args(["estimate", "elasticity"])
+        .arg(data("beauty-serum-weekly-sales.csv"))
+        .args(["--units", "promotion", "--price", "price"])
+        .output()
+        .unwrap();
+    assert_eq!(bad.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("units must be > 0"));
+}

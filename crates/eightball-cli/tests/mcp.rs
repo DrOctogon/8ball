@@ -530,6 +530,45 @@ fn statistical_test_reports_chi_square_and_clear_errors() {
 }
 
 #[test]
+fn estimate_tools_report_elasticity_and_lift() {
+    let data = |f: &str| {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../templates/data")
+            .join(f)
+    };
+    let mut c = Client::start();
+    let e = c.tool(
+        "estimate_elasticity",
+        json!({ "file": data("beauty-mascara-weekly-sales.csv"), "units": "units", "price": "price",
+            "promotion": "promotion", "depth": "depth", "seasonality": "week" }),
+    );
+    assert_eq!(e["elasticity"]["term"], "log_price", "{e}");
+    assert!(e["regression"]["coefficients"].as_array().unwrap().len() > 50);
+    let l = c.tool(
+        "estimate_lift",
+        json!({ "file": data("beauty-serum-weekly-sales.csv"), "units": "units",
+            "promotion": "promotion", "trend": false, "seasonality": "month" }),
+    );
+    assert_eq!(
+        l["baseline"]["coefficients"][1]["term"], "month[T.02]",
+        "{l}"
+    );
+    assert!(l.get("average_dip").is_none());
+    let err = c.tool_error(
+        "estimate_lift",
+        json!({ "file": data("beauty-serum-weekly-sales.csv"), "units": "units",
+            "promotion": "promotion", "trend": false }),
+    );
+    assert!(err.contains("at least one term"), "{err}");
+    let err = c.tool_error(
+        "estimate_lift",
+        json!({ "file": data("beauty-serum-weekly-sales.csv"), "units": "units",
+            "promotion": "promotion", "seasonality": "quarter" }),
+    );
+    assert!(err.contains("quarter"), "{err}");
+}
+
+#[test]
 fn encrypted_model_and_data_open_through_mcp_with_env_passphrase() {
     let dir = std::env::temp_dir().join(format!("8ball-mcp-age-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("data")).unwrap();

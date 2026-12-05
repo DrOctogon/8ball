@@ -28,7 +28,7 @@ pub struct Args {
     sheet: Option<String>,
 }
 
-fn num(v: &Value) -> String {
+pub(crate) fn num(v: &Value) -> String {
     v.as_f64().map_or("-".into(), |x| {
         if x != 0.0 && (x.abs() < 1e-4 || x.abs() >= 1e6) {
             format!("{x:.3e}")

@@ -65,6 +65,16 @@ The 35 Playwright tests include:
 
 Proof is browser DOM assertions and axe checks, not just screenshots. All 35 passed on 2026-12-05. The Panel view calls an allow-listed `engine_call` command, which the bridge serves the same way.
 
+## Native app checks (CI job `desktop-e2e`)
+
+`apps/desktop/e2e-native` drives the real debug app over WebDriver (tauri-driver; Linux under Xvfb with WebKitWebDriver, Windows with an msedgedriver matching WebView2; macOS has no WKWebView driver): launch, open a template, run, save, export the HTML report and Import Excel on the Futura Apartments workbook. Native dialogs are replaced by a debug-build-only hook: with `EIGHTBALL_TEST_DIALOG_PATH` set, Open returns that path and Save returns `EIGHTBALL_TEST_SAVE_DIR` joined with the suggested file name, so the real file commands run. Release builds do not contain the hook.
+
+```sh
+cd apps/desktop && npx tauri build --debug --no-bundle
+cargo install tauri-driver --locked
+cd e2e-native && npm ci && npm test   # Linux: xvfb-run -a npm test
+```
+
 ## Native-only gaps
 
-The bridge does not verify native Open/Save dialogs, Tauri event-stream behavior, OS-keychain integration, installer permissions, signing/notarization or full screen-reader behavior. Check those in a native app/build before claiming desktop release readiness. Run `npm run tauri dev` from `apps/desktop` for manual native work.
+The bridge does not verify native Open/Save dialogs (the native job replaces them too), Tauri event-stream behavior, OS-keychain integration, installer permissions, signing/notarization or full screen-reader behavior. Check those in a native app/build before claiming desktop release readiness. Run `npm run tauri dev` from `apps/desktop` for manual native work.

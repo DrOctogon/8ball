@@ -431,7 +431,18 @@ fn check_assumptions(model: &Model, c: &mut Ctx) {
 }
 
 fn check_dist(model: &Model, d: &Distribution, path: &str, c: &mut Ctx) {
-    if let Distribution::Kde { data, values, .. } = d {
+    let parts: Vec<(String, &Distribution)> = match d {
+        Distribution::Mixture { components } => components
+            .iter()
+            .enumerate()
+            .map(|(i, c)| (format!("{path}.components.{i}.dist"), &c.dist))
+            .collect(),
+        other => vec![(path.to_string(), other)],
+    };
+    for (path, kde) in parts {
+        let Distribution::Kde { data, values, .. } = kde else {
+            continue;
+        };
         if let Some(n) = data
             && !model.data.contains_key(n)
         {

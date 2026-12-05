@@ -90,6 +90,7 @@ enum Shape {
         lambda: f64,
     },
     Kde(Box<Kde>),
+    Mixture(Box<Mixture>),
     Metalog(Box<Metalog>),
     Discrete(Box<DiscreteTable>),
     Custom(Box<Custom>),
@@ -273,6 +274,101 @@ impl Kde {
         let m = self.points.iter().sum::<f64>() / n;
         let v = self.points.iter().map(|x| (x - m).powi(2)).sum::<f64>() / n;
         (m, v + self.h * self.h)
+    }
+}
+
+/// Weighted mixture of distributions; quantiles by inverting the mixture cdf, so sampling by
+/// quantile (and copulas) work as for any other distribution.
+#[derive(Debug, Clone)]
+struct Mixture {
+    /// (normalized weight, component).
+    parts: Vec<(f64, Dist)>,
+    /// Every component continuous with a density / every component discrete.
+    continuous: bool,
+    discrete: bool,
+}
+
+impl Mixture {
+    fn new(parts: Vec<(f64, Dist)>) -> Result<Self, String> {
+        let total: f64 = parts.iter().map(|(w, _)| w).sum();
+        if parts.is_empty() || !(total > 0.0 && total.is_finite()) {
+            return Err("total weight must be > 0".into());
+        }
+        if parts.iter().any(|(w, _)| !(*w >= 0.0)) {
+            return Err("weights must be >= 0".into());
+        }
+        let continuous = parts
+            .iter()
+            .all(|(_, d)| !d.is_discrete() && d.density(d.ppf(0.5)).is_some());
+        let discrete = parts.iter().all(|(_, d)| d.is_discrete());
+        Ok(Mixture {
+            parts: parts.into_iter().map(|(w, d)| (w / total, d)).collect(),
+            continuous,
+            discrete,
+        })
+    }
+
+    fn cdf(&self, x: f64) -> f64 {
+        self.parts
+            .iter()
+            .map(|(w, d)| w * d.cdf(x))
+            .sum::<f64>()
+            .min(1.0)
+    }
+
+    fn density(&self, x: f64) -> Option<f64> {
+        if !(self.continuous || self.discrete) {
+            return None;
+        }
+        self.parts
+            .iter()
+            .map(|(w, d)| Some(w * d.density(x)?))
+            .sum()
+    }
+
+    fn ppf(&self, u: f64) -> f64 {
+        // F(x) ≤ u below the smallest component quantile and ≥ u at the largest.
+        let (lo, hi) = self
+            .parts
+            .iter()
+            .filter(|(w, _)| *w > 0.0)
+            .map(|(_, d)| d.ppf(u))
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), q| {
+                (a.min(q), b.max(q))
+            });
+        if lo >= hi {
+            return lo;
+        }
+        if self.discrete {
+            // Smallest integer k with F(k) ≥ u.
+            let (mut a, mut b) = (lo, hi);
+            if self.cdf(a) >= u {
+                return a;
+            }
+            while b - a > 1.0 {
+                let m = (0.5 * (a + b)).floor();
+                if self.cdf(m) >= u { b = m } else { a = m }
+            }
+            return b;
+        }
+        let pdf = |x: f64| self.density(x).unwrap_or(f64::NAN);
+        invert(
+            |x| self.cdf(x),
+            self.continuous.then_some(&pdf as &dyn Fn(f64) -> f64),
+            u,
+            lo,
+            hi,
+        )
+    }
+
+    fn moments(&self) -> (f64, f64) {
+        let (mut m, mut m2) = (0.0, 0.0);
+        for (w, d) in &self.parts {
+            let (dm, dv) = d.moments();
+            m += w * dm;
+            m2 += w * (dv + dm * dm);
+        }
+        (m, m2 - m * m)
     }
 }
 
@@ -673,6 +769,19 @@ impl Dist {
                     Kde::new(values, *bandwidth).map_err(|m| invalid(kind, m))?,
                 ))
             }
+            D::Mixture { components } => {
+                let mut parts = Vec::with_capacity(components.len());
+                let mut at = 0;
+                for c in components {
+                    if matches!(c.dist, D::Mixture { .. }) {
+                        return Err(invalid(kind, "a component cannot be a mixture"));
+                    }
+                    let k = c.dist.params().len();
+                    parts.push((c.weight, Dist::with_params(&c.dist, &v[at..at + k], None)?));
+                    at += k;
+                }
+                Shape::Mixture(Box::new(Mixture::new(parts).map_err(|m| invalid(kind, m))?))
+            }
             D::Metalog {
                 quantiles,
                 lower,
@@ -770,7 +879,11 @@ impl Dist {
     }
 
     pub fn is_discrete(&self) -> bool {
-        matches!(self.shape, Shape::Discrete(_))
+        match &self.shape {
+            Shape::Discrete(_) => true,
+            Shape::Mixture(m) => m.discrete,
+            _ => false,
+        }
     }
 
     /// Inverse CDF for `u` in (0, 1), respecting truncation.
@@ -892,6 +1005,7 @@ impl Dist {
                 )
             }
             Shape::Kde(k) => k.moments(),
+            Shape::Mixture(m) => m.moments(),
             Shape::Discrete(t) => t.moments(),
             Shape::Custom(c) => c.moments(),
             Shape::Metalog(_) => self.numeric_moments(),
@@ -947,6 +1061,7 @@ impl Dist {
                 lambda,
             } => xi + lambda * ((std_normal().inverse_cdf(u) - gamma) / delta).sinh(),
             Shape::Kde(k) => k.ppf(u),
+            Shape::Mixture(m) => m.ppf(u),
             Shape::Metalog(m) => m.ppf(u),
             Shape::Discrete(t) => t.ppf(u),
             Shape::Custom(c) => c.ppf(u),
@@ -987,6 +1102,7 @@ impl Dist {
                 lambda,
             } => std_normal().cdf(gamma + delta * ((x - xi) / lambda).asinh()),
             Shape::Kde(k) => k.cdf(x),
+            Shape::Mixture(m) => m.cdf(x),
             Shape::Metalog(m) => m.cdf(x),
             Shape::Discrete(t) => t.cdf(x),
             Shape::Custom(c) => c.cdf(x),
@@ -1064,6 +1180,7 @@ impl Dist {
                 delta / (lambda * z.hypot(1.0)) * std_normal().pdf(gamma + delta * z.asinh())
             }
             Shape::Kde(k) => k.pdf(x),
+            Shape::Mixture(m) => return m.density(x),
             Shape::Metalog(m) => m.pdf(x),
             Shape::Discrete(t) => t.pmf(x),
             Shape::Custom(_) => return None,

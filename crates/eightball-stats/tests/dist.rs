@@ -254,3 +254,35 @@ fn custom_quantiles_are_monotone_in_value_order() {
     assert!((o.cdf(o.ppf(0.37)) - 0.37).abs() < 1e-9);
     assert!((o.ppf(0.5) - 7.5).abs() < 1e-9);
 }
+
+#[test]
+fn mixtures_of_discrete_and_mixed_components_invert_their_cdf() {
+    let mix = |yaml: &str| {
+        let d: Distribution = serde_json::from_str(yaml).unwrap();
+        Dist::from_model(&d, None).unwrap()
+    };
+    // Two Poissons: discrete, integer quantiles, pmf sums to 1.
+    let d = mix(
+        r#"{"type":"mixture","components":[{"weight":1,"dist":{"type":"poisson","rate":2}},{"weight":3,"dist":{"type":"poisson","rate":10}}]}"#,
+    );
+    assert!(d.is_discrete());
+    let total: f64 = (0..60).map(|k| d.density(k as f64).unwrap()).sum();
+    assert!((total - 1.0).abs() < 1e-12);
+    for u in [0.01, 0.2, 0.25, 0.5, 0.9, 0.999] {
+        let k = d.ppf(u);
+        assert_eq!(k.fract(), 0.0);
+        assert!(d.cdf(k) >= u && d.cdf(k - 1.0) < u, "u {u} → {k}");
+    }
+    assert!((d.mean() - 8.0).abs() < 1e-9);
+    // A point mass plus a normal: no density, but the quantile is the smallest x with F(x) ≥ u.
+    let d = mix(
+        r#"{"type":"mixture","components":[{"weight":1,"dist":{"type":"yes_no","p":0}},{"weight":1,"dist":{"type":"normal","mean":5,"sd":1}}]}"#,
+    );
+    assert!(!d.is_discrete() && d.density(1.0).is_none());
+    assert_eq!(d.ppf(0.3), 0.0);
+    let x = d.ppf(0.75);
+    assert!((x - 5.0).abs() < 1e-9, "{x}");
+    // Truncation works on the mixture cdf.
+    let t = d.clone().truncated(Some(1.0), None).unwrap();
+    assert!((t.ppf(0.5) - 5.0).abs() < 1e-4 && t.ppf(0.001) > 1.0);
+}

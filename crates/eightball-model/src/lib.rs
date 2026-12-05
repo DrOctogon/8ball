@@ -9,7 +9,7 @@ pub mod snapshot;
 pub mod types;
 pub mod validate;
 
-pub use dist::{Bandwidth, BandwidthRule, CustomEntry, Distribution};
+pub use dist::{Bandwidth, BandwidthRule, CustomEntry, Distribution, MixtureComponent};
 pub use types::*;
 pub use validate::{Diagnostic, NodeKind, Severity, validate};
 

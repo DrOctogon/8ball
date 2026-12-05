@@ -103,7 +103,7 @@ pub fn load_data_entry(
     eightball_data::prepare(table, &src.prepare).map_err(|e| format!("data '{name}': {e}"))
 }
 
-/// A distribution with every kernel density's `data:` replaced by the entry's finite values
+/// A distribution with every kernel density's (also inside mixtures) `data:` replaced by the entry's finite values
 /// (after its `resample`), plus a warning for each one large enough to make sampling slow.
 pub fn resolve_kde_data(
     model: &Model,
@@ -136,6 +136,17 @@ pub fn resolve_kde_data(
                 bandwidth: *bandwidth,
             }
         }
+        D::Mixture { components } => D::Mixture {
+            components: components
+                .iter()
+                .map(|c| {
+                    Ok(eightball_model::MixtureComponent {
+                        weight: c.weight,
+                        dist: resolve_kde_data(model, base_dir, &c.dist, warnings)?,
+                    })
+                })
+                .collect::<Result<_, String>>()?,
+        },
         other => other.clone(),
     })
 }

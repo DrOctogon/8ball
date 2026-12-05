@@ -505,14 +505,7 @@ fn oracle_fixtures_use_model_syntax_and_cover_every_parametric_distribution() {
         let text =
             std::fs::read_to_string(repo_root().join("oracles/fixtures").join(file)).unwrap();
         let v: serde_json::Value = serde_json::from_str(&text).unwrap();
-        cases.extend(
-            v["cases"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|c| c["dist"]["type"] != "mixture" || file == "distributions.json")
-                .cloned(),
-        );
+        cases.extend(v["cases"].as_array().unwrap().iter().cloned());
     }
     let mut kinds = std::collections::BTreeSet::new();
     for c in &cases {
@@ -550,6 +543,7 @@ fn oracle_fixtures_use_model_syntax_and_cover_every_parametric_distribution() {
         "min_extreme",
         "johnson_su",
         "kde",
+        "mixture",
         "binomial",
         "poisson",
         "geometric",

@@ -137,11 +137,24 @@ pub enum Distribution {
     YesNo {
         p: Param,
     },
+    /// Weighted mixture: a draw comes from component i with probability weight_i / Σ weights.
+    /// Components are any non-mixture distribution (parameters may be expressions).
+    Mixture {
+        components: Vec<MixtureComponent>,
+    },
     // ---- custom ----
     /// Mixture of weighted discrete values and continuous/discrete ranges.
     Custom {
         entries: Vec<CustomEntry>,
     },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MixtureComponent {
+    /// Relative weight (normalized over the components).
+    pub weight: f64,
+    pub dist: Distribution,
 }
 
 /// Kernel bandwidth: a rule (SciPy's factors times the sample standard deviation) or the
@@ -225,6 +238,7 @@ impl Distribution {
             MinExtreme { .. } => "min_extreme",
             JohnsonSu { .. } => "johnson_su",
             Kde { .. } => "kde",
+            Mixture { .. } => "mixture",
             Metalog { .. } => "metalog",
             Binomial { .. } => "binomial",
             Poisson { .. } => "poisson",
@@ -239,6 +253,9 @@ impl Distribution {
 
     pub fn is_discrete(&self) -> bool {
         use Distribution::*;
+        if let Mixture { components } = self {
+            return !components.is_empty() && components.iter().all(|c| c.dist.is_discrete());
+        }
         matches!(
             self,
             Binomial { .. }
@@ -251,10 +268,12 @@ impl Distribution {
         )
     }
 
-    /// Every parameter as `(field, param)`, for reference extraction and checks.
+    /// Every parameter as `(field, param)`, for reference extraction and checks. A mixture
+    /// lists its components' parameters in order.
     pub fn params(&self) -> Vec<(&'static str, &Param)> {
         use Distribution::*;
         match self {
+            Mixture { components } => components.iter().flat_map(|c| c.dist.params()).collect(),
             Normal { mean, sd } | Lognormal { mean, sd } => vec![("mean", mean), ("sd", sd)],
             Triangular { min, mode, max } | BetaPert { min, mode, max } => {
                 vec![("min", min), ("mode", mode), ("max", max)]
@@ -516,6 +535,38 @@ impl Distribution {
                     && !(*w > 0.0 && w.is_finite())
                 {
                     out.push(("bandwidth", format!("must be > 0 (got {w})")));
+                }
+            }
+            Mixture { components } => {
+                if components.is_empty() {
+                    out.push(("components", "needs at least one component".into()));
+                }
+                let mut total = 0.0;
+                for (i, c) in components.iter().enumerate() {
+                    if !(c.weight >= 0.0 && c.weight.is_finite()) {
+                        out.push((
+                            "components",
+                            format!("component {i}: weight must be >= 0 (got {})", c.weight),
+                        ));
+                    } else {
+                        total += c.weight;
+                    }
+                    if matches!(c.dist, Mixture { .. }) {
+                        out.push((
+                            "components",
+                            format!("component {i}: a component cannot be a mixture"),
+                        ));
+                        continue;
+                    }
+                    for (field, msg) in c.dist.param_issues() {
+                        out.push((
+                            "components",
+                            format!("component {i} ({}) {field}: {msg}", c.dist.kind()),
+                        ));
+                    }
+                }
+                if !components.is_empty() && !(total > 0.0) {
+                    out.push(("components", "total weight must be > 0".into()));
                 }
             }
             Custom { entries } => {

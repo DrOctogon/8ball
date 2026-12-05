@@ -252,9 +252,12 @@ jobs:
           Write-Output "WebView2 $ver"
           Invoke-WebRequest "https://msedgedriver.microsoft.com/$ver/edgedriver_win64.zip" -OutFile edgedriver.zip
           Expand-Archive edgedriver.zip -DestinationPath edgedriver
-          "NATIVE_DRIVER=$PWD\edgedriver\msedgedriver.exe" >> $env:GITHUB_ENV
+          # A verbose log of the driver, uploaded when the tests fail.
+          "@`"$PWD\edgedriver\msedgedriver.exe`" %* --verbose --log-path=`"$PWD\edgedriver\msedgedriver.log`"" | Set-Content edgedriver\msedgedriver.cmd
+          "NATIVE_DRIVER=$PWD\edgedriver\msedgedriver.cmd" >> $env:GITHUB_ENV
       - name: Native UI tests
         working-directory: apps/desktop/e2e-native
+        timeout-minutes: 20
         shell: bash
         run: |
           npm ci
@@ -263,4 +266,6 @@ jobs:
         if: failure()
         with:
           name: desktop-e2e-${{ matrix.os }}
-          path: apps/desktop/e2e-native/screenshots
+          path: |
+            apps/desktop/e2e-native/screenshots
+            edgedriver/msedgedriver.log

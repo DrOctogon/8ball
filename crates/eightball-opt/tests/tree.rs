@@ -398,3 +398,135 @@ fn simulated_probabilities_enter_at_their_mean() {
     // Deterministic trees report no simulation.
     assert!(solve(LAUNCH).simulation.is_none() && solve(LAUNCH).std_error.is_none());
 }
+
+fn evpi(r: &TreeResult, node: &str) -> f64 {
+    r.evpi.nodes.iter().find(|e| e.node == node).unwrap().evpi
+}
+
+#[test]
+fn launch_evpi_per_chance_node_and_overall() {
+    let r = solve(LAUNCH);
+    // Knowing the launch-now market first: success → launch now 1000, failure → test 210:
+    // 0.4·1000 + 0.6·210 = 526.
+    close(evpi(&r, "market_now"), 526.0 - 210.0);
+    // Test reading first: favourable → 5950/11 (test), unfavourable → launch now 100:
+    // 0.44·5950/11 + 0.56·100 = 294.
+    close(evpi(&r, "test"), 294.0 - 210.0);
+    // Market after a favourable test: success → test 390, failure → launch now 100.
+    close(evpi(&r, "market_fav"), 3420.0 / 11.0 - 210.0);
+    // After an unfavourable test: success → test 770, failure → test 210.
+    close(evpi(&r, "market_unfav"), 290.0 - 210.0);
+    // All four revealed (independent): launch-now success → 1000; otherwise the test path
+    // pays 950 with probability 0.44·8/11 + 0.56·1/7 = 0.4, else abandon (0):
+    // 0.4·1000 + 0.6·0.4·950 = 628.
+    close(r.evpi.overall.unwrap(), 628.0 - 210.0);
+    close(r.evpi.value_with_information.unwrap(), 628.0);
+}
+
+#[test]
+fn wildcatter_evpi_without_and_with_the_test() {
+    // Drill or not only: perfect information on the state gives 0.3·50 + 0.2·200 = 55 against
+    // 20, so EVPI = 35 (more than the test's 10 cost, and its EVSI of 32.5 − 20 = 12.5).
+    let no_test = r#"
+schema: 8ball/v0
+name: wildcatter, no test
+decision_tree:
+  root: decide
+  nodes:
+    decide:
+      decision:
+        options: { drill: state, do not drill: nothing }
+    state:
+      chance:
+        branches:
+          - { p: 0.5, child: dry }
+          - { p: 0.3, child: wet }
+          - { p: 0.2, child: soaking }
+    dry: { end: { payoff: -70 } }
+    wet: { end: { payoff: 50 } }
+    soaking: { end: { payoff: 200 } }
+    nothing: { end: { payoff: 0 } }
+"#;
+    let r = solve(no_test);
+    close(r.value, 20.0);
+    close(evpi(&r, "state"), 35.0);
+    close(r.evpi.overall.unwrap(), 35.0);
+    // With the test available, revealing the drill-now state still leaves the test when dry:
+    // 0.5·22.5 + 0.3·50 + 0.2·200 = 66.25.
+    let r = solve(WILDCATTER);
+    close(evpi(&r, "state"), 66.25 - 22.5);
+}
+
+fn sweep<'a>(
+    r: &'a TreeResult,
+    node: &str,
+    branch: usize,
+) -> &'a eightball_opt::tree::ProbabilitySensitivity {
+    r.sensitivity
+        .iter()
+        .find(|s| s.node == node && s.branch == branch)
+        .unwrap()
+}
+
+#[test]
+fn launch_break_even_probabilities() {
+    let r = solve(LAUNCH);
+    // Two-branch nodes report their first branch only.
+    assert_eq!(r.sensitivity.len(), 4);
+    // Launch now beats the test (210) when 1500p − 500 > 210: p > 71/150.
+    let s = sweep(&r, "market_now", 0);
+    assert_eq!(s.break_even.len(), 1);
+    close(s.break_even[0].p, 71.0 / 150.0);
+    close(s.break_even[0].value, 210.0);
+    close(s.stable_from, 0.0);
+    close(s.stable_to, 71.0 / 150.0);
+    let c = &s.break_even[0].changes;
+    assert_eq!(c[0].node, "start");
+    assert_eq!(
+        (c[0].from.as_deref(), c[0].to.as_deref()),
+        (Some("test market"), Some("launch now"))
+    );
+    // The test's decisions are no longer reached.
+    assert_eq!(
+        (c[1].node.as_str(), c[1].to.as_deref()),
+        ("after_fav", None)
+    );
+    // The test beats launch now (100) when 6500/11·p − 50 > 100: p > 33/130.
+    let s = sweep(&r, "test", 0);
+    assert_eq!(s.break_even.len(), 1);
+    close(s.break_even[0].p, 33.0 / 130.0);
+    close(s.stable_from, 33.0 / 130.0);
+    close(s.stable_to, 1.0);
+    // P(success | favourable): the test stops paying below 37/66 (launch now instead); the
+    // launch / abandon switch at 1/3 happens off the optimal path and is not a change.
+    let s = sweep(&r, "market_fav", 0);
+    assert_eq!(s.break_even.len(), 1);
+    close(s.break_even[0].p, 37.0 / 66.0);
+    // P(success | unfavourable) above 1/3 makes launching after a bad test worth it.
+    let s = sweep(&r, "market_unfav", 0);
+    assert_eq!(s.break_even.len(), 1);
+    close(s.break_even[0].p, 1.0 / 3.0);
+    let c = &s.break_even[0].changes;
+    assert_eq!(c.len(), 1);
+    assert_eq!(
+        (c[0].node.as_str(), c[0].from.as_deref(), c[0].to.as_deref()),
+        ("after_unfav", Some("abandon"), Some("launch"))
+    );
+}
+
+#[test]
+fn wildcatter_break_even_with_three_branches() {
+    let r = solve(WILDCATTER);
+    // Every branch of the five three-branch nodes.
+    assert_eq!(r.sensitivity.len(), 15);
+    // P(dry) = x, wet and soaking rescaled to 0.6 and 0.4 of the rest: drilling now pays
+    // 110 − 180x, which beats the test (22.5) below x = 35/72.
+    let s = sweep(&r, "state", 0);
+    assert_eq!(s.break_even.len(), 1);
+    close(s.break_even[0].p, 35.0 / 72.0);
+    close(s.stable_from, 35.0 / 72.0);
+    assert_eq!(
+        s.break_even[0].changes[0].to.as_deref(),
+        Some("seismic test")
+    );
+}

@@ -132,7 +132,13 @@ export default function App() {
   const [passphraseAsk, setPassphraseAsk] = useState<{ file: string; message: string; answer: (p: string | null) => void } | null>(null);
 
   const debounced = useDebounced(text, 150);
-  const model = validation?.model ?? lastGoodModel;
+  // An edit made through the model (sheet, tree, …) is shown at once: converting it to YAML and
+  // validating it are asynchronous, and a second quick edit must build on the first, not on the
+  // model from before it. Cleared when the validation of that YAML arrives or the text changes otherwise.
+  const [optimistic, setOptimistic] = useState<{ model: Model; text: string | null } | null>(null);
+  const textRef = useRef(text);
+  textRef.current = text;
+  const model = optimistic?.model ?? validation?.model ?? lastGoodModel;
   const dirty = text !== savedText;
 
   /** Run a file operation; for an encrypted (.age) file that needs a passphrase, ask and retry. */
@@ -192,10 +198,17 @@ export default function App() {
   useEffect(() => {
     if (!hasEngine || debounced === "") return;
     api.validate(debounced).then((v) => {
+      if (debounced !== textRef.current) return; // a newer text is being validated
       setValidation(v);
       if (v.model) setLastGoodModel(v.model);
+      setOptimistic((o) => (o && o.text === debounced ? null : o));
     });
   }, [debounced]);
+
+  // Text changed by anything other than the pending model edit (YAML editing, open, follow).
+  useEffect(() => {
+    setOptimistic((o) => (o && o.text !== null && o.text !== text ? null : o));
+  }, [text]);
 
   // Live histograms while a run streams.
   useEffect(() => {
@@ -373,9 +386,13 @@ export default function App() {
 
   const editModel = async (m: Model) => {
     if (following) return;
+    setOptimistic({ model: m, text: null });
     try {
-      setText(await api.toYaml(m));
+      const y = await api.toYaml(m);
+      setOptimistic((o) => (o && o.model === m ? { model: m, text: y } : o));
+      setText(y);
     } catch (e) {
+      setOptimistic((o) => (o && o.model === m ? null : o));
       setError(errorText(e));
     }
   };

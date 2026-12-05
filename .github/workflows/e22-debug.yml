@@ -41,25 +41,6 @@ jobs:
           # A verbose log of the driver, uploaded when the tests fail.
           "@`"$PWD\edgedriver\msedgedriver.exe`" %* --verbose --log-path=`"$PWD\edgedriver\msedgedriver.log`"" | Set-Content edgedriver\msedgedriver.cmd
           "NATIVE_DRIVER=$PWD\edgedriver\msedgedriver.cmd" >> $env:GITHUB_ENV
-      - name: Diagnose WebView2 DevTools (temporary)
-        if: runner.os == 'Windows'
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          foreach ($udf in @("", "$env:RUNNER_TEMP\wv2udf")) {
-            $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
-            if ($udf) { $env:WEBVIEW2_USER_DATA_FOLDER = $udf } else { Remove-Item Env:WEBVIEW2_USER_DATA_FOLDER -ErrorAction SilentlyContinue }
-            Write-Output "=== user data folder env: '$udf'"
-            $p = Start-Process target\debug\eightball-desktop.exe -PassThru
-            Start-Sleep 25
-            Write-Output "alive: $(-not $p.HasExited) exit: $($p.ExitCode)"
-            try { (Invoke-WebRequest http://127.0.0.1:9222/json/version -UseBasicParsing).Content } catch { Write-Output "no devtools: $_" }
-            Get-ChildItem -Recurse -Filter DevToolsActivePort -Path $env:LOCALAPPDATA, $env:RUNNER_TEMP -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
-            Get-Process | Where-Object { $_.Name -match 'eightball|msedgewebview2' } | Select-Object Name, Id | Format-Table | Out-String | Write-Output
-            Stop-Process -Name eightball-desktop -ErrorAction SilentlyContinue
-            Stop-Process -Name msedgewebview2 -ErrorAction SilentlyContinue
-            Start-Sleep 3
-          }
       - name: Native UI tests
         working-directory: apps/desktop/e2e-native
         timeout-minutes: 20

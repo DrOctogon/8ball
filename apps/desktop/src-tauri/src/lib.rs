@@ -1602,7 +1602,17 @@ mod commands {
 /// native dialog. `open` returns that path; `save` returns `EIGHTBALL_TEST_SAVE_DIR` joined with the
 /// dialog's suggested file name.
 #[cfg(debug_assertions)]
-mod test_dialog {
+mod native_e2e {
+    /// msedgedriver passes its DevTools switches in `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, but
+    /// WebView2 ignores the variable when the app sets arguments itself, as wry always does.
+    pub fn webdriver_browser_args(config: &mut tauri::Config) {
+        if let Ok(args) = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") {
+            for window in &mut config.app.windows {
+                window.additional_browser_args = Some(args.clone());
+            }
+        }
+    }
+
     #[derive(serde::Deserialize)]
     #[serde(rename_all = "camelCase")]
     pub struct SaveOptions {
@@ -1641,12 +1651,16 @@ mod test_dialog {
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
     #[cfg(debug_assertions)]
-    let builder = match test_dialog::plugin() {
+    let builder = match native_e2e::plugin() {
         Some(stub) => builder.plugin(stub),
         None => builder.plugin(tauri_plugin_dialog::init()),
     };
     #[cfg(not(debug_assertions))]
     let builder = builder.plugin(tauri_plugin_dialog::init());
+    #[allow(unused_mut)]
+    let mut context = tauri::generate_context!();
+    #[cfg(debug_assertions)]
+    native_e2e::webdriver_browser_args(context.config_mut());
     builder
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
@@ -1696,7 +1710,7 @@ pub fn run() {
             commands::history_diff,
             commands::history_explain
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }
 

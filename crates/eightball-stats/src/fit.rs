@@ -73,6 +73,7 @@ pub fn default_candidates(data: &[f64]) -> Vec<&'static str> {
         "min_extreme",
         "uniform",
         "triangular",
+        "johnson_su",
     ];
     if positive {
         v.extend(["lognormal", "gamma", "weibull", "exponential", "pareto"]);
@@ -109,6 +110,104 @@ fn solve_log(lo: f64, hi: f64, f: impl Fn(f64) -> f64) -> f64 {
         }
     }
     (0.5 * (a + b)).exp()
+}
+
+/// Unconstrained Nelder–Mead from `x0` (initial steps `step`), restarted from the best point until
+/// a restart no longer improves it. Returns the minimizer and its value.
+fn nelder_mead(f: impl Fn(&[f64]) -> f64, x0: &[f64], step: &[f64]) -> (Vec<f64>, f64) {
+    let d = x0.len();
+    let mut best = (x0.to_vec(), f(x0));
+    for _ in 0..20 {
+        let mut simplex: Vec<(Vec<f64>, f64)> = (0..=d)
+            .map(|i| {
+                let mut x = best.0.clone();
+                if i > 0 {
+                    x[i - 1] += step[i - 1];
+                }
+                let v = f(&x);
+                (x, v)
+            })
+            .collect();
+        for _ in 0..1000 * d {
+            simplex.sort_by(|a, b| a.1.total_cmp(&b.1));
+            if (simplex[d].1 - simplex[0].1).abs() <= 1e-13 * (1.0 + simplex[0].1.abs()) {
+                break;
+            }
+            let c: Vec<f64> = (0..d)
+                .map(|j| simplex[..d].iter().map(|p| p.0[j]).sum::<f64>() / d as f64)
+                .collect();
+            let at = |t: f64| -> Vec<f64> {
+                c.iter()
+                    .zip(&simplex[d].0)
+                    .map(|(ci, wi)| ci + t * (wi - ci))
+                    .collect()
+            };
+            let r = at(-1.0);
+            let fr = f(&r);
+            if fr < simplex[0].1 {
+                let e = at(-2.0);
+                let fe = f(&e);
+                simplex[d] = if fe < fr { (e, fe) } else { (r, fr) };
+            } else if fr < simplex[d - 1].1 {
+                simplex[d] = (r, fr);
+            } else {
+                let k = at(0.5);
+                let fk = f(&k);
+                if fk < simplex[d].1 {
+                    simplex[d] = (k, fk);
+                } else {
+                    let b0 = simplex[0].0.clone();
+                    for p in simplex.iter_mut().skip(1) {
+                        p.0 =
+                            p.0.iter()
+                                .zip(&b0)
+                                .map(|(x, b)| b + 0.5 * (x - b))
+                                .collect();
+                        p.1 = f(&p.0);
+                    }
+                }
+            }
+        }
+        simplex.sort_by(|a, b| a.1.total_cmp(&b.1));
+        let improved = simplex[0].1 < best.1 - 1e-12 * (1.0 + best.1.abs());
+        if simplex[0].1 < best.1 {
+            best = simplex.swap_remove(0);
+        }
+        if !improved {
+            break;
+        }
+    }
+    best
+}
+
+/// Johnson SU by maximum likelihood over `(gamma, ln delta, xi, ln lambda)`.
+fn johnson_su_mle(sorted: &[f64], sd: f64) -> Option<Distribution> {
+    let ln_2pi = (2.0 * std::f64::consts::PI).ln();
+    let nll = |t: &[f64]| {
+        let (g, ld, xi, ll) = (t[0], t[1], t[2], t[3]);
+        let (delta, lambda) = (ld.exp(), ll.exp());
+        let mut s = 0.0;
+        for &x in sorted {
+            let z = (x - xi) / lambda;
+            let w = g + delta * z.asinh();
+            s += ld - ll - 0.5 * (z.hypot(1.0).ln() * 2.0 + ln_2pi + w * w);
+        }
+        if s.is_finite() { -s } else { f64::INFINITY }
+    };
+    let median = sorted[sorted.len() / 2];
+    let (t, v) = [-1.0, 0.0, 1.0]
+        .iter()
+        .map(|&g| nelder_mead(nll, &[g, 0.0, median, sd.ln()], &[0.5, 0.5, sd, 0.5]))
+        .min_by(|a, b| a.1.total_cmp(&b.1))?;
+    if !v.is_finite() {
+        return None;
+    }
+    Some(Distribution::JohnsonSu {
+        gamma: num(t[0]),
+        delta: num(t[1].exp()),
+        xi: num(t[2]),
+        lambda: num(t[3].exp()),
+    })
 }
 
 /// Estimate parameters for one family. `sorted` is ascending and finite.
@@ -199,6 +298,7 @@ pub fn estimate(family: &str, sorted: &[f64]) -> Option<Distribution> {
                 }
             }
         }
+        "johnson_su" => return johnson_su_mle(sorted, sd),
         "uniform" => {
             // Unbiased extremes: widen by one expected spacing.
             let pad = (max - min) / (n - 1.0);
@@ -268,6 +368,7 @@ fn n_params(d: &Distribution) -> usize {
     match d {
         D::Exponential { .. } | D::Poisson { .. } | D::Geometric { .. } | D::YesNo { .. } => 1,
         D::Triangular { .. } => 3,
+        D::JohnsonSu { .. } => 4,
         // location fixed at 0 / bounds fixed: 2 free parameters
         _ => 2,
     }

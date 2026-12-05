@@ -781,6 +781,36 @@
           ]
         },
         {
+          "description": "Johnson SU (unbounded): `gamma + delta·asinh((x − xi)/lambda)` is standard normal.\nSame parameters as SciPy's `johnsonsu(a=gamma, b=delta, loc=xi, scale=lambda)`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "johnson_su"
+            },
+            "gamma": {
+              "$ref": "#/$defs/Param"
+            },
+            "delta": {
+              "$ref": "#/$defs/Param"
+            },
+            "xi": {
+              "$ref": "#/$defs/Param"
+            },
+            "lambda": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "gamma",
+            "delta",
+            "xi",
+            "lambda"
+          ]
+        },
+        {
           "description": "Metalog fitted through quantile pairs `[p, x]` (used by expert elicitation).",
           "type": "object",
           "properties": {

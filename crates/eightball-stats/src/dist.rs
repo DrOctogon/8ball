@@ -83,6 +83,12 @@ enum Shape {
         mode: f64,
         scale: f64,
     },
+    JohnsonSu {
+        gamma: f64,
+        delta: f64,
+        xi: f64,
+        lambda: f64,
+    },
     Metalog(Box<Metalog>),
     Discrete(Box<DiscreteTable>),
     Custom(Box<Custom>),
@@ -513,6 +519,20 @@ impl Dist {
                     }
                 }
             }
+            D::JohnsonSu { .. } => {
+                if !(v[1] > 0.0 && v[3] > 0.0 && v.iter().all(|x| x.is_finite())) {
+                    return Err(invalid(
+                        kind,
+                        "require finite parameters, delta > 0 and lambda > 0",
+                    ));
+                }
+                Shape::JohnsonSu {
+                    gamma: v[0],
+                    delta: v[1],
+                    xi: v[2],
+                    lambda: v[3],
+                }
+            }
             D::Metalog {
                 quantiles,
                 lower,
@@ -718,6 +738,19 @@ impl Dist {
             }
             Shape::MaxExtreme { mode, scale } => (mode + EULER_GAMMA * scale, gumbel_var(*scale)),
             Shape::MinExtreme { mode, scale } => (mode - EULER_GAMMA * scale, gumbel_var(*scale)),
+            Shape::JohnsonSu {
+                gamma,
+                delta,
+                xi,
+                lambda,
+            } => {
+                let w = (1.0 / (delta * delta)).exp();
+                let r = gamma / delta;
+                (
+                    xi - lambda * w.sqrt() * r.sinh(),
+                    lambda * lambda / 2.0 * (w - 1.0) * (w * (2.0 * r).cosh() + 1.0),
+                )
+            }
             Shape::Discrete(t) => t.moments(),
             Shape::Custom(c) => c.moments(),
             Shape::Metalog(_) => self.numeric_moments(),
@@ -766,6 +799,12 @@ impl Dist {
             Shape::Pareto { location, shape } => location * (1.0 - u).powf(-1.0 / shape),
             Shape::MaxExtreme { mode, scale } => mode - scale * (-u.ln()).ln(),
             Shape::MinExtreme { mode, scale } => mode + scale * (-(-u).ln_1p()).ln(),
+            Shape::JohnsonSu {
+                gamma,
+                delta,
+                xi,
+                lambda,
+            } => xi + lambda * ((std_normal().inverse_cdf(u) - gamma) / delta).sinh(),
             Shape::Metalog(m) => m.ppf(u),
             Shape::Discrete(t) => t.ppf(u),
             Shape::Custom(c) => c.ppf(u),
@@ -799,6 +838,12 @@ impl Dist {
             }
             Shape::MaxExtreme { mode, scale } => (-(-(x - mode) / scale).exp()).exp(),
             Shape::MinExtreme { mode, scale } => -(-((x - mode) / scale).exp()).exp_m1(),
+            Shape::JohnsonSu {
+                gamma,
+                delta,
+                xi,
+                lambda,
+            } => std_normal().cdf(gamma + delta * ((x - xi) / lambda).asinh()),
             Shape::Metalog(m) => m.cdf(x),
             Shape::Discrete(t) => t.cdf(x),
             Shape::Custom(c) => c.cdf(x),
@@ -866,11 +911,24 @@ impl Dist {
                 let z = (x - mode) / scale;
                 (z - z.exp()).exp() / scale
             }
+            Shape::JohnsonSu {
+                gamma,
+                delta,
+                xi,
+                lambda,
+            } => {
+                let z = (x - xi) / lambda;
+                delta / (lambda * z.hypot(1.0)) * std_normal().pdf(gamma + delta * z.asinh())
+            }
             Shape::Metalog(m) => m.pdf(x),
             Shape::Discrete(t) => t.pmf(x),
             Shape::Custom(_) => return None,
         })
     }
+}
+
+fn std_normal() -> Normal {
+    Normal::standard()
 }
 
 fn gumbel_var(scale: f64) -> f64 {

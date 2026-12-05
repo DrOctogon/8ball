@@ -1,5 +1,5 @@
 project: 8ball
-phase: v3 in progress — draft 3.0.0-rc.2 (e20, e14, e15, beauty templates, desktop UX); next e16 data preparation
+phase: v3 scope complete — draft 3.0.0-rc.3 (e20, e14, e15, e16, e17, e18, e21, beauty templates, desktop UX)
 updated: 2026-12-05
 active_epic: null
 active_story: null
@@ -10,7 +10,8 @@ handoff:
   e14: "Desktop completeness implemented 2026-12-04: Classify tab, Decision table · 2D tab, metrics import form in Data sources, islands field in Optimize (native save dialogs untested)."
   e15: "Excel model import implemented 2026-12-05 (PRs #33-#38): eightball-excel crate, 8ball import-excel (--uncertain, --mark, --iterate), MCP import_excel, Python import_excel, desktop Import Excel…; settings.iteration (Gauss-Seidel from 0). Spike sample: 44.2% → 82.2% imported. Follow-ups: formula-built lookup tables, text keys, #REF!, start iteration from cached values."
   also: "Beauty & cosmetics templates (6), desktop UX overhaul (welcome, gallery, grouped tabs, plain-language problems), lint PREV reachability fix."
-  next_skill: publish draft 3.0.0-rc.2, then slice and build e16 (data preparation)
+  v3_rest: "e16 data preparation, e17 Tukey/Dunn/one-sided/OLS/logit, e18 aggregate coverage + Johnson SU/KDE/mixtures, e21 follow-ups (rank-test oracle edges, forecast caching 3.5 s to 0.22 s, formula lookup tables, iteration from cached values, desktop frontier cancel, focus traps); PRs #40-#45, 2026-12-05."
+  next_skill: user feedback on draft 3.0.0-rc.3; next scope to be decided (v4 or stable)
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
   - docs/reference/MonteCarloSimulationinCrystal_Ball_7.3_UK.pdf

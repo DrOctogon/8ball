@@ -27,10 +27,10 @@ serde_json.workspace = true
 serde-saphyr.workspace = true
 clap.workspace = true
 rayon = "1.12"
-eightball-opt = { version = "3.0.0-rc.2", path = "../eightball-opt" }
-eightball-mcp = { version = "3.0.0-rc.2", path = "../eightball-mcp" }
-eightball-connectors = { version = "3.0.0-rc.2", path = "../eightball-connectors" }
-eightball-ai = { version = "3.0.0-rc.2", path = "../eightball-ai" }
+eightball-opt = { version = "3.0.0-rc.3", path = "../eightball-opt" }
+eightball-mcp = { version = "3.0.0-rc.3", path = "../eightball-mcp" }
+eightball-connectors = { version = "3.0.0-rc.3", path = "../eightball-connectors" }
+eightball-ai = { version = "3.0.0-rc.3", path = "../eightball-ai" }
 eightball-secrets = { path = "../eightball-secrets" }
 eightball-tsfm = { path = "../eightball-tsfm" }
 eightball-share = { path = "../eightball-share" }

@@ -23,7 +23,8 @@ write_report. Models are YAML text in `model` or a file in `path`. Assumptions a
 inputs (distributions), formulas are Excel-like expressions over names, outputs are tracked \
 results. Use forecast_data to forecast a time series in a CSV/Excel/Parquet/SQLite file, \
 fit_distribution to choose a distribution for observed data, statistical_test for hypothesis \
-tests on data columns and regression for linear or logistic regression on them.";
+tests on data columns, regression for linear or logistic regression on them, and decision_tree \
+for staged choices with chance events (a model's `decision_tree` section).";
 
 /// Serve until stdin closes.
 pub fn serve(input: impl BufRead, mut output: impl Write) -> std::io::Result<()> {
@@ -186,7 +187,7 @@ pub const PROMPTS: &[Prompt] = &[
 1. Call `model_schema` and `list_templates`; start from the closest template with `get_template`.\n\
 2. Write the model; call `validate_model` and fix every error from its diagnostics.\n\
 3. `run_simulation`, then `sensitivity` (tornado) to find the drivers; `scenario_discovery` for when outcomes are bad.\n\
-4. If there are decisions: `optimize` (requirements for risk limits), `decision_table` to show the trade-off, `value_of_information` to see what is worth learning first.\n\
+4. If there are decisions: `optimize` (requirements for risk limits), `decision_table` to show the trade-off, `value_of_information` to see what is worth learning first. For staged choices with discrete chance events (test first, then launch), add a `decision_tree` section and call `decision_tree` for the policy, break-even probabilities and EVPI.\n\
 5. `write_report`. State the assumptions you made and which numbers came from data.",
     },
     Prompt {
@@ -547,6 +548,16 @@ pub fn tools() -> Vec<Value> {
                 "minimize": { "type": "boolean", "default": false },
                 "levels": { "type": "integer", "minimum": 2, "default": 5, "description": "Grid points per continuous decision." },
                 "trials": { "type": "integer", "minimum": 100 },
+                "seed": { "type": "integer", "minimum": 0 }
+            })),
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "decision_tree",
+            "title": "Decision tree",
+            "description": "Roll back the model's `decision_tree` (decision, chance and end nodes) under its criterion (expected_value, certainty_equivalent with risk_tolerance, or cvar with alpha; payoffs are maximized). Returns the root value, the best option at every decision node, every node's value, expected value and probability under the optimal policy (`optimal_path` marks the nodes it reaches), one-way sensitivity of the policy to each branch probability (break-even points, siblings rescaled proportionally) and EVPI per chance node and overall (chance nodes taken as independent). Payoff or probability expressions over model nodes are simulated (`trials`, `seed`): probabilities enter at their mean, payoffs per trial; then `std_error` and `simulation` report the Monte Carlo error.",
+            "inputSchema": with_model(json!({
+                "trials": { "type": "integer", "minimum": 2 },
                 "seed": { "type": "integer", "minimum": 0 }
             })),
             "annotations": ro(),
@@ -1070,6 +1081,17 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
                 base,
             )
             .map_err(sim_err)?;
+            serde_json::to_value(r).map_err(|e| e.to_string())
+        }
+        "decision_tree" => {
+            let (m, base) = load_model(a)?;
+            let o = eightball_sim::RunOptions {
+                trials: u(a, "trials"),
+                seed: u(a, "seed"),
+                base_dir: base,
+                ..Default::default()
+            };
+            let r = eightball_opt::tree::decision_tree(&m, &o).map_err(sim_err)?;
             serde_json::to_value(r).map_err(|e| e.to_string())
         }
         "fetch_data" => {

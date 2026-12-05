@@ -224,6 +224,39 @@ assumptions:
 - The diffusion shock uses the model's sampling method each period; jump counts and sizes use independent Monte Carlo streams.
 - Checks: `start` > 0 for the multiplicative types, `volatility`, `jump_rate`, `jump_sd` ≥ 0 and `speed` > 0 (`E005`); no timeline is `E014`.
 
+## Decision tree (`decision_tree`)
+
+A model may hold one decision tree. `8ball tree MODEL` (MCP `decision_tree`, Python `Model.decision_tree()`, desktop Decisions → Tree) rolls it back.
+
+```yaml
+decision_tree:
+  root: plan                    # first node
+  criterion: expected_value     # or { certainty_equivalent: { risk_tolerance: 1000 } } or { cvar: { alpha: 0.1 } }
+  nodes:
+    plan:
+      decision:
+        options: { test market first: test, launch now: market, license: licensed }   # label: child
+    market:
+      chance:
+        branches:
+          - { p: 0.3, child: strong }
+          - { p: prior_moderate, child: moderate }   # numbers or expressions
+          - { p: 1 - 0.3 - prior_moderate, child: weak }
+    strong: { end: { payoff: profit_strong } }        # an expression over model nodes
+    moderate: { end: { payoff: 300 } }
+    weak: { end: { payoff: -800 } }
+    licensed: { end: { payoff: 150 } }
+    test: …
+```
+
+- **Nodes.** `decision` (options: label → child node), `chance` (branches: probability `p` and `child`), `end` (`payoff`). A node may be the child of several nodes (shared end nodes); the graph must be acyclic and every node reachable from `root`. Payoffs are maximized (write costs as negative payoffs).
+- **Criterion.** `expected_value` (default); `certainty_equivalent` with exponential utility u(x) = −exp(−x/R) and `risk_tolerance` R > 0, so a node's value is −R ln E[exp(−X/R)]; `cvar` with `alpha` in (0, 1], the mean of the worst `alpha` probability mass of the node's payoff distribution (the boundary outcome counted in part; `alpha: 1` is the mean). Each decision node takes the option with the best value (the first of equal ones); a chance node's value is the criterion over the mixture of its branches' payoff distributions under their best choices. For CVaR this rolled-back policy is not always the policy with the best overall CVaR, because CVaR is not time-consistent.
+- **Expressions.** `p` and `payoff` are numbers or formulas over the model's names, compiled like formulas (`E020`–`E025` at `decision_tree.nodes.<name>.end.payoff` or `….chance.branches.<i>.p`). They are simulated with the model (the run's `trials`, `seed`, sampling and decisions; a per-period value enters as its final period). An expression with the same value in every trial is a constant; a tree without varying expressions is solved exactly. Otherwise a **probability enters as its simulated mean** and a **payoff enters trial by trial**: the criterion is taken over the simulated distribution (with `expected_value` only the payoff means matter). The result's `std_error` is the Monte Carlo standard error of the root value under the optimal policy, from the per-trial contributions (delta method for the certainty equivalent, the Rockafellar–Uryasev form for CVaR); it covers payoff sampling, and each simulated expression is listed with its mean and standard error. A payoff that is not a number in some trial is an error.
+- **Checks.** Unknown root or child, an empty decision or chance node, a cycle, an unreachable node, a non-finite payoff, `risk_tolerance` ≤ 0 or `alpha` outside (0, 1] are `E017`. A probability outside [0, 1], or a chance node whose probabilities do not sum to 1 within 1e-9, is `E018` (checked on numbers when validating and on simulated means when rolling back). Formula names used only by the tree count as used (no `W101`/`W102`), and a model with a tree needs no outputs (no `W001`).
+- **Result.** `value` and `expected_value` of the root, `policy` (best option of every decision node, on and off the optimal path), every node's `value`, `expected_value`, `probability` of being reached under the optimal policy (summed over paths), `optimal_path`, `best`, and the values of its options or branches.
+- **Sensitivity.** For each branch probability (the first branch only of a two-branch node), the probability is swept over [0, 1] with its siblings rescaled in proportion (equal shares when they are all 0). `break_even` lists where the policy — the best options at the decision nodes it reaches — changes, located to about 1e-12 by bisection from a 0.01 grid, with the root value there and each changed choice; `stable_from`/`stable_to` bound the range around the current probability with the same policy.
+- **EVPI.** For each chance node: the criterion value when its outcome is known before the first decision (each outcome's tree rolled back with that branch certain, mixed with the outcome probabilities) minus the optimal value. `overall` reveals every chance node at once, taking them as independent of each other; it is skipped beyond 1,024 outcome combinations. When several nodes model the same uncertainty (the market before and after a test), their independent combination overstates the value of knowing that one uncertainty: read the per-node values, or model the shared uncertainty as one chance node first.
+
 ## Formula language
 
 - Excel-like syntax and supported function names include SUM, IF, MAX, MIN, NPV, IRR, PMT, ROUND, LN, EXP, ABS, AND/OR, INDEX, CHOOSE, VLOOKUP, HLOOKUP, NORMSDIST, NORM.S.DIST, STDEV, STDEV.S and STDEV.P. Timeline rows use `PREV`, `PERIOD` and whole-row aggregation as above; arbitrary `cashflow[t]` indexing is not documented as supported syntax.

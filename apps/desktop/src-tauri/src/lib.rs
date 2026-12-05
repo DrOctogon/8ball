@@ -1199,6 +1199,7 @@ pub const ENGINE_TOOLS: &[&str] = &[
     "classify_items",
     "decision_table",
     "two_dimensional_simulation",
+    "decision_tree",
     "statistical_test",
     "regression",
     "efficient_frontier",

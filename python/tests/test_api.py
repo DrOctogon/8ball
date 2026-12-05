@@ -328,11 +328,23 @@ def test_interface_parity_with_mcp():
         "decision_table": eb.Model.decision_table, "two_dimensional_simulation": eb.Model.simulate_2d,
         "write_report": eb.Model.report, "scenario_discovery": eb.Model.discover,
         "value_of_information": eb.Model.value_of_information, "fetch_data": eb.fetch,
+        "decision_tree": eb.Model.decision_tree,
         "bootstrap": eb.Model.bootstrap, "statistical_test": eb.test,
         "refresh_data": eb.Model.refresh_data, "list_data_sources": eb.data_sources,
         "import_excel": eb.import_excel, "prepare_data": eb.prepare, "regression": eb.regress,
     }
     assert {t["name"] for t in eb.tools()} == set(covered)
+
+
+def test_decision_tree_template():
+    t = eb.Model.from_template("product-launch-decision-tree").decision_tree()
+    assert abs(t["value"] - 352.5) < 1e-9
+    assert [(c["node"], c["option"]) for c in t["policy"]] == [
+        ("plan", "test market first"), ("after_positive", "launch"), ("after_negative", "license")]
+    assert abs(next(e["evpi"] for e in t["evpi"]["nodes"] if e["node"] == "market") - 254.25) < 1e-9
+    s = eb.Model.from_template("product-launch-decision-tree-simulated").decision_tree(trials=2000, seed=1)
+    assert s["simulation"]["trials"] == 2000 and s["std_error"] > 0
+    assert s["policy"][0]["option"] == "test market first"
 
 
 def test_discovery_and_value_of_information(tmp_path):

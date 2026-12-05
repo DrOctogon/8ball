@@ -206,6 +206,9 @@ enum Command {
     Sim2d(analysiscmd::TwoDArgs),
     /// Value of information: EVPI and per-assumption EVPPI for the model's decision alternatives.
     Voi(analysiscmd::VoiArgs),
+    /// Decision tree: roll back the model's `decision_tree` to the optimal policy, with
+    /// break-even probabilities and EVPI.
+    Tree(analysiscmd::TreeArgs),
     /// Build or revise a model from a description with an LLM (local by default).
     Ask(aicmd::AskArgs),
     /// Run a model and explain the results in plain language (LLM).
@@ -362,6 +365,7 @@ fn run() -> ExitCode {
         Command::DecisionTable(args) => analysiscmd::table(args, cli.json),
         Command::Sim2d(args) => analysiscmd::two_d(args, cli.json),
         Command::Voi(args) => analysiscmd::voi(args, cli.json),
+        Command::Tree(args) => analysiscmd::tree(args, cli.json),
         Command::Ask(args) => aicmd::ask(args, cli.json),
         Command::Explain(args) => aicmd::explain(args),
         Command::Review(args) => aicmd::review(args, cli.json),

@@ -24,7 +24,7 @@ __version__ = _native.__version__
 
 __all__ = [
     "Model", "Result", "OutputStats", "ModelError", "call", "tools", "templates",
-    "forecast", "forecast_hierarchy", "reconcile", "classify", "fit", "fetch", "data_sources", "schema", "test",
+    "forecast", "forecast_hierarchy", "reconcile", "classify", "fit", "fetch", "data_sources", "schema", "test", "regress",
     "import_excel", "prepare",
 ]
 
@@ -587,20 +587,49 @@ def test(
     value2: Optional[str] = None,
     mu: float = 0.0,
     equal_var: bool = False,
+    alternative: str = "two_sided",
+    p_adjust: str = "holm",
     sheet: Optional[str] = None,
 ) -> dict:
-    """Two-sided hypothesis test on columns of a data file.
+    """Hypothesis test on columns of a data file.
 
     ``kind``: t (Welch; ``equal_var=True`` for Student), paired_t, one_sample_t, mann_whitney,
-    wilcoxon, anova, kruskal, chi_square, pearson, spearman or kendall. Groups come from
-    ``group``; paired tests and correlations use ``value`` and ``value2``. Returns the
+    wilcoxon, anova, kruskal, tukey (ANOVA with Tukey HSD pairs), dunn (Kruskal-Wallis with
+    Dunn's pairs, ``p_adjust`` holm or bonferroni), chi_square, pearson, spearman or kendall.
+    Groups come from ``group``; paired tests and correlations use ``value`` and ``value2``.
+    ``alternative``: two_sided, less or greater (t-tests, rank tests, correlations). Returns the
     statistic, df, p_value, effect size, n per sample, rows dropped as ``missing``, assumption
-    ``checks`` (information only) and a plain-language ``interpretation``.
+    ``checks`` (information only), ``pairwise`` comparisons (tukey, dunn) and a plain-language
+    ``interpretation``.
 
     >>> eb.test("trial.csv", "t", "score", group="arm")["p_value"]
     """
     return call("statistical_test", file=file, kind=kind, value=value, group=group, value2=value2,
-                mu=mu, equal_var=equal_var, sheet=sheet)
+                mu=mu, equal_var=equal_var, alternative=alternative, p_adjust=p_adjust, sheet=sheet)
+
+
+def regress(
+    file: Union[str, os.PathLike],
+    y: str,
+    x: Union[str, Sequence[str]],
+    *,
+    logistic: bool = False,
+    reference: Optional[Dict[str, str]] = None,
+    sheet: Optional[str] = None,
+) -> dict:
+    """Linear (least squares) or binary logistic regression of column ``y`` on columns ``x``.
+
+    Text columns are categorical, coded against a reference level (default: the first in
+    sorted order; ``reference={"region": "north"}``, which also makes a numeric column
+    categorical). Rows with a missing value are dropped. Returns ``coefficients`` (estimate,
+    std_error, statistic, p_value, ci_low/ci_high; odds ratios when logistic), R², adjusted R²,
+    the F test and residual ``checks`` (linear) or log-likelihood, McFadden ``pseudo_r2`` and the
+    likelihood-ratio test (logistic), and a plain-language ``interpretation``.
+
+    >>> eb.regress("sales.csv", "revenue", ["price", "region"])["r2"]
+    """
+    return call("regression", file=file, y=y, x=[x] if isinstance(x, str) else list(x),
+                logistic=logistic, reference=reference, sheet=sheet)
 
 
 def import_excel(

@@ -493,6 +493,61 @@ test("data test panel runs a correlation test with checks and a plain-language r
   await expect(page.locator(".stat-test .banner")).toContainText("needs `group`");
 });
 
+test("a significant ANOVA offers Tukey HSD pairs; one-sided tests are labelled", async ({ page }) => {
+  const dir = mkdtempSync(join(tmpdir(), "8ball-e2e-posthoc-"));
+  const file = join(dir, "plants.csv");
+  const rows = Array.from({ length: 36 }, (_, i) => {
+    const plant = ["a", "b", "c"][i % 3];
+    const month = `${2021 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`;
+    return `${month},${plant},${(100 + (plant === "b" ? 25 : 0) + ((i * 7) % 11)).toFixed(1)}`;
+  });
+  writeFileSync(file, `month,plant,output\n${rows.join("\n")}\n`);
+  await open(page);
+  await show(page, "Forecasting", "Time series");
+  const input = page.getByLabel("Data file path");
+  await input.fill(file);
+  await input.press("Enter");
+  await expect(page.locator(".timeseries .lead-line")).toContainText("observations", { timeout: 30_000 });
+  await page.locator(".stat-test summary").click();
+  await page.getByLabel("Test kind").selectOption("anova");
+  await page.getByLabel("Test column").selectOption("output");
+  await page.getByLabel("Test group column").selectOption("plant");
+  await page.getByRole("button", { name: "Run test" }).click();
+  const result = page.locator(".stat-test-result");
+  await expect(result).toContainText("one-way ANOVA", { timeout: 30_000 });
+  await result.getByRole("button", { name: "Which groups differ? (Tukey HSD)" }).click();
+  const pairs = page.getByRole("table", { name: "Pairwise comparisons" }).locator("tbody tr");
+  await expect(pairs).toHaveCount(3, { timeout: 30_000 });
+  await expect(pairs.first()).toContainText("a vs b");
+  await expect(pairs.first()).toContainText("*");
+  await expect(result.locator(".interpretation")).toContainText("Tukey HSD: 2 of 3 pairs differ");
+  expect(serious(await new AxeBuilder({ page }).include(".stat-test").analyze())).toEqual([]);
+  // One-sided: the alternative is chosen next to the test and shown with the p-value.
+  await page.getByLabel("Test kind").selectOption("one_sample_t");
+  await page.getByLabel("Alternative hypothesis").selectOption("less");
+  await page.getByRole("button", { name: "Run test" }).click();
+  await expect(result).toContainText("one-sided, less", { timeout: 30_000 });
+});
+
+test("regression view fits least squares on data columns", async ({ page }) => {
+  await open(page);
+  await show(page, "Data", "Regression");
+  await page.getByLabel("Regression data file").fill(join(templates, "data/toledo-gas.csv"));
+  await page.getByLabel("Outcome column").fill("usage_ft3");
+  await page.getByLabel("Predictor columns").fill("avg_temperature_f, permits");
+  await page.getByRole("button", { name: "Fit", exact: true }).click();
+  const coefs = page.getByRole("table", { name: "Regression coefficients" }).locator("tbody tr");
+  await expect(coefs).toHaveCount(3, { timeout: 30_000 });
+  await expect(coefs.nth(1)).toContainText("avg_temperature_f");
+  await expect(page.locator(".regression-result")).toContainText("R² = ");
+  await expect(page.locator(".regression-result .interpretation")).toContainText("Significant at the 5% level: avg_temperature_f");
+  expect(serious(await new AxeBuilder({ page }).include('[data-testid="regression-view"]').analyze())).toEqual([]);
+  // A non-binary outcome explains itself.
+  await page.getByLabel("Logistic (binary outcome)").check();
+  await page.getByRole("button", { name: "Fit", exact: true }).click();
+  await expect(page.locator(".regression-view [role=alert]")).toContainText("binary outcome");
+});
+
 test("regression forecast for Toledo Gas shows coefficients and responds to regressor choices", async ({ page }) => {
   await open(page, "toledo-gas");
   await show(page, "Forecasting", "Time series");

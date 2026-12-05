@@ -29,6 +29,7 @@ mod history;
 mod modelscmd;
 mod optcmd;
 mod reconcilecmd;
+mod regresscmd;
 mod run;
 mod servecmd;
 mod sharecmd;
@@ -190,8 +191,11 @@ enum Command {
         #[command(subcommand)]
         action: modelscmd::Action,
     },
-    /// Hypothesis tests on data columns: t-tests, rank tests, ANOVA, chi-square, correlations.
+    /// Hypothesis tests on data columns: t-tests, rank tests, ANOVA, post-hoc comparisons,
+    /// chi-square, correlations.
     Test(testcmd::Args),
+    /// Linear (least squares) or logistic regression on data columns, with inference.
+    Regress(regresscmd::Args),
     /// Scenario discovery (PRIM): which assumption ranges produce an outcome (e.g. a loss).
     Discover(analysiscmd::DiscoverArgs),
     /// Bootstrap: standard errors and confidence intervals for an output's statistics.
@@ -352,6 +356,7 @@ fn run() -> ExitCode {
         Command::Credentials { action } => credentialscmd::cmd(action, cli.json),
         Command::Models { action } => modelscmd::cmd(action, cli.json),
         Command::Test(args) => testcmd::cmd(args, cli.json),
+        Command::Regress(args) => regresscmd::cmd(args, cli.json),
         Command::Discover(args) => analysiscmd::discover(args, cli.json),
         Command::Bootstrap(args) => analysiscmd::bootstrap(args, cli.json),
         Command::DecisionTable(args) => analysiscmd::table(args, cli.json),

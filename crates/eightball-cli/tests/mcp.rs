@@ -482,6 +482,51 @@ fn statistical_test_reports_chi_square_and_clear_errors() {
         json!({ "file": file, "kind": "pearson", "value": "score" }),
     );
     assert!(e.contains("needs `value2`"), "{e}");
+    let d = c.tool(
+        "statistical_test",
+        json!({ "file": file, "kind": "dunn", "value": "score", "group": "region", "p_adjust": "bonferroni" }),
+    );
+    assert_eq!(d["pairwise"].as_array().unwrap().len(), 6, "{d}");
+    let e = c.tool_error(
+        "statistical_test",
+        json!({ "file": file, "kind": "kruskal", "value": "score", "group": "region", "alternative": "less" }),
+    );
+    assert!(e.contains("one-sided"), "{e}");
+    let r = c.tool(
+        "regression",
+        json!({ "file": file, "y": "score", "x": ["region"], "reference": { "region": "south" } }),
+    );
+    assert_eq!(r["references"][0]["level"], "south", "{r}");
+    assert_eq!(r["missing"], 0);
+    let terms: Vec<&str> = r["coefficients"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["term"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        terms,
+        [
+            "Intercept",
+            "region[T.east]",
+            "region[T.north]",
+            "region[T.west]"
+        ]
+    );
+    let l = c.tool(
+        "regression",
+        json!({ "file": file, "y": "answer", "x": ["score"], "logistic": true }),
+    );
+    assert_eq!(
+        (l["event"].as_str(), l["missing"].as_u64()),
+        (Some("yes"), Some(1)),
+        "{l}"
+    );
+    let e = c.tool_error(
+        "regression",
+        json!({ "file": file, "y": "region", "x": ["score"], "logistic": true }),
+    );
+    assert!(e.contains("binary outcome"), "{e}");
 }
 
 #[test]

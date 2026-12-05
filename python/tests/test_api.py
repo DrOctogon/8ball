@@ -282,6 +282,25 @@ def test_statistical_test_on_data_columns(tmp_path):
     assert c["statistic"] > 0.9 and c["df"] == 8
     with pytest.raises(eb.ModelError, match="needs `value2`"):
         eb.test(p, "pearson", "before")
+    g = eb.test(p, "spearman", "before", value2="after", alternative="greater")
+    assert g["alternative"] == "greater" and g["p_value"] < c["p_value"]
+
+
+def test_posthoc_and_regression(tmp_path):
+    p = tmp_path / "plants.csv"
+    rows = [("a", 10.1, 1), ("a", 9.6, 2), ("a", 10.8, 3), ("a", 9.9, 4), ("b", 12.9, 1), ("b", 13.4, 2),
+            ("b", 12.2, 3), ("b", 13.1, 4), ("c", 10.9, 1), ("c", 11.3, 2), ("c", 10.2, 3), ("c", 11.0, 4)]
+    p.write_text("plant,yield,dose\n" + "".join(f"{a},{y},{d}\n" for a, y, d in rows))
+    t = eb.test(p, "tukey", "yield", group="plant")
+    assert [(c["a"], c["b"]) for c in t["pairwise"]] == [("a", "b"), ("a", "c"), ("b", "c")]
+    assert t["pairwise"][0]["significant"] and t["pairwise"][0]["ci_high"] < 0
+    d = eb.test(p, "dunn", "yield", group="plant", p_adjust="bonferroni")
+    assert all("p_unadjusted" in c for c in d["pairwise"])
+    r = eb.regress(p, "yield", ["dose", "plant"], reference={"plant": "c"})
+    assert [c["term"] for c in r["coefficients"]] == ["Intercept", "dose", "plant[T.a]", "plant[T.b]"]
+    assert 0 < r["r2"] <= 1 and r["n"] == 12
+    with pytest.raises(eb.ModelError, match="binary outcome"):
+        eb.regress(p, "plant", "dose", logistic=True)
 
 
 def test_prepare_runs_steps_and_reports_rows_per_step(tmp_path):
@@ -311,7 +330,7 @@ def test_interface_parity_with_mcp():
         "value_of_information": eb.Model.value_of_information, "fetch_data": eb.fetch,
         "bootstrap": eb.Model.bootstrap, "statistical_test": eb.test,
         "refresh_data": eb.Model.refresh_data, "list_data_sources": eb.data_sources,
-        "import_excel": eb.import_excel, "prepare_data": eb.prepare,
+        "import_excel": eb.import_excel, "prepare_data": eb.prepare, "regression": eb.regress,
     }
     assert {t["name"] for t in eb.tools()} == set(covered)
 

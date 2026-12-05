@@ -184,15 +184,27 @@ export type SeriesAnalysis = {
   event_marks: [number, number, string][];
 };
 export type StatTestKind =
-  | "t" | "paired_t" | "one_sample_t" | "mann_whitney" | "wilcoxon" | "anova" | "kruskal"
+  | "t" | "paired_t" | "one_sample_t" | "mann_whitney" | "wilcoxon" | "anova" | "kruskal" | "tukey" | "dunn"
   | "chi_square" | "pearson" | "spearman" | "kendall";
+export type Alternative = "two_sided" | "less" | "greater";
 /** `statistical_test` result (crates/eightball-stats/src/inference.rs `TestReport`). */
 export type StatTestReport = {
-  kind: StatTestKind; test: string; statistic_name: string; statistic: number; df?: number; df2?: number;
+  kind: StatTestKind; test: string; statistic_name: string; alternative: Alternative; statistic: number; df?: number; df2?: number;
   p_value: number; method?: "exact" | "permutation" | "asymptotic"; effect_size: number; effect_size_name: string;
   effect_magnitude: string; samples: { name: string; n: number; mean?: number; sd?: number; median?: number }[];
   missing: number; table?: { rows: string[]; columns: string[]; counts: number[][] };
-  checks: { check: string; method: string; sample?: string; statistic: number; p_value?: number; passed: boolean; message: string }[];
+  checks: StatCheck[];
+  pairwise?: { a: string; b: string; difference: number; statistic: number; p_value: number; p_unadjusted?: number; ci_low?: number; ci_high?: number; significant: boolean }[];
+  interpretation: string;
+};
+export type StatCheck = { check: string; method: string; sample?: string; statistic: number; p_value?: number; passed: boolean; message: string };
+/** `regression` result (crates/eightball-stats/src/regress.rs `LinearFit` / `LogisticFit`). */
+export type RegressionReport = {
+  model: "linear" | "logistic"; outcome: string; n: number; missing: number;
+  coefficients: { term: string; estimate: number; std_error: number; statistic: number; p_value: number; ci_low: number; ci_high: number; odds_ratio?: number; odds_ratio_low?: number; odds_ratio_high?: number }[];
+  references: { predictor: string; level: string }[];
+  r2?: number; adj_r2?: number; f?: number; f_p_value?: number; df_model?: number; df_resid?: number; sigma?: number; checks?: StatCheck[];
+  event?: string; non_event?: string; log_likelihood?: number; ll_null?: number; pseudo_r2?: number; lr?: number; lr_df?: number; lr_p_value?: number; iterations?: number;
   interpretation: string;
 };
 export type OptCandidate = {

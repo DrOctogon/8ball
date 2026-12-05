@@ -22,8 +22,8 @@ const INSTRUCTIONS: &str = "8ball is a local Monte Carlo simulation, forecasting
 write_report. Models are YAML text in `model` or a file in `path`. Assumptions are uncertain \
 inputs (distributions), formulas are Excel-like expressions over names, outputs are tracked \
 results. Use forecast_data to forecast a time series in a CSV/Excel/Parquet/SQLite file, \
-fit_distribution to choose a distribution for observed data and statistical_test for hypothesis \
-tests on data columns.";
+fit_distribution to choose a distribution for observed data, statistical_test for hypothesis \
+tests on data columns and regression for linear or logistic regression on them.";
 
 /// Serve until stdin closes.
 pub fn serve(input: impl BufRead, mut output: impl Write) -> std::io::Result<()> {
@@ -481,17 +481,33 @@ pub fn tools() -> Vec<Value> {
         json!({
             "name": "statistical_test",
             "title": "Hypothesis test on data columns",
-            "description": "Run a two-sided hypothesis test on columns of a data file (CSV/Excel/Parquet/SQLite/JSON). Kinds: t (Welch by default; equal_var for Student), paired_t, one_sample_t, mann_whitney, wilcoxon, anova, kruskal (numeric `value` split by a `group` column; t/mann_whitney also take two columns `value` and `value2`), paired_t/wilcoxon/pearson/spearman/kendall (row-aligned `value` and `value2`), one_sample_t/wilcoxon against `mu` (only `value`), chi_square (two categorical columns `value` and `group`). Returns the statistic, df, p-value, effect size (Cohen's d, rank-biserial, eta squared, Cramér's V or the correlation), n per sample, rows dropped as missing, assumption checks (Shapiro-Wilk normality, Levene equal variances, expected counts) as information, and a plain-language reading at the 5% level. Rank tests use exact p-values for small samples as SciPy does.",
+            "description": "Run a hypothesis test on columns of a data file (CSV/Excel/Parquet/SQLite/JSON). Kinds: t (Welch by default; equal_var for Student), paired_t, one_sample_t, mann_whitney, wilcoxon, anova, kruskal, tukey (ANOVA with Tukey HSD pairwise comparisons: mean difference, simultaneous 95% CI, p), dunn (Kruskal-Wallis with Dunn's pairwise comparisons, Holm or Bonferroni adjusted via p_adjust) (numeric `value` split by a `group` column; t/mann_whitney also take two columns `value` and `value2`), paired_t/wilcoxon/pearson/spearman/kendall (row-aligned `value` and `value2`), one_sample_t/wilcoxon against `mu` (only `value`), chi_square (two categorical columns `value` and `group`). Returns the statistic, df, p-value, effect size (Cohen's d, rank-biserial, eta squared, Cramér's V or the correlation), n per sample, rows dropped as missing, assumption checks (Shapiro-Wilk normality, Levene equal variances, expected counts) as information, and a plain-language reading at the 5% level. Tests are two-sided unless `alternative` is less or greater (t-tests, mann_whitney, wilcoxon, correlations; less means the first sample, the paired difference or the correlation is smaller). Rank tests use exact p-values for small samples as SciPy does.",
             "inputSchema": { "type": "object", "properties": {
                 "file": { "type": "string" },
-                "kind": { "type": "string", "enum": ["t", "paired_t", "one_sample_t", "mann_whitney", "wilcoxon", "anova", "kruskal", "chi_square", "pearson", "spearman", "kendall"] },
+                "kind": { "type": "string", "enum": ["t", "paired_t", "one_sample_t", "mann_whitney", "wilcoxon", "anova", "kruskal", "tukey", "dunn", "chi_square", "pearson", "spearman", "kendall"] },
                 "value": { "type": "string", "description": "Numeric column (categorical for chi_square)." },
                 "group": { "type": "string", "description": "Grouping column (second categorical column for chi_square)." },
                 "value2": { "type": "string", "description": "Second column: paired measurement, correlation partner, or the second sample of t/mann_whitney." },
                 "mu": { "type": "number", "default": 0, "description": "Hypothesised mean/location for one-sample tests." },
                 "equal_var": { "type": "boolean", "default": false, "description": "Student's t-test instead of Welch's." },
+                "alternative": { "type": "string", "enum": ["two_sided", "less", "greater"], "default": "two_sided" },
+                "p_adjust": { "type": "string", "enum": ["holm", "bonferroni"], "default": "holm", "description": "Adjustment of Dunn's pairwise p-values." },
                 "sheet": { "type": "string" }
             }, "required": ["file", "kind", "value"], "additionalProperties": false },
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "regression",
+            "title": "Linear or logistic regression on data columns",
+            "description": "Fit y on an intercept and predictor columns of a data file: ordinary least squares (default) or binary logistic regression (`logistic`; y must have exactly two distinct values, the larger is the event). Text columns are categorical, coded as 0/1 dummies `col[T.level]` against a reference level (default: the first in sorted order; set per column in `reference`, which also makes a numeric column categorical). Rows with a missing value are dropped. Returns coefficients with standard errors, t or z, p-values and 95% CIs; linear: R², adjusted R², F test, residual standard error and residual checks (Shapiro-Wilk normality, Breusch-Pagan constant variance); logistic: odds ratios with CIs, log-likelihood, McFadden pseudo-R², likelihood-ratio test and iterations. Errors explain singular designs, perfect separation and non-binary outcomes. Matches statsmodels OLS and Logit.",
+            "inputSchema": { "type": "object", "properties": {
+                "file": { "type": "string" },
+                "y": { "type": "string", "description": "Outcome column." },
+                "x": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Predictor columns." },
+                "logistic": { "type": "boolean", "default": false },
+                "reference": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Reference level per categorical column, e.g. {\"region\": \"north\"}; naming a numeric column makes it categorical." },
+                "sheet": { "type": "string" }
+            }, "required": ["file", "y", "x"], "additionalProperties": false },
             "annotations": ro(),
         }),
         json!({
@@ -991,6 +1007,7 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
             Ok(json!({ "n": values.len(), "fits": shown }))
         }
         "statistical_test" => statistical_test(a),
+        "regression" => regression(a),
         "scenario_discovery" => {
             let (m, base) = load_model(a)?;
             let output = s(a, "output").ok_or("`output` is required")?;
@@ -1585,7 +1602,7 @@ fn statistical_test(a: &Value) -> Result<Value, String> {
     use eightball_stats::inference::{self, Sample, TestData, TestKind as K, TestOptions};
     let file = s(a, "file").ok_or("statistical_test needs `file`")?;
     let kind: K = serde_json::from_value(a.get("kind").cloned().unwrap_or_default()).map_err(|_| {
-        "`kind` must be one of t, paired_t, one_sample_t, mann_whitney, wilcoxon, anova, kruskal, chi_square, pearson, spearman, kendall".to_string()
+        "`kind` must be one of t, paired_t, one_sample_t, mann_whitney, wilcoxon, anova, kruskal, tukey, dunn, chi_square, pearson, spearman, kendall".to_string()
     })?;
     let table = eightball_data::load(Path::new(file), s(a, "sheet")).map_err(|e| e.to_string())?;
     let col = |k: &str| -> Result<Option<&Column>, String> {
@@ -1706,11 +1723,114 @@ fn statistical_test(a: &Value) -> Result<Value, String> {
     let opts = TestOptions {
         mu: a.get("mu").and_then(Value::as_f64).unwrap_or(0.0),
         equal_var: a.get("equal_var").and_then(Value::as_bool).unwrap_or(false),
-        ..Default::default()
+        alternative: serde_json::from_value(
+            a.get("alternative").cloned().unwrap_or(json!("two_sided")),
+        )
+        .map_err(|_| "`alternative` must be two_sided, less or greater".to_string())?,
+        p_adjust: serde_json::from_value(a.get("p_adjust").cloned().unwrap_or(json!("holm")))
+            .map_err(|_| "`p_adjust` must be holm or bonferroni".to_string())?,
     };
     let mut report = inference::run(kind, &data, opts).map_err(|e| e.to_string())?;
     report.missing = missing;
     serde_json::to_value(report).map_err(|e| e.to_string())
+}
+
+/// Linear or logistic regression of a column on predictor columns, dropping incomplete rows.
+fn regression(a: &Value) -> Result<Value, String> {
+    use eightball_data::Cell;
+    use eightball_stats::regress::{self, Predictor};
+    let file = s(a, "file").ok_or("regression needs `file`")?;
+    let y_name = s(a, "y").ok_or("regression needs `y` (the outcome column)")?;
+    let x_names: Vec<&str> = a
+        .get("x")
+        .and_then(Value::as_array)
+        .map(|v| v.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    if x_names.is_empty() {
+        return Err("regression needs `x` (one or more predictor columns)".into());
+    }
+    let logistic = a.get("logistic").and_then(Value::as_bool).unwrap_or(false);
+    let reference = a.get("reference").cloned().unwrap_or(json!({}));
+    let table = eightball_data::load(Path::new(file), s(a, "sheet")).map_err(|e| e.to_string())?;
+    let y = table.column(y_name).map_err(|e| e.to_string())?;
+    let xs = x_names
+        .iter()
+        .map(|n| table.column(n).map_err(|e| e.to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    if let Some(r) = reference
+        .as_object()
+        .and_then(|o| o.keys().find(|k| !x_names.contains(&k.as_str())))
+    {
+        return Err(format!(
+            "`reference` names '{r}', which is not one of the `x` columns"
+        ));
+    }
+    let num = |c: &Cell| c.number().filter(|v| v.is_finite());
+    // A predictor is numeric when every filled cell is a number, else categorical.
+    let numeric: Vec<bool> = xs
+        .iter()
+        .map(|c| {
+            c.cells
+                .iter()
+                .all(|v| *v == Cell::Empty || num(v).is_some())
+                && reference.get(&c.name).is_none()
+        })
+        .collect();
+    let complete = |i: usize| {
+        let y_ok = if logistic {
+            y.cells[i] != Cell::Empty
+        } else {
+            num(&y.cells[i]).is_some()
+        };
+        y_ok && xs.iter().zip(&numeric).all(|(c, &n)| {
+            if n {
+                num(&c.cells[i]).is_some()
+            } else {
+                c.cells[i] != Cell::Empty
+            }
+        })
+    };
+    let rows: Vec<usize> = (0..table.rows()).filter(|&i| complete(i)).collect();
+    let missing = table.rows() - rows.len();
+    let predictors: Vec<Predictor> = xs
+        .iter()
+        .zip(&numeric)
+        .map(|(c, &n)| {
+            if n {
+                Predictor::Numeric {
+                    name: c.name.clone(),
+                    values: rows
+                        .iter()
+                        .map(|&i| num(&c.cells[i]).unwrap_or(f64::NAN))
+                        .collect(),
+                }
+            } else {
+                Predictor::Categorical {
+                    name: c.name.clone(),
+                    values: rows.iter().map(|&i| c.cells[i].text()).collect(),
+                    reference: reference
+                        .get(&c.name)
+                        .and_then(Value::as_str)
+                        .map(String::from),
+                }
+            }
+        })
+        .collect();
+    if logistic {
+        let yv: Vec<String> = rows.iter().map(|&i| y.cells[i].text()).collect();
+        let mut fit = regress::logistic(&y.name, &yv, &predictors).map_err(|e| e.to_string())?;
+        fit.missing = missing;
+        serde_json::to_value(fit)
+    } else {
+        let yv: Vec<f64> = rows
+            .iter()
+            .map(|&i| num(&y.cells[i]).unwrap_or(f64::NAN))
+            .collect();
+        let mut fit = regress::linear(&y.name, &yv, &predictors).map_err(|e| e.to_string())?;
+        fit.missing = missing;
+        serde_json::to_value(fit)
+    }
+    .map_err(|e| e.to_string())
 }
 
 fn forecast_result(series: &eightball_data::Series, f: &eightball_forecast::Forecast) -> Value {

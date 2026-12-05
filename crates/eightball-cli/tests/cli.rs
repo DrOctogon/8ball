@@ -1108,3 +1108,120 @@ fn forecast_events_from_a_holiday_file_equal_the_explicit_event() {
     assert_eq!(f["forecast"]["events"][0]["name"], "xmas");
     assert_eq!(f["forecast"]["events"][0]["historical_occurrences"], 4);
 }
+
+#[test]
+fn test_posthoc_one_sided_and_regress_on_data_columns() {
+    let mut csv = String::from("plant,yield,dose,fail\n");
+    let rows = [
+        ("a", 10.1, 1.0, "no"),
+        ("a", 9.6, 2.0, "no"),
+        ("a", 10.8, 3.0, "yes"),
+        ("a", 9.9, 4.0, "no"),
+        ("a", 10.4, 5.0, "no"),
+        ("b", 12.9, 1.0, "yes"),
+        ("b", 13.4, 2.0, "no"),
+        ("b", 12.2, 3.0, "yes"),
+        ("b", 13.1, 4.0, "yes"),
+        ("b", 12.7, 5.0, "no"),
+        ("c", 10.9, 1.0, "no"),
+        ("c", 11.3, 2.0, "yes"),
+        ("c", 10.2, 3.0, "no"),
+        ("c", 11.0, 4.0, "yes"),
+        ("c", 10.6, 5.0, "yes"),
+    ];
+    for (p, y, d, f) in rows {
+        csv.push_str(&format!("{p},{y},{d},{f}\n"));
+    }
+    let p = tmp("plants.csv", &csv);
+    let run = |args: &[&str]| {
+        let out = bin().args(args).arg(&p).output().unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).to_string()
+    };
+    let t: serde_json::Value = serde_json::from_str(&run(&[
+        "--json", "test", "--kind", "tukey", "--value", "yield", "--group", "plant",
+    ]))
+    .unwrap();
+    assert_eq!(t["pairwise"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        (
+            t["pairwise"][0]["a"].as_str(),
+            t["pairwise"][0]["b"].as_str()
+        ),
+        (Some("a"), Some("b"))
+    );
+    assert!(t["pairwise"][0]["significant"].as_bool().unwrap());
+    let text = run(&[
+        "test",
+        "--kind",
+        "dunn",
+        "--p-adjust",
+        "bonferroni",
+        "--value",
+        "yield",
+        "--group",
+        "plant",
+    ]);
+    assert!(
+        text.contains("Dunn's test (Bonferroni)") && text.contains("a vs b: difference = "),
+        "{text}"
+    );
+    let one: serde_json::Value = serde_json::from_str(&run(&[
+        "--json",
+        "test",
+        "--kind",
+        "spearman",
+        "--value",
+        "dose",
+        "--value2",
+        "yield",
+        "--alternative",
+        "greater",
+    ]))
+    .unwrap();
+    assert_eq!(one["alternative"], "greater");
+
+    let lin = run(&[
+        "regress",
+        "--y",
+        "yield",
+        "--x",
+        "dose,plant",
+        "--reference",
+        "plant=c",
+    ]);
+    assert!(
+        lin.starts_with("Linear regression of yield (n = 15)"),
+        "{lin}"
+    );
+    assert!(
+        lin.contains("plant[T.a]") && lin.contains("reference level of plant: c"),
+        "{lin}"
+    );
+    let logit: serde_json::Value = serde_json::from_str(&run(&[
+        "--json",
+        "regress",
+        "--y",
+        "fail",
+        "--x",
+        "dose",
+        "--logistic",
+    ]))
+    .unwrap();
+    assert_eq!(
+        (logit["model"].as_str(), logit["event"].as_str()),
+        (Some("logistic"), Some("yes"))
+    );
+    assert!(logit["coefficients"][1]["odds_ratio"].as_f64().unwrap() > 0.0);
+    let bad = bin()
+        .args(["regress", "--y", "plant", "--x", "dose", "--logistic"])
+        .arg(&p)
+        .output()
+        .unwrap();
+    assert_eq!(bad.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("binary outcome"));
+}

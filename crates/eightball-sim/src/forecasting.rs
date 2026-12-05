@@ -38,6 +38,10 @@ pub struct ForecastSummary {
     /// `validation: { kind: rolling_windows }`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calibration: Option<eightball_forecast::calibrate::Calibration>,
+    /// Backtest coverage of the sum and mean over each window at `interval`; with
+    /// `validation: { kind: holdout | rolling_windows }`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub aggregate_coverage: Option<eightball_forecast::calibrate::AggregateCoverage>,
     /// With `validation`: whether the backtest fitted on as-published vintages (`true`) or on
     /// today's revised values (`false`).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -688,6 +692,7 @@ fn hierarchy_run(
             observations: None,
             interval: spec.interval.unwrap_or(0.95),
             calibration: None,
+            aggregate_coverage: None,
             backtest_vintages: vintage_status(model, spec),
         },
     })
@@ -855,6 +860,7 @@ pub fn run_forecasts(
             observations: Some(f.history.len()),
             interval: f.interval,
             calibration: f.calibration.clone(),
+            aggregate_coverage: f.aggregate_coverage.clone(),
             backtest_vintages,
         };
         out.insert(

@@ -485,6 +485,17 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
             println!("  {n}");
         }
     }
+    if let Some(a) = &f.aggregate_coverage {
+        let pct = |v: Option<f64>| v.map_or("n/a".to_string(), |v| format!("{:.1}%", 100.0 * v));
+        println!(
+            "  backtest coverage of {:.0}% {} intervals over each window · sum {} · mean {} (windows {})",
+            100.0 * a.level,
+            a.interval_method,
+            pct(a.sum),
+            pct(a.mean),
+            a.windows
+        );
+    }
     if let Some(l) = &f.ensemble {
         let names: Vec<&str> = l.members.iter().map(|m| m.label()).collect();
         println!(

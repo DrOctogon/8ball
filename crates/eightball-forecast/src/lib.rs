@@ -208,6 +208,9 @@ pub struct Forecast {
     /// Backtest interval coverage and the interval source (rolling windows only).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calibration: Option<calibrate::Calibration>,
+    /// Backtest coverage of the sum and mean over each window (holdout and rolling windows).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub aggregate_coverage: Option<calibrate::AggregateCoverage>,
     /// Learned-ensemble attempt (kept or dropped, with weights and scores).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ensemble: Option<ensemble::LearnedEnsemble>,
@@ -360,7 +363,10 @@ pub fn forecast(values: &[Option<f64>], opts: &Options) -> Result<Forecast, Fore
             validation: Validation::InSample,
             ..opts.clone()
         };
-        forecast_with_validation(values, &plain, Some(&validation))?
+        let mut f = forecast_with_validation(values, &plain, Some(&validation))?;
+        f.aggregate_coverage =
+            holdout::aggregate_coverage(values, opts, size, f.best.method, f.interval);
+        f
     } else {
         forecast_with_validation(values, opts, None)?
     };
@@ -928,6 +934,7 @@ fn forecast_core_with_validation(
         }
     }
     let mut calibration = None;
+    let mut aggregate_coverage = None;
     if let Some(bt) = &backtest {
         let learned_best = best.method == Method::LearnedEnsemble;
         // Per fold: the chosen method's forecast, and its simulated paths (for model coverage).
@@ -972,6 +979,51 @@ fn forecast_core_with_validation(
             opts.interval,
             !learned_best,
         );
+        let conformal = outcome.half_width.is_some();
+        let windows: Vec<(Vec<f64>, Vec<Vec<f64>>)> = bt
+            .folds
+            .iter()
+            .enumerate()
+            .filter_map(|(j, fold)| {
+                let actual = calibrate::observed_window(values, fold.origin, fold.horizon)?;
+                if !conformal {
+                    return Some((actual, fold_paths.get(j).filter(|p| !p.is_empty())?.clone()));
+                }
+                // Online, like per-period conformal coverage: only errors observed before the window.
+                let earlier: Vec<Vec<f64>> = bt
+                    .folds
+                    .iter()
+                    .zip(&outcome.errors)
+                    .map(|(f, e)| {
+                        e.iter()
+                            .enumerate()
+                            .map(|(k, &x)| {
+                                if f.origin + k < fold.origin {
+                                    x
+                                } else {
+                                    f64::NAN
+                                }
+                            })
+                            .collect::<Vec<f64>>()
+                    })
+                    .filter(|e| e.iter().any(|x| x.is_finite()))
+                    .collect();
+                if earlier.len() < calibrate::MIN_ONLINE {
+                    return None;
+                }
+                let mut paths =
+                    calibrate::paths(predictions[j].as_ref()?, &earlier, 100, opts.seed);
+                if nonnegative {
+                    paths.iter_mut().flatten().for_each(|v| *v = v.max(0.0));
+                }
+                Some((actual, paths))
+            })
+            .collect();
+        aggregate_coverage = Some(calibrate::aggregate_coverage(
+            &windows,
+            opts.interval,
+            if conformal { "conformal" } else { "model" },
+        ));
         if let Some(q) = &outcome.half_width {
             lower = fc.iter().zip(q).map(|(f, q)| f - q).collect();
             upper = fc.iter().zip(q).map(|(f, q)| f + q).collect();
@@ -1036,6 +1088,7 @@ fn forecast_core_with_validation(
         notes: std::mem::take(&mut notes),
         demand,
         calibration,
+        aggregate_coverage,
         ensemble: learned,
         quality: vec![],
         volatility,

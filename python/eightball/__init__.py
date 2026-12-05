@@ -160,7 +160,9 @@ class Result:
     @property
     def forecasts(self) -> List[dict]:
         """Forecasts behind ``from_forecast`` assumptions: method, history length and, with
-        ``validation: {kind: rolling_windows}``, backtest interval coverage (``calibration``)."""
+        ``validation: {kind: rolling_windows}``, backtest interval coverage (``calibration``) and,
+        with ``holdout`` or ``rolling_windows``, coverage of the sum and mean over each backtest
+        window (``aggregate_coverage``)."""
         return self.raw.get("forecasts", [])
 
     @property

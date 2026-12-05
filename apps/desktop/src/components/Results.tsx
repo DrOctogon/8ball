@@ -352,7 +352,7 @@ function ForecastsPanel({ forecasts }: { forecasts: ForecastSummary[] }) {
       <h3>Forecasts <span className="muted">backtest interval coverage</span></h3>
       <table className="forecasts">
         <thead>
-          <tr><th>Forecast</th><th>Method</th><th className="num">History</th><th>Interval</th><th className="num">80% coverage</th><th className="num">95% coverage</th><th>Backtest data</th></tr>
+          <tr><th>Forecast</th><th>Method</th><th className="num">History</th><th>Interval</th><th className="num">80% coverage</th><th className="num">95% coverage</th><th className="num">Sum coverage</th><th className="num">Mean coverage</th><th>Backtest data</th></tr>
         </thead>
         <tbody>
           {rows.map(({ f, source, c80, c95 }) => (
@@ -363,6 +363,8 @@ function ForecastsPanel({ forecasts }: { forecasts: ForecastSummary[] }) {
               <td>{(100 * f.interval).toFixed(0)}% {source}</td>
               <td className="num">{c80}</td>
               <td className="num">{c95}</td>
+              <td className="num">{f.aggregate_coverage ? pct(f.aggregate_coverage.sum) : "—"}</td>
+              <td className="num">{f.aggregate_coverage ? pct(f.aggregate_coverage.mean) : "—"}</td>
               <td>{f.backtest_vintages == null ? "—" : f.backtest_vintages ? "as published (vintages)" : "revised"}</td>
             </tr>
           ))}
@@ -372,7 +374,7 @@ function ForecastsPanel({ forecasts }: { forecasts: ForecastSummary[] }) {
         <p key={f.name} className="hint"><code>{f.name}</code>: {f.calibration?.note}</p>
       ))}
       <p className="hint">
-        Coverage is the share of backtest values, period by period, that fell inside the interval; a calibrated 80% interval covers about 80%. Sums or means over the horizon are not checked separately.
+        Coverage is the share of backtest values, period by period, that fell inside the interval; a calibrated 80% interval covers about 80%. Sum and mean coverage check the forecast's interval for the total and the average over each backtest window (what <code>aggregate: sum</code> and <code>mean</code> assumptions sample); holdout validation measures only these.
         {unmeasured && <> To measure it, validate the forecast with <code>validation: {"{ kind: rolling_windows, size: N }"}</code>.</>}
         {revised && <> Backtests on <em>revised</em> data were fitted on today's values, which later revisions may have improved; for FRED series, <code>vintages: true</code> fits each window on the values published at the time.</>}
       </p>

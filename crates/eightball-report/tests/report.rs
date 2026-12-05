@@ -168,6 +168,11 @@ fn forecast_section_shows_method_and_backtest_coverage() {
             "80% coverage shown"
         );
     }
+    // Sum and mean coverage sit next to the per-period coverage.
+    let a = checked.aggregate_coverage.as_ref().unwrap();
+    assert!(a.windows > 0 && html.contains("Sum coverage"));
+    assert!(html.contains(&format!("{:.1}%", 100.0 * a.sum.unwrap())));
+    assert!(html.contains(&format!("{:.1}%", 100.0 * a.mean.unwrap())));
     if let Some(note) = &c.note {
         assert!(html.contains(note.as_str()), "calibration note shown");
     }

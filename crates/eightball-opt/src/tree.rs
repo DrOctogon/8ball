@@ -4,7 +4,9 @@
 //! Payoffs and probabilities are numbers or expressions over model nodes. Expressions are
 //! simulated with the model; one that is the same in every trial is a constant. A probability
 //! enters as its simulated mean. A payoff enters as its trials, so the criterion is taken over
-//! the simulated distribution; expected value only needs the payoff means.
+//! the simulated distribution; expected value only needs the payoff means. The Monte Carlo
+//! standard error of the root value comes from the per-trial contributions under the optimal
+//! policy (delta method for the certainty equivalent, the Rockafellar–Uryasev form for CVaR).
 
 use eightball_model::{Diagnostic, Model, Param, Severity, TreeCriterion, TreeNode};
 use eightball_sim::{RunOptions, SimError, run};
@@ -68,10 +70,33 @@ pub struct TreeResult {
     /// Criterion value of the root under the optimal policy.
     pub value: f64,
     pub expected_value: f64,
+    /// Monte Carlo standard error of `value` (simulated trees only). It covers payoff sampling;
+    /// a simulated probability enters at its mean, whose own error is listed in `simulation`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub std_error: Option<f64>,
     /// Best option at every decision node (on and off the optimal path), in node order.
     pub policy: Vec<PolicyChoice>,
     /// Every node in model order.
     pub nodes: Vec<NodeResult>,
+    /// Present when an expression varies across trials.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub simulation: Option<TreeSimulation>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TreeSimulation {
+    pub trials: u64,
+    pub seed: u64,
+    pub expressions: Vec<SimulatedExpression>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SimulatedExpression {
+    pub path: String,
+    pub expression: String,
+    pub mean: f64,
+    /// Standard error of the mean (0 for an expression that does not vary).
+    pub std_error: f64,
 }
 
 enum Kind {
@@ -182,6 +207,41 @@ impl Tree {
         r
     }
 
+    /// Monte Carlo standard error of the criterion over the end-node mixture `q`, from the
+    /// per-trial terms whose mean the criterion is a smooth function of.
+    fn std_error(&self, q: &[f64], trials: usize) -> f64 {
+        let at = |e: usize, t: usize| {
+            let xs = &self.leaves[e];
+            xs[if xs.len() == 1 { 0 } else { t }]
+        };
+        let per_trial = |f: &dyn Fn(f64) -> f64| -> Vec<f64> {
+            (0..trials)
+                .map(|t| {
+                    q.iter()
+                        .enumerate()
+                        .filter(|(_, w)| **w > 0.0)
+                        .map(|(e, w)| w * f(at(e, t)))
+                        .sum()
+                })
+                .collect()
+        };
+        let root_n = (trials as f64).sqrt();
+        match self.criterion {
+            TreeCriterion::ExpectedValue => mean_sd(&per_trial(&|x| x)).1 / root_n,
+            TreeCriterion::CertaintyEquivalent { risk_tolerance: r } => {
+                let m = self.atoms(q).map(|(x, _)| x).fold(f64::INFINITY, f64::min);
+                let (mean, sd) = mean_sd(&per_trial(&|x| (-(x - m) / r).exp()));
+                r * sd / (root_n * mean)
+            }
+            TreeCriterion::Cvar { alpha } => {
+                let mut atoms: Vec<(f64, f64)> = self.atoms(q).collect();
+                atoms.sort_by(|a, b| a.0.total_cmp(&b.0));
+                let var = cvar_lower(&atoms, alpha).0;
+                mean_sd(&per_trial(&|x| (var - x).max(0.0))).1 / (alpha * root_n)
+            }
+        }
+    }
+
     /// Reach probability and structural reach of every node under the rolled-back choices.
     fn reach(&self, probs: &Probs, r: &Rollback) -> (Vec<f64>, Vec<bool>) {
         let n = self.names.len();
@@ -206,6 +266,13 @@ impl Tree {
         }
         (p, on)
     }
+}
+
+fn mean_sd(v: &[f64]) -> (f64, f64) {
+    let n = v.len() as f64;
+    let mean = v.iter().sum::<f64>() / n;
+    let ss: f64 = v.iter().map(|x| (x - mean).powi(2)).sum();
+    (mean, (ss / (n - 1.0).max(1.0)).sqrt())
 }
 
 /// Lower-tail (VaR, CVaR) at `alpha` of a discrete distribution given as ascending
@@ -234,16 +301,22 @@ fn invalid(code: &'static str, path: String, message: String) -> SimError {
     }])
 }
 
-/// Trial values of every tree expression, by path.
+/// Trial values of every tree expression, by path, with the run's trial count and seed.
 struct Simulated {
     values: Vec<(String, Vec<f64>)>,
+    trials: u64,
+    seed: u64,
 }
 
 fn simulate(model: &Model, opts: &RunOptions) -> Result<Simulated, SimError> {
     let tree = model.decision_tree.as_ref().expect("checked by caller");
     let exprs = tree.expressions();
     if exprs.is_empty() {
-        return Ok(Simulated { values: vec![] });
+        return Ok(Simulated {
+            values: vec![],
+            trials: 0,
+            seed: 0,
+        });
     }
     let mut m = model.clone();
     for (k, (_, src)) in exprs.iter().enumerate() {
@@ -279,7 +352,11 @@ fn simulate(model: &Model, opts: &RunOptions) -> Result<Simulated, SimError> {
         }
         out.push((path, o.values.clone()));
     }
-    Ok(Simulated { values: out })
+    Ok(Simulated {
+        values: out,
+        trials: r.receipt.trials_run,
+        seed: r.receipt.seed,
+    })
 }
 
 /// Build the tree from the model and the simulated expression values.
@@ -408,6 +485,30 @@ pub fn decision_tree(model: &Model, opts: &RunOptions) -> Result<TreeResult, Sim
     let (tree, probs) = build(model, &sim.values)?;
     let r = tree.rollback(&probs);
     let (reach, on) = tree.reach(&probs, &r);
+    let varies = tree.leaves.iter().any(|l| l.len() > 1)
+        || sim
+            .values
+            .iter()
+            .any(|(_, v)| v.iter().any(|x| x.to_bits() != v[0].to_bits()));
+    let simulation = varies.then(|| TreeSimulation {
+        trials: sim.trials,
+        seed: sim.seed,
+        expressions: sim
+            .values
+            .iter()
+            .zip(model.decision_tree.as_ref().expect("checked").expressions())
+            .map(|((path, v), (_, src))| {
+                let (mean, sd) = mean_sd(v);
+                SimulatedExpression {
+                    path: path.clone(),
+                    expression: src.to_string(),
+                    mean,
+                    std_error: sd / (v.len() as f64).sqrt(),
+                }
+            })
+            .collect(),
+    });
+    let std_error = varies.then(|| tree.std_error(&r.dist[tree.root], sim.trials as usize));
     let nodes: Vec<NodeResult> = (0..tree.names.len())
         .map(|i| {
             let (kind, best, options, branches) = match &tree.kinds[i] {
@@ -465,7 +566,9 @@ pub fn decision_tree(model: &Model, opts: &RunOptions) -> Result<TreeResult, Sim
         criterion: tree.criterion.clone(),
         value: r.value[tree.root],
         expected_value: tree.expected(&r.dist[tree.root]),
+        std_error,
         policy,
         nodes,
+        simulation,
     })
 }

@@ -292,3 +292,109 @@ fn bad_trees_are_rejected_with_codes() {
         .is_err()
     );
 }
+
+/// Profit = 5·demand − 300 with demand ~ N(100, 20), so profit ~ N(200, 100²). Launch is a
+/// coin flip between that profit and a −100 write-off; abandon pays 0.
+fn simulated(criterion: &str) -> String {
+    format!(
+        r#"
+schema: 8ball/v0
+name: simulated
+settings: {{ trials: 20000, seed: 11 }}
+assumptions:
+  demand: {{ dist: {{ type: normal, mean: 100, sd: 20 }} }}
+  share: {{ dist: {{ type: uniform, min: 0.4, max: 0.6 }} }}
+formulas:
+  profit: 5 * demand - 300
+outputs:
+  profit: {{}}
+decision_tree:
+  root: d
+  criterion: {criterion}
+  nodes:
+    d:
+      decision:
+        options: {{ launch: market, sure thing: sure, abandon: none }}
+    market:
+      chance:
+        branches:
+          - {{ p: P, child: hit }}
+          - {{ p: Q, child: miss }}
+    sure: {{ end: {{ payoff: profit }} }}
+    hit: {{ end: {{ payoff: profit }} }}
+    miss: {{ end: {{ payoff: -100 }} }}
+    none: {{ end: {{ payoff: 0 }} }}
+"#
+    )
+}
+
+fn sim_solve(yaml: &str) -> TreeResult {
+    decision_tree(&io::from_yaml_str(yaml).unwrap(), &RunOptions::default()).unwrap()
+}
+
+#[test]
+fn simulated_payoffs_match_the_simulation_means() {
+    let yaml = simulated("expected_value")
+        .replace("p: P", "p: 0.5")
+        .replace("p: Q", "p: 0.5");
+    let r = sim_solve(&yaml);
+    // The run of the model itself (same seed) gives the same profit trials.
+    let run =
+        eightball_sim::run(&io::from_yaml_str(&yaml).unwrap(), &RunOptions::default()).unwrap();
+    let mean = run.output("profit").unwrap().summary.as_ref().unwrap().mean;
+    let sim = r.simulation.as_ref().unwrap();
+    assert_eq!((sim.trials, sim.seed), (20000, 11));
+    assert!((sim.expressions[0].mean - mean).abs() < 1e-9);
+    assert_eq!(r.policy[0].option, "sure thing");
+    assert!((r.value - mean).abs() < 1e-9);
+    assert!((node(&r, "market").value - (0.5 * mean - 50.0)).abs() < 1e-9);
+    // Exact answer 200; standard error 100/√20000 ≈ 0.707.
+    let se = r.std_error.unwrap();
+    assert!((se / (100.0 / 20000f64.sqrt()) - 1.0).abs() < 0.05, "{se}");
+    assert!((r.value - 200.0).abs() < 4.0 * se, "{} ± {se}", r.value);
+}
+
+#[test]
+fn certainty_equivalent_and_cvar_use_the_simulated_distribution() {
+    let base = |c: &str| {
+        simulated(c)
+            .replace("p: P", "p: 0.5")
+            .replace("p: Q", "p: 0.5")
+    };
+    // Normal payoff, exponential utility: CE = μ − σ²/(2R) = 200 − 10000/2000 = 195.
+    // Coin flip with −100: CE = −R ln(½·exp(−μ/R + σ²/2R²) + ½·exp(100/R)).
+    let r = sim_solve(&base("{ certainty_equivalent: { risk_tolerance: 1000 } }"));
+    let se = r.std_error.unwrap();
+    assert!((r.value - 195.0).abs() < 4.0 * se, "{} ± {se}", r.value);
+    let flip = -1000.0 * (0.5 * (-0.2f64 + 0.005).exp() + 0.5 * 0.1f64.exp()).ln();
+    let market = node(&r, "market").value;
+    assert!((market - flip).abs() < 3.0, "{market} vs {flip}");
+    // CVaR at 10% of N(200, 100²): 200 − 100·φ(z0.1)/0.1 = 200 − 175.4983 = 24.50.
+    let r = sim_solve(&base("{ cvar: { alpha: 0.1 } }"));
+    let se = r.std_error.unwrap();
+    assert!(se > 0.5 && se < 3.0, "{se}");
+    assert_eq!(r.policy[0].option, "sure thing");
+    assert!((r.value - 24.5017).abs() < 4.0 * se, "{} ± {se}", r.value);
+    // The coin flip's worst 10% are the −100 write-off and the few profits below it (~0.07%).
+    let v = node(&r, "market").value;
+    assert!(v < -100.0 && v > -100.5, "{v}");
+}
+
+#[test]
+fn simulated_probabilities_enter_at_their_mean() {
+    let r = sim_solve(
+        &simulated("expected_value")
+            .replace("p: P", "p: share")
+            .replace("p: Q", "p: 1 - share"),
+    );
+    let p = node(&r, "market").branches[0].p;
+    let e = &r.simulation.as_ref().unwrap().expressions;
+    assert_eq!(e[0].path, "decision_tree.nodes.market.chance.branches.0.p");
+    assert_eq!(e[0].expression, "share");
+    assert!((e[0].mean - p).abs() < 1e-12);
+    // U(0.4, 0.6): mean 0.5, standard error 0.0577/√20000 ≈ 0.0004.
+    assert!((p - 0.5).abs() < 4.0 * e[0].std_error && e[0].std_error < 5e-4);
+    assert!((node(&r, "market").branches[1].p - (1.0 - p)).abs() < 1e-12);
+    // Deterministic trees report no simulation.
+    assert!(solve(LAUNCH).simulation.is_none() && solve(LAUNCH).std_error.is_none());
+}

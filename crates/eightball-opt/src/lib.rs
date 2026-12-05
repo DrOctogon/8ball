@@ -16,6 +16,7 @@ pub mod eval;
 pub mod frontier;
 pub mod space;
 pub mod tools;
+pub mod tree;
 pub mod voi;
 
 use std::collections::HashMap;

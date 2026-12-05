@@ -582,6 +582,7 @@ fn build(
         outputs: model_outputs,
         decisions: NamedMap::new(),
         optimize: None,
+        decision_tree: None,
         data: NamedMap::new(),
         forecasts: NamedMap::new(),
         grid: (!grid.is_empty()).then(|| Grid {

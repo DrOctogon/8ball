@@ -73,6 +73,21 @@ optimize:
   requirements:
     - { output: npv, stat: prob_below, threshold: 0, op: le, value: 0.05 }
   algorithm: nsga2
+decision_tree:
+  root: go
+  criterion: { certainty_equivalent: { risk_tolerance: 500 } }
+  nodes:
+    go:
+      decision:
+        options: { invest: market, hold: nothing }
+    market:
+      chance:
+        branches:
+          - { p: 0.25, child: boom }
+          - { p: "1 - 0.25", child: bust }
+    boom: { end: { payoff: npv } }
+    bust: { end: { payoff: -100 } }
+    nothing: { end: { payoff: 0 } }
 data:
   sales_history: { source: data/sales.csv, time: month, value: units }
 forecasts:

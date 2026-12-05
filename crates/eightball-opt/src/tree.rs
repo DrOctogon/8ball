@@ -1,0 +1,471 @@
+//! Decision trees (`decision_tree:`): rollback to the optimal policy under expected value, a
+//! certainty equivalent (exponential utility) or CVaR.
+//!
+//! Payoffs and probabilities are numbers or expressions over model nodes. Expressions are
+//! simulated with the model; one that is the same in every trial is a constant. A probability
+//! enters as its simulated mean. A payoff enters as its trials, so the criterion is taken over
+//! the simulated distribution; expected value only needs the payoff means.
+
+use eightball_model::{Diagnostic, Model, Param, Severity, TreeCriterion, TreeNode};
+use eightball_sim::{RunOptions, SimError, run};
+use serde::Serialize;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NodeType {
+    Decision,
+    Chance,
+    End,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct OptionValue {
+    pub label: String,
+    pub child: String,
+    /// Criterion value of the child.
+    pub value: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BranchValue {
+    pub child: String,
+    pub p: f64,
+    pub value: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct NodeResult {
+    pub name: String,
+    #[serde(rename = "type")]
+    pub kind: NodeType,
+    /// Criterion value of the subtree, with its best option at every decision.
+    pub value: f64,
+    /// Expected payoff of the subtree under the same choices.
+    pub expected_value: f64,
+    /// Probability of reaching the node under the optimal policy (summed over paths).
+    pub probability: f64,
+    /// Reached under the optimal policy: from the root through chosen options and every branch.
+    pub optimal_path: bool,
+    /// Decision nodes: the best option.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub best: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<OptionValue>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub branches: Vec<BranchValue>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PolicyChoice {
+    pub node: String,
+    pub option: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TreeResult {
+    pub root: String,
+    pub criterion: TreeCriterion,
+    /// Criterion value of the root under the optimal policy.
+    pub value: f64,
+    pub expected_value: f64,
+    /// Best option at every decision node (on and off the optimal path), in node order.
+    pub policy: Vec<PolicyChoice>,
+    /// Every node in model order.
+    pub nodes: Vec<NodeResult>,
+}
+
+enum Kind {
+    Decision(Vec<(String, usize)>),
+    Chance(Vec<usize>),
+    /// Index into `leaves`.
+    End(usize),
+}
+
+/// Branch probabilities of every node (empty for decision and end nodes).
+type Probs = Vec<Vec<f64>>;
+
+struct Tree {
+    names: Vec<String>,
+    kinds: Vec<Kind>,
+    root: usize,
+    /// Every node after its children.
+    order: Vec<usize>,
+    /// Payoff samples of each end node (one value when it is a constant).
+    leaves: Vec<Vec<f64>>,
+    means: Vec<f64>,
+    criterion: TreeCriterion,
+}
+
+struct Rollback {
+    value: Vec<f64>,
+    /// Per node, the probability of ending at each end node under the node's best choices.
+    dist: Vec<Vec<f64>>,
+    best: Vec<Option<usize>>,
+}
+
+impl Tree {
+    fn expected(&self, q: &[f64]) -> f64 {
+        q.iter().zip(&self.means).map(|(q, m)| q * m).sum()
+    }
+
+    /// The criterion over the mixture of end-node payoff distributions with weights `q`.
+    fn score(&self, q: &[f64]) -> f64 {
+        match self.criterion {
+            TreeCriterion::ExpectedValue => self.expected(q),
+            TreeCriterion::CertaintyEquivalent { risk_tolerance: r } => {
+                // Shift by the smallest payoff so the exponentials cannot overflow.
+                let m = self.atoms(q).map(|(x, _)| x).fold(f64::INFINITY, f64::min);
+                let s: f64 = self.atoms(q).map(|(x, w)| w * (-(x - m) / r).exp()).sum();
+                m - r * s.ln()
+            }
+            TreeCriterion::Cvar { alpha } => {
+                let mut atoms: Vec<(f64, f64)> = self.atoms(q).collect();
+                atoms.sort_by(|a, b| a.0.total_cmp(&b.0));
+                cvar_lower(&atoms, alpha).1
+            }
+        }
+    }
+
+    /// (payoff, probability) of every sample of every end node with positive weight.
+    fn atoms<'a>(&'a self, q: &'a [f64]) -> impl Iterator<Item = (f64, f64)> + 'a {
+        q.iter()
+            .zip(&self.leaves)
+            .filter(|(w, _)| **w > 0.0)
+            .flat_map(|(w, xs)| {
+                let each = w / xs.len() as f64;
+                xs.iter().map(move |&x| (x, each))
+            })
+    }
+
+    fn rollback(&self, probs: &Probs) -> Rollback {
+        let n = self.names.len();
+        let ends = self.leaves.len();
+        let mut r = Rollback {
+            value: vec![f64::NAN; n],
+            dist: vec![vec![]; n],
+            best: vec![None; n],
+        };
+        for &i in &self.order {
+            match &self.kinds[i] {
+                Kind::End(e) => {
+                    let mut d = vec![0.0; ends];
+                    d[*e] = 1.0;
+                    r.value[i] = self.score(&d);
+                    r.dist[i] = d;
+                }
+                Kind::Chance(children) => {
+                    let mut d = vec![0.0; ends];
+                    for (&c, &p) in children.iter().zip(&probs[i]) {
+                        for (x, y) in d.iter_mut().zip(&r.dist[c]) {
+                            *x += p * y;
+                        }
+                    }
+                    r.value[i] = self.score(&d);
+                    r.dist[i] = d;
+                }
+                Kind::Decision(options) => {
+                    // The first of equally good options wins (relative tolerance 1e-12).
+                    let mut best = 0;
+                    for (k, (_, c)) in options.iter().enumerate().skip(1) {
+                        let (v, b) = (r.value[*c], r.value[options[best].1]);
+                        if v > b + 1e-12 * b.abs().max(1.0) {
+                            best = k;
+                        }
+                    }
+                    let c = options[best].1;
+                    r.value[i] = r.value[c];
+                    r.dist[i] = r.dist[c].clone();
+                    r.best[i] = Some(best);
+                }
+            }
+        }
+        r
+    }
+
+    /// Reach probability and structural reach of every node under the rolled-back choices.
+    fn reach(&self, probs: &Probs, r: &Rollback) -> (Vec<f64>, Vec<bool>) {
+        let n = self.names.len();
+        let (mut p, mut on) = (vec![0.0; n], vec![false; n]);
+        p[self.root] = 1.0;
+        on[self.root] = true;
+        for &i in self.order.iter().rev() {
+            match &self.kinds[i] {
+                Kind::Decision(options) => {
+                    let c = options[r.best[i].expect("decision rolled back")].1;
+                    p[c] += p[i];
+                    on[c] |= on[i];
+                }
+                Kind::Chance(children) => {
+                    for (&c, &b) in children.iter().zip(&probs[i]) {
+                        p[c] += p[i] * b;
+                        on[c] |= on[i];
+                    }
+                }
+                Kind::End(_) => {}
+            }
+        }
+        (p, on)
+    }
+}
+
+/// Lower-tail (VaR, CVaR) at `alpha` of a discrete distribution given as ascending
+/// (value, probability) atoms: CVaR is the mean of the worst `alpha` probability mass,
+/// splitting the atom at the boundary.
+fn cvar_lower(sorted: &[(f64, f64)], alpha: f64) -> (f64, f64) {
+    let (mut mass, mut sum, mut var) = (0.0, 0.0, f64::NAN);
+    for &(x, w) in sorted {
+        let take = w.min(alpha - mass);
+        if take <= 0.0 {
+            break;
+        }
+        sum += take * x;
+        mass += take;
+        var = x;
+    }
+    (var, sum / mass)
+}
+
+fn invalid(code: &'static str, path: String, message: String) -> SimError {
+    SimError::Invalid(vec![Diagnostic {
+        severity: Severity::Error,
+        code,
+        path,
+        message,
+    }])
+}
+
+/// Trial values of every tree expression, by path.
+struct Simulated {
+    values: Vec<(String, Vec<f64>)>,
+}
+
+fn simulate(model: &Model, opts: &RunOptions) -> Result<Simulated, SimError> {
+    let tree = model.decision_tree.as_ref().expect("checked by caller");
+    let exprs = tree.expressions();
+    if exprs.is_empty() {
+        return Ok(Simulated { values: vec![] });
+    }
+    let mut m = model.clone();
+    for (k, (_, src)) in exprs.iter().enumerate() {
+        let name = format!("__tree_{k}");
+        if m.formulas.contains_key(&name) || m.outputs.contains_key(&name) {
+            return Err(SimError::Unsupported(format!(
+                "'{name}' is reserved for decision tree expressions"
+            )));
+        }
+        m.formulas.insert(name.clone(), (*src).to_string());
+        m.outputs.insert(name, Default::default());
+    }
+    let r = run(
+        &m,
+        &RunOptions {
+            trials: opts.trials,
+            seed: opts.seed,
+            sampling: opts.sampling,
+            decisions: opts.decisions.clone(),
+            base_dir: opts.base_dir.clone(),
+            ..Default::default()
+        },
+    )?;
+    let mut out = Vec::new();
+    for (k, (path, _)) in exprs.into_iter().enumerate() {
+        let o = r.output(&format!("__tree_{k}")).expect("tree output");
+        if o.invalid_trials > 0 {
+            return Err(SimError::Unsupported(format!(
+                "{path} is not a number in {} of {} trials",
+                o.invalid_trials,
+                o.values.len()
+            )));
+        }
+        out.push((path, o.values.clone()));
+    }
+    Ok(Simulated { values: out })
+}
+
+/// Build the tree from the model and the simulated expression values.
+fn build(model: &Model, values: &[(String, Vec<f64>)]) -> Result<(Tree, Probs), SimError> {
+    let tree = model.decision_tree.as_ref().expect("checked by caller");
+    let index = |n: &str| tree.nodes.get_index_of(n).expect("validated child");
+    let value = |path: &str, p: &Param| -> Vec<f64> {
+        match p {
+            Param::Number(x) => vec![*x],
+            Param::Expr(_) => {
+                let v = &values.iter().find(|(k, _)| k == path).expect("simulated").1;
+                if v.iter().all(|x| x.to_bits() == v[0].to_bits()) {
+                    vec![v[0]]
+                } else {
+                    v.clone()
+                }
+            }
+        }
+    };
+    let (mut kinds, mut probs, mut leaves) = (vec![], vec![], vec![]);
+    for (name, node) in &tree.nodes {
+        let base = format!("decision_tree.nodes.{name}");
+        match node {
+            TreeNode::Decision { options } => {
+                kinds.push(Kind::Decision(
+                    options.iter().map(|(l, c)| (l.clone(), index(c))).collect(),
+                ));
+                probs.push(vec![]);
+            }
+            TreeNode::Chance { branches } => {
+                let mut ps = Vec::new();
+                for (i, b) in branches.iter().enumerate() {
+                    let path = format!("{base}.chance.branches.{i}.p");
+                    let v = value(&path, &b.p);
+                    let p = v.iter().sum::<f64>() / v.len() as f64;
+                    if !(-1e-12..=1.0 + 1e-12).contains(&p) {
+                        return Err(invalid(
+                            "E018",
+                            path,
+                            format!("probability {p} is not between 0 and 1"),
+                        ));
+                    }
+                    ps.push(p.clamp(0.0, 1.0));
+                }
+                let s: f64 = ps.iter().sum();
+                if (s - 1.0).abs() > 1e-9 {
+                    return Err(invalid(
+                        "E018",
+                        format!("{base}.chance.branches"),
+                        format!("branch probabilities sum to {s}, not 1"),
+                    ));
+                }
+                kinds.push(Kind::Chance(
+                    branches.iter().map(|b| index(&b.child)).collect(),
+                ));
+                probs.push(ps);
+            }
+            TreeNode::End { payoff } => {
+                kinds.push(Kind::End(leaves.len()));
+                leaves.push(value(&format!("{base}.end.payoff"), payoff));
+                probs.push(vec![]);
+            }
+        }
+    }
+    // Post-order from the root (validated acyclic and fully reachable).
+    let root = index(&tree.root);
+    let children = |i: usize| -> Vec<usize> {
+        match &kinds[i] {
+            Kind::Decision(o) => o.iter().map(|(_, c)| *c).collect(),
+            Kind::Chance(c) => c.clone(),
+            Kind::End(_) => vec![],
+        }
+    };
+    let mut order = Vec::new();
+    let mut done = vec![false; kinds.len()];
+    let mut stack = vec![(root, 0usize)];
+    while let Some((i, next)) = stack.pop() {
+        match children(i).get(next) {
+            Some(&c) => {
+                stack.push((i, next + 1));
+                if !done[c] {
+                    stack.push((c, 0));
+                }
+            }
+            None if !done[i] => {
+                done[i] = true;
+                order.push(i);
+            }
+            None => {}
+        }
+    }
+    let means = leaves
+        .iter()
+        .map(|v| v.iter().sum::<f64>() / v.len() as f64)
+        .collect();
+    Ok((
+        Tree {
+            names: tree.nodes.keys().cloned().collect(),
+            kinds,
+            root,
+            order,
+            leaves,
+            means,
+            criterion: tree.criterion.clone(),
+        },
+        probs,
+    ))
+}
+
+/// Roll back the model's decision tree.
+pub fn decision_tree(model: &Model, opts: &RunOptions) -> Result<TreeResult, SimError> {
+    if model.decision_tree.is_none() {
+        return Err(SimError::Unsupported(
+            "the model has no decision_tree section".into(),
+        ));
+    }
+    let errors: Vec<Diagnostic> = eightball_model::validate(model)
+        .into_iter()
+        .filter(|d| d.severity == Severity::Error)
+        .collect();
+    if !errors.is_empty() {
+        return Err(SimError::Invalid(errors));
+    }
+    eightball_formula::Program::compile(model).map_err(SimError::Invalid)?;
+    let sim = simulate(model, opts)?;
+    let (tree, probs) = build(model, &sim.values)?;
+    let r = tree.rollback(&probs);
+    let (reach, on) = tree.reach(&probs, &r);
+    let nodes: Vec<NodeResult> = (0..tree.names.len())
+        .map(|i| {
+            let (kind, best, options, branches) = match &tree.kinds[i] {
+                Kind::Decision(o) => (
+                    NodeType::Decision,
+                    r.best[i].map(|b| o[b].0.clone()),
+                    o.iter()
+                        .map(|(l, c)| OptionValue {
+                            label: l.clone(),
+                            child: tree.names[*c].clone(),
+                            value: r.value[*c],
+                        })
+                        .collect(),
+                    vec![],
+                ),
+                Kind::Chance(c) => (
+                    NodeType::Chance,
+                    None,
+                    vec![],
+                    c.iter()
+                        .zip(&probs[i])
+                        .map(|(&c, &p)| BranchValue {
+                            child: tree.names[c].clone(),
+                            p,
+                            value: r.value[c],
+                        })
+                        .collect(),
+                ),
+                Kind::End(_) => (NodeType::End, None, vec![], vec![]),
+            };
+            NodeResult {
+                name: tree.names[i].clone(),
+                kind,
+                value: r.value[i],
+                expected_value: tree.expected(&r.dist[i]),
+                probability: reach[i],
+                optimal_path: on[i],
+                best,
+                options,
+                branches,
+            }
+        })
+        .collect();
+    let policy = nodes
+        .iter()
+        .filter_map(|n| {
+            n.best.as_ref().map(|b| PolicyChoice {
+                node: n.name.clone(),
+                option: b.clone(),
+            })
+        })
+        .collect();
+    Ok(TreeResult {
+        root: tree.names[tree.root].clone(),
+        criterion: tree.criterion.clone(),
+        value: r.value[tree.root],
+        expected_value: tree.expected(&r.dist[tree.root]),
+        policy,
+        nodes,
+    })
+}

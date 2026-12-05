@@ -1,112 +1,67 @@
-feature_name: v3 — data enrichment, spreadsheet import, desktop completeness, data preparation and deeper statistics
-status: draft (2026-12-03); awaiting user approval
-target: v3 (after the v2.0.0-rc.1 draft; unsigned prereleases only, D22)
-updated: "2026-12-03"
+feature_name: v4 — proof in the real apps, decision trees, analyst workflows and reports
+status: draft (2026-12-05); awaiting user approval
+target: v4 (after draft 3.0.0-rc.3; unsigned prereleases only, D22)
+updated: "2026-12-05"
 slicing_note: Every story is vertical (engine, CLI, MCP, Python, R where the CLI covers it, desktop) and checked against a reference.
-source: gaps listed in docs/v2.md ("Not yet" desktop rows), specs/product/parity-matrix.md (D rows), v2 known limits, and the user's request to enrich models from public data (https://github.com/public-apis/public-apis and similar sources)
+source: v3 known limits (untried native dialogs, Excel add-in, LAN sharing, keyed sources), specs/ux/AUDIT-2026-12.md deferrals, v2_remaining in specs/state.yaml, `shortcut:` debt, and the beauty & cosmetics templates' gaps (elasticity and promotion lift are assumed, not estimated)
 
 core_value: >
-  Let spreadsheet-native analysts bring the models and data they already have into
-  8ball, prepare that data, and answer the follow-up statistical questions, all
-  inside the desktop app, without leaving local-first operation.
-
-summary: |
-  v1 and v2 built the engine breadth (simulation, forecasting at scale, optimization,
-  risk, statistics, integrations). The remaining friction is at the edges: analysts
-  start from Excel workbooks, need to clean and reshape data before using it, and
-  several v2 capabilities are reachable only from the CLI, MCP or Python. Models are
-  also only as good as their inputs: analysts need macro, price, FX, weather, energy
-  and calendar data to set assumptions and to drive forecasts, and today 8ball reaches
-  only FRED, the World Bank, SEC EDGAR and three market-data vendors.
-
-  v3 closes those edges. It adds a vetted catalog of public data sources that feed
-  model data, forecast regressors and events, and assumption fitting, with fetched
-  data snapshotted so runs stay reproducible offline. It imports an Excel model's formulas into an 8ball model,
-  adds guided data transformations, extends the statistics into the post-hoc and
-  regression questions that follow a test, and makes every v2 capability usable from
-  the desktop. Forecast intervals also gain coverage checks at the level assumptions
-  actually use (sums and means over the horizon).
+  Make what 8ball already does provably work where users run it (native desktop, Excel, real keys),
+  add the decision-analysis tool analysts still reach for elsewhere (decision trees), let CPG analysts
+  estimate the drivers they currently assume (price elasticity, promotion lift), and turn results into
+  something they can hand to a manager.
 
 in_scope:
-  - id: e20
-    item: Public data enrichment — vetted sources for macro statistics, FX, holidays, weather and climate, energy and open data, usable as model data, forecast regressors and events, and distribution fitting, with reproducible, unit-aware local snapshots
+  - id: e22
+    item: Proof in the real apps — native desktop end-to-end in CI (Tauri WebDriver on Linux and Windows, covering open/save/report/import paths that the browser bridge cannot), a contract-test lane for keyed sources (BLS, FRED, Open-Meteo, EIA) that runs when repository secrets are set and is skipped otherwise, Excel add-in tests against Office's own test harness where available, dark-theme and screen-reader passes, and warnings shown alongside errors
     wsjf: 3.4
-    stories:
-      - e20s01 data-source gate and snapshots — a written admission gate for each source (primary publisher, terms allow programmatic use, free or the publisher's own free key, time-series shaped, stable); model `data:` entries that fetch into a hashed local snapshot so runs never touch the network unless the user runs `8ball data refresh`; each snapshot records fetch time, source, query, units, adjustment (SA/NSA), currency and frequency; runs warn when a snapshot is older than its source's update cadence or a model-set limit
-      - e20s02 statistics agencies via SDMX — one connector for Eurostat, OECD, IMF, ECB and BIS series, plus US BLS and US Treasury Fiscal Data
-      - e20s03 FX and calendars — ECB reference rates (Frankfurter) and public holidays (Nager.Date, gov.uk bank holidays) that become forecast `events:` directly
-      - e20s04 weather, climate and energy — NASA POWER and Open-Meteo history/forecasts (Open-Meteo's free tier is non-commercial; a user key is supported), US EIA (free key) and Great Britain grid/carbon-intensity data
-      - e20s05 generic URL source — fetch any CSV or JSON URL (with a JSON path) into a snapshot; covers government portals, Our World in Data and one-off files without per-portal connectors; Wikimedia pageviews as an optional demand-proxy connector
-      - e20s06 as-known-then (vintage) data — where the publisher keeps revision history (ALFRED for FRED; OECD/Eurostat vintages where available, checked in the spike), backtests use the values known at each cut-off instead of today's revised values; series without vintages are flagged in the backtest report
-      - e20s07 frequency alignment — resample (sum, mean, last; calendar-aware) and as-of join by date, so daily FX, monthly CPI and weekly sales line up; mismatched units or SA/NSA mixes produce a validation warning
-      - e20s08 keys, attribution and politeness — keys only via eightball-secrets (never in snapshots, URLs in logs, or model files); each source's attribution printed in the HTML report; identifying User-Agent (required by SEC) and per-source rate limits with backoff
-      - e20s09 enrichment workflows — templates that use the sources (FX-exposed cash flow, weather-driven demand forecast, holiday-aware sales forecast, CPI-indexed contract), an MCP prompt for agents, and desktop browsing of the catalog
-    note: Starts with a short spike checking vintage coverage (ALFRED, OECD, Eurostat) for the series the templates use; e20s06 is cut to ALFRED-only if the others are thin.
-  - id: e14
-    item: Desktop completeness — ABC/XYZ classification, decision table, 2D simulation, metrics (Prometheus) import and the islands setting in the desktop app
-    wsjf: 3.2
-  - id: e15
-    item: Excel model import — turn a workbook's formulas into an 8ball model (cells become named inputs, formulas and outputs; the user marks which inputs are uncertain)
-    wsjf: 2.4
-    stories:
-      - e15s00 spike (time-boxed) — translate the formulas of several real workbooks and measure the share of cells converted; decides the supported function list before the epic is sliced
-      - e15s01 import with a conversion report — every unsupported or approximated cell is listed with its address, formula and reason; import never silently drops a cell
-  - id: e16
-    item: Data preparation — compute, recode, filter, sort, aggregate and reshape (wide/long) data files, recorded as reproducible steps in the model (resample and as-of join live in e20s07 and are reused here)
-    wsjf: 2.0
-  - id: e17
-    item: Statistics follow-ups — post-hoc comparisons (Tukey HSD, Dunn), one-sided tests, and linear and logistic regression with inference
-    wsjf: 1.8
-  - id: e18
-    item: Forecast and distribution quality — aggregate interval coverage (backtest coverage of the sum or mean over the horizon that forecast-backed assumptions sample) and new distributions (Johnson SU, kernel density from data, mixtures) in the gallery and in fitting (merges the former e18 and e19)
-    wsjf: 1.5
-  - id: e21
-    item: v2 follow-ups — extra oracle coverage for e06 tests (Mann-Whitney ties with n <= 8, Wilcoxon branches, Kendall n > 33) and progress/cancel for the desktop frontier; cache forecast fits across optimizer candidates (forecasts do not depend on decisions, but are refitted per candidate: beauty-ingredient-cost-risk needed a 25-cell grid to stay fast); desktop UX deferrals from specs/ux/AUDIT-2026-12.md (keyboard opening of assumption rows, focus trap in dialogs, header overflow below ~1000px)
-    wsjf: 1.3
+  - id: e23
+    item: Decision trees — decision, chance and end nodes with probabilities and payoffs (constants, formulas or simulated outputs), rollback to expected value or a chosen risk measure, optimal policy, sensitivity of the policy to probabilities, value of perfect information; model-file section, CLI, MCP, Python and a desktop tree editor
+    wsjf: 3.0
+  - id: e24
+    item: CPG analytics pack — estimate price elasticity (log-log regression with promotion, seasonality and holiday terms) and promotion lift (baseline vs. promoted weeks) from sales history using e16 preparation and e17 regression, feeding the estimates and their uncertainty straight into assumptions; beauty templates gain an "estimate from your data" path
+    wsjf: 2.6
+  - id: e25
+    item: Reports for managers — one-click scenario comparison (two or more saved runs side by side), PDF export (rendered, not print-to-PDF), and a results workbook export (.xlsx with inputs, statistics, percentiles and charts as images)
+    wsjf: 2.2
+  - id: e26
+    item: Forecasting accuracy and speed follow-ups — non-negative reconciliation (reconciled paths that cannot go below zero), an opt-in fast auto-ARIMA (refit only the CSS-best candidate, R's approximation) for large panels with its selection difference reported, and Knight's O(n log n) Kendall tau beyond 20k rows
+    wsjf: 1.6
+  - id: e27
+    item: Excel import follow-ups — text lookup keys with approximate match (Excel's text collation), an explicit `#REF!`-as-missing option for unused branches (off by default, reported), and a second measured workbook sample from a different author to check the function list
+    wsjf: 1.4
 
 release_cadence: >
-  A draft prerelease (v3.0.0-rc.N, unsigned, D22) after every two finished epics, using
-  the same throwaway-tag dry run as v1/v2, instead of one large release at the end.
-  Planned cuts — rc.1 after e20 + e14, rc.2 after e15 + e16, rc.3 after e17 + e18 + e21.
+  Draft prereleases v4.0.0-rc.N (unsigned, D22) after every two finished epics, using the throwaway-tag dry run.
+  Planned cuts — rc.1 after e22 + e23, rc.2 after e24 + e25, rc.3 after e26 + e27.
 
 out_of_scope:
-  - item: Commercial market-data resellers and single-purpose wrappers from public-apis (stock, crypto and tax calculators, AI-summarised feeds)
-    why: Fail the data-source gate (not primary publishers, unstable or paid terms); existing Alpha Vantage/Polygon/Tiingo connectors cover market prices with the user's own key.
-  - item: Crypto exchange APIs, social/news sentiment, scraping-based sources (e.g. Google Trends)
-    why: No official stable API or terms forbid automated use; Wikimedia pageviews is the supported demand proxy.
-  - item: Real-time streaming feeds (transit, flights, AIS, live grid prices)
-    why: 8ball models use periodic series; streaming needs a different architecture.
-  - item: Crystal Ball workbook (.xls with CB definitions) import
-    why: Proprietary format; e15 imports the spreadsheet model and lets the user define uncertainty instead.
   - item: Stable releases, signing, notarization
     why: D22.
+  - item: Crystal Ball .xls definitions import
+    why: Proprietary format; e15 imports the spreadsheet model and users mark uncertainty.
   - item: TimesFM 2.5, Granite TTM, Kronos
-    why: Still blocked by the ADR-0014 gate (unmerged upstream export; point-only forecasts; sampler not a single graph). Revisit when upstream changes.
-  - item: mDNS discovery and TLS for LAN sharing; real-time multi-writer editing
-    why: Low demand (LAN sharing unverified across machines and not in active use); multi-writer needs a CRDT/server stack.
-  - item: SPSS .sav/.sps, GLM families beyond linear/logistic, mixed models, factor analysis
-    why: Cost far above value for the target users; e17 covers the common follow-ups.
-  - item: Google Sheets add-in, hosted services
-    why: Needs a hosted backend, contrary to local-first operation.
+    why: Still blocked by the ADR-0014 gate; revisit when upstream changes.
+  - item: Hosted services, Google Sheets add-in, real-time multi-writer editing
+    why: Contrary to local-first operation or needs a server/CRDT stack.
+  - item: Mixed models, factor analysis, SPSS formats
+    why: Cost far above value for the target users.
 
 constraints:
   - Core stays pure Rust and offline; Python libraries are oracles only; new dependencies pass deny.toml.
   - Existing models keep bit-identical results.
   - Every capability reachable from the model file, CLI, MCP, Python and desktop.
-  - Imported and transformed data never leaves the machine; the only network traffic is an explicit fetch or refresh.
+  - Keyed-source tests never print or commit keys; they run only with repository secrets.
 
 success_criteria:
-  - e20 every admitted source has a recorded gate entry (publisher, licence, key, rate limits, attribution); each connector is tested against recorded responses offline and once live; a model with fetched data re-runs bit-identically offline from its snapshot; stale snapshots warn; a vintage backtest on an ALFRED series uses as-of values (checked against ALFRED directly); resampling matches pandas; holidays fetched for a country appear as forecast events; no key appears in any snapshot, model file or log.
-  - e14 every "Not yet" desktop row in docs/v2.md becomes a working desktop view with a Playwright test.
-  - e15 the spike's converted-cell share is recorded; importing the Futura Apartments and Vision Research workbooks (rebuilt as plain .xlsx) reproduces the template models' results; every unconverted cell appears in the conversion report.
-  - e16 each transformation matches pandas on fixtures, and a model re-runs its recorded steps reproducibly.
-  - e17 Tukey HSD, Dunn and regression coefficients, standard errors and p-values match statsmodels/scipy to 1e-8.
-  - e18 aggregate coverage is reported next to per-period coverage and matches a direct backtest of the aggregate; new distributions match scipy densities/quantiles to 1e-10 and work in fitting and correlation.
-  - e21 the listed oracle cases pass at 1e-8; the desktop frontier shows progress and stops within one candidate after Cancel.
+  - e22 native desktop e2e runs in CI on Linux and Windows and covers open, save, report export and Excel import through real dialogs or their test hooks; keyed contract tests pass when secrets are set; axe, dark theme and VoiceOver/NVDA checks recorded; warnings visible with errors.
+  - e23 rollback, optimal policy and EVPI match a hand-solved reference (and a published textbook example) exactly; trees with simulated payoffs match the simulation's expected values.
+  - e24 elasticity and lift estimates match statsmodels on fixtures; a template run from estimated parameters reproduces the estimated uncertainty.
+  - e25 PDF and xlsx exports open in standard readers (checked with a parser), contain every output's statistics, and scenario comparison flags differences beyond Monte Carlo error.
+  - e26 non-negative reconciliation keeps every path ≥ 0 with coherence; fast auto-ARIMA reports the share of series whose selected model differs; Kendall n log n matches the O(n²) result.
+  - e27 text approximate match matches Excel collation on fixtures; the second sample's converted share is recorded next to the first.
 
 references:
-  - https://github.com/public-apis/public-apis (candidate list; most entries fail the gate)
-  - crates/eightball-connectors (existing FRED, World Bank, EDGAR, Alpha Vantage, Polygon, Tiingo, Prometheus)
-  - docs/v2.md (feature table)
-  - specs/product/parity-matrix.md
-  - specs/product/SCOPE_beyond-v2.yaml (previous scope)
+  - specs/product/SCOPE_v3.yaml (previous scope)
+  - specs/ux/AUDIT-2026-12.md
+  - specs/state.yaml (v2_remaining)

@@ -119,6 +119,27 @@ pub fn lint(model: &Model) -> Vec<Diagnostic> {
         }
     }
 
+    out.extend(model_lints(model));
+    for members in &p.cycles {
+        out.push(Diagnostic {
+            severity: Severity::Info,
+            code: "I101",
+            path: format!("formulas.{}", p.nodes[members[0]].name),
+            message: format!(
+                "circular reference among {} is solved by iteration (at most {} iterations, max change {})",
+                p.cycle_names(members),
+                p.iteration.max_iterations,
+                p.iteration.max_change
+            ),
+        });
+    }
+    out
+}
+
+/// The lints that read only distributions and correlations, not the formula graph, so they are
+/// safe on a model that does not compile (the desktop problems list shows them next to its errors).
+pub fn model_lints(model: &Model) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
     for (name, a) in &model.assumptions {
         let Some(d) = &a.dist else { continue };
         let path = format!("assumptions.{name}.dist");
@@ -166,19 +187,6 @@ pub fn lint(model: &Model) -> Vec<Diagnostic> {
                 out.push(warn("W106", "correlations".into(), format!("{a} and {b} are correlated at {r}; they move almost as one, consider modelling one from the other")));
             }
         }
-    }
-    for members in &p.cycles {
-        out.push(Diagnostic {
-            severity: Severity::Info,
-            code: "I101",
-            path: format!("formulas.{}", p.nodes[members[0]].name),
-            message: format!(
-                "circular reference among {} is solved by iteration (at most {} iterations, max change {})",
-                p.cycle_names(members),
-                p.iteration.max_iterations,
-                p.iteration.max_change
-            ),
-        });
     }
     out
 }

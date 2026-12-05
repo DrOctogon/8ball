@@ -36,7 +36,7 @@ Open `http://localhost:1420`. Reuse an existing test server only when it serves 
 
 ## Current coverage
 
-The 35 Playwright tests include:
+The 44 Playwright tests include:
 
 - no serious/critical axe findings in the main authoring view;
 - the first-launch welcome screen (three steps, opens the template gallery, shown once, reopened from **File**), with an axe check;
@@ -60,9 +60,11 @@ The 35 Playwright tests include:
 - the **Decisions → Decision table · 2D** view: cells and best cell of `inventory-order` and the 2D bands of `futura-apartments` as printed by `8ball decision-table` / `8ball sim2d`, with an axe check;
 - the metrics (Prometheus-compatible) form in **Data sources** against a scripted loopback server: validation errors before any request, preview, **Save CSV…** identical to `8ball fetch prometheus --out`, and a fetch-backed entry, with an axe check;
 - **File → Import Excel…** (the bridge takes the workbook path in a text field): the rebuilt Futura Apartments workbook's formula cells grouped by sheet with the default output ticked, the report summary, C7 and C5 made uncertain as `operating_costs` Normal(15000, 1000) and `units_rented` discrete uniform(30, 40), the model loaded unsaved and run with seed 1 giving the template's mean, standard deviation and P5, with axe checks; an unreadable workbook shows the error (also opened from the command palette);
+- the dark theme (`prefers-color-scheme: dark`): axe, including colour contrast, on the authoring view, File menu, welcome screen, gallery, results, each analysis group, the distribution editor and the YAML editor with problems, with a screenshot of each attached to the report;
+- warnings shown next to errors: on a model whose formulas do not compile, the distribution and correlation lints (W104–W106) still run and the problems list reads `1 error blocks running · 1 warning` (aria snapshot);
 - the **Decisions → Optimize** view's **Islands** field: written to `optimize.islands` and used by Optimize and Frontier (results as `8ball optimize`/`frontier --islands`), with an axe check.
 
-Proof is browser DOM assertions and axe checks, not just screenshots. All 35 passed on 2026-12-05. The Panel view calls an allow-listed `engine_call` command, which the bridge serves the same way.
+Proof is browser DOM assertions and axe checks, not just screenshots. All 44 passed on 2026-12-05. The Panel view calls an allow-listed `engine_call` command, which the bridge serves the same way.
 
 ## Native app checks (CI job `desktop-e2e`)
 

@@ -82,11 +82,15 @@ pub fn validate_model(text: &str, format: &str) -> ValidationResult {
             let names_ok = diagnostics
                 .iter()
                 .all(|d| !matches!(d.code, "E002" | "E003"));
-            if names_ok {
-                match eightball_formula::Program::compile(&model) {
-                    Err(more) => diagnostics.extend(more),
-                    Ok(_) => diagnostics.extend(eightball_sim::lint::lint(&model)),
+            // Graph lints need a compiled model; distribution and correlation lints do not, so
+            // their warnings show next to the errors.
+            match names_ok.then(|| eightball_formula::Program::compile(&model)) {
+                Some(Ok(_)) => diagnostics.extend(eightball_sim::lint::lint(&model)),
+                Some(Err(more)) => {
+                    diagnostics.extend(more);
+                    diagnostics.extend(eightball_sim::lint::model_lints(&model));
                 }
+                None => diagnostics.extend(eightball_sim::lint::model_lints(&model)),
             }
             let ok = diagnostics.iter().all(|d| d.severity != Severity::Error);
             ValidationResult {
@@ -1698,6 +1702,17 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn validate_model_keeps_distribution_warnings_when_formulas_fail() {
+        let v = super::validate_model(
+            "schema: 8ball/v0\nname: t\nassumptions:\n  units: { dist: { type: normal, mean: 1, sd: 2 } }\nformulas:\n  rev: units * price\noutputs: { rev: {} }\n",
+            "yaml",
+        );
+        let codes: Vec<_> = v.diagnostics.iter().map(|d| d.code).collect();
+        assert!(!v.ok);
+        assert!(codes.contains(&"W104"), "{codes:?}");
+    }
+
     #[test]
     fn analyze_series_applies_the_data_entry_prepare_steps() {
         let file = concat!(

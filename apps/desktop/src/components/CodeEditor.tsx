@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import { EditorView, basicSetup } from "codemirror";
 import { EditorState } from "@codemirror/state";
 import { yaml } from "@codemirror/lang-yaml";
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { tags } from "@lezer/highlight";
 import { forceLinting, linter, lintGutter, type Diagnostic as CmDiagnostic } from "@codemirror/lint";
 import type { Diagnostic, ParseError } from "../api";
 
@@ -15,6 +17,15 @@ type Props = {
   /** Move the cursor to this 1-based line and focus the editor; a new object jumps again. */
   jump?: { line: number } | null;
 };
+
+/// YAML colours from the app's theme variables, so they keep their contrast in light and dark
+/// (CodeMirror's default style is for light backgrounds only). Keys keep the text colour.
+const yamlHighlight = HighlightStyle.define([
+  { tag: [tags.string, tags.special(tags.string)], color: "var(--assumption)" },
+  { tag: [tags.number, tags.bool, tags.null, tags.atom, tags.keyword], color: "var(--warn)" },
+  { tag: [tags.comment, tags.meta], color: "var(--muted)", fontStyle: "italic" },
+  { tag: tags.invalid, color: "var(--bad)" },
+]);
 
 /// Find the line of a dotted model path such as `assumptions.cost.dist.sd` (best effort).
 export function lineForPath(text: string, path: string): number | null {
@@ -67,6 +78,8 @@ export function CodeEditor({ value, onChange, parseError, diagnostics, readOnly 
         extensions: [
           basicSetup,
           yaml(),
+          syntaxHighlighting(yamlHighlight),
+          EditorView.contentAttributes.of({ "aria-label": "Model YAML" }),
           lintGutter(),
           lint,
           EditorState.readOnly.of(readOnly),

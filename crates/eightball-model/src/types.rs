@@ -58,6 +58,10 @@ pub struct Model {
     /// Time-series forecast definitions (Predictor equivalent).
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub forecasts: NamedMap<ForecastSpec>,
+    /// Estimates from sales history (price elasticity, promotion lift), run on a data entry when
+    /// the model runs; `from_estimate` assumptions sample their coefficients.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub estimates: NamedMap<EstimateSpec>,
     /// Optional spreadsheet view mapping.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid: Option<Grid>,
@@ -270,7 +274,8 @@ impl From<f64> for Param {
     }
 }
 
-/// An uncertain input. Exactly one of `dist`, `from_forecast` or `process` must be set.
+/// An uncertain input. Exactly one of `dist`, `from_forecast`, `from_estimate` or `process` must
+/// be set.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Assumption {
@@ -282,6 +287,9 @@ pub struct Assumption {
     pub truncate: Option<Bounds>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_forecast: Option<FromForecast>,
+    /// A coefficient of an `estimates` entry, drawn from its sampling distribution.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_estimate: Option<FromEstimate>,
     /// With a timeline: draw independently in every period (default: one draw per trial).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub per_period: bool,
@@ -414,6 +422,91 @@ pub struct FromForecast {
     /// 1-based period when `aggregate` is `period`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub period: Option<u32>,
+}
+
+/// `{estimate, parameter, dist}`: the estimate's `parameter` (`elasticity` or a coefficient
+/// term of an elasticity estimate; `average_lift` or `average_dip` of a lift estimate) as
+/// Normal(estimate, standard error) or Student t(estimate, standard error, residual df).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FromEstimate {
+    pub estimate: String,
+    pub parameter: String,
+    #[serde(default)]
+    pub dist: EstimateDist,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EstimateDist {
+    #[default]
+    Normal,
+    T,
+}
+
+/// An estimate on a data entry's sales history (rows in time order).
+/// `elasticity`: OLS of ln(units) on ln(price) and the optional promotion flag, promotion depth,
+/// seasonality dummies and holiday flag. `lift`: OLS baseline of units on the trend, seasonality
+/// and holidays, fitted to the periods that are neither promoted nor within `dip_periods`
+/// after a promotion; lift and post-promotion dip are measured against it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EstimateSpec {
+    pub kind: EstimateKind,
+    /// Name of a `data` entry.
+    pub data: String,
+    /// Units sold column.
+    pub units: String,
+    /// Price column (elasticity).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price: Option<String>,
+    /// Promotion flag column (non-zero = promoted); required for lift.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub promotion: Option<String>,
+    /// Promotion depth column, e.g. 0.2 for 20% off (elasticity).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depth: Option<String>,
+    /// Date column (default: the data entry's `time`, else the first column of dates).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time: Option<String>,
+    #[serde(default, skip_serializing_if = "Seasonality::is_none")]
+    pub seasonality: Seasonality,
+    /// Data entry of holiday dates: a 0/1 `holiday` term for the periods that contain one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub holidays: Option<String>,
+    /// Lift: a linear trend in the baseline (default true).
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub trend: bool,
+    /// Lift: periods after each promotion measured as the post-promotion (pantry-loading) dip.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub dip_periods: u32,
+}
+
+fn is_true(b: &bool) -> bool {
+    *b
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EstimateKind {
+    Elasticity,
+    Lift,
+}
+
+/// Seasonal dummies: calendar month or ISO week of the year of each period's date.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Seasonality {
+    #[default]
+    None,
+    Month,
+    Week,
+}
+
+impl Seasonality {
+    pub fn is_none(&self) -> bool {
+        *self == Seasonality::None
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

@@ -356,8 +356,18 @@ impl<'m> Plan<'m> {
                 });
                 continue;
             }
-            let Some(d) = &a.dist else {
-                unreachable!("validated: dist, from_forecast or process")
+            let from_estimate;
+            let d = match (&a.dist, &a.from_estimate) {
+                (Some(d), _) => d,
+                (None, Some(fe)) => {
+                    from_estimate =
+                        crate::estimates::distribution(model, opts.base_dir.as_deref(), fe)
+                            .map_err(|e| {
+                                SimError::Unsupported(format!("assumption '{name}': {e}"))
+                            })?;
+                    &from_estimate
+                }
+                _ => unreachable!("validated: dist, from_forecast, from_estimate or process"),
             };
             let d = &crate::forecasting::resolve_kde_data(
                 model,

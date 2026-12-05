@@ -1505,7 +1505,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "eightball-ai"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "eightball-formula",
  "eightball-model",
@@ -1521,7 +1521,7 @@ dependencies = [
 
 [[package]]
 name = "eightball-cli"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "clap",
  "eightball-ai",
@@ -1551,7 +1551,7 @@ dependencies = [
 
 [[package]]
 name = "eightball-connectors"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "csv",
  "eightball-model",
@@ -1564,7 +1564,7 @@ dependencies = [
 
 [[package]]
 name = "eightball-crypt"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "age",
  "eightball-model",
@@ -1574,7 +1574,7 @@ dependencies = [
 
 [[package]]
 name = "eightball-data"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "bytes",
  "calamine",
@@ -1591,7 +1591,7 @@ dependencies = [
 
 [[package]]
 name = "eightball-desktop"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "eightball-ai",
  "eightball-connectors",
@@ -1620,7 +1620,7 @@ dependencies = [
 
 [[package]]
 name = "eightball-excel"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "calamine",
  "eightball-formula",
@@ -1638,7 +1638,7 @@ dependencies = [
 
 [[package]]
 name = "eightball-forecast"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "eightball-stats",
  "eightball-tsfm",
@@ -1651,7 +1651,7 @@ dependencies = [
 
 [[package]]
 name = "eightball-formula"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "eightball-model",
  "ironcalc_base",
@@ -1660,7 +1660,7 @@ dependencies = [
 
 [[package]]
 name = "eightball-mcp"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "eightball-connectors",
  "eightball-crypt",
@@ -1680,7 +1680,7 @@ dependencies = [
 
 [[package]]
 name = "eightball-model"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "hex",
  "indexmap 2.14.2",
@@ -1695,7 +1695,7 @@ dependencies = [
 
 [[package]]
 name = "eightball-opt"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "eightball-formula",
  "eightball-model",
@@ -1710,7 +1710,7 @@ dependencies = [
 
 [[package]]
 name = "eightball-py"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "eightball-crypt",
  "eightball-mcp",
@@ -1720,7 +1720,7 @@ dependencies = [
 
 [[package]]
 name = "eightball-report"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "eightball-model",
  "eightball-sim",
@@ -1729,14 +1729,14 @@ dependencies = [
 
 [[package]]
 name = "eightball-secrets"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "keyring",
 ]
 
 [[package]]
 name = "eightball-share"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "getrandom 0.3.4",
  "hex",
@@ -1748,7 +1748,7 @@ dependencies = [
 
 [[package]]
 name = "eightball-sim"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "eightball-data",
  "eightball-forecast",
@@ -1765,7 +1765,7 @@ dependencies = [
 
 [[package]]
 name = "eightball-stats"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "eightball-model",
  "libm",
@@ -1778,7 +1778,7 @@ dependencies = [
 
 [[package]]
 name = "eightball-store"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "eightball-model",
  "eightball-sim",
@@ -1791,11 +1791,11 @@ dependencies = [
 
 [[package]]
 name = "eightball-templates"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 
 [[package]]
 name = "eightball-tsfm"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "eightball-stats",
  "hex",

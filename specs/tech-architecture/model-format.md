@@ -173,6 +173,22 @@ assumptions:
 
 A kernel density reads exactly one of `data` (a data entry's `value` column after `resample`, `E012` if unknown) or `values` (at least 2); a numeric bandwidth is the kernel's standard deviation in data units (> 0); more than 5,000 values warn `W013`. Mixture weights are normalized (each ≥ 0, total > 0); components are any non-mixture distribution and may use expressions. Problems are `E005`. Details: `docs/v2.md` section 20.
 
+## Estimate-backed assumptions (`estimates:` and `from_estimate`)
+
+```yaml
+data:
+  sales:    { source: data/beauty-mascara-weekly-sales.csv, time: week }
+  holidays: { source: data/us-retail-holidays.csv, time: date }
+estimates:
+  mascara:  { kind: elasticity, data: sales, units: units, price: price, promotion: promotion, seasonality: month, holidays: holidays }
+  promo:    { kind: lift, data: sales, units: units, promotion: promotion, seasonality: month, dip_periods: 2 }
+assumptions:
+  price_elasticity: { from_estimate: { estimate: mascara, parameter: elasticity } }          # Normal(estimate, SE)
+  promo_lift:       { from_estimate: { estimate: promo, parameter: average_lift, dist: t } }  # t(estimate, SE, df)
+```
+
+An estimate runs on its data entry's table (after `prepare`; `resample` does not apply) every time the model runs, offline and deterministically, so `8ball data refresh` of a fetch-backed entry re-estimates on the new snapshot. Rows are periods in time order; rows with a missing value in a used column are dropped. `kind: elasticity` is OLS of ln(`units`) on ln(`price`) (`elasticity`, term `log_price`) and, when given, the `promotion` flag (non-zero = promoted, term `promotion`), the `depth` column (`depth`), `seasonality: month | week` dummies (`month[T.02]`, ISO `week[T.02]`, …) and `holidays` (a data entry of dates, as `events_from`: term `holiday` = 1 in periods that contain one); units and prices must be positive. `kind: lift` fits a baseline (OLS of `units` on a linear `trend` (default on), seasonality and holidays) to the periods that are neither promoted nor within `dip_periods` after a promotion; each run of promoted periods is a promotion with lift = units / baseline − 1, and the `dip_periods` after it give its post-promotion dip; `average_lift` and `average_dip` are means over promotions with t intervals. `from_estimate` draws `parameter` (`elasticity` or any coefficient term for elasticity; `average_lift`, `average_dip` for lift) from Normal(estimate, standard error) (`dist: normal`, default) or Student t with the residual (elasticity) or promotions − 1 (lift) degrees of freedom (`dist: t`); `truncate`, correlations and `per_period` apply as for `dist`. Validation: an unknown estimate, data or holidays entry, a missing `price` (elasticity) or `promotion` (lift), a field of the other kind, or a lift parameter other than the two is `E012`; `dist` together with `from_estimate` is `E006`. Details: `docs/v2.md` section 13b.
+
 ## Timeline (multi-period models)
 
 ```yaml
@@ -202,7 +218,7 @@ Rules:
 
 ### Process assumptions (`process:`)
 
-An assumption can be a stochastic process instead of a distribution. It needs a timeline and takes one value per period, so it behaves like any per-period name in formulas. Set exactly one of `dist`, `from_forecast` or `process`; `truncate` does not apply.
+An assumption can be a stochastic process instead of a distribution. It needs a timeline and takes one value per period, so it behaves like any per-period name in formulas. Set exactly one of `dist`, `from_forecast`, `from_estimate` or `process`; `truncate` does not apply.
 
 ```yaml
 timeline: { periods: 12 }

@@ -126,6 +126,13 @@
         "$ref": "#/$defs/ForecastSpec"
       }
     },
+    "estimates": {
+      "description": "Estimates from sales history (price elasticity, promotion lift), run on a data entry when\nthe model runs; `from_estimate` assumptions sample their coefficients.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/EstimateSpec"
+      }
+    },
     "grid": {
       "description": "Optional spreadsheet view mapping.",
       "anyOf": [
@@ -411,7 +418,7 @@
       ]
     },
     "Assumption": {
-      "description": "An uncertain input. Exactly one of `dist`, `from_forecast` or `process` must be set.",
+      "description": "An uncertain input. Exactly one of `dist`, `from_forecast`, `from_estimate` or `process` must\nbe set.",
       "type": "object",
       "properties": {
         "label": {
@@ -444,6 +451,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/FromForecast"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "from_estimate": {
+          "description": "A coefficient of an `estimates` entry, drawn from its sampling distribution.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FromEstimate"
             },
             {
               "type": "null"
@@ -1249,6 +1267,34 @@
         "mean",
         "last",
         "period"
+      ]
+    },
+    "FromEstimate": {
+      "description": "`{estimate, parameter, dist}`: the estimate's `parameter` (`elasticity` or a coefficient\nterm of an elasticity estimate; `average_lift` or `average_dip` of a lift estimate) as\nNormal(estimate, standard error) or Student t(estimate, standard error, residual df).",
+      "type": "object",
+      "properties": {
+        "estimate": {
+          "type": "string"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "dist": {
+          "$ref": "#/$defs/EstimateDist",
+          "default": "normal"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "estimate",
+        "parameter"
+      ]
+    },
+    "EstimateDist": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "t"
       ]
     },
     "Process": {
@@ -3155,6 +3201,93 @@
           "type": "string",
           "const": "chronos-2-small"
         }
+      ]
+    },
+    "EstimateSpec": {
+      "description": "An estimate on a data entry's sales history (rows in time order).\n`elasticity`: OLS of ln(units) on ln(price) and the optional promotion flag, promotion depth,\nseasonality dummies and holiday flag. `lift`: OLS baseline of units on the trend, seasonality\nand holidays, fitted to the periods that are neither promoted nor within `dip_periods`\nafter a promotion; lift and post-promotion dip are measured against it.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/EstimateKind"
+        },
+        "data": {
+          "description": "Name of a `data` entry.",
+          "type": "string"
+        },
+        "units": {
+          "description": "Units sold column.",
+          "type": "string"
+        },
+        "price": {
+          "description": "Price column (elasticity).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "promotion": {
+          "description": "Promotion flag column (non-zero = promoted); required for lift.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "depth": {
+          "description": "Promotion depth column, e.g. 0.2 for 20% off (elasticity).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "time": {
+          "description": "Date column (default: the data entry's `time`, else the first column of dates).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seasonality": {
+          "$ref": "#/$defs/Seasonality"
+        },
+        "holidays": {
+          "description": "Data entry of holiday dates: a 0/1 `holiday` term for the periods that contain one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "trend": {
+          "description": "Lift: a linear trend in the baseline (default true).",
+          "type": "boolean"
+        },
+        "dip_periods": {
+          "description": "Lift: periods after each promotion measured as the post-promotion (pantry-loading) dip.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "data",
+        "units"
+      ]
+    },
+    "EstimateKind": {
+      "type": "string",
+      "enum": [
+        "elasticity",
+        "lift"
+      ]
+    },
+    "Seasonality": {
+      "description": "Seasonal dummies: calendar month or ISO week of the year of each period's date.",
+      "type": "string",
+      "enum": [
+        "none",
+        "month",
+        "week"
       ]
     },
     "Grid": {

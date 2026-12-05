@@ -173,6 +173,7 @@ impl<'a> Marks<'a> {
                     dist: Some(serde_json::from_value(dist).expect("node names are parameters")),
                     truncate: u.truncate.clone(),
                     from_forecast: None,
+                    from_estimate: None,
                     per_period: false,
                     process: None,
                 },

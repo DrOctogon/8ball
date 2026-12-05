@@ -585,6 +585,7 @@ fn build(
         decision_tree: None,
         data: NamedMap::new(),
         forecasts: NamedMap::new(),
+        estimates: NamedMap::new(),
         grid: (!grid.is_empty()).then(|| Grid {
             sheet: book.sheets[main].name.clone(),
             cells: grid,

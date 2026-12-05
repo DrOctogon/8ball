@@ -7,6 +7,7 @@
 pub mod analysis;
 pub mod bootstrap;
 pub mod correlate;
+pub mod estimates;
 pub mod forecasting;
 pub mod linalg;
 pub mod lint;

@@ -163,6 +163,7 @@ pub fn validate(model: &Model) -> Vec<Diagnostic> {
     check_decisions(model, &mut c);
     check_optimize(model, &mut c);
     check_data_and_forecasts(model, &mut c);
+    check_estimates(model, &mut c);
     check_grid(model, &mut c);
     check_timeline(model, &mut c);
     check_decision_tree(model, &mut c);
@@ -180,13 +181,14 @@ pub fn validate(model: &Model) -> Vec<Diagnostic> {
 }
 
 fn check_identifiers(model: &Model, c: &mut Ctx) {
-    let sections: [(&str, Vec<&String>); 6] = [
+    let sections: [(&str, Vec<&String>); 7] = [
         ("inputs", model.inputs.keys().collect()),
         ("assumptions", model.assumptions.keys().collect()),
         ("formulas", model.formulas.keys().collect()),
         ("decisions", model.decisions.keys().collect()),
         ("data", model.data.keys().collect()),
         ("forecasts", model.forecasts.keys().collect()),
+        ("estimates", model.estimates.keys().collect()),
     ];
     let mut seen: HashMap<String, &str> = HashMap::new();
     for (section, keys) in &sections {
@@ -331,16 +333,26 @@ fn check_settings(model: &Model, c: &mut Ctx) {
     }
 }
 
+const ONE_SOURCE: &str = "set exactly one of 'dist', 'from_forecast', 'from_estimate' or 'process'";
+
+/// The parameters an estimate kind offers: lift summaries by name; any coefficient term of an
+/// elasticity regression (checked when it runs), `elasticity` being ln(price).
+fn check_estimate_parameter(kind: EstimateKind, parameter: &str) -> Result<(), String> {
+    match kind {
+        EstimateKind::Lift if !["average_lift", "average_dip"].contains(&parameter) => Err(
+            format!("a lift estimate offers 'average_lift' or 'average_dip', not '{parameter}'"),
+        ),
+        _ if parameter.trim().is_empty() => Err("name the parameter, e.g. 'elasticity'".into()),
+        _ => Ok(()),
+    }
+}
+
 fn check_assumptions(model: &Model, c: &mut Ctx) {
     for (name, a) in &model.assumptions {
         let path = format!("assumptions.{name}");
         if let Some(p) = &a.process {
-            if a.dist.is_some() || a.from_forecast.is_some() {
-                c.err(
-                    "E006",
-                    &path,
-                    "set exactly one of 'dist', 'from_forecast' or 'process'",
-                );
+            if a.dist.is_some() || a.from_forecast.is_some() || a.from_estimate.is_some() {
+                c.err("E006", &path, ONE_SOURCE);
             } else if a.truncate.is_some() {
                 c.err(
                     "E006",
@@ -373,19 +385,23 @@ fn check_assumptions(model: &Model, c: &mut Ctx) {
             }
             continue;
         }
-        match (&a.dist, &a.from_forecast) {
-            (None, None) => c.err(
-                "E006",
-                &path,
-                "set exactly one of 'dist', 'from_forecast' or 'process'",
-            ),
-            (Some(_), Some(_)) => c.err(
-                "E006",
-                &path,
-                "set exactly one of 'dist' or 'from_forecast', not both",
-            ),
-            (Some(d), None) => check_dist(model, d, &format!("{path}.dist"), c),
-            (None, Some(ff)) => {
+        match (&a.dist, &a.from_forecast, &a.from_estimate) {
+            (None, None, None) => c.err("E006", &path, ONE_SOURCE),
+            (Some(d), None, None) => check_dist(model, d, &format!("{path}.dist"), c),
+            (None, None, Some(fe)) => {
+                if !model.estimates.contains_key(&fe.estimate) {
+                    c.err(
+                        "E012",
+                        format!("{path}.from_estimate.estimate"),
+                        format!("unknown estimate '{}'", fe.estimate),
+                    );
+                } else if let Err(e) =
+                    check_estimate_parameter(model.estimates[&fe.estimate].kind, &fe.parameter)
+                {
+                    c.err("E012", format!("{path}.from_estimate.parameter"), e);
+                }
+            }
+            (None, Some(ff), None) => {
                 if !model.forecasts.contains_key(&ff.forecast) {
                     c.err(
                         "E012",
@@ -409,6 +425,7 @@ fn check_assumptions(model: &Model, c: &mut Ctx) {
                     }
                 }
             }
+            _ => c.err("E006", &path, ONE_SOURCE),
         }
         if let Some(t) = &a.truncate {
             if let (Some(lo), Some(hi)) = (t.min, t.max)
@@ -879,6 +896,60 @@ fn check_prepare_step(step: &PrepareStep, path: &str, c: &mut Ctx) {
                 err("", "give either `value` or `method`");
             }
         }
+    }
+}
+
+fn check_estimates(model: &Model, c: &mut Ctx) {
+    for (name, e) in &model.estimates {
+        let path = format!("estimates.{name}");
+        for (field, entry) in [("data", Some(&e.data)), ("holidays", e.holidays.as_ref())] {
+            if let Some(entry) = entry
+                && !model.data.contains_key(entry)
+            {
+                c.err(
+                    "E012",
+                    format!("{path}.{field}"),
+                    format!("unknown data source '{entry}'"),
+                );
+            }
+        }
+        let (needs, field) = match e.kind {
+            EstimateKind::Elasticity => (e.price.is_none(), "price"),
+            EstimateKind::Lift => (e.promotion.is_none(), "promotion"),
+        };
+        if needs {
+            c.err(
+                "E012",
+                format!("{path}.{field}"),
+                format!(
+                    "a {} estimate needs the '{field}' column",
+                    kind_name(e.kind)
+                ),
+            );
+        }
+        let misplaced: &[(&str, bool)] = match e.kind {
+            EstimateKind::Elasticity => &[("trend", !e.trend), ("dip_periods", e.dip_periods > 0)],
+            EstimateKind::Lift => &[("price", e.price.is_some()), ("depth", e.depth.is_some())],
+        };
+        for (field, set) in misplaced {
+            if *set {
+                c.err(
+                    "E012",
+                    format!("{path}.{field}"),
+                    format!(
+                        "'{field}' does not apply to a {} estimate",
+                        kind_name(e.kind)
+                    ),
+                );
+            }
+        }
+    }
+}
+
+fn kind_name(k: EstimateKind) -> &'static str {
+    match k {
+        EstimateKind::Elasticity => "elasticity",
+        EstimateKind::Lift => "lift",
     }
 }
 

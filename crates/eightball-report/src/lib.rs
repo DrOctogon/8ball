@@ -394,9 +394,10 @@ pub fn render(model: &Model, result: &SimResult, generated_at: &str) -> String {
 
     h.push_str(r#"<h2>Assumptions</h2><table><thead><tr><th>Name</th><th>Description</th><th>Distribution</th></tr></thead><tbody>"#);
     for (name, a) in &model.assumptions {
-        let dist = match (&a.dist, &a.process) {
-            (Some(d), _) => describe(d),
-            (None, Some(p)) => describe_process(p),
+        let dist = match (&a.dist, &a.process, &a.from_estimate) {
+            (Some(d), _, _) => describe(d),
+            (None, Some(p), _) => describe_process(p),
+            (None, None, Some(fe)) => format!("from estimate {} ({})", fe.estimate, fe.parameter),
             _ => "from forecast".into(),
         };
         let trunc = a.truncate.as_ref().map(|t| {

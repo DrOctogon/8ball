@@ -1202,6 +1202,8 @@ pub const ENGINE_TOOLS: &[&str] = &[
     "decision_tree",
     "statistical_test",
     "regression",
+    "estimate_elasticity",
+    "estimate_lift",
     "efficient_frontier",
     "prepare_data",
 ];

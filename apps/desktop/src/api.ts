@@ -207,6 +207,17 @@ export type RegressionReport = {
   event?: string; non_event?: string; log_likelihood?: number; ll_null?: number; pseudo_r2?: number; lr?: number; lr_df?: number; lr_p_value?: number; iterations?: number;
   interpretation: string;
 };
+type Average = { estimate: number; std_error: number; df: number; ci_low: number; ci_high: number; n: number };
+/** `estimate_elasticity` / `estimate_lift` results (crates/eightball-stats/src/cpg.rs). */
+export type ElasticityReport = {
+  elasticity: RegressionReport["coefficients"][number]; n: number; missing: number;
+  regression: RegressionReport; interpretation: string;
+};
+export type LiftReport = {
+  n: number; missing: number; dip_periods: number; baseline_periods: number;
+  promotions: { start: string; end: string; periods: number; units: number; baseline: number; lift: number; dip_periods: number; dip?: number }[];
+  average_lift: Average; average_dip?: Average; baseline: RegressionReport; interpretation: string;
+};
 export type OptCandidate = {
   id: number; decisions: Record<string, number>; objectives: number[]; requirements: number[];
   violations: number[]; feasible: boolean; trials: number; refined?: boolean; error?: string;

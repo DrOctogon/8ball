@@ -20,6 +20,7 @@ mod classifycmd;
 mod credentialscmd;
 mod cryptcmd;
 mod datacmd;
+mod estimatecmd;
 mod excelcmd;
 mod fetchcmd;
 mod fitcmd;
@@ -196,6 +197,11 @@ enum Command {
     Test(testcmd::Args),
     /// Linear (least squares) or logistic regression on data columns, with inference.
     Regress(regresscmd::Args),
+    /// Price elasticity or promotion lift from a sales history, with confidence intervals.
+    Estimate {
+        #[command(subcommand)]
+        action: estimatecmd::Action,
+    },
     /// Scenario discovery (PRIM): which assumption ranges produce an outcome (e.g. a loss).
     Discover(analysiscmd::DiscoverArgs),
     /// Bootstrap: standard errors and confidence intervals for an output's statistics.
@@ -360,6 +366,7 @@ fn run() -> ExitCode {
         Command::Models { action } => modelscmd::cmd(action, cli.json),
         Command::Test(args) => testcmd::cmd(args, cli.json),
         Command::Regress(args) => regresscmd::cmd(args, cli.json),
+        Command::Estimate { action } => estimatecmd::cmd(action, cli.json),
         Command::Discover(args) => analysiscmd::discover(args, cli.json),
         Command::Bootstrap(args) => analysiscmd::bootstrap(args, cli.json),
         Command::DecisionTable(args) => analysiscmd::table(args, cli.json),

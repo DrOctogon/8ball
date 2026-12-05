@@ -25,6 +25,7 @@ __version__ = _native.__version__
 __all__ = [
     "Model", "Result", "OutputStats", "ModelError", "call", "tools", "templates",
     "forecast", "forecast_hierarchy", "reconcile", "classify", "fit", "fetch", "data_sources", "schema", "test", "regress",
+    "estimate_elasticity", "estimate_lift",
     "import_excel", "prepare",
 ]
 
@@ -637,6 +638,58 @@ def regress(
     return call("regression", file=file, y=y, x=[x] if isinstance(x, str) else list(x),
                 logistic=logistic, reference=reference, sheet=sheet)
 
+
+
+def estimate_elasticity(
+    file: Union[str, os.PathLike],
+    units: str,
+    price: str,
+    *,
+    promotion: Optional[str] = None,
+    depth: Optional[str] = None,
+    time: Optional[str] = None,
+    seasonality: str = "none",
+    holidays: Optional[Union[str, os.PathLike]] = None,
+    sheet: Optional[str] = None,
+) -> dict:
+    """Price elasticity from a sales history (one row per period, in time order).
+
+    OLS of ln(units) on ln(price) (the ``elasticity``, term ``log_price``) plus the optional
+    ``promotion`` flag (non-zero = promoted), ``depth`` column, ``seasonality`` dummies ("month"
+    or "week", ISO week) and a ``holiday`` term for periods containing a date of the ``holidays``
+    file. Units and prices must be positive. Returns ``elasticity`` (estimate, std_error,
+    p_value, ci_low/ci_high), the whole ``regression`` and a plain-language ``interpretation``.
+
+    >>> eb.estimate_elasticity("sales.csv", "units", "price", promotion="promo")["elasticity"]["estimate"]
+    """
+    return call("estimate_elasticity", file=file, units=units, price=price, promotion=promotion,
+                depth=depth, time=time, seasonality=seasonality, holidays=holidays, sheet=sheet)
+
+
+def estimate_lift(
+    file: Union[str, os.PathLike],
+    units: str,
+    promotion: str,
+    *,
+    time: Optional[str] = None,
+    seasonality: str = "none",
+    holidays: Optional[Union[str, os.PathLike]] = None,
+    trend: bool = True,
+    dip_periods: int = 0,
+    sheet: Optional[str] = None,
+) -> dict:
+    """Promotion lift against a regression baseline (trend, seasonality, holidays) fitted to
+    the periods that are neither promoted nor within ``dip_periods`` after a promotion.
+
+    Returns every promotion (``lift`` = units / baseline − 1, post-promotion ``dip``),
+    ``average_lift`` and ``average_dip`` with 95% t intervals over promotions, the ``baseline``
+    regression and an ``interpretation``. Needs at least 2 promotions.
+
+    >>> eb.estimate_lift("sales.csv", "units", "promo", seasonality="month", dip_periods=2)["average_lift"]
+    """
+    return call("estimate_lift", file=file, units=units, promotion=promotion, time=time,
+                seasonality=seasonality, holidays=holidays, trend=trend, dip_periods=dip_periods,
+                sheet=sheet)
 
 def import_excel(
     path: Union[str, os.PathLike],

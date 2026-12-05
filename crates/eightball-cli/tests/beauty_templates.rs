@@ -123,3 +123,44 @@ fn beauty_ingredient_cost_risk_runs_offline_from_its_snapshots() {
         );
     }
 }
+
+/// The assumption's simulated mean and standard deviation.
+fn assumption(run: &Value, name: &str) -> (f64, f64) {
+    let a = run["assumptions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["name"] == name)
+        .unwrap_or_else(|| panic!("{name}: {}", run["assumptions"]));
+    (
+        a["summary"]["mean"].as_f64().unwrap(),
+        a["summary"]["std"].as_f64().unwrap(),
+    )
+}
+
+#[test]
+fn beauty_trade_promotion_roi_estimated_samples_the_estimated_elasticity() {
+    let run = clean_run("beauty-trade-promotion-roi-estimated");
+    // Estimate −2.84 (SE 0.156) on data generated with −2.8 (scripts/gen_beauty_sales.py).
+    let (m, sd) = assumption(&run, "price_elasticity");
+    assert!(
+        (m + 2.84).abs() < 0.02 && (sd - 0.156).abs() < 0.01,
+        "{m} {sd}"
+    );
+    let profit = mean(&run, "incremental_profit");
+    assert!((3e3..12e3).contains(&profit), "incremental profit {profit}");
+}
+
+#[test]
+fn beauty_product_launch_estimated_samples_the_estimated_lift() {
+    let run = clean_run("beauty-product-launch-estimated");
+    // Lift +46.0% and dip −9.1% on data generated with +45% and about −10%.
+    let (lift, _) = assumption(&run, "promo_lift");
+    let (dip, _) = assumption(&run, "promo_dip");
+    assert!(
+        (lift - 0.46).abs() < 0.01 && (dip + 0.091).abs() < 0.01,
+        "{lift} {dip}"
+    );
+    let npv = mean(&run, "npv");
+    assert!((1.0e6..2.5e6).contains(&npv), "NPV {npv}");
+}

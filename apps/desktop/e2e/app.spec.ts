@@ -548,6 +548,44 @@ test("regression view fits least squares on data columns", async ({ page }) => {
   await expect(page.locator(".regression-view [role=alert]")).toContainText("binary outcome");
 });
 
+test("estimate view reports price elasticity and promotion lift", async ({ page }) => {
+  await open(page);
+  await show(page, "Data", "Estimate");
+  const view = page.getByTestId("estimate-view");
+  await page.getByLabel("Sales data file").fill(join(templates, "data/beauty-mascara-weekly-sales.csv"));
+  await page.getByLabel("Promotion column").fill("promotion");
+  await page.getByLabel("Seasonality").selectOption("month");
+  await page.getByLabel("Holidays file").fill(join(templates, "data/us-retail-holidays.csv"));
+  await page.getByRole("button", { name: "Estimate", exact: true }).click();
+  // As `8ball estimate elasticity`: −2.84 (95% CI −3.15 to −2.54) on data generated with −2.8.
+  await expect(view.locator(".estimate-result h3")).toContainText("Price elasticity −2.84", { timeout: 30_000 });
+  await expect(view.locator(".estimate-result h3")).toContainText("95% CI −3.15 to −2.54");
+  const terms = page.getByRole("table", { name: "Elasticity regression" }).locator("tbody tr");
+  await expect(terms).toHaveCount(15);
+  await expect(terms.last()).toContainText("holiday");
+  await expect(view.locator(".interpretation")).toContainText("demand is elastic");
+  expect(serious(await new AxeBuilder({ page }).include('[data-testid="estimate-view"]').analyze())).toEqual([]);
+
+  await page.getByLabel("Estimate kind").selectOption("lift");
+  await page.getByLabel("Sales data file").fill(join(templates, "data/beauty-serum-weekly-sales.csv"));
+  await page.getByLabel("Holidays file").fill("");
+  await page.getByLabel("Dip periods").fill("2");
+  await page.getByRole("button", { name: "Estimate", exact: true }).click();
+  const promos = page.getByRole("table", { name: "Promotions" }).locator("tbody tr");
+  await expect(promos).toHaveCount(11, { timeout: 30_000 });
+  await expect(promos.first()).toContainText("2024-02-19");
+  await expect(view.locator(".estimate-result h3")).toContainText("Average lift 46.0%");
+  await expect(view.locator(".estimate-result h3")).toContainText("dip -9.1%");
+  await expect(page.getByRole("table", { name: "Baseline regression" }).locator("tbody tr").nth(1)).toContainText("trend");
+  expect(serious(await new AxeBuilder({ page }).include('[data-testid="estimate-view"]').analyze())).toEqual([]);
+
+  // Zero sales cannot be logged: the error names the period.
+  await page.getByLabel("Estimate kind").selectOption("elasticity");
+  await page.getByLabel("Units column").fill("promotion");
+  await page.getByRole("button", { name: "Estimate", exact: true }).click();
+  await expect(view.locator("[role=alert]")).toContainText("units must be > 0");
+});
+
 test("regression forecast for Toledo Gas shows coefficients and responds to regressor choices", async ({ page }) => {
   await open(page, "toledo-gas");
   await show(page, "Forecasting", "Time series");

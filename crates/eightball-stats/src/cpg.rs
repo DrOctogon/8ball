@@ -154,6 +154,11 @@ pub fn lift(
     controls: Vec<Predictor>,
     dip_periods: usize,
 ) -> Result<LiftFit, TestError> {
+    if controls.is_empty() {
+        return Err(invalid(
+            "the baseline needs at least one term: keep the trend or add seasonality or holidays",
+        ));
+    }
     let n = units.len();
     let mut runs: Vec<(usize, usize)> = Vec::new();
     for i in (0..n).filter(|&i| promoted[i]) {

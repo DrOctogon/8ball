@@ -74,6 +74,10 @@ pub const TEMPLATES: &[Template] = &[
         "Beauty: serum launch (trial and repeat)"
     ),
     t!(
+        "beauty-product-launch-estimated",
+        "Beauty: serum launch (promotion lift estimated from sales)"
+    ),
+    t!(
         "beauty-shade-range-inventory",
         "Beauty: foundation shade-range production (optimization)"
     ),
@@ -84,6 +88,10 @@ pub const TEMPLATES: &[Template] = &[
     t!(
         "beauty-trade-promotion-roi",
         "Beauty: trade promotion ROI (depth and duration)"
+    ),
+    t!(
+        "beauty-trade-promotion-roi-estimated",
+        "Beauty: trade promotion ROI (elasticity estimated from sales)"
     ),
     t!(
         "beauty-influencer-marketing-mix",
@@ -177,6 +185,18 @@ pub const DATA: &[(&str, &str)] = &[
     (
         "data/ppi-fragrance-materials.csv.meta.json",
         include_str!("../../../templates/data/ppi-fragrance-materials.csv.meta.json"),
+    ),
+    (
+        "data/beauty-mascara-weekly-sales.csv",
+        include_str!("../../../templates/data/beauty-mascara-weekly-sales.csv"),
+    ),
+    (
+        "data/beauty-serum-weekly-sales.csv",
+        include_str!("../../../templates/data/beauty-serum-weekly-sales.csv"),
+    ),
+    (
+        "data/us-retail-holidays.csv",
+        include_str!("../../../templates/data/us-retail-holidays.csv"),
     ),
     (
         "shop-hierarchy.csv",

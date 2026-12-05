@@ -23,8 +23,9 @@ write_report. Models are YAML text in `model` or a file in `path`. Assumptions a
 inputs (distributions), formulas are Excel-like expressions over names, outputs are tracked \
 results. Use forecast_data to forecast a time series in a CSV/Excel/Parquet/SQLite file, \
 fit_distribution to choose a distribution for observed data, statistical_test for hypothesis \
-tests on data columns, regression for linear or logistic regression on them, and decision_tree \
-for staged choices with chance events (a model's `decision_tree` section).";
+tests on data columns, regression for linear or logistic regression on them, decision_tree \
+for staged choices with chance events (a model's `decision_tree` section), and \
+estimate_elasticity / estimate_lift for price elasticity and promotion lift from sales history.";
 
 /// Serve until stdin closes.
 pub fn serve(input: impl BufRead, mut output: impl Write) -> std::io::Result<()> {
@@ -207,7 +208,7 @@ pub const PROMPTS: &[Prompt] = &[
 2. Choose sources: call `list_data_sources`. Prefer the primary publisher for each driver. Check `key`: `required` means the user must store `key_env` (`8ball credentials set` or the environment variable) first; never write a key into the model. Check `licence`: the Open-Meteo free API tier (`open_meteo`) and Nager.Date (`holidays` with provider nager) are for non-commercial use only, so for commercial work use `nasa_power` for weather and `holidays` with `provider: govuk` for UK bank holidays, or ask the user. Start from the row's `example` request.\n\
 3. Check the request: call `fetch_data` with it and a scratch `output` CSV; read `description`, `first` and `last` to confirm it is the series you meant.\n\
 4. Add a fetch-backed data entry to the model file: `data.<name>: { source: data/<name>.csv, time: date, value: <name>, fetch: <request> }`, plus `units:` and `adjustment: sa|nsa` when you know them. Save the file, then call `refresh_data` with `path` = {model_path} and `names: [<name>]`. It writes the snapshot CSV and `<source>.meta.json`; runs and validation only read them.\n\
-5. Use the data: as the `series` of a forecast behind a `from_forecast` assumption; as `regressors: [{ series: <name> }]` of a forecast (multiple linear regression); or as `events_from: <name>` for holiday dates. Align frequencies with `resample: { to: daily|weekly|monthly|quarterly|yearly, how: sum|mean|last|first|max|min }` on an entry: daily rates or temperatures to a monthly `mean`, daily sales to a monthly `sum`.\n\
+5. Use the data: as the `series` of a forecast behind a `from_forecast` assumption; as `regressors: [{ series: <name> }]` of a forecast (multiple linear regression); or as `events_from: <name>` for holiday dates; or as the `data` (or `holidays`) of an `estimates:` entry (`kind: elasticity | lift`, see estimate_elasticity / estimate_lift) behind a `from_estimate: { estimate, parameter, dist }` assumption. Align frequencies with `resample: { to: daily|weekly|monthly|quarterly|yearly, how: sum|mean|last|first|max|min }` on an entry: daily rates or temperatures to a monthly `mean`, daily sales to a monthly `sum`.\n\
 6. Call `validate_model` with `path` and fix what it reports: E015 (snapshot missing: refresh), W008 (snapshot stale: refresh), W009 (snapshot edited by hand: refresh), W010 (series and regressor differ in units or seasonal adjustment), W011 (regressor coarser than the series: resample the series), W012 (same row count but different dates, so rows pair in order: give both the same dates or resample both).\n\
 7. Call `run_simulation` with `path`; its `attribution` lists every fetched source and `write_report` prints it. Tell the user each source's attribution and licence, which numbers came from data and which are assumptions. The templates `fx-exposed-cash-flow`, `weather-driven-demand`, `holiday-aware-sales` and `cpi-indexed-contract` (`get_template`) show each pattern; `beauty-ingredient-cost-risk` combines two fetched series (BLS and ECB) with correlations and a hedging decision.",
     },
@@ -509,6 +510,40 @@ pub fn tools() -> Vec<Value> {
                 "reference": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Reference level per categorical column, e.g. {\"region\": \"north\"}; naming a numeric column makes it categorical." },
                 "sheet": { "type": "string" }
             }, "required": ["file", "y", "x"], "additionalProperties": false },
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "estimate_elasticity",
+            "title": "Price elasticity from sales history",
+            "description": "Estimate the price elasticity of demand from a sales history (rows = periods in time order) in a data file: OLS of ln(units) on ln(price) (the elasticity, term log_price) plus, when given, a promotion flag column (non-zero = promoted, term promotion), a promotion depth column (term depth), seasonality dummies (month, or ISO week of the year, from the `time` date column) and a holiday term (1 in periods containing a date of the `holidays` file). Units and prices must be positive (zero-sales periods are refused; filter them out first). Rows with a missing value are dropped. Returns the elasticity with standard error, t, p and 95% CI, the whole regression (every term, R², adjusted R², F test, residual SE, residual checks) and a reading. Matches statsmodels OLS. A model uses it through `estimates:` + `from_estimate`.",
+            "inputSchema": { "type": "object", "properties": {
+                "file": { "type": "string" },
+                "units": { "type": "string", "description": "Units sold column." },
+                "price": { "type": "string", "description": "Price column." },
+                "promotion": { "type": "string", "description": "Promotion flag column (non-zero = promoted)." },
+                "depth": { "type": "string", "description": "Promotion depth column (e.g. 0.2 for 20% off)." },
+                "time": { "type": "string", "description": "Date column (default: the first column of dates)." },
+                "seasonality": { "type": "string", "enum": ["none", "month", "week"], "default": "none" },
+                "holidays": { "type": "string", "description": "File of holiday dates (first date column)." },
+                "sheet": { "type": "string" }
+            }, "required": ["file", "units", "price"], "additionalProperties": false },
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "estimate_lift",
+            "title": "Promotion lift from sales history",
+            "description": "Measure promotion lift in a sales history (rows = periods in time order): a baseline OLS of units on a linear trend (default on), seasonality dummies (month or ISO week) and a holiday term is fitted to the periods that are neither promoted nor within `dip_periods` after a promotion, and predicted for every period. Each run of consecutive promoted periods is one promotion: lift = units / baseline − 1 over its periods; its post-promotion dip (pantry loading) is the same ratio over up to `dip_periods` following periods. Returns every promotion, the average lift and average dip over promotions with standard errors and 95% t intervals, the baseline regression and a reading. Needs at least 2 promotions. Matches statsmodels OLS and pandas.",
+            "inputSchema": { "type": "object", "properties": {
+                "file": { "type": "string" },
+                "units": { "type": "string", "description": "Units sold column." },
+                "promotion": { "type": "string", "description": "Promotion flag column (non-zero = promoted)." },
+                "time": { "type": "string", "description": "Date column (default: the first column of dates)." },
+                "seasonality": { "type": "string", "enum": ["none", "month", "week"], "default": "none" },
+                "holidays": { "type": "string", "description": "File of holiday dates (first date column)." },
+                "trend": { "type": "boolean", "default": true },
+                "dip_periods": { "type": "integer", "minimum": 0, "default": 0, "description": "Periods after each promotion measured as the post-promotion dip (and left out of the baseline fit)." },
+                "sheet": { "type": "string" }
+            }, "required": ["file", "units", "promotion"], "additionalProperties": false },
             "annotations": ro(),
         }),
         json!({
@@ -1019,6 +1054,8 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
         }
         "statistical_test" => statistical_test(a),
         "regression" => regression(a),
+        "estimate_elasticity" => estimate(a, "elasticity"),
+        "estimate_lift" => estimate(a, "lift"),
         "scenario_discovery" => {
             let (m, base) = load_model(a)?;
             let output = s(a, "output").ok_or("`output` is required")?;
@@ -1755,6 +1792,32 @@ fn statistical_test(a: &Value) -> Result<Value, String> {
     let mut report = inference::run(kind, &data, opts).map_err(|e| e.to_string())?;
     report.missing = missing;
     serde_json::to_value(report).map_err(|e| e.to_string())
+}
+
+/// Price elasticity or promotion lift on a data file, through the model's `estimates:` spec.
+fn estimate(a: &Value, kind: &str) -> Result<Value, String> {
+    let file = s(a, "file").ok_or_else(|| format!("estimate_{kind} needs `file`"))?;
+    let mut spec = a.as_object().cloned().unwrap_or_default();
+    for k in ["file", "sheet"] {
+        spec.remove(k);
+    }
+    spec.insert("kind".into(), json!(kind));
+    spec.insert("data".into(), json!(file));
+    let spec: eightball_model::EstimateSpec =
+        serde_json::from_value(Value::Object(spec)).map_err(|e| e.to_string())?;
+    let table = eightball_data::load(Path::new(file), s(a, "sheet")).map_err(|e| e.to_string())?;
+    let holidays = match s(a, "holidays") {
+        Some(h) => {
+            let t = eightball_data::load(Path::new(h), None).map_err(|e| format!("{h}: {e}"))?;
+            Some(
+                eightball_sim::forecasting::event_dates(&t, None, None)
+                    .map_err(|e| format!("{h}: {e}"))?,
+            )
+        }
+        None => None,
+    };
+    let est = eightball_sim::estimates::estimate(&table, &spec, holidays.as_deref())?;
+    serde_json::to_value(est).map_err(|e| e.to_string())
 }
 
 /// Linear or logistic regression of a column on predictor columns, dropping incomplete rows.

@@ -20,13 +20,18 @@ process.env.EIGHTBALL_TEST_DIALOG_PATH = workbook;
 process.env.EIGHTBALL_TEST_SAVE_DIR = saveDir;
 
 const WAIT = 60_000;
+// Every hook and test fails instead of hanging the job (e.g. when the WebDriver session never starts).
+const LIMIT = { timeout: 180_000 };
+const log = (m) => console.error(`[e2e-native] ${m}`);
 let tauriDriver;
 let driver;
 
 before(async () => {
   assert.ok(existsSync(application), `build the app first: ${application}`);
   const args = process.env.NATIVE_DRIVER ? ["--native-driver", process.env.NATIVE_DRIVER] : [];
+  log(`tauri-driver ${args.join(" ")} → ${application}`);
   tauriDriver = spawn(process.env.TAURI_DRIVER ?? "tauri-driver", args, { stdio: "inherit" });
+  tauriDriver.on("error", (e) => log(`tauri-driver: ${e.message}`));
   // tauri-driver needs a moment to listen on 4444.
   for (let attempt = 0; ; attempt++) {
     try {
@@ -36,11 +41,12 @@ before(async () => {
         .build();
       break;
     } catch (e) {
+      log(`session attempt ${attempt}: ${e.message}`);
       if (attempt >= 20) throw e;
       await new Promise((r) => setTimeout(r, 1000));
     }
   }
-});
+}, LIMIT);
 
 after(async () => {
   if (driver) {
@@ -51,7 +57,7 @@ after(async () => {
     await driver.quit().catch(() => {});
   }
   tauriDriver?.kill();
-});
+}, LIMIT);
 
 const css = (selector) => driver.wait(until.elementLocated(By.css(selector)), WAIT, `no ${selector}`);
 const button = (name, within = "") =>
@@ -67,12 +73,12 @@ async function menu(item) {
 }
 const saved = (suffix) => readdirSync(saveDir).filter((f) => f.endsWith(suffix));
 
-test("launches the app with the default model", async () => {
+test("launches the app with the default model", LIMIT, async () => {
   await css(".sheet table");
   assert.equal(await textOf(".model-name"), "Futura Apartments");
 });
 
-test("opens a template from the gallery", async () => {
+test("opens a template from the gallery", LIMIT, async () => {
   // The welcome screen shows on first launch (a fresh profile in CI); either way, reach the gallery.
   const welcome = await driver.findElements(By.css(".welcome"));
   await (await button(welcome.length ? "Browse templates" : "Templates")).click();
@@ -80,14 +86,14 @@ test("opens a template from the gallery", async () => {
   await waitFor(async () => (await textOf(".model-name")) === "Vision Research — ClearView", "template not loaded");
 });
 
-test("runs the simulation", async () => {
+test("runs the simulation", LIMIT, async () => {
   await (await button("▶ Run")).click();
   const stats = await css(".stats-grid");
   await driver.wait(until.elementIsVisible(stats), WAIT);
   assert.match(await stats.getText(), /Mean/);
 });
 
-test("saves the model through the (test) save dialog", async () => {
+test("saves the model through the (test) save dialog", LIMIT, async () => {
   await (await button("Save")).click();
   await waitFor(() => saved(".8ball.yaml").length === 1, `no model saved in ${saveDir}`);
   const text = readFileSync(join(saveDir, saved(".8ball.yaml")[0]), "utf8");
@@ -95,14 +101,14 @@ test("saves the model through the (test) save dialog", async () => {
   await waitFor(async () => !(await textOf(".file")).includes("unsaved"), "file name not shown");
 });
 
-test("exports the HTML report", async () => {
+test("exports the HTML report", LIMIT, async () => {
   await menu("Export HTML report…");
   await waitFor(() => saved("-report.html").some((f) => readFileSync(join(saveDir, f), "utf8").includes("</html>")), `no report in ${saveDir}`);
   const html = readFileSync(join(saveDir, saved("-report.html")[0]), "utf8");
   assert.match(html, /Vision Research/);
 });
 
-test("imports the Futura Apartments workbook", async () => {
+test("imports the Futura Apartments workbook", LIMIT, async () => {
   await menu("Import Excel…");
   await css(".import-excel fieldset.sheet-cells");
   await (await button("Import", importer)).click();

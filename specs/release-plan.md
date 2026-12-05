@@ -132,7 +132,7 @@ Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Stable v1.0.0 and signing
 | 8 | e13 LAN model sharing | 0.8 | e12 | implemented (2026-12-03), merged into `v2`; not yet tried across two machines: `8ball share`/`follow` (read-only, pairing code, plain HTTP on private addresses, lockout after 10 wrong codes, `.age` refused; no mDNS); desktop Share on LAN / Open shared model…; tested on one machine (loopback), not between two machines |
 
 ## v3 (draft scope, 2026-12-03; awaiting approval)
-Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_beyond-v2.yaml](product/SCOPE_beyond-v2.yaml), released as draft v2 `2.0.0-rc.1`.
+Scope: [SCOPE_v3.yaml](product/SCOPE_v3.yaml). Previous scope: [SCOPE_beyond-v2.yaml](product/SCOPE_beyond-v2.yaml), released as draft v2 `2.0.0-rc.1`.
 
 | Order | Epic | WSJF | Status |
 |---|---|---|---|
@@ -143,3 +143,15 @@ Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_be
 | 5 | e17 statistics follow-ups (Tukey HSD, Dunn, one-sided tests, linear/logistic regression) | 1.8 | implemented (2026-12-05), merged into `v2`; released in draft `3.0.0-rc.3` |
 | 6 | e18 forecast and distribution quality (aggregate coverage; Johnson SU, KDE, mixtures) | 1.5 | implemented (2026-12-05), merged into `v2`; released in draft `3.0.0-rc.3` |
 | 7 | e21 v2 follow-ups (e06 oracle gaps; desktop frontier progress/cancel) | 1.3 | implemented (2026-12-05), merged into `v2`; released in draft `3.0.0-rc.3` |
+
+## v4 (draft scope, 2026-12-05; awaiting approval)
+Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_v3.yaml](product/SCOPE_v3.yaml), released as draft v3 `3.0.0-rc.3`.
+
+| Order | Epic | WSJF | Status |
+|---|---|---|---|
+| 1 | e22 proof in the real apps (native desktop e2e in CI, keyed-source contract lane, Excel add-in harness, dark theme and screen readers, warnings with errors) | 3.4 | proposed |
+| 2 | e23 decision trees (rollback, optimal policy, policy sensitivity, EVPI; tree editor) | 3.0 | proposed — **rc.1 after e22 + e23** |
+| 3 | e24 CPG analytics pack (price elasticity and promotion lift estimated from sales history into assumptions) | 2.6 | proposed |
+| 4 | e25 reports for managers (scenario comparison, PDF, results workbook) | 2.2 | proposed — **rc.2 after e24 + e25** |
+| 5 | e26 forecasting follow-ups (non-negative reconciliation, opt-in fast auto-ARIMA, O(n log n) Kendall) | 1.6 | proposed |
+| 6 | e27 Excel import follow-ups (text approximate lookups, opt-in #REF!-as-missing, second workbook sample) | 1.4 | proposed — **rc.3 after e26 + e27** |

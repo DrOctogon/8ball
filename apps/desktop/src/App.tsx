@@ -653,7 +653,9 @@ export default function App() {
             ) : (
               <>
                 <p className="problems-title">
-                  {errors > 0 ? `${errors} ${errors === 1 ? "error blocks" : "errors block"} running` : `${problems.length} ${problems.length === 1 ? "warning" : "warnings"}`}
+                  {errors > 0 && `${errors} ${errors === 1 ? "error blocks" : "errors block"} running`}
+                  {errors > 0 && problems.length > errors && " · "}
+                  {problems.length > errors && `${problems.length - errors} ${problems.length - errors === 1 ? "warning" : "warnings"}`}
                   <span className="muted"> · select one to go to it</span>
                 </p>
                 <ul>

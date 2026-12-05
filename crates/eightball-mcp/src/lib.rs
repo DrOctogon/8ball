@@ -562,6 +562,19 @@ pub fn tools() -> Vec<Value> {
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": true },
         }),
         json!({
+            "name": "prepare_data",
+            "title": "Prepare data (preview)",
+            "description": "Run data preparation steps on a data file (`file`, optional `sheet`) or on a model's data entry (`path` or `model` with `entry`; `steps` then replace the entry's `prepare:`), as the model's `prepare:` does when a run reads the data. Nothing is written. Steps, in order: {compute: {name, expr}} (8ball formula over columns, row by row; non-finite results are missing) | {recode: {column, name?, map: {old: new} | bins: [edges] with labels: [...] (right-closed bins), default?}} | {filter: {expr}} or {filter: {column, equals | in | not_in}} (exact text; missing never matches) | {sort: {by: [cols], descending?}} (stable, missing last) | {aggregate: {by: [cols], columns: {out: {column, how: sum|mean|min|max|count|first|last|median}}}} | {pivot_wider: {id, names_from, values_from}} | {pivot_longer: {id, columns?, names_to, values_to}} | {rename: {old: new}} | {select: [cols]} | {drop_missing: {columns?}} | {fill_missing: {column, value | method: previous|next|mean}}. Returns the column names, the rows (first `rows` only if given), the total row count and rows in → out per step; errors name the step and column.",
+            "inputSchema": with_model(json!({
+                "file": { "type": "string", "description": "Data file (CSV, TSV, Excel/ODS, JSON, Parquet, SQLite). Give this or a model with `entry`." },
+                "sheet": { "type": "string", "description": "Sheet or table of `file`." },
+                "entry": { "type": "string", "description": "Data entry of the model." },
+                "steps": { "type": "array", "items": { "type": "object" }, "description": "Preparation steps (default: the entry's `prepare:`)." },
+                "rows": { "type": "integer", "minimum": 0, "description": "Return only the first N rows (default: all)." }
+            })),
+            "annotations": ro(),
+        }),
+        json!({
             "name": "import_excel",
             "title": "Import an Excel model",
             "description": "Turn a spreadsheet model (.xlsx, .xlsm, .xls, .ods) into an 8ball model, as `8ball import-excel`: formula cells become formulas, the constants they read become inputs, the output cells become outputs. Returns the model (YAML) and a report listing every cell that is not converted exactly (cell, formula, status, reason) plus the cell → node map; refused cells are not an error. `uncertain` turns imported inputs into assumptions under your names (sampling streams are keyed by name). With `output_model`, also writes the model and `<model>.import.json` next to it.",
@@ -1103,8 +1116,69 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
             Ok(json!({ "written": out, "bytes": html.len(), "run_id": r.receipt.run_id }))
         }
         "import_excel" => import_excel(a),
+        "prepare_data" => prepare_data(a),
         other => Err(format!("unknown tool '{other}'")),
     }
+}
+
+fn prepare_data(a: &Value) -> Result<Value, String> {
+    let steps: Option<Vec<eightball_model::PrepareStep>> = a
+        .get("steps")
+        .filter(|v| !v.is_null())
+        .map(|v| serde_json::from_value(v.clone()).map_err(|e| format!("steps: {e}")))
+        .transpose()?;
+    let (table, counts) = match (s(a, "file"), s(a, "entry")) {
+        (Some(file), _) => {
+            let t =
+                eightball_data::load(Path::new(file), s(a, "sheet")).map_err(|e| e.to_string())?;
+            eightball_data::prepare(t, steps.as_deref().unwrap_or_default())
+                .map_err(|e| e.to_string())?
+        }
+        (None, Some(entry)) => {
+            let (mut m, base) = load_model(a)?;
+            let d = m
+                .data
+                .get_mut(entry)
+                .ok_or_else(|| format!("unknown data entry '{entry}'"))?;
+            if let Some(steps) = steps {
+                d.prepare = steps;
+            }
+            eightball_sim::forecasting::load_data_entry(&m, base.as_deref(), entry)?
+        }
+        (None, None) => {
+            return Err("give a data `file`, or a model (`path` or `model`) with `entry`".into());
+        }
+    };
+    let total = table.rows();
+    let shown = u(a, "rows").map_or(total, |n| (n as usize).min(total));
+    // A column whose filled cells are all plain numbers is numeric; other cells keep their text.
+    let columns: Vec<Vec<Value>> = table
+        .columns
+        .iter()
+        .map(|c| {
+            let cells = &c.cells[..shown];
+            let numeric = c.cells.iter().all(|x| match x {
+                eightball_data::Cell::Text(t) => t.parse::<f64>().is_ok_and(f64::is_finite),
+                _ => true,
+            });
+            cells
+                .iter()
+                .map(|x| match x {
+                    eightball_data::Cell::Text(t) if numeric => json!(t.parse::<f64>().ok()),
+                    other => json!(other),
+                })
+                .collect()
+        })
+        .collect();
+    let rows: Vec<Value> = (0..shown)
+        .map(|r| Value::Array(columns.iter().map(|c| c[r].clone()).collect()))
+        .collect();
+    Ok(json!({
+        "columns": table.columns.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(),
+        "rows": rows,
+        "total_rows": total,
+        "steps": counts,
+    }))
 }
 
 fn import_excel(a: &Value) -> Result<Value, String> {
@@ -1964,5 +2038,67 @@ mod import_excel_tests {
         let r = call("import_excel", &json!({ "path": path, "iterate": true })).unwrap();
         assert!(!circular(&r), "{}", r["report"]);
         assert!(r["model"].as_str().unwrap().contains("iteration"));
+    }
+}
+
+#[cfg(test)]
+mod prepare_tests {
+    use super::*;
+
+    fn dir() -> PathBuf {
+        let d = std::env::temp_dir().join(format!("8ball-mcp-prepare-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(
+            d.join("sales.csv"),
+            "store,month,units\na,2024-01,3\nb,2024-01,\na,2024-02,5\nb,2024-02,7\n",
+        )
+        .unwrap();
+        d
+    }
+
+    #[test]
+    fn prepare_data_runs_steps_on_a_file_and_reports_rows_per_step() {
+        let f = dir().join("sales.csv");
+        let r = call(
+            "prepare_data",
+            &json!({ "file": f, "rows": 1, "steps": [
+                { "drop_missing": {} },
+                { "aggregate": { "by": ["store"], "columns": { "total": { "column": "units", "how": "sum" } } } }
+            ] }),
+        )
+        .unwrap();
+        assert_eq!(r["columns"], json!(["store", "total"]));
+        assert_eq!(r["rows"], json!([["a", 8.0]]));
+        assert_eq!(r["total_rows"], 2);
+        assert_eq!(
+            r["steps"][0],
+            json!({ "step": 1, "kind": "drop_missing", "rows_in": 4, "rows_out": 3 })
+        );
+        assert_eq!(r["steps"][1]["rows_out"], 2);
+    }
+
+    #[test]
+    fn prepare_data_uses_a_model_entry_and_steps_replace_its_prepare() {
+        let d = dir();
+        let model = "schema: 8ball/v0\nname: t\ndata:\n  sales:\n    source: sales.csv\n    prepare:\n      - filter: { column: store, equals: b }\n";
+        let base = json!({ "model": model, "base_dir": d, "entry": "sales" });
+        let r = call("prepare_data", &base).unwrap();
+        assert_eq!(
+            r["rows"],
+            json!([["b", "2024-01", null], ["b", "2024-02", 7.0]])
+        );
+        let mut other = base.clone();
+        other["steps"] = json!([{ "sort": { "by": ["units"], "descending": true } }]);
+        let r = call("prepare_data", &other).unwrap();
+        assert_eq!(r["rows"][0], json!(["b", "2024-02", 7.0]));
+        assert_eq!(r["total_rows"], 4);
+        other["steps"] = json!([{ "select": ["unit"] }]);
+        let e = call("prepare_data", &other).unwrap_err();
+        assert!(
+            e.contains("data 'sales': prepare step 1 (select): no column 'unit'"),
+            "{e}"
+        );
+        let e = call("prepare_data", &json!({ "model": model, "entry": "nope" })).unwrap_err();
+        assert!(e.contains("unknown data entry 'nope'"), "{e}");
     }
 }

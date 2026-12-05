@@ -317,6 +317,7 @@ impl<'m> Plan<'m> {
         let notes: Vec<String> = forecasts.values().map(|f| f.note.clone()).collect();
         let forecast_summaries: Vec<_> = forecasts.values().map(|f| f.summary.clone()).collect();
         let mut sampled = Vec::new();
+        let mut data_warnings = Vec::new();
         for (dim, (name, a)) in model.assumptions.iter().enumerate() {
             let node = program.index_of(name).expect("assumption node");
             let source = UniformSource {
@@ -358,6 +359,13 @@ impl<'m> Plan<'m> {
             let Some(d) = &a.dist else {
                 unreachable!("validated: dist, from_forecast or process")
             };
+            let d = &crate::forecasting::resolve_kde_data(
+                model,
+                opts.base_dir.as_deref(),
+                d,
+                &mut data_warnings,
+            )
+            .map_err(|e| SimError::Unsupported(format!("assumption '{name}': {e}")))?;
             let dist = if d.params().iter().all(|(_, p)| p.as_number().is_some()) {
                 Some(Dist::from_model(d, a.truncate.as_ref()).map_err(|e| {
                     SimError::Invalid(vec![Diagnostic {
@@ -462,6 +470,7 @@ impl<'m> Plan<'m> {
                     opts.base_dir.as_deref(),
                 ))
                 .map(|d| format!("{}: {}", d.path, d.message))
+                .chain(data_warnings)
                 .collect(),
         })
     }

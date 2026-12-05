@@ -262,7 +262,9 @@ def test_forecast_hierarchy_from_keys_is_coherent(tmp_path):
 
 def test_fit():
     fits = eb.fit([2.1, 2.5, 1.9, 3.2, 2.8, 2.2, 2.6, 2.4, 3.0, 2.7])
-    assert fits[0]["dist"]["type"]
+    assert fits[0]["dist"]["type"] and fits[0]["ranked"]
+    # Kernel density is listed last and not ranked (no AIC).
+    assert fits[-1]["dist"]["type"] == "kde" and not fits[-1]["ranked"] and fits[-1]["aic"] is None
 
 
 def test_statistical_test_on_data_columns(tmp_path):

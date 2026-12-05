@@ -510,7 +510,7 @@ fn oracle_fixtures_use_model_syntax_and_cover_every_parametric_distribution() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|c| c["dist"]["type"] == "johnson_su" || file == "distributions.json")
+                .filter(|c| c["dist"]["type"] != "mixture" || file == "distributions.json")
                 .cloned(),
         );
     }
@@ -549,6 +549,7 @@ fn oracle_fixtures_use_model_syntax_and_cover_every_parametric_distribution() {
         "max_extreme",
         "min_extreme",
         "johnson_su",
+        "kde",
         "binomial",
         "poisson",
         "geometric",

@@ -29,7 +29,7 @@ fn e18_distributions_match_scipy() {
     let mut checked = 0;
     let mut worst = 0.0f64;
     for c in fixture()["cases"].as_array().unwrap() {
-        if c["dist"]["type"] != "johnson_su" {
+        if c["dist"]["type"] == "mixture" {
             continue;
         }
         let d: Distribution = serde_json::from_value(c["dist"].clone()).unwrap();

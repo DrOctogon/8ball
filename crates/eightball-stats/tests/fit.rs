@@ -105,3 +105,18 @@ fn fit_rejects_degenerate_input_and_respects_candidates() {
         Distribution::Lognormal { .. } | Distribution::Gamma { .. }
     )));
 }
+
+#[test]
+fn kernel_density_is_listed_last_and_not_ranked() {
+    let data: Vec<f64> = (0..60)
+        .map(|i| 10.0 + (i as f64 * 0.37).sin() * 3.0 + i as f64 * 0.01)
+        .collect();
+    for rank in [RankBy::AndersonDarling, RankBy::Aic] {
+        let fits = fit(&data, None, rank).unwrap();
+        let last = fits.last().unwrap();
+        assert!(matches!(last.dist, Distribution::Kde { .. }) && !last.ranked);
+        assert!(last.aic.is_nan() && last.bic.is_nan() && last.ks.is_finite());
+        assert!(fits[..fits.len() - 1].iter().all(|f| f.ranked));
+        assert!(fits.iter().any(|f| f.dist.kind() == "johnson_su"));
+    }
+}

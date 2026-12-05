@@ -112,17 +112,24 @@ pub fn cmd_fit(
         "  {:<18}{:>10}{:>10}{:>10}{:>12}",
         "distribution", "A-D", "K-S", "K-S p", "AIC"
     );
-    for r in results.iter().take(top) {
+    // Unranked fits (kernel density) are always listed, after the ranked ones.
+    let ranked = results.iter().filter(|r| r.ranked).take(top);
+    for r in ranked.chain(results.iter().filter(|r| !r.ranked)) {
+        let aic = if r.ranked {
+            format!("{:.2}", r.aic)
+        } else {
+            "not ranked".into()
+        };
         println!(
-            "  {:<18}{:>10.4}{:>10.4}{:>10.3}{:>12.2}",
+            "  {:<18}{:>10.4}{:>10.4}{:>10.3}{:>12}",
             r.dist.kind(),
             r.anderson_darling,
             r.ks,
             r.ks_p_value,
-            r.aic
+            aic
         );
     }
-    if let Some(best) = results.first() {
+    if let Some(best) = results.iter().find(|r| r.ranked) {
         let v =
             eightball_model::io::presentable_value(serde_json::to_value(&best.dist).expect("json"));
         let yaml = serde_json::to_string(&v)

@@ -35,6 +35,10 @@ pub struct FitResult {
     /// Asymptotic KS p-value (approximate when parameters are estimated from the data).
     pub ks_p_value: f64,
     pub anderson_darling: f64,
+    /// False for kernel density: it is built from the data itself, so its likelihood and
+    /// goodness of fit are in-sample and not comparable. Unranked fits follow the ranked ones,
+    /// with no AIC or BIC.
+    pub ranked: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
@@ -80,6 +84,9 @@ pub fn default_candidates(data: &[f64]) -> Vec<&'static str> {
     }
     if unit {
         v.push("beta");
+    }
+    if data.len() <= eightball_model::dist::KDE_LARGE {
+        v.push("kde");
     }
     v
 }
@@ -299,6 +306,11 @@ pub fn estimate(family: &str, sorted: &[f64]) -> Option<Distribution> {
             }
         }
         "johnson_su" => return johnson_su_mle(sorted, sd),
+        "kde" => D::Kde {
+            data: None,
+            values: sorted.to_vec(),
+            bandwidth: Default::default(),
+        },
         "uniform" => {
             // Unbiased extremes: widen by one expected spacing.
             let pad = (max - min) / (n - 1.0);
@@ -369,6 +381,7 @@ fn n_params(d: &Distribution) -> usize {
         D::Exponential { .. } | D::Poisson { .. } | D::Geometric { .. } | D::YesNo { .. } => 1,
         D::Triangular { .. } => 3,
         D::JohnsonSu { .. } => 4,
+        D::Kde { .. } => 0,
         // location fixed at 0 / bounds fixed: 2 free parameters
         _ => 2,
     }
@@ -430,11 +443,14 @@ pub fn score(dist: Distribution, sorted: &[f64]) -> Option<FitResult> {
         -nf - ad / nf
     };
     let k = n_params(&dist) as f64;
+    let ranked = !matches!(dist, Distribution::Kde { .. });
+    let unranked = |v: f64| if ranked { v } else { f64::NAN };
     Some(FitResult {
         params: k as usize,
         log_likelihood: ll,
-        aic: 2.0 * k - 2.0 * ll,
-        bic: k * nf.ln() - 2.0 * ll,
+        aic: unranked(2.0 * k - 2.0 * ll),
+        bic: unranked(k * nf.ln() - 2.0 * ll),
+        ranked,
         ks,
         ks_p_value: ks_p_value(ks, nf),
         anderson_darling,
@@ -472,7 +488,7 @@ pub fn fit(
         RankBy::Aic => r.aic,
         RankBy::Bic => r.bic,
     };
-    out.sort_by(|a, b| key(a).total_cmp(&key(b)));
+    out.sort_by(|a, b| b.ranked.cmp(&a.ranked).then(key(a).total_cmp(&key(b))));
     Ok(out)
 }
 

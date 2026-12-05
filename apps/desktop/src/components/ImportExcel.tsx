@@ -3,6 +3,7 @@ import { api, errorText, type Assumption, type ExcelCell, type ImportReport, typ
 import { describeDist } from "../dists";
 import { fmt } from "../format";
 import { DistEditor } from "./DistEditor";
+import { useDialog } from "./Modal";
 
 type Imported = { yaml: string; model: Model; report: ImportReport };
 /** An imported input cell, or a marked (uncertain) one. */
@@ -26,11 +27,8 @@ export function ImportExcel({ initialPath, onLoad, onClose }: { initialPath: str
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const returnFocus = useRef<string | null>(null);
-  const dialog = useRef<HTMLDivElement>(null);
-  // A workbook chosen in the native dialog opens straight to its cells: focus the dialog.
-  useEffect(() => {
-    if (!dialog.current?.contains(document.activeElement)) dialog.current?.focus();
-  }, []);
+  // Here, not in a <Modal>: the trap and its opener outlive the distribution editor shown in its place.
+  const trap = useDialog(onClose);
 
   const readCells = async (p: string) => {
     setBusy(true);
@@ -129,21 +127,8 @@ export function ImportExcel({ initialPath, onLoad, onClose }: { initialPath: str
   const s = imported?.report.summary;
   const workbook = path.split(/[\\/]/).pop() || "workbook";
   return (
-    <div className="overlay">
-      <div
-        ref={dialog}
-        tabIndex={-1}
-        className="palette import-excel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="import-excel-title"
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.stopPropagation();
-            onClose();
-          }
-        }}
-      >
+    <div className="overlay" {...trap}>
+      <div className="palette import-excel" role="dialog" aria-modal="true" aria-labelledby="import-excel-title">
         <div className="import-head">
           <h2 id="import-excel-title">Import Excel{cells ? `: ${workbook}` : ""}</h2>
           {!cells && (

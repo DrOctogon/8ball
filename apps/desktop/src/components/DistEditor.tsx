@@ -3,6 +3,7 @@ import { api, errorText, type Assumption, type Dist, type DistPreview } from "..
 import { DISTS, defaultDist, specFor } from "../dists";
 import { fmt } from "../format";
 import { Chart, themeColors } from "./Chart";
+import { useDialog } from "./Modal";
 
 type Props = {
   name: string;
@@ -26,6 +27,7 @@ export function DistEditor({ name, assumption, marking, onApply, onClose }: Prop
   const [preview, setPreview] = useState<DistPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const spec = specFor(dist.type);
+  const trap = useDialog(onClose);
   // Parameters given as formulas can't be previewed before a run, but are still valid.
   const hasFormula = Object.entries(dist).some(([k, v]) => k !== "type" && typeof v === "string");
 
@@ -108,7 +110,7 @@ export function DistEditor({ name, assumption, marking, onApply, onClose }: Prop
   };
 
   return (
-    <div className="drawer" role="dialog" aria-label={marking ? `Make ${name} uncertain` : `Define assumption ${name}`}>
+    <div className="drawer" {...trap} role="dialog" aria-modal="true" aria-label={marking ? `Make ${name} uncertain` : `Define assumption ${name}`}>
       <header className="drawer-head">
         <div>
           <div className="eyebrow">{marking ? "Make uncertain" : "Define assumption"}</div>

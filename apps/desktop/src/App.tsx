@@ -34,6 +34,7 @@ import { RunSettings } from "./components/RunSettings";
 import { TemplateGallery, type Category } from "./components/TemplateGallery";
 import { WELCOME_KEY, Welcome } from "./components/Welcome";
 import { ImportExcel } from "./components/ImportExcel";
+import { Modal } from "./components/Modal";
 import "./App.css";
 
 const BLANK = `schema: 8ball/v0
@@ -446,7 +447,7 @@ export default function App() {
       return;
     }
     row.scrollIntoView({ block: "center" });
-    (row.querySelector<HTMLElement>("input.cell") ?? row).focus();
+    (row.querySelector<HTMLElement>("input.cell, button.dist-edit") ?? row).focus();
     row.classList.add("flash");
     setTimeout(() => row.classList.remove("flash"), 1600);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -487,7 +488,7 @@ export default function App() {
   ];
 
   const passphraseDialog = passphraseAsk && (
-    <div className="overlay">
+    <Modal onClose={() => passphraseAsk.answer(null)}>
       <form
         className="palette passphrase"
         role="dialog"
@@ -506,7 +507,7 @@ export default function App() {
           <button type="submit">Unlock</button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 
   if (!hasEngine) {
@@ -530,9 +531,9 @@ export default function App() {
           <span className="model-name">{model?.name ?? "Untitled model"}</span>
           <span className="file muted">{path ? path.split("/").pop() : "unsaved"}{dirty ? " •" : ""}</span>
         </div>
-        <button className="ghost" onClick={() => setGallery({})} title="Start from a worked example">Templates</button>
-        <button className="ghost" onClick={openFile} title="Open (⌘O)">Open</button>
-        <button className="ghost" onClick={() => saveOrCopy()} title="Save (⌘S)">Save</button>
+        <button className="ghost wide-only" onClick={() => setGallery({})} title="Start from a worked example">Templates</button>
+        <button className="ghost wide-only" onClick={openFile} title="Open (⌘O)">Open</button>
+        <button className="ghost wide-only" onClick={() => saveOrCopy()} title="Save (⌘S)">Save</button>
         <MenuButton
           label="File"
           items={[
@@ -705,7 +706,7 @@ export default function App() {
       {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
       {passphraseDialog}
       {followAsk && (
-        <div className="overlay">
+        <Modal onClose={() => setFollowAsk(null)}>
           <form
             className="palette passphrase"
             role="dialog"
@@ -727,7 +728,7 @@ export default function App() {
               <button type="submit">Open</button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
       {gallery && (
         <TemplateGallery

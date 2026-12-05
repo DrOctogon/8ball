@@ -8,6 +8,10 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 - Desktop frontier progress and Cancel (e21s02): **Frontier** in Decisions → Optimize shows the point being optimized and its candidates (“Frontier point 3 of 8 · 45 / 100 candidates…”), and **Cancel** stops the sweep within the current candidate batch, keeping the points already finished as a frontier labelled **Partial efficient frontier**. Engine: `eightball_opt::frontier_with_progress(model, points, opts, progress)` reports `FrontierProgress { points_done, points_total, candidates_done, candidates_budget }` and honours `opts.cancel`; `Frontier.cancelled` is serialized only when true. CLI, MCP and Python frontier output is byte-identical.
 
+### Changed
+
+- Desktop keyboard and narrow-window use (e21s04, deferred items of `specs/ux/AUDIT-2026-12.md`): an assumption's distribution in the Sheet is a button that Enter or Space opens in the distribution editor (a problem jump focuses it); modal dialogs (template gallery, welcome, Import Excel, distribution editor, passphrase, Open shared model, command palette) trap Tab and Shift+Tab, close on Esc and return the focus to what opened them; below 1000 px Templates, Open and Save move from the header into the **File** menu, keeping Trials, Run settings and Run/Stop visible at 900 and 760 px.
+
 ## [3.0.0-rc.2] - 2026-12-05
 
 Second draft of v3, published as an unsigned testing prerelease: Excel model import (e15), beauty & cosmetics templates, and an easier desktop layout. Known limits: formula cells in lookup tables, text lookup keys and `#REF!` cells are refused by the importer; iteration starts from 0 (one sample workbook's option-value loop gives NaN where Excel, iterating from its last values, does not); importer values were checked against LibreOffice's and the workbooks' cached values, not against Excel itself; the desktop's native dialogs for Excel import were not tried; earlier limits of 3.0.0-rc.1 still apply.

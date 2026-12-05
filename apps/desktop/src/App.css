@@ -80,6 +80,10 @@ button.link:hover { color: var(--text); }
 .title { display: flex; flex-direction: column; line-height: 1.15; margin-right: 8px; min-width: 0; }
 .model-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
 .bar > button, .bar > .field, .bar > .menu-wrap { flex-shrink: 0; }
+/* Narrow windows: Templates, Open and Save stay reachable in the File menu. */
+@media (max-width: 1000px) {
+  .bar > .wide-only { display: none; }
+}
 .file { font-size: 11px; }
 .progress { background: var(--panel); }
 .progress > div { height: 2px; background: var(--forecast); transition: width 120ms linear; }
@@ -125,6 +129,7 @@ button.link:hover { color: var(--text); }
 .sheet .sub { font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
 .sheet .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 .sheet .dist { color: var(--assumption); }
+.sheet .dist-edit { border: 0; background: none; padding: 0; text-align: left; }
 .sheet tr.clickable { cursor: pointer; }
 .sheet tr.clickable:hover, .sheet tr.selected { background: var(--raised); }
 .sheet input.cell { width: 100%; border: 1px solid transparent; background: transparent; border-radius: 4px; padding: 3px 6px; }
@@ -204,6 +209,7 @@ table.sobol td, table.forecasts td { padding: 4px 6px; border-bottom: 1px solid 
 .mini-stats dd { margin: 0; font-variant-numeric: tabular-nums; }
 
 /* command palette */
+.overlay:focus { outline: none; }
 .overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: grid; justify-items: center; align-items: start; padding-top: 14vh; z-index: 30; }
 .palette { width: min(560px, 90vw); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4); }
 .palette input { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 14px 16px; font-size: 15px; outline: none; }

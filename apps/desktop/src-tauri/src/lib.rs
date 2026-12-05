@@ -1593,11 +1593,57 @@ mod commands {
     }
 }
 
+/// Native e2e tests only (debug builds; never compiled into release): with `EIGHTBALL_TEST_DIALOG_PATH`
+/// set, this stands in for the dialog plugin so WebDriver drives the real file commands without a
+/// native dialog. `open` returns that path; `save` returns `EIGHTBALL_TEST_SAVE_DIR` joined with the
+/// dialog's suggested file name.
+#[cfg(debug_assertions)]
+mod test_dialog {
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct SaveOptions {
+        default_path: Option<String>,
+    }
+
+    #[tauri::command]
+    fn open() -> Option<String> {
+        std::env::var("EIGHTBALL_TEST_DIALOG_PATH").ok()
+    }
+
+    #[tauri::command]
+    fn save(options: SaveOptions) -> Option<String> {
+        let dir = std::env::var_os("EIGHTBALL_TEST_SAVE_DIR")?;
+        let name = options.default_path.unwrap_or_else(|| "untitled".into());
+        let name = std::path::Path::new(&name).file_name()?.to_owned();
+        Some(
+            std::path::Path::new(&dir)
+                .join(name)
+                .to_string_lossy()
+                .into_owned(),
+        )
+    }
+
+    pub fn plugin<R: tauri::Runtime>() -> Option<tauri::plugin::TauriPlugin<R>> {
+        std::env::var_os("EIGHTBALL_TEST_DIALOG_PATH")?;
+        Some(
+            tauri::plugin::Builder::new("dialog")
+                .invoke_handler(tauri::generate_handler![open, save])
+                .build(),
+        )
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_dialog::init())
+    let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
+    #[cfg(debug_assertions)]
+    let builder = match test_dialog::plugin() {
+        Some(stub) => builder.plugin(stub),
+        None => builder.plugin(tauri_plugin_dialog::init()),
+    };
+    #[cfg(not(debug_assertions))]
+    let builder = builder.plugin(tauri_plugin_dialog::init());
+    builder
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             commands::validate_model,

@@ -1,5 +1,6 @@
 //! Hypothesis tests on observed samples: t-tests, rank tests, one-way ANOVA, Kruskal–Wallis,
-//! chi-square independence and correlation tests, with effect sizes and assumption checks.
+//! chi-square independence and correlation tests, with effect sizes and assumption checks, and
+//! post-hoc pairwise comparisons (Tukey HSD after ANOVA, Dunn after Kruskal–Wallis).
 //!
 //! All tests are two-sided and follow `scipy.stats` defaults, including its automatic choice
 //! between exact and normal-approximation p-values (see `oracles/gen_stats.py`). Assumption
@@ -35,6 +36,10 @@ pub enum TestKind {
     Wilcoxon,
     Anova,
     Kruskal,
+    /// One-way ANOVA with Tukey HSD pairwise comparisons.
+    Tukey,
+    /// Kruskal–Wallis with Dunn's pairwise comparisons.
+    Dunn,
     ChiSquare,
     Pearson,
     Spearman,
@@ -471,6 +476,136 @@ pub fn kruskal(groups: &[&[f64]]) -> Result<TestStat, TestError> {
     ))
 }
 
+// ---------- post-hoc pairwise comparisons
+
+/// Multiple-comparison adjustment for Dunn's test.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PAdjust {
+    #[default]
+    Holm,
+    Bonferroni,
+}
+
+/// One pair of a post-hoc comparison (`a` before `b` in group order).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PairComparison {
+    pub a: String,
+    pub b: String,
+    /// Mean of `a` − mean of `b` (Tukey) or mean rank of `a` − mean rank of `b` (Dunn).
+    pub difference: f64,
+    /// Studentized range q = |difference| / SE (Tukey) or signed z (Dunn).
+    pub statistic: f64,
+    /// Family-wise p-value: Tukey's studentized range, or Dunn's adjusted p.
+    pub p_value: f64,
+    /// Dunn's p before adjustment.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub p_unadjusted: Option<f64>,
+    /// 95% simultaneous confidence interval for the difference (Tukey).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ci_low: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ci_high: Option<f64>,
+    pub significant: bool,
+}
+
+fn pairs(samples: &[Sample]) -> impl Iterator<Item = (usize, usize)> + '_ {
+    (0..samples.len()).flat_map(move |i| (i + 1..samples.len()).map(move |j| (i, j)))
+}
+
+/// Tukey–Kramer HSD on every pair of groups (scipy's `tukey_hsd`, equal variances), with 95%
+/// simultaneous intervals.
+pub fn tukey_hsd(samples: &[Sample]) -> Result<Vec<PairComparison>, TestError> {
+    let groups: Vec<&[f64]> = samples.iter().map(|s| s.values.as_slice()).collect();
+    anova(&groups)?;
+    let k = groups.len() as f64;
+    let n: f64 = groups.iter().map(|g| g.len() as f64).sum();
+    let df = n - k;
+    let mse = groups
+        .iter()
+        .map(|g| (g.len() as f64 - 1.0) * var(g))
+        .sum::<f64>()
+        / df;
+    let crit = crate::studentized_range::ppf(1.0 - ALPHA, k, df);
+    Ok(pairs(samples)
+        .map(|(i, j)| {
+            let (a, b) = (groups[i], groups[j]);
+            let diff = mean(a) - mean(b);
+            let se = (mse / 2.0 * (1.0 / a.len() as f64 + 1.0 / b.len() as f64)).sqrt();
+            let q = diff.abs() / se;
+            let p = crate::studentized_range::sf(q, k, df);
+            PairComparison {
+                a: samples[i].name.clone(),
+                b: samples[j].name.clone(),
+                difference: diff,
+                statistic: q,
+                p_value: p,
+                p_unadjusted: None,
+                ci_low: Some(diff - crit * se),
+                ci_high: Some(diff + crit * se),
+                significant: p < ALPHA,
+            }
+        })
+        .collect())
+}
+
+/// Dunn's test on every pair of groups: mean-rank differences with the tie-corrected variance,
+/// two-sided normal p-values, adjusted by Holm or Bonferroni.
+pub fn dunn(samples: &[Sample], adjust: PAdjust) -> Result<Vec<PairComparison>, TestError> {
+    let groups: Vec<&[f64]> = samples.iter().map(|s| s.values.as_slice()).collect();
+    kruskal(&groups)?;
+    let all: Vec<f64> = groups.iter().flat_map(|g| g.iter().copied()).collect();
+    let (r, ties) = ranks(&all);
+    let n = all.len() as f64;
+    let mut start = 0;
+    let mean_ranks: Vec<f64> = groups
+        .iter()
+        .map(|g| {
+            let m = mean(&r[start..start + g.len()]);
+            start += g.len();
+            m
+        })
+        .collect();
+    let spread = n * (n + 1.0) / 12.0 - tie_term(&ties) / (12.0 * (n - 1.0));
+    let mut out: Vec<PairComparison> = pairs(samples)
+        .map(|(i, j)| {
+            let diff = mean_ranks[i] - mean_ranks[j];
+            let z = diff
+                / (spread * (1.0 / groups[i].len() as f64 + 1.0 / groups[j].len() as f64)).sqrt();
+            let p = z_two_sided(z);
+            PairComparison {
+                a: samples[i].name.clone(),
+                b: samples[j].name.clone(),
+                difference: diff,
+                statistic: z,
+                p_value: p,
+                p_unadjusted: Some(p),
+                ci_low: None,
+                ci_high: None,
+                significant: false,
+            }
+        })
+        .collect();
+    let m = out.len() as f64;
+    match adjust {
+        PAdjust::Bonferroni => out
+            .iter_mut()
+            .for_each(|c| c.p_value = (c.p_value * m).min(1.0)),
+        PAdjust::Holm => {
+            let mut order: Vec<usize> = (0..out.len()).collect();
+            order.sort_by(|&a, &b| out[a].p_value.total_cmp(&out[b].p_value));
+            let mut running: f64 = 0.0;
+            for (rank, &i) in order.iter().enumerate() {
+                running = running.max((out[i].p_value * (m - rank as f64)).min(1.0));
+                out[i].p_value = running;
+            }
+        }
+    }
+    out.iter_mut()
+        .for_each(|c| c.significant = c.p_value < ALPHA);
+    Ok(out)
+}
+
 // ---------- chi-square independence
 
 /// Expected counts under independence.
@@ -792,6 +927,8 @@ pub struct TestOptions {
     pub mu: f64,
     /// Student's pooled-variance t-test instead of Welch's.
     pub equal_var: bool,
+    /// Adjustment of Dunn's pairwise p-values.
+    pub p_adjust: PAdjust,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -844,6 +981,9 @@ pub struct TestReport {
     pub missing: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub table: Option<Contingency>,
+    /// Post-hoc comparisons of every pair of groups (Tukey, Dunn).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pairwise: Option<Vec<PairComparison>>,
     pub checks: Vec<Check>,
     /// Plain-language reading at the 5% level.
     pub interpretation: String,
@@ -964,8 +1104,8 @@ pub fn run(kind: TestKind, data: &TestData, opts: TestOptions) -> Result<TestRep
     };
     // Name the offending group in size errors; the test functions only see slices.
     let min_each = match kind {
-        K::T | K::Anova => 2,
-        K::MannWhitney | K::Kruskal => 1,
+        K::T | K::Anova | K::Tukey => 2,
+        K::MannWhitney | K::Kruskal | K::Dunn => 1,
         _ => 0,
     };
     for s in samples {
@@ -973,6 +1113,7 @@ pub fn run(kind: TestKind, data: &TestData, opts: TestOptions) -> Result<TestRep
     }
     let vals = |i: usize| samples[i].values.as_slice();
     let mut checks = Vec::new();
+    let mut pairwise = None;
     let (test, statistic_name, effect_name, result) = match kind {
         K::T => {
             let (a, b) = two_numeric(kind, samples)?;
@@ -1023,19 +1164,34 @@ pub fn run(kind: TestKind, data: &TestData, opts: TestOptions) -> Result<TestRep
                 wilcoxon(&d)?,
             )
         }
-        K::Anova | K::Kruskal => {
+        K::Anova | K::Tukey => {
             let groups: Vec<&[f64]> = (0..samples.len()).map(vals).collect();
-            if kind == K::Anova {
-                let r = anova(&groups)?;
-                for s in samples {
-                    checks.extend(normality(&s.name, &s.values));
-                }
-                checks.extend(equal_variances(samples, true));
-                ("one-way ANOVA", "F", "eta_squared", r)
-            } else {
-                let r = kruskal(&groups)?;
-                ("Kruskal-Wallis H test", "H", "eta_squared", r)
+            let r = anova(&groups)?;
+            for s in samples {
+                checks.extend(normality(&s.name, &s.values));
             }
+            checks.extend(equal_variances(samples, true));
+            if kind == K::Tukey {
+                pairwise = Some(tukey_hsd(samples)?);
+                ("one-way ANOVA with Tukey HSD", "F", "eta_squared", r)
+            } else {
+                ("one-way ANOVA", "F", "eta_squared", r)
+            }
+        }
+        K::Kruskal => {
+            let groups: Vec<&[f64]> = (0..samples.len()).map(vals).collect();
+            let r = kruskal(&groups)?;
+            ("Kruskal-Wallis H test", "H", "eta_squared", r)
+        }
+        K::Dunn => {
+            let groups: Vec<&[f64]> = (0..samples.len()).map(vals).collect();
+            let r = kruskal(&groups)?;
+            pairwise = Some(dunn(samples, opts.p_adjust)?);
+            let test = match opts.p_adjust {
+                PAdjust::Holm => "Kruskal-Wallis H test with Dunn's test (Holm)",
+                PAdjust::Bonferroni => "Kruskal-Wallis H test with Dunn's test (Bonferroni)",
+            };
+            (test, "H", "eta_squared", r)
         }
         K::Pearson | K::Spearman | K::Kendall => {
             let (a, b) = two_numeric(kind, samples)?;
@@ -1063,7 +1219,10 @@ pub fn run(kind: TestKind, data: &TestData, opts: TestOptions) -> Result<TestRep
         K::ChiSquare => unreachable!("handled above"),
     };
     let summaries: Vec<SampleSummary> = samples.iter().map(summary).collect();
-    let interpretation = interpret(kind, opts, &summaries, &result, effect_name);
+    let mut interpretation = interpret(kind, opts, &summaries, &result, effect_name);
+    if let Some(p) = &pairwise {
+        interpretation += &pairwise_reading(kind, p);
+    }
     Ok(TestReport {
         kind,
         test,
@@ -1074,9 +1233,33 @@ pub fn run(kind: TestKind, data: &TestData, opts: TestOptions) -> Result<TestRep
         samples: summaries,
         missing: 0,
         table: None,
+        pairwise,
         checks,
         interpretation,
     })
+}
+
+fn pairwise_reading(kind: TestKind, pairs: &[PairComparison]) -> String {
+    let method = if kind == TestKind::Tukey {
+        "Tukey HSD"
+    } else {
+        "Dunn's test"
+    };
+    let differ: Vec<String> = pairs
+        .iter()
+        .filter(|c| c.significant)
+        .map(|c| format!("'{}' vs '{}' (p = {})", c.a, c.b, fmt_p(c.p_value)))
+        .collect();
+    if differ.is_empty() {
+        format!(" {method}: no pair of groups differs at the 5% family-wise level.")
+    } else {
+        format!(
+            " {method}: {} of {} pairs differ at the 5% family-wise level: {}.",
+            differ.len(),
+            pairs.len(),
+            differ.join(", ")
+        )
+    }
 }
 
 fn chi_square_report(cols: &[(String, Vec<String>); 2]) -> Result<TestReport, TestError> {
@@ -1164,6 +1347,7 @@ fn chi_square_report(cols: &[(String, Vec<String>); 2]) -> Result<TestReport, Te
         result,
         samples,
         missing: 0,
+        pairwise: None,
         table: Some(Contingency {
             rows,
             columns,
@@ -1244,11 +1428,11 @@ fn interpret(
             };
             format!("The signed-rank shift of {what} is {verdict}. {effect}.")
         }
-        K::Anova => format!(
+        K::Anova | K::Tukey => format!(
             "The difference between the means of {} is {verdict}. {effect}.",
             names()
         ),
-        K::Kruskal => format!(
+        K::Kruskal | K::Dunn => format!(
             "The difference between the distributions of {} is {verdict}. {effect}.",
             names()
         ),

@@ -1768,6 +1768,7 @@ name = "eightball-stats"
 version = "3.0.0-rc.2"
 dependencies = [
  "eightball-model",
+ "libm",
  "serde",
  "serde_json",
  "sobol_burley",

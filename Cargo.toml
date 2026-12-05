@@ -45,6 +45,13 @@ debug = false
 [profile.dev.package.eightball-forecast]
 opt-level = 3
 
+# Studentized range quadrature (Tukey HSD) takes seconds per quantile unoptimized.
+[profile.dev.package.eightball-stats]
+opt-level = 3
+
+[profile.dev.package.libm]
+opt-level = 3
+
 # Passphrase key derivation (age's scrypt) is calibrated to ~1 s; unoptimized it is far slower.
 [profile.dev.package.scrypt]
 opt-level = 3

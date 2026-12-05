@@ -19,6 +19,9 @@ First draft of v4, published as an unsigned testing prerelease: native-app proof
 ### Changed
 
 - Desktop accessibility (e22s04): the problems list shows warnings next to errors — when the formulas do not compile, the distribution and correlation lints (W104–W106, `eightball_sim::lint::model_lints`) still run, and the title reads e.g. “1 error blocks running · 1 warning”. The dark theme passes axe colour-contrast checks (new e2e test with screenshots): primary/danger buttons and severity badges use dark text on the light dark-theme accents, YAML colours come from the theme instead of CodeMirror's light-only style, the YAML editor is labelled “Model YAML”, and run statistics are a proper description list. `docs/screen-reader-checklist.md` lists what axe and aria snapshots verify and the VoiceOver pass still done by hand.
+### Added
+
+- Scenario comparison (e25s01): `8ball compare RUN RUN [...] [--model MODEL] [--json]` shows each output's mean, median, standard deviation, P5, P95 and certainty in two or more saved runs (result JSON files from `run --json` or `run --out`, or history entries of `--model`), the difference of each run from the first and whether it is beyond Monte Carlo error (|Δ| > 1.96 standard errors of the difference: sd/√n for means, sd/√(2(n−1)) for standard deviations, √(c(1−c)/n) for certainties; percentiles are shown but not tested). MCP tool `compare_runs`, Python `eightball.compare(...)` and desktop **History → Compare runs** (tick runs; a dialog with one table per output). Library: `eightball_store::{compare, load_run, record_from_result_json}`. Documented in `docs/v2.md` section 21.
 
 ## [3.0.0-rc.3] - 2026-12-05
 

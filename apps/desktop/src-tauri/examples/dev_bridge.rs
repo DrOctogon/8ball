@@ -264,6 +264,12 @@ fn main() {
             "history_diff" => app::history_diff(&s("path"), &s("from"), &s("text"))
                 .map(|v| json!(v))
                 .map_err(|e| json!(e)),
+            "history_compare" => app::history_compare(
+                &s("path"),
+                &arg::<Vec<String>>(&args, "ids").unwrap_or_default(),
+            )
+            .map(|v| json!(v))
+            .map_err(|e| json!(e)),
             "history_explain" => app::history_explain(
                 &s("path"),
                 &s("from"),

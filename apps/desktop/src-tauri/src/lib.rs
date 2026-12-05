@@ -1184,6 +1184,15 @@ pub fn history_explain(
         .map_err(Into::into)
 }
 
+/// Recorded runs side by side, the first being the baseline (`8ball compare --model`).
+pub fn history_compare(path: &str, ids: &[String]) -> Result<eightball_store::Comparison, UiError> {
+    let runs = ids
+        .iter()
+        .map(|id| eightball_store::load_run(id, Some(std::path::Path::new(path))).map_err(err))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(eightball_store::compare(&runs))
+}
+
 /// Model changes between a history entry and the current text.
 pub fn history_diff(
     path: &str,
@@ -1586,6 +1595,13 @@ mod commands {
         super::history_diff(&path, &from, &text)
     }
     #[tauri::command]
+    pub fn history_compare(
+        path: String,
+        ids: Vec<String>,
+    ) -> Result<eightball_store::Comparison, UiError> {
+        super::history_compare(&path, &ids)
+    }
+    #[tauri::command]
     pub async fn history_explain(
         path: String,
         from: String,
@@ -1711,6 +1727,7 @@ pub fn run() {
             commands::history_branch,
             commands::history_switch,
             commands::history_diff,
+            commands::history_compare,
             commands::history_explain
         ])
         .run(context)

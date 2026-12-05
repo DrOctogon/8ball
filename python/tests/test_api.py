@@ -1,5 +1,6 @@
 """Python API tests (run: python -m pytest python/tests after `maturin develop`)."""
 
+import json
 import math
 import os
 import sys
@@ -349,6 +350,7 @@ def test_interface_parity_with_mcp():
         "refresh_data": eb.Model.refresh_data, "list_data_sources": eb.data_sources,
         "import_excel": eb.import_excel, "prepare_data": eb.prepare, "regression": eb.regress,
         "estimate_elasticity": eb.estimate_elasticity, "estimate_lift": eb.estimate_lift,
+        "compare_runs": eb.compare,
     }
     assert {t["name"] for t in eb.tools()} == set(covered)
 
@@ -635,3 +637,22 @@ def test_import_excel_writes_files_and_reports_errors(tmp_path):
         eb.import_excel(FUTURA_XLSX, outputs=["Nope!C9"])
     with pytest.raises(eb.ModelError, match="it is a formula cell"):
         eb.import_excel(FUTURA_XLSX, uncertain=[{"cell": "Model!C6", "name": "x", "dist": {"type": "normal", "mean": 1, "sd": 1}}])
+
+
+def test_compare_flags_a_difference_beyond_monte_carlo_error(tmp_path):
+    def model(mean):
+        return eb.Model.from_dict({
+            "schema": "8ball/v0", "name": "c",
+            "assumptions": {"x": {"dist": {"type": "normal", "mean": mean, "sd": 10}}},
+            "outputs": {"x": {}},
+        })
+    base = model(100).run(trials=10_000, seed=1)
+    same = tmp_path / "same.json"
+    same.write_text(json.dumps(model(100).run(trials=10_000, seed=2).raw))
+    shifted = model(101).run(trials=10_000, seed=3)
+    c = eb.compare(base, same, shifted, labels=["base"])
+    assert [r["label"] for r in c["runs"]] == ["base", str(same), "run 3"]
+    mean = next(s for s in c["outputs"][0]["stats"] if s["stat"] == "mean")
+    assert mean["beyond_error"] == [None, False, True]
+    p95 = next(s for s in c["outputs"][0]["stats"] if s["stat"] == "p95")
+    assert p95["beyond_error"] == [None, None, None]

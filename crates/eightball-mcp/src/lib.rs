@@ -654,6 +654,17 @@ pub fn tools() -> Vec<Value> {
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "openWorldHint": false },
         }),
         json!({
+            "name": "compare_runs",
+            "title": "Compare saved runs",
+            "description": "Compare two or more saved runs side by side, as `8ball compare`: each output's mean, median, standard deviation, P5, P95 and certainty in every run, the difference from the first run (the baseline) and whether it is beyond Monte Carlo error (|difference| > 1.96 standard errors of the difference; `beyond_error` is null where not tested: median, P5 and P95 always). Runs are independent samples: same-seed or Latin hypercube / Sobol runs make the test conservative.",
+            "inputSchema": { "type": "object", "properties": {
+                "runs": { "type": "array", "minItems": 2, "items": { "type": ["string", "object"] }, "description": "Runs, baseline first: paths of result JSON files (run_simulation output, `8ball run --json`, `run --out` results.json or its folder), history entry ids or branches of `model_path`, or run_simulation result objects." },
+                "model_path": { "type": "string", "description": "Model file whose history holds the entries named in `runs`." },
+                "labels": { "type": "array", "items": { "type": "string" }, "description": "Names for the runs (default: the path or entry, or run N for result objects)." }
+            }, "required": ["runs"] },
+            "annotations": ro(),
+        }),
+        json!({
             "name": "write_report",
             "title": "Write an HTML report",
             "description": "Simulate the model and write a self-contained HTML report (charts, statistics, sensitivity, assumptions, receipt) to `output`.",
@@ -1198,10 +1209,41 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
             std::fs::write(out, &html).map_err(|e| format!("cannot write {out}: {e}"))?;
             Ok(json!({ "written": out, "bytes": html.len(), "run_id": r.receipt.run_id }))
         }
+        "compare_runs" => compare_runs(a),
         "import_excel" => import_excel(a),
         "prepare_data" => prepare_data(a),
         other => Err(format!("unknown tool '{other}'")),
     }
+}
+
+fn compare_runs(a: &Value) -> Result<Value, String> {
+    let specs = a
+        .get("runs")
+        .and_then(Value::as_array)
+        .filter(|r| r.len() >= 2)
+        .ok_or("`runs` needs at least two runs")?;
+    let model = s(a, "model_path").map(Path::new);
+    let mut runs = specs
+        .iter()
+        .enumerate()
+        .map(|(i, r)| match r {
+            Value::String(spec) => eightball_store::load_run(spec, model),
+            _ => eightball_store::record_from_result_json(r)
+                .map(|rec| (format!("run {}", i + 1), rec))
+                .map_err(|e| format!("runs[{i}]: {e}")),
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    for (run, label) in runs.iter_mut().zip(
+        a.get("labels")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten(),
+    ) {
+        if let Some(l) = label.as_str() {
+            run.0 = l.to_string();
+        }
+    }
+    serde_json::to_value(eightball_store::compare(&runs)).map_err(|e| e.to_string())
 }
 
 fn prepare_data(a: &Value) -> Result<Value, String> {

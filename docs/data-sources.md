@@ -124,6 +124,51 @@ Checks on `8ball validate`, `8ball run` and every other run:
 
 The attribution of every fetch-backed entry is printed in the `8ball run` footer, in the HTML report and in the run JSON (`attribution`). Models without `fetch:` entries give the same results as before.
 
+## Preparing data
+
+A data entry's `prepare:` lists steps that clean and reshape the table after it is read (after the fetch snapshot is read, before `resample`). The file is never changed: every run, refresh or new file re-runs the same steps, so results are reproducible.
+
+```yaml
+data:
+  west_sales:
+    source: data/store-sales.csv
+    time: month
+    value: units
+    prepare:
+      - filter: { column: region, equals: West }        # or in: [West, North] / not_in: [...]
+      - compute: { name: units, expr: units * pack_size }
+      - aggregate: { by: [month], columns: { units: { column: units, how: sum } } }
+      - sort: { by: [month] }
+```
+
+| Step | Form | What it does |
+|---|---|---|
+| `compute` | `{name, expr}` | New column (or replaces `name`) from an 8ball formula over the columns, row by row: `(price - cost) / price`, `IF(units > 8, 1, 0)`, `ROUND(x, 2)`. Missing values are NaN; results that are not finite (division by zero) are missing. |
+| `recode` | `{column, name?, map: {old: new}, default?}` | Replaces values by the map, matched on the cell's text (`10`, not `10.0`). Unmatched values get `default`, else stay. `name` writes a new column instead of replacing `column`. |
+| `recode` | `{column, name?, bins: [edges], labels: [...], default?}` | Bins numbers: a value in `(edges[i], edges[i+1]]` gets `labels[i]` (right-closed, like `pandas.cut`). Values outside the edges get `default`, else are missing. |
+| `filter` | `{expr}` | Keeps rows where the formula is true (non-zero). A comparison with a missing value is false (`<>` is true). |
+| `filter` | `{column, equals \| in \| not_in}` | Keeps rows whose text equals the value / is in the list / is not in it. Exact and case-sensitive; missing never matches (so `not_in` drops missing rows too). |
+| `sort` | `{by: [cols], descending?}` | Stable sort (ties keep file order); missing values last in either direction; numbers before text. |
+| `aggregate` | `{by: [cols], columns: {out: {column, how}}}` | One row per distinct `by` combination, in first-seen order (missing is a group of its own). `how`: `sum`, `mean`, `min`, `max`, `median` (numbers; missing skipped; a group with no values is missing), `count` (non-missing values), `first`, `last` (first/last non-missing value). |
+| `pivot_wider` | `{id, names_from, values_from}` | Long to wide: one row per distinct `id` (a column or a list), one new column per distinct value of `names_from` (first-seen order) holding `values_from`. Other columns are dropped. Two rows with the same id and name are an error. |
+| `pivot_longer` | `{id, columns?, names_to, values_to}` | Wide to long: each of `columns` (default: every column not in `id`) becomes rows with its name in `names_to` and its value in `values_to`, column by column. |
+| `rename` | `{old: new}` | Renames columns. |
+| `select` | `[cols]` | Keeps these columns in this order. |
+| `drop_missing` | `{columns?}` | Drops rows with a missing value in any of `columns` (default: any column). |
+| `fill_missing` | `{column, value}` or `{column, method}` | Fills missing values with `value` (number or text), or `method: previous` (last value carried forward), `next` (next value carried back) or `mean` (the column's mean). |
+
+Expressions are 8ball formulas (the language of `formulas:`), so they are numeric: a column name in an expression must be a valid name (rename others first), and a text column (most values not numbers, dates included) cannot be used in a calculation. To test text, use `filter` with `column`/`equals`/`in`/`not_in`, or `recode` it into a number with `name:`.
+
+**Errors name the step and column**, e.g. `data 'sales': prepare step 2 (sort): no column 'unit' (have: region, month, units)`. `8ball validate` checks each step's form (`E012` at `data.<name>.prepare[i]`); columns are checked when the data is read. `vintages: true` backtests refuse an entry with `prepare:` (the as-published values are read raw).
+
+The same steps in pandas (fixtures `oracles/fixtures/prepare.json` from `oracles/gen_prepare.py`, matched exactly, floats to 1e-12): `compute` is `DataFrame.eval`; `recode` is `Series.map` with a default or `pandas.cut(right=True)`; `filter` is boolean indexing (`not_in` is `s.notna() & ~s.isin(...)`); `sort` is `sort_values(kind="stable", na_position="last")`; `aggregate` is `groupby(by, sort=False, dropna=False).agg(...)` with `sum(min_count=1)`; `pivot_wider` is `pivot` with rows and columns in first-seen order; `pivot_longer` is `melt`; `drop_missing` is `dropna(subset=...)`; `fill_missing` is `fillna`, `ffill`, `bfill` or `fillna(mean())`.
+
+Try steps outside a model, or see what a run reads:
+
+- `8ball data prepare FILE --steps steps.yaml [-o out.csv] [--sheet S] [--json]` runs a YAML list of steps on a file and writes CSV (rows in → out per step on stderr). Text that a spreadsheet would run as a formula (`=`, `+`, `-`, `@` first) is refused in the CSV.
+- `8ball data preview MODEL ENTRY [--rows N]` prints rows in → out per step and the first rows of a data entry as runs read it.
+- MCP `prepare_data` (a `file`, or a model with `entry`; `steps` replace the entry's; `rows` limits the rows returned) and Python `eightball.prepare(path, steps, rows=None)` return `columns`, `rows`, `total_rows` and `steps` (rows in → out).
+
 ## Aligning frequencies
 
 Fetched series rarely share a calendar: daily sales, monthly CPI, weekly fuel prices. Two tools line them up.

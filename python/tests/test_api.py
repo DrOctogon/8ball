@@ -282,6 +282,20 @@ def test_statistical_test_on_data_columns(tmp_path):
         eb.test(p, "pearson", "before")
 
 
+def test_prepare_runs_steps_and_reports_rows_per_step(tmp_path):
+    p = tmp_path / "sales.csv"
+    p.write_text("region,month,units\nWest,2024-01,3\nEast,2024-01,\nWest,2024-02,5\nEast,2024-02,7\n")
+    steps = [{"drop_missing": {}},
+             {"aggregate": {"by": ["region"], "columns": {"total": {"column": "units", "how": "sum"}}}}]
+    r = eb.prepare(p, steps)
+    assert r["columns"] == ["region", "total"]
+    assert r["rows"] == [["West", 8.0], ["East", 7.0]]
+    assert [(s["rows_in"], s["rows_out"]) for s in r["steps"]] == [(4, 3), (3, 2)]
+    assert eb.prepare(p, steps, rows=1)["rows"] == [["West", 8.0]]
+    with pytest.raises(eb.ModelError, match=r"prepare step 1 \(select\): no column 'unit'"):
+        eb.prepare(p, [{"select": ["unit"]}])
+
+
 def test_interface_parity_with_mcp():
     """Every MCP tool is reachable from the Python API (by a method or eb.call)."""
     covered = {
@@ -295,7 +309,7 @@ def test_interface_parity_with_mcp():
         "value_of_information": eb.Model.value_of_information, "fetch_data": eb.fetch,
         "bootstrap": eb.Model.bootstrap, "statistical_test": eb.test,
         "refresh_data": eb.Model.refresh_data, "list_data_sources": eb.data_sources,
-        "import_excel": eb.import_excel,
+        "import_excel": eb.import_excel, "prepare_data": eb.prepare,
     }
     assert {t["name"] for t in eb.tools()} == set(covered)
 

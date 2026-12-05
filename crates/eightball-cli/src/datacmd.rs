@@ -1,5 +1,6 @@
 //! `8ball data refresh`: rewrite fetch-backed data snapshots; `8ball data resample`: downsample a
-//! dated series to calendar periods; `8ball data sources`: list the admitted sources.
+//! dated series to calendar periods; `8ball data prepare`/`preview`: run preparation steps;
+//! `8ball data sources`: list the admitted sources.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -41,6 +42,29 @@ pub enum Action {
     /// List the admitted public data sources (docs/data-sources.md): key need, licence and
     /// publisher; `--json` adds terms, attribution, cadence and an example `fetch:` request.
     Sources,
+    /// Run preparation steps (a YAML list, as a data entry's `prepare:`) on a data file and write
+    /// the result as CSV. The file itself is not changed. Rows in → out per step go to stderr.
+    Prepare {
+        file: PathBuf,
+        /// YAML (or JSON) file with the list of steps.
+        #[arg(long)]
+        steps: PathBuf,
+        /// Sheet or table for multi-table files.
+        #[arg(long)]
+        sheet: Option<String>,
+        /// CSV file to write (default: print to stdout).
+        #[arg(long, short)]
+        out: Option<PathBuf>,
+    },
+    /// Show a model data entry as runs read it (after its `prepare:` steps): rows in → out per
+    /// step and the first rows.
+    Preview {
+        model: PathBuf,
+        entry: String,
+        /// Rows to show.
+        #[arg(long, default_value_t = 10)]
+        rows: usize,
+    },
 }
 
 pub fn cmd(action: Action, as_json: bool) -> ExitCode {
@@ -49,6 +73,15 @@ pub fn cmd(action: Action, as_json: bool) -> ExitCode {
         Action::Sources => {
             sources(as_json);
             return ExitCode::SUCCESS;
+        }
+        Action::Prepare {
+            file,
+            steps,
+            sheet,
+            out,
+        } => return report(prepare(&file, &steps, sheet, out.as_deref(), as_json)),
+        Action::Preview { model, entry, rows } => {
+            return report(preview(&model, &entry, rows, as_json));
         }
         Action::Resample {
             file,
@@ -153,6 +186,118 @@ fn resample(
             );
         }
     }
+    Ok(())
+}
+
+fn report(r: Result<(), String>) -> ExitCode {
+    match r {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::from(1)
+        }
+    }
+}
+
+fn prepare(
+    file: &std::path::Path,
+    steps: &std::path::Path,
+    sheet: Option<String>,
+    out: Option<&std::path::Path>,
+    as_json: bool,
+) -> Result<(), String> {
+    let text = eightball_crypt::read_to_string(steps)
+        .map_err(|e| format!("cannot read {}: {e}", steps.display()))?;
+    let steps: Vec<eightball_model::PrepareStep> =
+        serde_saphyr::from_str(&text).map_err(|e| format!("{}: {e}", steps.display()))?;
+    if as_json && out.is_none() {
+        let v = eightball_mcp::call(
+            "prepare_data",
+            &serde_json::json!({ "file": file, "sheet": sheet, "steps": steps }),
+        )?;
+        println!("{}", serde_json::to_string_pretty(&v).expect("json"));
+        return Ok(());
+    }
+    let table = eightball_data::load(file, sheet.as_deref()).map_err(|e| e.to_string())?;
+    let (table, counts) = eightball_data::prepare(table, &steps).map_err(|e| e.to_string())?;
+    let csv = table.to_csv().map_err(|e| e.to_string())?;
+    for c in &counts {
+        eprintln!(
+            "step {} {}: {} → {} rows",
+            c.step, c.kind, c.rows_in, c.rows_out
+        );
+    }
+    match out {
+        None => print!("{csv}"),
+        Some(p) => {
+            std::fs::write(p, csv).map_err(|e| format!("cannot write {}: {e}", p.display()))?;
+            eprintln!(
+                "{} rows × {} columns → {}",
+                table.rows(),
+                table.columns.len(),
+                p.display()
+            );
+        }
+    }
+    Ok(())
+}
+
+fn preview(model: &std::path::Path, entry: &str, rows: usize, as_json: bool) -> Result<(), String> {
+    let v = eightball_mcp::call(
+        "prepare_data",
+        &serde_json::json!({ "path": model, "entry": entry, "rows": rows }),
+    )?;
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(&v).expect("json"));
+        return Ok(());
+    }
+    for s in v["steps"].as_array().into_iter().flatten() {
+        println!(
+            "step {} {}: {} → {} rows",
+            s["step"],
+            s["kind"].as_str().unwrap_or(""),
+            s["rows_in"],
+            s["rows_out"]
+        );
+    }
+    let text = |c: &serde_json::Value| match c {
+        serde_json::Value::Null => String::new(),
+        serde_json::Value::String(s) => s.clone(),
+        serde_json::Value::Number(n) => {
+            eightball_data::Cell::Number(n.as_f64().unwrap_or(f64::NAN)).text()
+        }
+        other => other.to_string(),
+    };
+    let header: Vec<String> = v["columns"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(text)
+        .collect();
+    let body: Vec<Vec<String>> = v["rows"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|r| r.as_array().into_iter().flatten().map(text).collect())
+        .collect();
+    let widths: Vec<usize> = (0..header.len())
+        .map(|k| {
+            body.iter()
+                .map(|r| r[k].chars().count())
+                .chain([header[k].chars().count()])
+                .max()
+                .unwrap_or(0)
+        })
+        .collect();
+    for line in std::iter::once(&header).chain(&body) {
+        let cells: Vec<String> = line
+            .iter()
+            .zip(&widths)
+            .map(|(c, w)| format!("{c:<w$}"))
+            .collect();
+        println!("{}", cells.join("  ").trim_end());
+    }
+    println!("{} of {} rows", body.len(), v["total_rows"]);
     Ok(())
 }
 

@@ -25,7 +25,7 @@ __version__ = _native.__version__
 __all__ = [
     "Model", "Result", "OutputStats", "ModelError", "call", "tools", "templates",
     "forecast", "forecast_hierarchy", "reconcile", "classify", "fit", "fetch", "data_sources", "schema", "test",
-    "import_excel",
+    "import_excel", "prepare",
 ]
 
 
@@ -510,6 +510,22 @@ def classify(
 ) -> List[dict]:
     """ABC/XYZ classes (and Syntetos–Boylan demand class) for items in a long-format file."""
     return call("classify_items", file=file, id=id, value=value, time=time, sheet=sheet, a=a, b=b, x=x, y=y)
+
+
+def prepare(
+    path: Union[str, os.PathLike],
+    steps: Sequence[dict],
+    rows: Optional[int] = None,
+    *,
+    sheet: Optional[str] = None,
+) -> dict:
+    """Run data preparation steps (as a model data entry's ``prepare:``) on a data file.
+
+    ``steps`` is a list like ``[{"filter": {"column": "region", "equals": "West"}},
+    {"aggregate": {"by": ["month"], "columns": {"units": {"column": "units", "how": "sum"}}}}]``.
+    Returns ``columns``, ``rows`` (all, or the first ``rows``), ``total_rows`` and ``steps``
+    (rows in → out per step). The file is not changed."""
+    return call("prepare_data", file=path, steps=list(steps), rows=rows, sheet=sheet)
 
 
 def fetch(source: str, output: Union[str, os.PathLike], **request: Any) -> dict:

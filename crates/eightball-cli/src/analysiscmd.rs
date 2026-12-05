@@ -184,6 +184,9 @@ pub struct HierarchyArgs {
     method: String,
     #[arg(long)]
     level: Option<u64>,
+    /// Constrain reconciled forecasts and paths to be ≥ 0.
+    #[arg(long)]
+    non_negative: bool,
     /// Joint sample paths (0 = point forecasts only).
     #[arg(long, default_value_t = 1000)]
     paths: u64,
@@ -215,6 +218,9 @@ pub fn hierarchy(a: HierarchyArgs, as_json: bool) -> ExitCode {
     }
     if !a.methods.is_empty() {
         args["methods"] = json!(a.methods);
+    }
+    if a.non_negative {
+        args["non_negative"] = json!(true);
     }
     let obj = args.as_object_mut().expect("object");
     obj.retain(|_, v| !v.is_null());

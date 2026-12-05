@@ -291,6 +291,27 @@ fn hierarchy_node_paths_back_assumptions() {
     );
 }
 
+/// `non_negative: true` reaches the reconciler: every path of the chosen node is ≥ 0.
+#[test]
+fn hierarchy_non_negative_option_constrains_node_paths() {
+    let dir = templates();
+    let text = std::fs::read_to_string(dir.join("shop-hierarchy-plan.8ball.yaml")).unwrap();
+    let m = io::from_yaml_str(&text.replace(
+        "method: mint_shrink",
+        "method: mint_shrink\n      non_negative: true",
+    ))
+    .unwrap();
+    assert!(
+        m.forecasts["total_sales"]
+            .hierarchy
+            .as_ref()
+            .unwrap()
+            .non_negative
+    );
+    let fc = eightball_sim::forecasting::run_forecasts(&m, Some(&dir), 3).unwrap();
+    assert!(fc["total_sales"].paths.iter().flatten().all(|v| *v >= 0.0));
+}
+
 #[test]
 fn hierarchy_forecast_definitions_are_validated() {
     let bad = "schema: 8ball/v0\nname: h\ndata:\n  d: { source: x.csv, value: v }\nforecasts:\n  f:\n    series: d\n    horizon: 3\n    hierarchy: { node: total, keys: [region], crossed: true, method: top_down, id: store }\nassumptions:\n  a: { from_forecast: { forecast: f, aggregate: sum } }\noutputs:\n  a: {}\n";

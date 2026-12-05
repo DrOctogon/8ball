@@ -85,6 +85,9 @@ pub struct ReconcileRequest {
     /// Grouped structures instead of `hierarchy`: each aggregate sums the listed leaves.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub aggregates: Vec<Aggregate>,
+    /// Constrain reconciled leaves (and so every node and scenario row) to be ≥ 0.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub non_negative: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -362,7 +365,7 @@ pub fn reconcile(request: &ReconcileRequest) -> Result<Reconciliation, String> {
         .iter()
         .filter(|n| !children.contains_key(*n))
         .collect();
-    let leaves: BTreeMap<&str, (Vec<f64>, Vec<Vec<f64>>)> = match request.method {
+    let mut leaves: BTreeMap<&str, (Vec<f64>, Vec<Vec<f64>>)> = match request.method {
         Method::BottomUp => leaf_ids
             .iter()
             .map(|id| {
@@ -380,9 +383,28 @@ pub fn reconcile(request: &ReconcileRequest) -> Result<Reconciliation, String> {
             proportions(&leaf_ids, &parents, &children, &inputs, level, horizon)?
         }
         method => project(
-            method, &nodes, &leaf_ids, &children, &order, &inputs, horizon, samples,
+            method,
+            &nodes,
+            &leaf_ids,
+            &children,
+            &order,
+            &inputs,
+            horizon,
+            samples,
+            request.non_negative,
         )?,
     };
+    if request.non_negative && !is_projection(request.method) {
+        // Set negative leaf values to zero; parents are sums of leaves, so stay coherent.
+        for v in leaves
+            .values_mut()
+            .flat_map(|(points, rows)| points.iter_mut().chain(rows.iter_mut().flatten()))
+        {
+            if *v < 0.0 {
+                *v = 0.0;
+            }
+        }
+    }
     let mut totals: BTreeMap<String, ReconciledSeries> = BTreeMap::new();
     for id in order {
         let descendants = children.get(&id).cloned().unwrap_or_default();
@@ -469,6 +491,14 @@ pub fn reconcile(request: &ReconcileRequest) -> Result<Reconciliation, String> {
         ),
         Method::BottomUp => {}
     }
+    if request.non_negative {
+        notes.push(if is_projection(request.method) {
+            "Non-negative: leaves solve the same weighted adjustment subject to leaves ≥ 0 (Wickramasuriya, Turlach & Hyndman, 2020), so every node and scenario row is ≥ 0 and coherent."
+        } else {
+            "Non-negative: negative leaf values are set to zero before parents are summed, so every node and scenario row is ≥ 0 and coherent."
+        }
+        .into());
+    }
     Ok(Reconciliation {
         method: request.method.name(),
         labels: first.labels.clone(),
@@ -479,6 +509,13 @@ pub fn reconcile(request: &ReconcileRequest) -> Result<Reconciliation, String> {
 }
 
 type LeafValues<'a> = BTreeMap<&'a str, (Vec<f64>, Vec<Vec<f64>>)>;
+
+fn is_projection(method: Method) -> bool {
+    matches!(
+        method,
+        Method::Ols | Method::WlsStruct | Method::WlsVar | Method::MintShrink
+    )
+}
 
 /// Top-down / middle-out by forecast proportions. Leaves at or above `level` keep their base.
 fn proportions<'a>(
@@ -591,6 +628,79 @@ fn solve(l: &[Vec<f64>], b: &[f64]) -> Vec<f64> {
     y
 }
 
+/// min ½ xᵀAx − cᵀx subject to x ≥ 0, for symmetric positive-definite A. With A = SᵀW⁻¹S and
+/// c = SᵀW⁻¹ŷ this is non-negative reconciliation as posed by Wickramasuriya, Turlach &
+/// Hyndman (2020). Solved exactly with the Lawson & Hanson (1974) active-set NNLS iteration on
+/// these normal equations, started from the positive part of the unconstrained solution.
+fn nonnegative_qp(a: &[Vec<f64>], c: &[f64], unconstrained: &[f64]) -> Result<Vec<f64>, String> {
+    let m = c.len();
+    let face = |passive: &[bool]| -> Result<Vec<f64>, String> {
+        let idx: Vec<usize> = (0..m).filter(|&j| passive[j]).collect();
+        let sub = idx
+            .iter()
+            .map(|&i| idx.iter().map(|&j| a[i][j]).collect())
+            .collect();
+        let rhs: Vec<f64> = idx.iter().map(|&i| c[i]).collect();
+        let mut z = vec![0.0; m];
+        for (&i, v) in idx.iter().zip(solve(&cholesky(sub)?, &rhs)) {
+            z[i] = v;
+        }
+        Ok(z)
+    };
+    let tol = 1e-10 * c.iter().fold(1.0_f64, |s, v| s.max(v.abs()));
+    let mut x: Vec<f64> = unconstrained
+        .iter()
+        .map(|v| if *v > 0.0 { *v } else { 0.0 })
+        .collect();
+    let mut passive: Vec<bool> = x.iter().map(|v| *v > 0.0).collect();
+    for _ in 0..3 * m + 30 {
+        let z = face(&passive)?;
+        // Step from x toward the face optimum until the first passive leaf reaches zero.
+        let blocked = (0..m)
+            .filter(|&j| passive[j] && z[j] <= 0.0)
+            .map(|j| {
+                (
+                    if x[j] > 0.0 {
+                        x[j] / (x[j] - z[j])
+                    } else {
+                        0.0
+                    },
+                    j,
+                )
+            })
+            .min_by(|p, q| p.0.total_cmp(&q.0));
+        if let Some((alpha, first)) = blocked {
+            for j in (0..m).filter(|&j| passive[j]) {
+                x[j] += alpha * (z[j] - x[j]);
+            }
+            x[first] = 0.0;
+            for j in 0..m {
+                if passive[j] && x[j] <= 0.0 {
+                    x[j] = 0.0;
+                    passive[j] = false;
+                }
+            }
+            continue;
+        }
+        x = z;
+        // KKT: stop when no bound leaf has a positive gradient c − Ax.
+        let enter = (0..m)
+            .filter(|&j| !passive[j])
+            .map(|j| {
+                (
+                    c[j] - a[j].iter().zip(&x).map(|(p, q)| p * q).sum::<f64>(),
+                    j,
+                )
+            })
+            .max_by(|p, q| p.0.total_cmp(&q.0));
+        match enter {
+            Some((w, j)) if w > tol => passive[j] = true,
+            _ => return Ok(x),
+        }
+    }
+    Err("non-negative reconciliation did not converge".into())
+}
+
 /// Shrinkage covariance of residuals toward its diagonal, as in R `hts::shrink.estim`
 /// (Schäfer & Strimmer, 2005): uncentred covariance, λ from correlation-estimate variances.
 pub fn shrink_covariance(residuals: &[Vec<f64>]) -> (Vec<Vec<f64>>, f64) {
@@ -658,6 +768,7 @@ fn project<'a>(
     inputs: &BTreeMap<&str, &LeafForecast>,
     horizon: usize,
     samples: usize,
+    non_negative: bool,
 ) -> Result<LeafValues<'a>, String> {
     let (n, m) = (nodes.len(), leaves.len());
     if m > MAX_PROJECTION_LEAVES || n > MAX_PROJECTION_NODES {
@@ -766,9 +877,10 @@ fn project<'a>(
             }
         }
     }
+    let gram = non_negative.then(|| a.clone());
     let l = cholesky(a)?;
     let dense = method == Method::MintShrink;
-    let map = |y: &dyn Fn(&str) -> f64| -> Vec<f64> {
+    let map = |y: &dyn Fn(&str) -> f64| -> Result<Vec<f64>, String> {
         // b = Pᵀ ŷ; diagonal weights only touch each node's own leaves.
         let mut b = vec![0.0; m];
         for ((id, prow), r) in node_list.iter().zip(&p).zip(&rows) {
@@ -779,16 +891,20 @@ fn project<'a>(
                 r.iter().for_each(|&j| b[j] += prow[j] * v);
             }
         }
-        solve(&l, &b)
+        let x = solve(&l, &b);
+        match &gram {
+            Some(a) if x.iter().any(|v| *v < 0.0) => nonnegative_qp(a, &b, &x),
+            _ => Ok(x),
+        }
     };
     let mut points = vec![vec![0.0; horizon]; m];
     let mut paths = vec![vec![vec![0.0; horizon]; samples]; m];
     for k in 0..horizon {
-        for (j, v) in map(&|id| inputs[id].forecast[k]).into_iter().enumerate() {
+        for (j, v) in map(&|id| inputs[id].forecast[k])?.into_iter().enumerate() {
             points[j][k] = v;
         }
         for s in 0..samples {
-            for (j, v) in map(&|id| inputs[id].paths[s][k]).into_iter().enumerate() {
+            for (j, v) in map(&|id| inputs[id].paths[s][k])?.into_iter().enumerate() {
                 paths[j][s][k] = v;
             }
         }

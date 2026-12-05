@@ -454,6 +454,7 @@ def forecast_hierarchy(
     method: str = "mint_shrink",
     paths: int = 1000,
     include_paths: bool = False,
+    non_negative: bool = False,
     **options: Any,
 ) -> dict:
     """Forecast every level of a hierarchy from leaf data and reconcile with joint paths.
@@ -463,6 +464,7 @@ def forecast_hierarchy(
     sums of leaf histories; joint paths resample residuals at the same dates for every node.
     Extra ``options`` are passed through (``value``, ``time``, ``measure``, ``methods``,
     ``backtest_length``, ``stride``, ``interval``, ``seed``, ``level``).
+    ``non_negative=True`` keeps every reconciled forecast and path ≥ 0 (see ``reconcile``).
     """
     if isinstance(hierarchy, os.PathLike):
         hierarchy = os.fspath(hierarchy)
@@ -479,6 +481,7 @@ def forecast_hierarchy(
         method=method,
         paths=paths,
         include_paths=include_paths,
+        non_negative=non_negative or None,
         **options,
     )
 
@@ -489,6 +492,7 @@ def reconcile(
     interval: float = 0.95,
     method: str = "bottom_up",
     level: Optional[int] = None,
+    non_negative: bool = False,
 ) -> dict:
     """Coherent forecasts from records ``{id, labels, forecast, paths?, residuals?}`` and
     parent/child edges ``{parent, child}``. ``bottom_up`` needs every leaf exactly once and
@@ -499,6 +503,10 @@ def reconcile(
     Optional ``paths`` are joint scenario rows aligned across all leaves: row k must
     represent the same scenario everywhere. This function does not infer dependence or
     pair marginal quantiles. With no paths it returns point totals only, no intervals.
+
+    ``non_negative=True`` keeps every reconciled forecast and path ≥ 0 and coherent: projection
+    methods solve their weighted least-squares problem with leaves ≥ 0 (Wickramasuriya,
+    Turlach & Hyndman, 2020); bottom-up, top-down and middle-out set negative leaves to zero.
     """
     return call(
         "reconcile_forecasts",
@@ -507,6 +515,7 @@ def reconcile(
         interval=interval,
         method=method,
         level=level,
+        non_negative=non_negative or None,
     )
 
 

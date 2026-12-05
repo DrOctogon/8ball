@@ -3135,6 +3135,10 @@
           ],
           "format": "uint32",
           "minimum": 0
+        },
+        "non_negative": {
+          "description": "Constrain reconciled forecasts and paths to be ≥ 0 (demand, counts).",
+          "type": "boolean"
         }
       },
       "additionalProperties": false,

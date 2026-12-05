@@ -388,6 +388,7 @@ pub fn tools() -> Vec<Value> {
                 "method": { "type": "string", "enum": ["bottom_up", "top_down", "middle_out", "ols", "wls_struct", "wls_var", "mint_shrink"], "default": "mint_shrink" },
                 "level": { "type": "integer", "minimum": 0 },
                 "paths": { "type": "integer", "minimum": 0, "default": 1000 },
+                "non_negative": { "type": "boolean", "default": false, "description": "Constrain reconciled forecasts and paths to be ≥ 0 (projection methods: weighted least squares with leaves ≥ 0; others: negative leaves set to zero), keeping them coherent." },
                 "include_paths": { "type": "boolean", "default": false },
                 "interval": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1, "default": 0.95 },
                 "measure": { "type": "string", "enum": ["rmse", "mad", "mape", "mase", "crps", "wape", "smape"] },
@@ -417,7 +418,8 @@ pub fn tools() -> Vec<Value> {
                 } },
                 "interval": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1, "default": 0.95 },
                 "method": { "type": "string", "enum": ["bottom_up", "top_down", "middle_out", "ols", "wls_struct", "wls_var", "mint_shrink"], "default": "bottom_up" },
-                "level": { "type": "integer", "minimum": 0, "description": "Middle-out anchor depth (0 = roots)." }
+                "level": { "type": "integer", "minimum": 0, "description": "Middle-out anchor depth (0 = roots)." },
+                "non_negative": { "type": "boolean", "default": false, "description": "Constrain reconciled forecasts and paths to be ≥ 0 (projection methods: weighted least squares with leaves ≥ 0; others: negative leaves set to zero), keeping them coherent." }
             }, "required": ["hierarchy", "series"], "additionalProperties": false },
             "annotations": ro(),
         }),
@@ -1700,6 +1702,10 @@ fn forecast_hierarchy(a: &Value) -> Result<Value, String> {
         level: u(a, "level").map(|l| l as usize),
         options,
         paths: u(a, "paths").unwrap_or(1000).min(100_000) as usize,
+        non_negative: a
+            .get("non_negative")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
     };
     let result = forecast(&request)?;
     let mut v = serde_json::to_value(&result).map_err(|e| e.to_string())?;

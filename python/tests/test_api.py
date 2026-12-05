@@ -256,6 +256,19 @@ def test_projection_reconciliation():
         eb.reconcile(nodes, edges, method="middle_out")
 
 
+def test_non_negative_reconciliation():
+    edges = [{"parent": "total", "child": name} for name in ["a", "b"]]
+    nodes = [
+        {"id": "total", "labels": ["next"], "forecast": [1]},
+        {"id": "a", "labels": ["next"], "forecast": [-2]},
+        {"id": "b", "labels": ["next"], "forecast": [0.5]},
+    ]
+    assert min(s["forecast"][0] for s in eb.reconcile(nodes, edges, method="ols")["series"]) < 0
+    r = eb.reconcile(nodes, edges, method="ols", non_negative=True)
+    got = {s["id"]: s["forecast"][0] for s in r["series"]}
+    assert got["a"] == 0 and abs(got["b"] - 0.75) < 1e-12 and got["total"] == got["b"]
+
+
 def test_forecast_hierarchy_from_keys_is_coherent(tmp_path):
     root = os.path.join(os.path.dirname(__file__), "..", "..", "templates")
     r = eb.forecast_hierarchy(os.path.join(root, "data", "region-product-sales.csv"),

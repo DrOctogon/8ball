@@ -70,6 +70,7 @@ fn request<'a>(
         labels: (1..=4).map(|k| format!("t+{k}")).collect(),
         method,
         level: None,
+        non_negative: false,
         options: Options {
             horizon: 4,
             methods: Some(vec![Fc::SingleExponentialSmoothing]),
@@ -263,4 +264,127 @@ fn hierarchy_inputs_are_validated() {
         .unwrap_err()
         .contains("same time grid")
     );
+}
+
+/// Two shops phasing out (declining to zero) and two steady low-volume shops: trend
+/// forecasts of the declining shops cross zero. Returns 48 periods of history and the
+/// following 6 as actuals.
+type Leaves = Vec<(String, Vec<Option<f64>>)>;
+
+fn phase_out_shops() -> (Leaves, Vec<Vec<f64>>) {
+    let full: Vec<Vec<f64>> = (0..4)
+        .map(|s| {
+            let noise = normals(54, 300 + s);
+            (0..54)
+                .map(|t| {
+                    let level = if s < 2 {
+                        12.0 - 0.3 * t as f64 * (1.0 + 0.2 * s as f64)
+                    } else {
+                        4.0 + s as f64
+                    };
+                    (level + 1.5 * noise[t]).max(0.0)
+                })
+                .collect()
+        })
+        .collect();
+    let history = full
+        .iter()
+        .enumerate()
+        .map(|(s, v)| {
+            (
+                format!("shop_{s}"),
+                v[..48].iter().map(|x| Some(*x)).collect(),
+            )
+        })
+        .collect();
+    (history, full.iter().map(|v| v[48..].to_vec()).collect())
+}
+
+/// Accuracy impact of `non_negative` (reported in docs/v2.md): mean RMSE and MASE over all
+/// seven nodes on the 6 held-out periods, before and after the constraint.
+#[test]
+fn non_negative_reconciliation_accuracy_on_phase_out_fixture() {
+    let (data, actual) = phase_out_shops();
+    let tree = |id: &str| -> Vec<usize> {
+        match id {
+            "total" => vec![0, 1, 2, 3],
+            "north" => vec![0, 1],
+            "south" => vec![2, 3],
+            s => vec![s["shop_".len()..].parse().unwrap()],
+        }
+    };
+    let history =
+        |id: &str, t: usize| -> f64 { tree(id).iter().map(|&s| data[s].1[t].unwrap()).sum() };
+    let score = |r: &eightball_forecast::hierarchy::HierarchyForecast| -> (f64, f64, f64) {
+        let (mut rmse, mut mase, mut sse) = (0.0, 0.0, 0.0);
+        for s in &r.reconciliation.series {
+            let truth: Vec<f64> = (0..6)
+                .map(|k| tree(&s.id).iter().map(|&l| actual[l][k]).sum())
+                .collect();
+            let se: f64 = (0..6).map(|k| (s.forecast[k] - truth[k]).powi(2)).sum();
+            let scale = (1..48)
+                .map(|t| (history(&s.id, t) - history(&s.id, t - 1)).abs())
+                .sum::<f64>()
+                / 47.0;
+            sse += se;
+            rmse += (se / 6.0).sqrt() / 7.0;
+            mase += (0..6)
+                .map(|k| (s.forecast[k] - truth[k]).abs())
+                .sum::<f64>()
+                / 6.0
+                / scale
+                / 7.0;
+        }
+        (rmse, mase, sse)
+    };
+    for method in [Method::Ols, Method::MintShrink] {
+        let mut req = request(&data, Structure::Tree(edges()), method, 500);
+        req.labels = (1..=6).map(|k| format!("t+{k}")).collect();
+        req.options.horizon = 6;
+        req.options.methods = Some(vec![Fc::DoubleExponentialSmoothing]);
+        let free = forecast(&req).unwrap();
+        req.non_negative = true;
+        let constrained = forecast(&req).unwrap();
+        assert!(
+            free.reconciliation
+                .series
+                .iter()
+                .any(|s| s.forecast.iter().any(|v| *v < 0.0)),
+            "fixture must cross zero"
+        );
+        for s in &constrained.reconciliation.series {
+            assert!(
+                s.forecast
+                    .iter()
+                    .chain(s.paths.iter().flatten())
+                    .all(|v| *v >= 0.0)
+            );
+            assert!(s.lower.as_ref().unwrap().iter().all(|v| *v >= 0.0));
+        }
+        let get = |id: &str| {
+            constrained
+                .reconciliation
+                .series
+                .iter()
+                .find(|s| s.id == id)
+                .unwrap()
+        };
+        for k in 0..6 {
+            let sum: f64 = (0..4).map(|s| get(&format!("shop_{s}")).forecast[k]).sum();
+            assert!((get("total").forecast[k] - sum).abs() < 1e-9);
+        }
+        let (before, after) = (score(&free), score(&constrained));
+        println!(
+            "{}: RMSE {:.3} -> {:.3}, MASE {:.3} -> {:.3}",
+            method.name(),
+            before.0,
+            after.0,
+            before.1,
+            after.1
+        );
+        if method == Method::Ols {
+            // Projection onto a convex set holding the (non-negative, coherent) truth.
+            assert!(after.2 <= before.2);
+        }
+    }
 }

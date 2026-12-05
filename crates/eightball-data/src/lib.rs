@@ -9,7 +9,9 @@ use calamine::{Data, Reader, Sheets, open_workbook_auto, open_workbook_auto_from
 use serde::Serialize;
 
 mod align;
+mod prepare;
 pub use align::{Aggregation, as_of, resample};
+pub use prepare::{StepRows, prepare};
 
 #[derive(Debug, thiserror::Error)]
 pub enum DataError {
@@ -122,6 +124,33 @@ impl Table {
                     .collect::<Vec<_>>()
                     .join(", "),
             })
+    }
+
+    /// CSV text (numbers as [`Cell::text`]). Text that a spreadsheet would run as a formula
+    /// (`=`, `+`, `-`, `@` first, and not a number) is refused.
+    pub fn to_csv(&self) -> Result<String, DataError> {
+        let mut w = csv::Writer::from_writer(vec![]);
+        let fail = |e: csv::Error| DataError::Invalid(e.to_string());
+        w.write_record(self.columns.iter().map(|c| c.name.as_str()))
+            .map_err(fail)?;
+        for r in 0..self.rows() {
+            let row: Vec<String> = self.columns.iter().map(|c| c.cells[r].text()).collect();
+            if let Some(v) = row.iter().find(|v| {
+                v.trim_start().starts_with(['=', '+', '-', '@'])
+                    && !v.parse::<f64>().is_ok_and(f64::is_finite)
+            }) {
+                return Err(DataError::Invalid(format!(
+                    "row {}: {v:?} begins with a spreadsheet formula marker; not written",
+                    r + 1
+                )));
+            }
+            w.write_record(&row).map_err(fail)?;
+        }
+        String::from_utf8(
+            w.into_inner()
+                .map_err(|e| DataError::Invalid(e.to_string()))?,
+        )
+        .map_err(|e| DataError::Invalid(e.to_string()))
     }
 
     fn from_rows(header: Vec<String>, rows: Vec<Vec<Cell>>) -> Table {

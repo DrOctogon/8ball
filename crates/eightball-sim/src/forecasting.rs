@@ -73,18 +73,30 @@ fn load_series(
     base_dir: Option<&Path>,
     name: &str,
 ) -> Result<eightball_data::Series, String> {
-    let src = model
-        .data
-        .get(name)
-        .ok_or_else(|| format!("unknown data source '{name}'"))?;
-    let table = eightball_data::load(&snapshot_path(base_dir, &src.source), src.table.as_deref())
-        .map_err(|e| format!("data '{name}': {e}"))?;
+    let (table, _) = load_data_entry(model, base_dir, name)?;
+    let src = &model.data[name];
     let s = eightball_data::series(&table, src.time.as_deref(), src.value.as_deref())
         .map_err(|e| format!("data '{name}': {e}"))?;
     match &src.resample {
         Some(r) => resample(&s, r).map_err(|e| format!("data '{name}': {e}")),
         None => Ok(s),
     }
+}
+
+/// A data entry's table: its file (or fetch snapshot) with its `prepare:` steps applied, and
+/// the rows in → out of each step.
+pub fn load_data_entry(
+    model: &Model,
+    base_dir: Option<&Path>,
+    name: &str,
+) -> Result<(eightball_data::Table, Vec<eightball_data::StepRows>), String> {
+    let src = model
+        .data
+        .get(name)
+        .ok_or_else(|| format!("unknown data source '{name}'"))?;
+    let table = eightball_data::load(&snapshot_path(base_dir, &src.source), src.table.as_deref())
+        .map_err(|e| format!("data '{name}': {e}"))?;
+    eightball_data::prepare(table, &src.prepare).map_err(|e| format!("data '{name}': {e}"))
 }
 
 /// Downsample a series as a data entry's `resample:` says.
@@ -487,13 +499,8 @@ fn spec_events(
 ) -> Result<Vec<eightball_forecast::events::Event>, String> {
     let mut events = resolve_events(&spec.events, series)?;
     for name in spec.events_from.as_ref().map_or(&[][..], |e| e.names()) {
-        let src = model
-            .data
-            .get(name)
-            .ok_or_else(|| format!("unknown data source '{name}'"))?;
-        let table =
-            eightball_data::load(&snapshot_path(base_dir, &src.source), src.table.as_deref())
-                .map_err(|e| format!("data '{name}': {e}"))?;
+        let (table, _) = load_data_entry(model, base_dir, name)?;
+        let src = &model.data[name];
         let dates = event_dates(&table, src.time.as_deref(), src.value.as_deref())
             .map_err(|e| format!("data '{name}': {e}"))?;
         events.extend(date_event(name, &dates, series, spec.horizon as usize)?);
@@ -567,8 +574,7 @@ fn hierarchy_run(
         .get(&spec.series)
         .ok_or_else(|| format!("unknown data source '{}'", spec.series))?;
     let resolve = |p: &str| base_dir.map_or_else(|| Path::new(p).to_path_buf(), |d| d.join(p));
-    let table = eightball_data::load(&resolve(&src.source), src.table.as_deref())
-        .map_err(|e| format!("data '{}': {e}", spec.series))?;
+    let (table, _) = load_data_entry(model, base_dir, &spec.series)?;
     let (time, value) = (src.time.as_deref(), src.value.as_deref());
     let (series, structure) = match (&h.id, &h.edges, h.keys.is_empty()) {
         (Some(id), Some(edges), true) => {

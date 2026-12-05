@@ -673,6 +673,186 @@ pub struct DataSource {
     /// Downsample the series to calendar periods when it is read (forecast series and regressors).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resample: Option<Resample>,
+    /// Preparation steps, applied in order after the file (or fetch snapshot) is read and
+    /// before `resample`. The file itself is never changed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub prepare: Vec<PrepareStep>,
+}
+
+/// One data preparation step, e.g. `{filter: {expr: units > 0}}` or `{select: [month, sales]}`.
+/// Expressions are 8ball formulas evaluated row by row over the columns (by name).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum PrepareStep {
+    /// New (or replaced) column `name` from a formula, e.g. `(price - cost) / price`.
+    /// Results that are not finite numbers are missing.
+    Compute {
+        name: String,
+        expr: String,
+    },
+    Recode(Recode),
+    Filter(Filter),
+    /// Stable sort by one or more columns; missing values last, numbers before text.
+    Sort {
+        by: Vec<String>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        descending: bool,
+    },
+    /// One row per distinct combination of `by` (first-seen order; missing is a group of its
+    /// own), with `columns: {out: {column, how}}`. Missing values are skipped.
+    Aggregate {
+        by: Vec<String>,
+        columns: IndexMap<String, AggregateColumn>,
+    },
+    /// Long to wide: one column per distinct value of `names_from` holding `values_from`, one
+    /// row per distinct `id`. Other columns are dropped.
+    PivotWider {
+        id: ColumnNames,
+        names_from: String,
+        values_from: String,
+    },
+    /// Wide to long: each of `columns` (default: every column not in `id`) becomes rows of
+    /// `names_to` (the column name) and `values_to`, column by column.
+    PivotLonger {
+        id: ColumnNames,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        columns: Option<Vec<String>>,
+        names_to: String,
+        values_to: String,
+    },
+    /// `{old: new}`.
+    Rename(IndexMap<String, String>),
+    /// Keep these columns, in this order.
+    Select(Vec<String>),
+    /// Drop rows with a missing value in any of `columns` (default: any column).
+    DropMissing {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        columns: Option<Vec<String>>,
+    },
+    FillMissing(FillMissing),
+}
+
+impl PrepareStep {
+    pub fn kind(&self) -> &'static str {
+        match self {
+            PrepareStep::Compute { .. } => "compute",
+            PrepareStep::Recode(_) => "recode",
+            PrepareStep::Filter(_) => "filter",
+            PrepareStep::Sort { .. } => "sort",
+            PrepareStep::Aggregate { .. } => "aggregate",
+            PrepareStep::PivotWider { .. } => "pivot_wider",
+            PrepareStep::PivotLonger { .. } => "pivot_longer",
+            PrepareStep::Rename(_) => "rename",
+            PrepareStep::Select(_) => "select",
+            PrepareStep::DropMissing { .. } => "drop_missing",
+            PrepareStep::FillMissing(_) => "fill_missing",
+        }
+    }
+}
+
+/// A cell value written by a step: a number or text.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum PrepareValue {
+    Number(f64),
+    Text(String),
+}
+
+/// One column name or a list.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum ColumnNames {
+    One(String),
+    Many(Vec<String>),
+}
+
+impl ColumnNames {
+    pub fn names(&self) -> &[String] {
+        match self {
+            ColumnNames::One(n) => std::slice::from_ref(n),
+            ColumnNames::Many(l) => l,
+        }
+    }
+}
+
+/// Replace values of `column` by `map` (`{old: new}`, matched on the cell's text) or by `bins`
+/// (edges; a value in `(edge[i], edge[i+1]]` gets `labels[i]`). Values not matched get
+/// `default` if given; otherwise a map keeps them and bins make them missing. Missing values
+/// stay missing.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Recode {
+    pub column: String,
+    /// Column to write (default: replace `column`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub map: Option<IndexMap<String, PrepareValue>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bins: Option<Vec<f64>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<PrepareValue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<PrepareValue>,
+}
+
+/// Keep the rows where `expr` is true (non-zero; missing is false), or where the text of
+/// `column` `equals` a value, is `in` a list or is `not_in` it (exact; missing never matches).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Filter {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expr: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub column: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equals: Option<PrepareValue>,
+    #[serde(rename = "in", default, skip_serializing_if = "Option::is_none")]
+    pub one_of: Option<Vec<PrepareValue>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_in: Option<Vec<PrepareValue>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AggregateColumn {
+    pub column: String,
+    pub how: AggregateHow,
+}
+
+/// `count` counts non-missing values; `first`/`last` are the first/last non-missing value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AggregateHow {
+    Sum,
+    Mean,
+    Min,
+    Max,
+    Count,
+    First,
+    Last,
+    Median,
+}
+
+/// Fill missing values of `column` with `value`, or by `method`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FillMissing {
+    pub column: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<PrepareValue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<FillMethod>,
+}
+
+/// `previous` carries the last value forward, `next` the next one back; `mean` is the mean of
+/// the column's values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FillMethod {
+    Previous,
+    Next,
+    Mean,
 }
 
 /// Calendar downsampling of a dated series, e.g. `{to: monthly, how: mean}`. Weeks are labelled

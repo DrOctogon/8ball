@@ -14,4 +14,5 @@ pub use sampling::UniformSource;
 pub use summary::{Summary, certainty, max_drawdown, percentile, sort_finite, tail_risk};
 pub mod fit;
 pub mod inference;
+pub mod regress;
 pub mod studentized_range;

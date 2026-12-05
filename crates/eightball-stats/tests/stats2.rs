@@ -3,6 +3,7 @@
 use eightball_stats::inference::{
     self, Alternative, PAdjust, PValueMethod, Sample, TestData, TestKind, TestOptions,
 };
+use eightball_stats::regress::{self, Coefficient, Predictor};
 use eightball_stats::studentized_range;
 use serde_json::Value;
 
@@ -269,4 +270,165 @@ fn one_sided_reports_state_the_alternative() {
     );
     let e = inference::run(TestKind::Anova, &data, opts(Alternative::Greater)).unwrap_err();
     assert!(e.to_string().contains("one-sided"), "{e}");
+}
+
+fn predictors(data: &Value, x: &Value, reference: &Value) -> Vec<Predictor> {
+    x.as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            let name = c.as_str().unwrap().to_string();
+            let col = &data[&name];
+            if col[0].is_string() {
+                Predictor::Categorical {
+                    values: col
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|v| v.as_str().unwrap().to_string())
+                        .collect(),
+                    reference: reference[&name].as_str().map(String::from),
+                    name,
+                }
+            } else {
+                Predictor::Numeric {
+                    values: floats(col),
+                    name,
+                }
+            }
+        })
+        .collect()
+}
+
+fn check_coefficients(label: &str, got: &[Coefficient], want: &Value, bad: &mut Vec<String>) {
+    let want = want.as_array().unwrap();
+    assert_eq!(got.len(), want.len(), "{label}");
+    for (g, w) in got.iter().zip(want) {
+        assert_eq!(g.term, w["term"].as_str().unwrap(), "{label}");
+        for (what, gv) in [
+            ("estimate", g.estimate),
+            ("std_error", g.std_error),
+            ("statistic", g.statistic),
+            ("ci_low", g.ci_low),
+            ("ci_high", g.ci_high),
+        ] {
+            let wv = w[what].as_f64().unwrap();
+            if !close(gv, wv) {
+                bad.push(format!("{label} {} {what}: got {gv}, want {wv}", g.term));
+            }
+        }
+        let wp = w["p_value"].as_f64().unwrap();
+        if !close_p(g.p_value, wp) {
+            bad.push(format!(
+                "{label} {} p: got {}, want {wp}",
+                g.term, g.p_value
+            ));
+        }
+    }
+}
+
+#[test]
+fn ols_matches_statsmodels() {
+    let f = fixture();
+    let data = &f["regression_data"];
+    let y = floats(&data["y"]);
+    let mut bad = Vec::new();
+    for c in f["ols"].as_array().unwrap() {
+        let label = format!("ols {} {}", c["x"], c["reference"]);
+        let fit = regress::linear("y", &y, &predictors(data, &c["x"], &c["reference"])).unwrap();
+        check_coefficients(&label, &fit.coefficients, &c["coefficients"], &mut bad);
+        assert_eq!(fit.n, c["n"].as_u64().unwrap() as usize);
+        let bp = fit
+            .checks
+            .iter()
+            .find(|k| k.check == "constant_variance")
+            .unwrap();
+        let sw = fit.checks.iter().find(|k| k.check == "normality").unwrap();
+        for (what, gv, wv) in [
+            ("r2", fit.r2, &c["r2"]),
+            ("adj_r2", fit.adj_r2, &c["adj_r2"]),
+            ("f", fit.f, &c["f"]),
+            ("df_model", fit.df_model, &c["df_model"]),
+            ("df_resid", fit.df_resid, &c["df_resid"]),
+            ("sigma", fit.sigma, &c["sigma"]),
+            ("shapiro W", sw.statistic, &c["shapiro"][0]),
+            ("breusch-pagan LM", bp.statistic, &c["breusch_pagan"][0]),
+        ] {
+            if !close(gv, wv.as_f64().unwrap()) {
+                bad.push(format!("{label} {what}: got {gv}, want {wv}"));
+            }
+        }
+        for (what, gv, wv) in [
+            ("f p", fit.f_p_value, &c["f_p_value"]),
+            ("shapiro p", sw.p_value.unwrap(), &c["shapiro"][1]),
+            (
+                "breusch-pagan p",
+                bp.p_value.unwrap(),
+                &c["breusch_pagan"][1],
+            ),
+        ] {
+            if !close_p(gv, wv.as_f64().unwrap()) {
+                bad.push(format!("{label} {what}: got {gv}, want {wv}"));
+            }
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} mismatches:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
+}
+
+#[test]
+fn ols_reports_references_and_clear_errors() {
+    let f = fixture();
+    let data = &f["regression_data"];
+    let y = floats(&data["y"]);
+    let preds = predictors(data, &serde_json::json!(["x1", "region"]), &Value::Null);
+    let fit = regress::linear("y", &y, &preds).unwrap();
+    assert_eq!(fit.references[0].level, "east");
+    assert!(
+        fit.interpretation
+            .contains("Significant at the 5% level: x1"),
+        "{}",
+        fit.interpretation
+    );
+    // A duplicated column makes the design singular; the error names it.
+    let x1 = floats(&data["x1"]);
+    let dup = [
+        Predictor::Numeric {
+            name: "x1".into(),
+            values: x1.clone(),
+        },
+        Predictor::Numeric {
+            name: "x1_copy".into(),
+            values: x1.iter().map(|v| 2.0 * v).collect(),
+        },
+    ];
+    let e = regress::linear("y", &y, &dup).unwrap_err();
+    assert!(e.to_string().contains("singular: 'x1_copy'"), "{e}");
+    let e = regress::linear(
+        "y",
+        &y[..2],
+        &dup[..1]
+            .iter()
+            .map(|p| match p {
+                Predictor::Numeric { name, values } => Predictor::Numeric {
+                    name: name.clone(),
+                    values: values[..2].to_vec(),
+                },
+                p => p.clone(),
+            })
+            .collect::<Vec<_>>(),
+    )
+    .unwrap_err();
+    assert!(e.to_string().contains("more rows than coefficients"), "{e}");
+    let bad_ref = predictors(
+        data,
+        &serde_json::json!(["region"]),
+        &serde_json::json!({"region": "south"}),
+    );
+    let e = regress::linear("y", &y, &bad_ref).unwrap_err();
+    assert!(e.to_string().contains("reference level 'south'"), "{e}");
 }

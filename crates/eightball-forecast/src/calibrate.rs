@@ -11,7 +11,7 @@ use crate::backtest::Backtest;
 /// Errors needed at every lead before conformal intervals replace model intervals.
 pub const MIN_WINDOWS: usize = 10;
 /// Earlier errors needed before an online conformal interval is scored for a fold.
-const MIN_ONLINE: usize = 5;
+pub(crate) const MIN_ONLINE: usize = 5;
 pub const LEVELS: [f64; 2] = [0.8, 0.95];
 
 #[derive(Debug, Clone, Serialize)]
@@ -34,6 +34,63 @@ pub struct Coverage {
     /// Share inside online conformal intervals built only from earlier observed errors.
     pub conformal: Option<f64>,
     pub conformal_n: usize,
+}
+
+/// Out-of-sample coverage of the forecast's interval for the sum and the mean over each backtest
+/// window's horizon, from the same joint paths the forecast samples (`from_forecast` sums and
+/// means them).
+#[derive(Debug, Clone, Serialize)]
+pub struct AggregateCoverage {
+    /// The forecast's interval level.
+    pub level: f64,
+    /// Paths behind the interval: `model` (the method's paths simulated from each window's
+    /// training prefix) or `conformal` (point forecast plus earlier windows' error vectors).
+    pub interval_method: &'static str,
+    /// Share of windows whose observed sum lies inside the interval of the paths' sums.
+    pub sum: Option<f64>,
+    pub mean: Option<f64>,
+    /// Windows scored: every target observed and paths available.
+    pub windows: usize,
+}
+
+/// `windows`: (observed targets, joint paths over those targets) per scored window.
+pub(crate) fn aggregate_coverage(
+    windows: &[(Vec<f64>, Vec<Vec<f64>>)],
+    level: f64,
+    interval_method: &'static str,
+) -> AggregateCoverage {
+    let inside = |mut sims: Vec<f64>, actual: f64| {
+        sims.sort_by(f64::total_cmp);
+        let lo = eightball_stats::percentile(&sims, (1.0 - level) / 2.0);
+        let hi = eightball_stats::percentile(&sims, 1.0 - (1.0 - level) / 2.0);
+        usize::from(lo <= actual && actual <= hi)
+    };
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+    let (mut sum_hits, mut mean_hits) = (0, 0);
+    for (actual, paths) in windows {
+        sum_hits += inside(
+            paths.iter().map(|p| p.iter().sum()).collect(),
+            actual.iter().sum(),
+        );
+        mean_hits += inside(paths.iter().map(|p| mean(p)).collect(), mean(actual));
+    }
+    let n = windows.len();
+    let share = |hits: usize| (n > 0).then(|| hits as f64 / n as f64);
+    AggregateCoverage {
+        level,
+        interval_method,
+        sum: share(sum_hits),
+        mean: share(mean_hits),
+        windows: n,
+    }
+}
+
+/// The observed targets of a window, when every one is finite.
+pub(crate) fn observed_window(values: &[Option<f64>], origin: usize, h: usize) -> Option<Vec<f64>> {
+    values[origin..origin + h]
+        .iter()
+        .map(|v| v.filter(|v| v.is_finite()))
+        .collect()
 }
 
 /// Conformal quantile of absolute errors: the ⌈(n+1)·level⌉-th smallest, infinite if n is too

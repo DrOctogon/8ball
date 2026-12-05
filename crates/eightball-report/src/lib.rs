@@ -454,7 +454,7 @@ fn forecasts_section(h: &mut String, result: &SimResult) {
     if result.forecasts.is_empty() {
         return;
     }
-    h.push_str(r#"<h2>Forecasts</h2><table><thead><tr><th>Forecast</th><th>Method</th><th class="n">History</th><th>Interval</th><th class="n">80% coverage</th><th class="n">95% coverage</th><th>Backtest data</th></tr></thead><tbody>"#);
+    h.push_str(r#"<h2>Forecasts</h2><table><thead><tr><th>Forecast</th><th>Method</th><th class="n">History</th><th>Interval</th><th class="n">80% coverage</th><th class="n">95% coverage</th><th class="n">Sum coverage</th><th class="n">Mean coverage</th><th>Backtest data</th></tr></thead><tbody>"#);
     let pct = |v: Option<f64>| v.map_or("—".to_string(), |v| format!("{:.1}%", 100.0 * v));
     let mut unmeasured = false;
     let mut revised = false;
@@ -493,9 +493,13 @@ fn forecasts_section(h: &mut String, result: &SimResult) {
             }
             None => "—",
         };
+        let (sum, mean) = match &f.aggregate_coverage {
+            Some(a) => (pct(a.sum), pct(a.mean)),
+            None => ("—".into(), "—".into()),
+        };
         let _ = write!(
             h,
-            r#"<tr><td><code>{}</code></td><td>{}</td><td class="n">{}</td><td>{:.0}% {}</td><td class="n">{}</td><td class="n">{}</td><td>{data}</td></tr>"#,
+            r#"<tr><td><code>{}</code></td><td>{}</td><td class="n">{}</td><td>{:.0}% {}</td><td class="n">{}</td><td class="n">{}</td><td class="n">{sum}</td><td class="n">{mean}</td><td>{data}</td></tr>"#,
             esc(&f.name),
             esc(&f.method),
             history,
@@ -517,7 +521,7 @@ fn forecasts_section(h: &mut String, result: &SimResult) {
     if !notes.is_empty() {
         let _ = write!(h, r#"<p class="muted">{}</p>"#, notes.join("<br>"));
     }
-    h.push_str(r#"<p class="muted">Coverage is the share of backtest values, period by period, that fell inside the interval; a calibrated 80% interval covers about 80%. Sums or means over the horizon are not checked separately."#);
+    h.push_str(r#"<p class="muted">Coverage is the share of backtest values, period by period, that fell inside the interval; a calibrated 80% interval covers about 80%. Sum and mean coverage check the forecast's interval for the total and the average over each backtest window (what <code>aggregate: sum</code> and <code>mean</code> assumptions sample); holdout validation measures only these."#);
     if unmeasured {
         h.push_str(r#" To measure it, validate the forecast with <code>validation: { kind: rolling_windows, size: N }</code>."#);
     }

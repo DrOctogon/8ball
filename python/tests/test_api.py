@@ -416,14 +416,21 @@ def test_forecast_summaries_and_coverage(tmp_path):
     m = eb.Model.load(path)
     f = m.run(trials=500, seed=1).forecasts[0]
     assert f["name"] == "demand" and f["observations"] > 100 and "calibration" not in f
+    # Holdout scores one window: the sum and mean over it are inside the interval or not.
+    a = f["aggregate_coverage"]
+    assert a["windows"] == 1 and a["level"] == 0.95 and a["sum"] in (0.0, 1.0)
     text = path.read_text().replace(
         "validation: { kind: holdout, size: 12 }",
         "methods: [holt_winters_multiplicative]\n    validation: { kind: rolling_windows, size: 24, stride: 2 }",
     )
     path.write_text(text)
-    c = eb.Model.load(path).run(trials=500, seed=1).forecasts[0]["calibration"]
+    f = eb.Model.load(path).run(trials=500, seed=1).forecasts[0]
+    c = f["calibration"]
     assert [v["level"] for v in c["coverage"]] == [0.8, 0.95]
     assert 0 <= c["coverage"][0]["model"] <= 1
+    a = f["aggregate_coverage"]
+    assert a["interval_method"] == c["interval_method"] and a["windows"] > 1
+    assert 0 <= a["sum"] <= 1 and 0 <= a["mean"] <= 1
 
 
 def test_encrypted_model_and_data_round_trip(tmp_path, monkeypatch):

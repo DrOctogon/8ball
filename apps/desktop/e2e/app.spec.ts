@@ -199,10 +199,12 @@ test("time series view ranks methods, charts the forecast and adds it to the mod
   await show(page, "Results", "Distribution");
   await run(page);
   await expect(page.getByText("forecast 'demand': Holt-Winters multiplicative")).toBeVisible();
-  // Holdout validation does not measure interval coverage; the panel says how to.
+  // Holdout validation measures only the sum and mean over its one window; the panel says how
+  // to measure per-period coverage.
   const forecasts = page.locator(".panel", { has: page.locator("h3", { hasText: "Forecasts" }) });
   await expect(forecasts.locator("tbody tr")).toHaveCount(1);
   await expect(forecasts.locator("tbody tr")).toContainText("not measured");
+  await expect(forecasts.locator("tbody tr td").nth(6)).toHaveText(/^(0\.0|100\.0)%$/);
   await expect(forecasts).toContainText("kind: rolling_windows");
 
   // An ad-hoc data file can be analyzed and added as a new assumption.
@@ -412,7 +414,9 @@ test("rolling-window validation reports forecast interval coverage in Results", 
   await expect(cells.nth(3)).toHaveText(/^\d+% (model|conformal)$/);
   await expect(cells.nth(4)).toHaveText(/^\d+\.\d%$/);
   await expect(cells.nth(5)).toHaveText(/^\d+\.\d%$/);
-  await expect(cells.nth(6)).toHaveText("—"); // local file: no vintages to switch to
+  await expect(cells.nth(6)).toHaveText(/^\d+\.\d%$/); // sum over each window
+  await expect(cells.nth(7)).toHaveText(/^\d+\.\d%$/); // mean over each window
+  await expect(cells.nth(8)).toHaveText("—"); // local file: no vintages to switch to
   // The Time series view analyses the same forecast with its rolling-window settings.
   await show(page, "Forecasting", "Time series");
   await expect(page.getByLabel("Validation", { exact: true })).toHaveValue("rolling_windows");

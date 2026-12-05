@@ -84,6 +84,8 @@ export type ForecastSummary = {
   calibration?: { interval_method: "model" | "conformal"; min_windows: number; coverage: ForecastCoverage[]; note?: string };
   /** With validation: backtest fitted on as-published vintages (true) or today's revised values (false). */
   backtest_vintages?: boolean;
+  /** With holdout or rolling_windows validation: coverage of the forecast's interval for the sum and mean over each backtest window. */
+  aggregate_coverage?: { level: number; interval_method: "model" | "conformal"; sum: number | null; mean: number | null; windows: number };
 };
 export type SimResult = { receipt: Receipt; outputs: OutputResult[]; warnings: string[]; notes?: string[]; forecasts?: ForecastSummary[] };
 export type Histogram = { edges: number[]; counts: number[]; below: number; above: number; total: number };

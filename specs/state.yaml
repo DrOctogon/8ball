@@ -1,5 +1,5 @@
 project: 8ball
-phase: v3 scope complete — draft 3.0.0-rc.3 (e20, e14, e15, e16, e17, e18, e21, beauty templates, desktop UX)
+phase: v4 in progress — draft 4.0.0-rc.1 (e22, e23, e24); e25, e26 building; e27 next
 updated: 2026-12-05
 active_epic: null
 active_story: null
@@ -11,7 +11,8 @@ handoff:
   e15: "Excel model import implemented 2026-12-05 (PRs #33-#38): eightball-excel crate, 8ball import-excel (--uncertain, --mark, --iterate), MCP import_excel, Python import_excel, desktop Import Excel…; settings.iteration (Gauss-Seidel from 0). Spike sample: 44.2% → 82.2% imported. Follow-ups: formula-built lookup tables, text keys, #REF!, start iteration from cached values."
   also: "Beauty & cosmetics templates (6), desktop UX overhaul (welcome, gallery, grouped tabs, plain-language problems), lint PREV reachability fix."
   v3_rest: "e16 data preparation, e17 Tukey/Dunn/one-sided/OLS/logit, e18 aggregate coverage + Johnson SU/KDE/mixtures, e21 follow-ups (rank-test oracle edges, forecast caching 3.5 s to 0.22 s, formula lookup tables, iteration from cached values, desktop frontier cancel, focus traps); PRs #40-#45, 2026-12-05."
-  next_skill: user feedback on draft 3.0.0-rc.3; next scope to be decided (v4 or stable)
+  v4: "Scope approved 2026-12-05 (SCOPE_LATEST.yaml). e22 native desktop e2e (tauri-driver Linux+Windows), sources-live lane (secrets not yet set), Excel add-in checks, dark theme + warnings with errors; e23 decision trees (rollback, simulated payoffs, sensitivity, EVPI, Tree editor; optimistic model edits fix in App); e24 elasticity/lift estimates with from_estimate assumptions and estimated beauty templates. PRs #47-#50."
+  next_skill: finish e25 (reports), e26 (forecasting follow-ups), e27 (Excel import follow-ups); rc.2 after e25 + e26? (cadence says e24 + e25)
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
   - docs/reference/MonteCarloSimulationinCrystal_Ball_7.3_UK.pdf

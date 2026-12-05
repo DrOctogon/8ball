@@ -54,7 +54,7 @@ Example with the bundled `templates/futura-apartments.8ball.yaml`: type `550` in
 - **Loopback only.** `8ball serve` binds `127.0.0.1` (or `--bind ::1`) and refuses any other address, so other machines cannot connect.
 - **Token.** Every tool call needs `Authorization: Bearer <token>`; without the right token the answer is 401. Any local program that can read your terminal or the add-in's storage can use it while the server runs.
 - **Origins.** Browsers may call the API only from the server's own origin (`https://localhost:<port>`, `https://127.0.0.1:<port>`) and origins you add with `--allow-origin URL` (repeatable; `*` is refused). Requests with any other `Origin` get 403, and CORS headers are never `*`.
-- The tools are the [MCP](../../README.md) tool set: they read model and data files the token holder names, and some (`get_template` with `write_to`, `optimize` with `apply_to`, `write_report`) write files. Bodies are limited to 8 MiB.
+- The tools are the [MCP](../../README.md) tool set: they read model and data files the token holder names, and some (`get_template` with `write_to`, `optimize` with `apply_to`, `import_excel` with `output_model`, `write_report`) write files. Bodies are limited to 8 MiB.
 - `--http` serves plain HTTP (for scripts and tests); Office will not load the add-in page from it.
 
 ## HTTP API

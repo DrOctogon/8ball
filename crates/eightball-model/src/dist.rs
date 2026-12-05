@@ -90,6 +90,16 @@ pub enum Distribution {
         xi: Param,
         lambda: Param,
     },
+    /// Gaussian kernel density over observed values: the `value` column of a `data` entry
+    /// (after its `resample`) or literal `values` (exactly one of the two).
+    Kde {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        data: Option<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        values: Vec<f64>,
+        #[serde(default, skip_serializing_if = "Bandwidth::is_default")]
+        bandwidth: Bandwidth,
+    },
     /// Metalog fitted through quantile pairs `[p, x]` (used by expert elicitation).
     Metalog {
         quantiles: Vec<(f64, f64)>,
@@ -133,6 +143,39 @@ pub enum Distribution {
         entries: Vec<CustomEntry>,
     },
 }
+
+/// Kernel bandwidth: a rule (SciPy's factors times the sample standard deviation) or the
+/// kernel's standard deviation in the data's units (SciPy's `bw_method` = width / sd(ddof=1)).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum Bandwidth {
+    Rule(BandwidthRule),
+    Width(f64),
+}
+
+impl Default for Bandwidth {
+    fn default() -> Self {
+        Bandwidth::Rule(BandwidthRule::Scott)
+    }
+}
+
+impl Bandwidth {
+    fn is_default(&self) -> bool {
+        *self == Bandwidth::default()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BandwidthRule {
+    /// n^(-1/5) × sd.
+    Scott,
+    /// (3n/4)^(-1/5) × sd.
+    Silverman,
+}
+
+/// KDE value counts above this make inverse-CDF sampling slow (each draw evaluates every point).
+pub const KDE_LARGE: usize = 5000;
 
 fn zero() -> Param {
     Param::Number(0.0)
@@ -181,6 +224,7 @@ impl Distribution {
             MaxExtreme { .. } => "max_extreme",
             MinExtreme { .. } => "min_extreme",
             JohnsonSu { .. } => "johnson_su",
+            Kde { .. } => "kde",
             Metalog { .. } => "metalog",
             Binomial { .. } => "binomial",
             Poisson { .. } => "poisson",
@@ -272,7 +316,7 @@ impl Distribution {
                 ("population", population),
             ],
             NegativeBinomial { p, successes } => vec![("p", p), ("successes", successes)],
-            Metalog { .. } | Custom { .. } => vec![],
+            Metalog { .. } | Custom { .. } | Kde { .. } => vec![],
         }
     }
 
@@ -440,6 +484,38 @@ impl Distribution {
                         "terms",
                         format!("must be in 2..=number of quantiles (got {t})"),
                     ));
+                }
+            }
+            Kde {
+                data,
+                values,
+                bandwidth,
+            } => {
+                match (data, values.is_empty()) {
+                    (Some(_), false) => {
+                        out.push(("values", "set either 'data' or 'values', not both".into()))
+                    }
+                    (None, true) => out.push(("values", "set 'data' or 'values'".into())),
+                    _ => {}
+                }
+                if data.is_none() {
+                    if values.len() < 2 {
+                        out.push(("values", "needs at least 2 values".into()));
+                    } else if values.iter().any(|v| !v.is_finite()) {
+                        out.push(("values", "values must be finite".into()));
+                    } else if matches!(bandwidth, Bandwidth::Rule(_))
+                        && values.iter().all(|v| *v == values[0])
+                    {
+                        out.push((
+                            "bandwidth",
+                            "all values are equal; give the bandwidth as a number".into(),
+                        ));
+                    }
+                }
+                if let Bandwidth::Width(w) = bandwidth
+                    && !(*w > 0.0 && w.is_finite())
+                {
+                    out.push(("bandwidth", format!("must be > 0 (got {w})")));
                 }
             }
             Custom { entries } => {

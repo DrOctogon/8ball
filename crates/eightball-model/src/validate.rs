@@ -383,7 +383,7 @@ fn check_assumptions(model: &Model, c: &mut Ctx) {
                 &path,
                 "set exactly one of 'dist' or 'from_forecast', not both",
             ),
-            (Some(d), None) => check_dist(d, &format!("{path}.dist"), c),
+            (Some(d), None) => check_dist(model, d, &format!("{path}.dist"), c),
             (None, Some(ff)) => {
                 if !model.forecasts.contains_key(&ff.forecast) {
                     c.err(
@@ -430,7 +430,28 @@ fn check_assumptions(model: &Model, c: &mut Ctx) {
     }
 }
 
-fn check_dist(d: &Distribution, path: &str, c: &mut Ctx) {
+fn check_dist(model: &Model, d: &Distribution, path: &str, c: &mut Ctx) {
+    if let Distribution::Kde { data, values, .. } = d {
+        if let Some(n) = data
+            && !model.data.contains_key(n)
+        {
+            c.err(
+                "E012",
+                format!("{path}.data"),
+                format!("unknown data source '{n}'"),
+            );
+        }
+        if values.len() > crate::dist::KDE_LARGE {
+            c.warn(
+                "W013",
+                format!("{path}.values"),
+                format!(
+                    "{} values: kernel density sampling evaluates every value per draw and may be slow",
+                    values.len()
+                ),
+            );
+        }
+    }
     for (field, msg) in d.param_issues() {
         c.err(
             "E005",

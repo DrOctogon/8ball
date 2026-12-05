@@ -103,6 +103,43 @@ pub fn load_data_entry(
     eightball_data::prepare(table, &src.prepare).map_err(|e| format!("data '{name}': {e}"))
 }
 
+/// A distribution with every kernel density's `data:` replaced by the entry's finite values
+/// (after its `resample`), plus a warning for each one large enough to make sampling slow.
+pub fn resolve_kde_data(
+    model: &Model,
+    base_dir: Option<&Path>,
+    d: &eightball_model::Distribution,
+    warnings: &mut Vec<String>,
+) -> Result<eightball_model::Distribution, String> {
+    use eightball_model::Distribution as D;
+    Ok(match d {
+        D::Kde {
+            data: Some(name),
+            bandwidth,
+            ..
+        } => {
+            let values: Vec<f64> = load_series(model, base_dir, name)?
+                .values
+                .into_iter()
+                .flatten()
+                .filter(|v| v.is_finite())
+                .collect();
+            if values.len() > eightball_model::dist::KDE_LARGE {
+                warnings.push(format!(
+                    "kernel density over data '{name}' has {} values: sampling evaluates every value per draw and may be slow",
+                    values.len()
+                ));
+            }
+            D::Kde {
+                data: None,
+                values,
+                bandwidth: *bandwidth,
+            }
+        }
+        other => other.clone(),
+    })
+}
+
 /// Downsample a series as a data entry's `resample:` says.
 pub fn resample(
     series: &eightball_data::Series,

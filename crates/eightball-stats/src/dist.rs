@@ -4,7 +4,7 @@
 //! Sobol and copula sampling uniform across types. Truncation is generic:
 //! `ppf_t(u) = ppf(F(a) + u·(F(b) − F(a)))`.
 
-use eightball_model::{Bounds, CustomEntry, Distribution, Param};
+use eightball_model::{Bandwidth, BandwidthRule, Bounds, CustomEntry, Distribution, Param};
 use statrs::distribution::{
     Beta, Binomial, Continuous, ContinuousCDF, Discrete, Gamma, Geometric, Hypergeometric,
     LogNormal, NegativeBinomial, Normal, Poisson, StudentsT, Triangular, Weibull,
@@ -89,6 +89,7 @@ enum Shape {
         xi: f64,
         lambda: f64,
     },
+    Kde(Box<Kde>),
     Metalog(Box<Metalog>),
     Discrete(Box<DiscreteTable>),
     Custom(Box<Custom>),
@@ -184,6 +185,130 @@ impl DiscreteTable {
         let m = m / total;
         (m, m2 / total - m * m)
     }
+}
+
+/// Gaussian kernel density: an equal-weight mixture of normals with sd `h` at each point.
+#[derive(Debug, Clone)]
+struct Kde {
+    /// Ascending, so points whose kernel is exactly 0 or 1 at `x` can be skipped.
+    points: Vec<f64>,
+    h: f64,
+}
+
+/// |z| beyond which a standard normal density underflows to 0 (and the cdf rounds to 0 below).
+const KERNEL_REACH: f64 = 40.0;
+/// z beyond which the standard normal cdf rounds to exactly 1.
+const CDF_ONE: f64 = 9.0;
+
+impl Kde {
+    fn new(values: &[f64], bandwidth: Bandwidth) -> Result<Self, String> {
+        if values.len() < 2 || values.iter().any(|v| !v.is_finite()) {
+            return Err("needs at least 2 finite values".into());
+        }
+        let mut points = values.to_vec();
+        points.sort_by(f64::total_cmp);
+        let n = points.len() as f64;
+        let h = match bandwidth {
+            Bandwidth::Width(w) => w,
+            Bandwidth::Rule(rule) => {
+                let mean = points.iter().sum::<f64>() / n;
+                let sd =
+                    (points.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt();
+                let factor = match rule {
+                    BandwidthRule::Scott => n.powf(-0.2),
+                    BandwidthRule::Silverman => (n * 3.0 / 4.0).powf(-0.2),
+                };
+                factor * sd
+            }
+        };
+        if !(h > 0.0 && h.is_finite()) {
+            return Err(format!("bandwidth must be > 0 (got {h})"));
+        }
+        Ok(Kde { points, h })
+    }
+
+    /// Index range of points with |x − p| / h < reach.
+    fn near(&self, x: f64, below: f64, above: f64) -> (usize, usize) {
+        let a = self.points.partition_point(|&p| p < x - below * self.h);
+        let b = self.points.partition_point(|&p| p <= x + above * self.h);
+        (a, b)
+    }
+
+    fn pdf(&self, x: f64) -> f64 {
+        let (a, b) = self.near(x, KERNEL_REACH, KERNEL_REACH);
+        let n = std_normal();
+        let s: f64 = self.points[a..b]
+            .iter()
+            .map(|p| n.pdf((x - p) / self.h))
+            .sum();
+        s / (self.points.len() as f64 * self.h)
+    }
+
+    fn cdf(&self, x: f64) -> f64 {
+        // Points more than CDF_ONE bandwidths below x contribute exactly 1.
+        let (a, b) = self.near(x, CDF_ONE, KERNEL_REACH);
+        let n = std_normal();
+        let s: f64 = self.points[a..b]
+            .iter()
+            .map(|p| n.cdf((x - p) / self.h))
+            .sum();
+        (a as f64 + s) / self.points.len() as f64
+    }
+
+    fn ppf(&self, u: f64) -> f64 {
+        // F lies between the kernels centred on the smallest and the largest point.
+        let z = std_normal().inverse_cdf(u);
+        let (lo, hi) = (self.points[0], self.points[self.points.len() - 1]);
+        invert(
+            |x| self.cdf(x),
+            Some(&|x| self.pdf(x)),
+            u,
+            lo + self.h * z,
+            hi + self.h * z,
+        )
+    }
+
+    fn moments(&self) -> (f64, f64) {
+        let n = self.points.len() as f64;
+        let m = self.points.iter().sum::<f64>() / n;
+        let v = self.points.iter().map(|x| (x - m).powi(2)).sum::<f64>() / n;
+        (m, v + self.h * self.h)
+    }
+}
+
+/// Smallest x in `[lo, hi]` with `cdf(x) ≥ u`, given `cdf(lo) ≤ u ≤ cdf(hi)`: Newton steps on
+/// the density when they stay inside the bracket, bisection otherwise, down to adjacent floats.
+/// Without a density (steps in the cdf) this is plain bisection and returns the upper end.
+fn invert(
+    cdf: impl Fn(f64) -> f64,
+    pdf: Option<&dyn Fn(f64) -> f64>,
+    u: f64,
+    mut lo: f64,
+    mut hi: f64,
+) -> f64 {
+    if cdf(lo) >= u {
+        return lo;
+    }
+    let mut x = 0.5 * (lo + hi);
+    for _ in 0..300 {
+        let f = cdf(x) - u;
+        if f >= 0.0 {
+            hi = x;
+        } else {
+            lo = x;
+        }
+        let mid = 0.5 * (lo + hi);
+        if mid <= lo || mid >= hi {
+            break;
+        }
+        let newton = pdf.map(|p| x - f / p(x)).filter(|n| *n > lo && *n < hi);
+        match newton {
+            Some(n) if (n - x).abs() <= 2.0 * f64::EPSILON * x.abs() => return n,
+            Some(n) => x = n,
+            None => x = mid,
+        }
+    }
+    hi
 }
 
 /// Crystal Ball "custom" distribution: weighted values and ranges.
@@ -533,6 +658,21 @@ impl Dist {
                     lambda: v[3],
                 }
             }
+            D::Kde {
+                data,
+                values,
+                bandwidth,
+            } => {
+                if let (Some(n), true) = (data, values.is_empty()) {
+                    return Err(invalid(
+                        kind,
+                        format!("load the values of data entry '{n}' before building"),
+                    ));
+                }
+                Shape::Kde(Box::new(
+                    Kde::new(values, *bandwidth).map_err(|m| invalid(kind, m))?,
+                ))
+            }
             D::Metalog {
                 quantiles,
                 lower,
@@ -751,6 +891,7 @@ impl Dist {
                     lambda * lambda / 2.0 * (w - 1.0) * (w * (2.0 * r).cosh() + 1.0),
                 )
             }
+            Shape::Kde(k) => k.moments(),
             Shape::Discrete(t) => t.moments(),
             Shape::Custom(c) => c.moments(),
             Shape::Metalog(_) => self.numeric_moments(),
@@ -805,6 +946,7 @@ impl Dist {
                 xi,
                 lambda,
             } => xi + lambda * ((std_normal().inverse_cdf(u) - gamma) / delta).sinh(),
+            Shape::Kde(k) => k.ppf(u),
             Shape::Metalog(m) => m.ppf(u),
             Shape::Discrete(t) => t.ppf(u),
             Shape::Custom(c) => c.ppf(u),
@@ -844,6 +986,7 @@ impl Dist {
                 xi,
                 lambda,
             } => std_normal().cdf(gamma + delta * ((x - xi) / lambda).asinh()),
+            Shape::Kde(k) => k.cdf(x),
             Shape::Metalog(m) => m.cdf(x),
             Shape::Discrete(t) => t.cdf(x),
             Shape::Custom(c) => c.cdf(x),
@@ -920,6 +1063,7 @@ impl Dist {
                 let z = (x - xi) / lambda;
                 delta / (lambda * z.hypot(1.0)) * std_normal().pdf(gamma + delta * z.asinh())
             }
+            Shape::Kde(k) => k.pdf(x),
             Shape::Metalog(m) => m.pdf(x),
             Shape::Discrete(t) => t.pmf(x),
             Shape::Custom(_) => return None,

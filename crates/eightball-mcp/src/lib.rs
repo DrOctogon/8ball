@@ -469,7 +469,7 @@ pub fn tools() -> Vec<Value> {
         json!({
             "name": "fit_distribution",
             "title": "Fit a distribution to data",
-            "description": "Rank candidate distributions for observed values (Anderson–Darling by default). Returns each fit as an 8ball `dist` you can paste into an assumption.",
+            "description": "Rank candidate distributions for observed values (Anderson–Darling by default). Returns each fit as an 8ball `dist` you can paste into an assumption: the best 8 ranked families (including Johnson SU), then a kernel density (`kde`, `ranked: false`: built from the data, so its scores are in-sample and it has no AIC/BIC).",
             "inputSchema": { "type": "object", "properties": {
                 "values": { "type": "array", "items": { "type": "number" } },
                 "file": { "type": "string", "description": "Data file (instead of values)." },
@@ -981,7 +981,14 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
                 other => return Err(format!("unknown rank_by '{other}'")),
             };
             let fits = eightball_stats::fit::fit(&values, None, rank).map_err(|e| e.to_string())?;
-            Ok(json!({ "n": values.len(), "fits": fits.iter().take(8).collect::<Vec<_>>() }))
+            // The best 8 ranked fits, then the unranked kernel density.
+            let shown: Vec<_> = fits
+                .iter()
+                .filter(|f| f.ranked)
+                .take(8)
+                .chain(fits.iter().filter(|f| !f.ranked))
+                .collect();
+            Ok(json!({ "n": values.len(), "fits": shown }))
         }
         "statistical_test" => statistical_test(a),
         "scenario_discovery" => {

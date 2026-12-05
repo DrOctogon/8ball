@@ -9,7 +9,10 @@ fn fixture() -> Value {
 }
 
 fn input(name: &str, csv: &str) -> Table {
-    let d = std::env::temp_dir().join(format!("8ball-prepare-{}", std::process::id()));
+    // One directory per call: tests run in parallel and would rewrite each other's files.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let d = std::env::temp_dir().join(format!("8ball-prepare-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     let p = d.join(format!("{name}.csv"));
     std::fs::write(&p, csv).unwrap();

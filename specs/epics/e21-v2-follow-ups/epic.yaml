@@ -27,6 +27,22 @@ stories:
     tornado) diffed equal before/after. beauty-ingredient-cost-risk optimize, debug build, load ~30 on 10
     cores: CPU 7.0 s -> 2.0 s (wall ~3.3 s -> ~1.2 s); its 5x5 decision table 22.9 s -> 6.3 s wall.'
 - {id: e21s04, title: Desktop UX deferrals, what: 'keyboard opening of assumption rows, focus trap in dialogs, header overflow below ~1000px (from specs/ux/AUDIT-2026-12.md)'}
-- {id: e21s05, title: Excel import gaps, what: 'lookup tables containing formulas (as formula-backed tables), start iteration from the workbook cached values (fixes NaN loops), #REF! reported per cell; re-measure the spike sample'}
+- id: e21s05
+  title: Excel import gaps
+  what: 'lookup tables containing formulas (as formula-backed tables), start iteration from the workbook cached values (fixes NaN loops), #REF! reported per cell; re-measure the spike sample'
+  notes: 'As built: engine InputValue::RefTable (rows of numbers or node names, after Table in the untagged
+    enum so numeric tables parse as before), compiled to a hidden TABLE(columns, cells...) formula on the
+    input node and read per trial by VLOOKUP/HLOOKUP (func::lookup_cells; lookup on constant tables is the
+    same code path as before); no key-order check; a table may sit on an iterated cycle (it starts as a table
+    of its cells'' start values). settings.iteration.initial { formula: start } (Iteration lost Copy). The
+    importer makes the formula cells of a lookup''s key line and returned columns references (formula cells
+    in other columns keep their cached numbers, as constant tables did), fills initial from cached numbers
+    (zeros omitted), and refuses #REF! with "#REF! (reference to deleted cells)". The cycles.xlsx loop has two
+    fixed points; from LibreOffice''s (unsettled) cached values it now settles in the other band (r = 0.07).
+    Spike sample with every formula cell an output and --iterate: converted 73.2%, imported 86.5%, handled
+    89.6% (was 70.1 / 82.2 / 85.3); capstru 611 -> 916 imported; without --iterate unchanged (61.5 / 68.9 /
+    72.0): apv''s formula tables now wait on D9, an IF whose dead branch is VLOOKUP(D7,#REF!,4) (336 cells via
+    precedents). fcffginzu: 810 of 810 imported cells match the cached values at 1e-6 and 70 of 70 iterated at
+    1e-3 (7 NaN before).'
 acceptance:
 - Each story's own checks pass; existing models bit-identical

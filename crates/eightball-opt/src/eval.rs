@@ -64,7 +64,7 @@ fn deterministic_env(program: &Program, decisions: &BTreeMap<String, f64>) -> Ve
             Def::Const(v) => v.clone(),
             Def::Decision => Val::Const(decisions.get(&node.name).copied().unwrap_or(f64::NAN)),
             Def::Formula(e) => match program.eval(e, &env, 1) {
-                v @ Val::Const(_) => v,
+                v @ (Val::Const(_) | Val::RefTable { .. }) => v,
                 Val::Trials(t) => Val::Const(t.first().copied().unwrap_or(f64::NAN)),
                 _ => Val::Const(f64::NAN),
             },

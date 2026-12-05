@@ -294,6 +294,14 @@
           "type": "number",
           "format": "double",
           "default": 0.001
+        },
+        "initial": {
+          "description": "Start values of circular-reference members by formula name (others start at 0), e.g. a\nworkbook's last calculated values, as Excel iterates from them.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "format": "double"
+          }
         }
       },
       "additionalProperties": false
@@ -364,6 +372,29 @@
           }
         },
         {
+          "description": "A lookup table whose cells are numbers or names of other nodes (formulas, inputs,\nassumptions, decisions), read per trial: rows of the same length.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/TableCell"
+            }
+          }
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "TableCell": {
+      "description": "A cell of a [`InputValue::RefTable`].",
+      "anyOf": [
+        {
+          "type": "number",
+          "format": "double"
+        },
+        {
+          "description": "Name of a node whose value fills the cell.",
           "type": "string"
         }
       ]

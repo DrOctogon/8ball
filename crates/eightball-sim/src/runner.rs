@@ -975,7 +975,7 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
     {
         warnings.push("the correlation matrix was not consistent (not positive definite) and was adjusted to the nearest valid matrix".into());
     }
-    let it = plan.program.iteration;
+    let it = &plan.program.iteration;
     for (members, &n) in plan.program.cycles.iter().zip(&unconverged) {
         if n > 0 {
             warnings.push(format!(

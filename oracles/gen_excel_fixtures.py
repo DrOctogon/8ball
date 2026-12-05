@@ -21,7 +21,8 @@ workbook per feature:
 - lookups.xlsx      VLOOKUP approximate and exact (empty 4th argument), HLOOKUP, one table used by
                     several lookups (defined name, row label and address names), a text column no
                     imported lookup returns, constant text keys (folded), a blank key on a text
-                    table, an unsorted table (agreeing and not), a table with formulas
+                    table, an unsorted table (agreeing and not), tables with formula cells (in the
+                    returned column, in the key column, a text formula column no lookup returns)
 - refused.xlsx      unsupported function, INDIRECT/OFFSET, text, a cycle, an array formula,
                     a 2-D INDEX, a range in a scalar context, #N/A, a formula the 8ball engine
                     rejects (MOD with one argument), cells depending on refusals
@@ -29,8 +30,9 @@ workbook per feature:
                     debt ↔ coverage-rating loop (a VLOOKUP spread table whose blank third column
                     lies past the sheet's used range), a self-reference, cells downstream of the
                     loop; imported with `iterate`
-- refused_raw.xlsx  not recalculated (LibreOffice drops data tables): a data table, a link to
-                    another workbook, a reference to a missing sheet
+- refused_raw.xlsx  not recalculated (LibreOffice drops data tables and breaks #REF!): a data
+                    table, a link to another workbook, a reference to a missing sheet, #REF! (a
+                    literal and a lookup table) and a cell depending on it
 """
 
 import shutil
@@ -220,6 +222,11 @@ def lookups():
     for r in range(2, 5):
         t[f"N{r}"] = r - 1
         t[f"O{r}"] = f"=N{r}*10"
+        # Formula keys, a constant column and a text formula column no lookup returns (unlabelled,
+        # rows 30-32, so the names of the cells above stay).
+        t[f"H{r + 28}"] = f"=N{r}*2+Model!$B$2"
+        t[f"I{r + 28}"] = r * 100
+        t[f'J{r + 28}'] = f'="row "&N{r}'
     for r, (country, erp, tax) in enumerate(
         [("Brazil", 0.08, 0.34), ("France", 0.06, 0.25), ("Japan", 0.055, 0.31), ("Peru", 0.07, 0.295)], 2
     ):
@@ -250,6 +257,9 @@ def lookups():
         ("Size discount", "=VLOOKUP(500,E2:F4,2)"),
         ("Unused premium", "=IF(B5=0,0,VLOOKUP(B5,Tables!$Q$2:$S$5,2))"),
         ("Total", "=B6+B7+B8+B9+B10+B11+B12+B18+B20+B21"),
+        ("Formula keys", "=VLOOKUP(B1+2,Tables!$H$30:$J$32,2)"),
+        ("Formula keys exact", "=VLOOKUP(B2+4,Tables!$H$30:$J$32,2,FALSE)"),
+        ("Formula column across", "=HLOOKUP(10,Tables!$N$2:$O$4,3,FALSE)"),
     ])
     return wb
 
@@ -322,6 +332,9 @@ def refused_raw():
         ("External", "=[1]Prices!B2*2"),
         ("Missing sheet", "=Nowhere!A1+1"),
         ("Fine", "=B1*2"),
+        ("Broken reference", "=#REF!"),
+        ("Broken table", "=VLOOKUP(B1,#REF!,2)"),
+        ("Depends on broken", "=B5+1"),
     ])
     ws["D1"] = "=B1*100"
     for r in range(2, 5):

@@ -227,18 +227,29 @@ assumptions:
   formulas:
     spread: VLOOKUP(coverage, spread_by_coverage, 2)
   ```
+
+  A table cell can also be the name of a formula, input, assumption or decision (a number-valued node): the table is then read per trial, as a spreadsheet table holding formulas is (the Excel importer writes such tables). An unknown name is `E021`, a list, table or text name `E024`; a cell cannot name a per-period value (`E025`). The order of its keys is not checked: with approximate match an unsorted key column gives an arbitrary row, as in Excel. A table whose cells are all numbers is the constant table above.
+
+  ```yaml
+  inputs:
+    spread_by_coverage:      # the spreads move with the risk-free rate
+      - [-100000, distressed_spread]
+      - [2, bb_spread]
+      - [5, a_spread]
+  ```
 - **Circular references.** Formulas that read each other (directly or through other formulas, or a formula that reads itself) are error `E022` unless the model turns on iterative calculation, with Excel's names and defaults:
 
   ```yaml
   settings:
     iteration: { max_iterations: 100, max_change: 0.001 }   # `iteration: {}` takes these defaults
+    # iteration: { initial: { interest: 41.2, coverage: 3.1 } }   # optional start values
   formulas:
     interest: debt * cost_of_debt
     coverage: IF(interest > 0, ebit / interest, 100)
     cost_of_debt: riskfree + VLOOKUP(coverage, spread_by_coverage, 2)
   ```
 
-  Each cycle is solved per trial like Excel's iteration: its members start at 0 and are evaluated in name order, each reading the newest values (Gauss–Seidel); the trial stops at the first sweep in which no member changes by more than `max_change`, or after `max_iterations` sweeps. A trial's result does not depend on the other trials. Trials that do not converge keep the last sweep's values and are counted in a run warning naming the cycle. `8ball validate` lists each iterated cycle as a note (`info`, `I101`). A cycle through an assumption's distribution parameter, or one evaluated per period on a timeline, is `E022` even with iteration on. Checks: `max_iterations` ≥ 1 and `max_change` finite and ≥ 0 (`E009`). Where a cycle has several fixed points (a rating lookup inside the loop), the one reached from 0 is returned, which can differ from a workbook that iterated from earlier values.
+  Each cycle is solved per trial like Excel's iteration: its members start at their `initial` value (a map of formula names to numbers, default 0; the Excel importer fills it from the workbook's last calculated values, as Excel iterates from them) and are evaluated in name order, each reading the newest values (Gauss–Seidel); the trial stops at the first sweep in which no member changes by more than `max_change`, or after `max_iterations` sweeps. A trial's result does not depend on the other trials. Trials that do not converge keep the last sweep's values and are counted in a run warning naming the cycle. `8ball validate` lists each iterated cycle as a note (`info`, `I101`). A cycle through an assumption's distribution parameter, or one evaluated per period on a timeline, is `E022` even with iteration on. Checks: `max_iterations` ≥ 1, `max_change` finite and ≥ 0, and each `initial` key a formula with a finite value (`E009`); `initial` values of formulas not on a cycle are not used. Where a cycle has several fixed points (a rating lookup inside the loop), the one reached from the start values is returned, which can differ from a workbook that iterated from other values; starting from a cycle's last values also avoids a NaN that a start at 0 can cause (for example the logarithm of 0).
 - Write formulas in YAML block style (`name: expr` on its own line). Inside a flow mapping `{ a: IF(x, 1, 0) }` the commas split the value, so quote it: `{ a: "IF(x, 1, 0)" }`.
 - Names, not cell addresses, are canonical; the grid maps cells ↔ names.
 - Statically typed (number, bool, text, vector, table); errors surfaced by the linter.

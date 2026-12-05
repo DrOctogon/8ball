@@ -268,6 +268,7 @@ fn validation_catches_semantic_errors() {
                 m.settings.iteration = Some(Iteration {
                     max_iterations: 0,
                     max_change: 0.001,
+                    ..Iteration::default()
                 })
             }),
         ),
@@ -277,6 +278,16 @@ fn validation_catches_semantic_errors() {
                 m.settings.iteration = Some(Iteration {
                     max_iterations: 100,
                     max_change: f64::NAN,
+                    ..Iteration::default()
+                })
+            }),
+        ),
+        (
+            "E009",
+            Box::new(|m| {
+                m.settings.iteration = Some(Iteration {
+                    initial: [("ghost".to_string(), 1.0)].into(),
+                    ..Iteration::default()
                 })
             }),
         ),
@@ -426,6 +437,16 @@ fn validation_catches_semantic_errors() {
             Box::new(|m| {
                 m.inputs
                     .insert("t".into(), InputValue::Table(vec![vec![1.0, f64::NAN]]));
+            }),
+        ),
+        (
+            "E016",
+            Box::new(|m| {
+                let n = |s: &str| TableCell::Node(s.into());
+                m.inputs.insert(
+                    "t".into(),
+                    InputValue::RefTable(vec![vec![n("a"), n("b")], vec![n("c")]]),
+                );
             }),
         ),
     ];

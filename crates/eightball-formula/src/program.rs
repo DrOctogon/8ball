@@ -3,7 +3,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use eightball_model::{Diagnostic, InputValue, Iteration, Model, NodeKind, Param, Severity};
+use eightball_model::{
+    Diagnostic, InputValue, Iteration, Model, NodeKind, Param, Severity, TableCell,
+};
 
 use crate::ast::{self, BinOp, Expr, LowerError, Resolver, UnOp};
 use crate::func::Func;
@@ -19,6 +21,9 @@ pub enum Val {
     List(Arc<Vec<f64>>),
     /// A constant table (rows); only valid as the table argument of VLOOKUP/HLOOKUP.
     Table(Arc<Vec<Vec<f64>>>),
+    /// A table with node references (`InputValue::RefTable`): `cols` columns, cells row-major,
+    /// each `Const` or `Trials`; only valid as the table argument of VLOOKUP/HLOOKUP.
+    RefTable { cols: usize, cells: Arc<Vec<Val>> },
     /// One row of `periods` values per trial (row-major): a per-period node after the period loop.
     Matrix { periods: usize, data: Arc<Vec<f64>> },
 }
@@ -29,7 +34,7 @@ impl Val {
         match self {
             Val::Const(c) => *c,
             Val::Trials(v) => v[t],
-            Val::List(_) | Val::Table(_) | Val::Matrix { .. } => f64::NAN,
+            Val::List(_) | Val::Table(_) | Val::RefTable { .. } | Val::Matrix { .. } => f64::NAN,
         }
     }
 
@@ -164,6 +169,8 @@ impl Program {
                 InputValue::Bool(b) => (Shape::Scalar, Val::Const(f64::from(u8::from(*b)))),
                 InputValue::Vector(xs) => (Shape::List, Val::List(Arc::new(xs.clone()))),
                 InputValue::Table(rows) => (Shape::Table, Val::Table(Arc::new(rows.clone()))),
+                // Compiled below, once every node has an index.
+                InputValue::RefTable(_) => (Shape::Table, Val::Const(f64::NAN)),
                 InputValue::Text(_) => (Shape::Text, Val::Const(f64::NAN)),
             };
             push(name, NodeKind::Input, shape, Def::Const(val));
@@ -212,9 +219,43 @@ impl Program {
             periods,
             cycles: vec![],
             cycle_of: vec![],
-            iteration: model.settings.iteration.unwrap_or_default(),
+            iteration: model.settings.iteration.clone().unwrap_or_default(),
         };
         let mut errors = Vec::new();
+
+        // Tables with node references: TABLE(columns, cells…) over the named nodes.
+        for (name, v) in &model.inputs {
+            let InputValue::RefTable(rows) = v else {
+                continue;
+            };
+            let cols = rows.first().map_or(0, Vec::len);
+            let mut args = vec![Expr::Num(cols as f64)];
+            for (r, row) in rows.iter().enumerate() {
+                for (c, cell) in row.iter().enumerate() {
+                    let path = format!("inputs.{name}.{r}.{c}");
+                    args.push(match cell {
+                        TableCell::Number(x) => Expr::Num(*x),
+                        TableCell::Node(n) => match program.index_of(n) {
+                            Some(i) if program.nodes[i].shape == Shape::Scalar => Expr::Node(i),
+                            Some(_) => {
+                                errors.push(diag(
+                                    "E024",
+                                    path,
+                                    format!("'{n}' is not a number; a table cell can name a formula, input, assumption or decision"),
+                                ));
+                                continue;
+                            }
+                            None => {
+                                errors.push(diag("E021", path, format!("unknown name '{n}'")));
+                                continue;
+                            }
+                        },
+                    });
+                }
+            }
+            let i = program.names[&name.to_ascii_lowercase()];
+            program.nodes[i].def = Def::Formula(Expr::Call(Func::Table, args));
+        }
 
         // Compile formulas and expression parameters.
         for (name, src) in &model.formulas {
@@ -312,6 +353,15 @@ impl Program {
         }
 
         program.assign_phases(model, &mut errors);
+        for node in &program.nodes {
+            if node.shape == Shape::Table && node.phase != Phase::Pre {
+                errors.push(diag(
+                    "E025",
+                    format!("inputs.{}", node.name),
+                    "a table cell cannot name a per-period value".into(),
+                ));
+            }
+        }
         for members in &program.cycles {
             if let Some(&i) = members
                 .iter()
@@ -367,7 +417,8 @@ impl Program {
             if members.len() > 1 || self.deps[members[0]].contains(&members[0]) {
                 members.sort_by(|&a, &b| self.nodes[a].name.cmp(&self.nodes[b].name));
                 for &i in &members {
-                    if self.nodes[i].kind != NodeKind::Formula {
+                    // Formulas, and tables with node references (compiled to a formula).
+                    if !matches!(self.nodes[i].def, Def::Formula(_)) {
                         errors.push(diag(
                             "E022",
                             format!("{}.{}", section(self.nodes[i].kind), self.nodes[i].name),
@@ -403,14 +454,21 @@ impl Program {
 
     /// Solve cycle `c` over a block of `n` trials by Gauss–Seidel iteration, writing its members'
     /// values into `env` (their precedents must already be there). Like Excel: members start at
-    /// 0; each sweep evaluates them in order, each reading the newest values; a trial has
+    /// their `initial` value (else 0); each sweep evaluates them in order, each reading the newest values; a trial has
     /// converged when no member changed by more than `max_change` in a sweep, and keeps those
     /// values while other trials go on; at most `max_iterations` sweeps. Each trial's result
     /// depends only on that trial. Returns the number of trials that did not converge.
     pub fn iterate_cycle(&self, c: usize, env: &mut [Val], n: usize) -> usize {
         let members = &self.cycles[c];
         for &i in members {
-            env[i] = Val::Const(0.0);
+            let start = self.iteration.initial.get(&self.nodes[i].name);
+            env[i] = Val::Const(start.copied().unwrap_or(0.0));
+        }
+        // A table starts as a table of its cells' start values.
+        for &i in members {
+            if let Def::Formula(e @ Expr::Call(Func::Table, _)) = &self.nodes[i].def {
+                env[i] = self.eval(e, env, n);
+            }
         }
         let mut done = vec![false; n];
         let mut open = n;
@@ -434,7 +492,8 @@ impl Program {
                         *ch = if d.is_nan() { f64::INFINITY } else { ch.max(d) };
                     }
                 }
-                env[i] = if open == n {
+                // A table's cells are its members' values, already held where trials converged.
+                env[i] = if open == n || matches!(new, Val::RefTable { .. }) {
                     new
                 } else {
                     Val::Trials(
@@ -619,7 +678,10 @@ impl Program {
         let name = f.name();
         let table = match &args[1] {
             Expr::Node(i) => match &self.nodes[*i].def {
-                Def::Const(Val::Table(t)) => Some((self.nodes[*i].name.as_str(), t)),
+                Def::Const(Val::Table(t)) => Some((self.nodes[*i].name.as_str(), Ok(t))),
+                Def::Formula(Expr::Call(Func::Table, cells)) => {
+                    Some((self.nodes[*i].name.as_str(), Err(cells)))
+                }
                 _ => None,
             },
             _ => None,
@@ -630,6 +692,30 @@ impl Program {
             )));
         };
         let horizontal = f == Func::Hlookup;
+        let rows = match rows {
+            Ok(rows) => rows,
+            // Node references: the index must fit; keys are only known per trial.
+            Err(cells) => {
+                let Expr::Num(cols) = cells[0] else {
+                    unreachable!("TABLE starts with its column count")
+                };
+                let cols = cols as usize;
+                let across = if horizontal {
+                    (cells.len() - 1) / cols.max(1)
+                } else {
+                    cols
+                };
+                if let Expr::Num(k) = args[2]
+                    && !(k.trunc() >= 1.0 && k.trunc() <= across as f64)
+                {
+                    let what = if horizontal { "row" } else { "column" };
+                    return Err(e(format!(
+                        "{name}: {what} {k} is outside table '{table_name}' (1 to {across})"
+                    )));
+                }
+                return Ok(());
+            }
+        };
         let (keys, across): (Vec<f64>, usize) = if horizontal {
             (rows.first().cloned().unwrap_or_default(), rows.len())
         } else {
@@ -800,7 +886,7 @@ fn map1(a: &Val, n: usize, f: impl Fn(f64) -> f64) -> Val {
             periods: *periods,
             data: Arc::new(data.iter().map(|&x| f(x)).collect()),
         },
-        Val::List(_) | Val::Table(_) => Val::Trials(vec![f64::NAN; n]),
+        Val::List(_) | Val::Table(_) | Val::RefTable { .. } => Val::Trials(vec![f64::NAN; n]),
     }
 }
 
@@ -831,6 +917,32 @@ fn call(f: Func, vals: &[Val], n: usize) -> Val {
     let varying = vals
         .iter()
         .any(|v| matches!(v, Val::Trials(_) | Val::Matrix { .. }));
+    if f == Func::Table {
+        return Val::RefTable {
+            cols: vals[0].at(0) as usize,
+            cells: Arc::new(vals[1..].to_vec()),
+        };
+    }
+    if let (Func::Vlookup | Func::Hlookup, Some(Val::RefTable { cols, cells })) = (f, vals.get(1)) {
+        let rows = cells.len() / (*cols).max(1);
+        let at = |t: usize| {
+            let approximate = vals.get(3).map_or(1.0, |v| v.at(t));
+            crate::func::lookup_cells(
+                rows,
+                *cols,
+                |r, c| cells[r * cols + c].at(t),
+                f == Func::Hlookup,
+                vals[0].at(t),
+                vals[2].at(t),
+                approximate,
+            )
+        };
+        return if varying || cells.iter().any(|v| matches!(v, Val::Trials(_))) {
+            Val::Trials((0..n).map(at).collect())
+        } else {
+            Val::Const(at(0))
+        };
+    }
     if let (Func::Vlookup | Func::Hlookup, Some(Val::Table(table))) = (f, vals.get(1)) {
         let at = |t: usize| {
             let approximate = vals.get(3).map_or(1.0, |v| v.at(t));

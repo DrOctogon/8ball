@@ -728,6 +728,56 @@ test("classify view shows the ABC/XYZ matrix, sorts items and exports the CLI's 
   expect(results.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? ""))).toEqual([]);
 });
 
+test("prepare view edits a data entry's steps with a live preview and saves them to the model", async ({ page }) => {
+  // Expected from templates/data/shop-sales.csv (store,month,sales): shops a and b, sorted by sales (stable).
+  const rows = readFileSync(join(templates, "data/shop-sales.csv"), "utf8").trim().split("\n").slice(1).map((l) => l.split(","));
+  const ab = rows.filter((r) => r[0] === "shop_a" || r[0] === "shop_b");
+  const top = [...ab].sort((p, q) => Number(q[2]) - Number(p[2]))[0];
+  await open(page, "shop-hierarchy-plan");
+  await show(page, "Data", "Prepare");
+  const view = page.getByTestId("prepare-view");
+  await expect(page.getByLabel("Data to prepare")).toHaveValue("shops");
+  const preview = view.getByRole("table", { name: "Prepared data preview" });
+  await expect(preview.locator("tbody tr")).toHaveCount(20);
+  await expect(view).toContainText("192 rows read");
+  const add = async (kind: string) => {
+    await page.getByLabel("Step kind").selectOption(kind);
+    await page.getByRole("button", { name: "Add step" }).click();
+  };
+  const field = (n: number, label: string) => page.getByLabel(`Step ${n} ${label}`, { exact: true });
+
+  await add("filter");
+  await field(1, "Keep rows where").selectOption("in");
+  await field(1, "Column").fill("store");
+  await field(1, "Values").fill("shop_a, shop_b");
+  await expect(page.getByTestId("step-1-rows")).toHaveText("192 → 96 rows");
+  await add("sort");
+  await field(2, "By columns").fill("sales");
+  await field(2, "descending").check();
+  await expect(preview.locator("tbody tr").first()).toContainText(`${top[0]}${top[1]}${Number(top[2])}`);
+  await add("select");
+  await field(3, "Keep columns").fill("store, sale");
+  await expect(view.getByRole("alert")).toContainText("prepare step 3 (select): no column 'sale'");
+  await field(3, "Keep columns").fill("store, sales");
+  await expect(view.getByRole("alert")).toHaveCount(0);
+  await expect(preview.locator("thead th")).toHaveText(["store", "sales"]);
+  // Reorder: select before sort, then remove the sort.
+  await page.getByRole("button", { name: "Move step 3 up" }).click();
+  await expect(page.getByLabel("Step 2: select")).toBeVisible();
+  await expect(page.getByTestId("step-2-rows")).toHaveText("96 → 96 rows");
+  await page.getByRole("button", { name: "Remove step 3" }).click();
+  await expect(preview.locator("tbody tr").first()).toContainText(`${ab[0][0]}${Number(ab[0][2])}`);
+  expect(serious(await new AxeBuilder({ page }).include('[data-testid="prepare-view"]').analyze())).toEqual([]);
+
+  await page.getByRole("button", { name: "Save steps to model" }).click();
+  await expect(view.getByRole("status")).toContainText("Saved 2 steps to data entry 'shops'");
+  await page.getByRole("tab", { name: "YAML" }).click();
+  const yaml = page.locator(".cm-content");
+  await expect(yaml).toContainText("prepare:");
+  await expect(yaml).toContainText("shop_b");
+  await expect(yaml).toContainText("select:");
+});
+
 test("decision table and 2D simulation match the CLI on shipped templates", async ({ page }) => {
   // Expected from `8ball decision-table templates/inventory-order.8ball.yaml --vars order_qty,express_option --output profit --points 4 --trials 1000`.
   await open(page, "inventory-order");

@@ -669,6 +669,9 @@ pub struct SeriesRequest {
     /// Foundation model behind `chronos_bolt` (default Chronos-Bolt Tiny).
     #[serde(default)]
     pub chronos_model: eightball_forecast::ChronosModel,
+    /// The data entry's `prepare:` steps, applied to `file` as runs do.
+    #[serde(default)]
+    pub prepare: Vec<eightball_model::PrepareStep>,
 }
 
 /// A data entry of event dates; relative files resolve against the model's folder.
@@ -679,6 +682,8 @@ pub struct EventsFromRequest {
     pub sheet: Option<String>,
     pub time: Option<String>,
     pub value: Option<String>,
+    #[serde(default)]
+    pub prepare: Vec<eightball_model::PrepareStep>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -738,6 +743,7 @@ pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
     };
     let file = resolve(&req.file);
     let table = eightball_data::load(&file, req.sheet.as_deref()).map_err(err)?;
+    let (table, _) = eightball_data::prepare(table, &req.prepare).map_err(err)?;
     let columns = table
         .columns
         .iter()
@@ -797,7 +803,9 @@ pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
         eightball_sim::forecasting::resolve_events(&req.events, &series).map_err(err)?;
     for e in &req.events_from {
         let t = eightball_data::load(&resolve(&e.file), e.sheet.as_deref())
-            .map_err(|x| err(format!("data '{}': {x}", e.name)))?;
+            .and_then(|t| eightball_data::prepare(t, &e.prepare))
+            .map_err(|x| err(format!("data '{}': {x}", e.name)))?
+            .0;
         let dates =
             eightball_sim::forecasting::event_dates(&t, e.time.as_deref(), e.value.as_deref())
                 .map_err(|x| err(format!("data '{}': {x}", e.name)))?;
@@ -1193,6 +1201,7 @@ pub const ENGINE_TOOLS: &[&str] = &[
     "two_dimensional_simulation",
     "statistical_test",
     "efficient_frontier",
+    "prepare_data",
 ];
 
 pub fn engine_call(tool: &str, args: &serde_json::Value) -> Result<serde_json::Value, UiError> {
@@ -1638,4 +1647,24 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn analyze_series_applies_the_data_entry_prepare_steps() {
+        let file = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../templates/data/shop-sales.csv"
+        );
+        let req: super::SeriesRequest = serde_json::from_value(serde_json::json!({
+            "file": file, "time": "month", "value": "sales", "horizon": 3,
+            "prepare": [{ "filter": { "column": "store", "equals": "shop_b" } }, { "select": ["month", "sales"] }]
+        }))
+        .unwrap();
+        let Ok(a) = super::analyze_series(&req) else {
+            panic!("analyze_series failed");
+        };
+        assert_eq!((a.rows, a.columns.len()), (48, 2));
+    }
 }

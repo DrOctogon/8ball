@@ -36,7 +36,7 @@ Open `http://localhost:1420`. Reuse an existing test server only when it serves 
 
 ## Current coverage
 
-The 34 Playwright tests include:
+The 35 Playwright tests include:
 
 - no serious/critical axe findings in the main authoring view;
 - the first-launch welcome screen (three steps, opens the template gallery, shown once, reopened from **File**), with an axe check;
@@ -54,12 +54,13 @@ The 34 Playwright tests include:
 - the **Data sources…** catalog (Time series view → **Data → Data sources**) lists publisher, key need and licence, prefills a source's example request, previews the first rows fetched from a scripted loopback CSV server (`url` source) and adds a fetch-backed data entry whose snapshot it refreshes, with an axe check;
 - the **Forecasting → Many series (panel)** view: long-format backtests, pooled coverage, per-series results and top-down reconciliation, with an axe check;
 - the **Data → Classify (ABC/XYZ)** view: ABC/XYZ matrix counts, sorting and a CSV export byte-identical to `8ball classify --out` on `templates/data/store-sales.csv`, with an axe check;
+- the **Data → Prepare** view on `shop-hierarchy-plan`'s `shops` entry: a filter (`in`), a descending sort and a select added with their forms, rows in → out per step, the preview's first row as computed from `templates/data/shop-sales.csv`, an error naming the step and column, reordering and removing steps, and **Save steps to model** writing `prepare:` to the YAML, with an axe check;
 - the **Decisions → Decision table · 2D** view: cells and best cell of `inventory-order` and the 2D bands of `futura-apartments` as printed by `8ball decision-table` / `8ball sim2d`, with an axe check;
 - the metrics (Prometheus-compatible) form in **Data sources** against a scripted loopback server: validation errors before any request, preview, **Save CSV…** identical to `8ball fetch prometheus --out`, and a fetch-backed entry, with an axe check;
 - **File → Import Excel…** (the bridge takes the workbook path in a text field): the rebuilt Futura Apartments workbook's formula cells grouped by sheet with the default output ticked, the report summary, C7 and C5 made uncertain as `operating_costs` Normal(15000, 1000) and `units_rented` discrete uniform(30, 40), the model loaded unsaved and run with seed 1 giving the template's mean, standard deviation and P5, with axe checks; an unreadable workbook shows the error (also opened from the command palette);
 - the **Decisions → Optimize** view's **Islands** field: written to `optimize.islands` and used by Optimize and Frontier (results as `8ball optimize`/`frontier --islands`), with an axe check.
 
-Proof is browser DOM assertions and axe checks, not just screenshots. All 34 passed on 2026-12-04. The Panel view calls an allow-listed `engine_call` command, which the bridge serves the same way.
+Proof is browser DOM assertions and axe checks, not just screenshots. All 35 passed on 2026-12-05. The Panel view calls an allow-listed `engine_call` command, which the bridge serves the same way.
 
 ## Native-only gaps
 

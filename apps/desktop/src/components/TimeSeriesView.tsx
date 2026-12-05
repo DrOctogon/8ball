@@ -7,7 +7,7 @@ import { StatTestPanel } from "./StatTestPanel";
 
 type Props = { model: Model | null; path: string | null; onChange: (m: Model) => void; onShowDataSources: () => void; onBrowseTemplates: () => void };
 
-type DataSource = { source: string; table?: string | null; time?: string | null; value?: string | null; fetch?: { source: string; [k: string]: unknown } };
+type DataSource = { source: string; table?: string | null; time?: string | null; value?: string | null; fetch?: { source: string; [k: string]: unknown }; prepare?: unknown[] };
 type ForecastSpec = {
   series: string; horizon: number; methods?: "auto" | FcMethod[]; validation?: FcValidation | null; metric?: string;
   regressors?: { series: string; lag?: number }[];
@@ -130,7 +130,8 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
   }, [pick, model]);
 
   const usesChronos = only ? only === "chronos_bolt" : includeChronos;
-  const sheet = pick.startsWith("fc:") ? data[forecasts[pick.slice(3)]?.series]?.table ?? undefined : undefined;
+  const entry = pick.startsWith("fc:") ? data[forecasts[pick.slice(3)]?.series] : undefined;
+  const sheet = entry?.table ?? undefined;
   const req: SeriesRequest | null = file
     ? {
         file,
@@ -154,10 +155,11 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
         events_from: eventsFrom.length
           ? eventsFrom.flatMap((n) => {
               const d = data[n];
-              return d ? [{ name: n, file: d.source, sheet: d.table ?? undefined, time: d.time ?? undefined, value: d.value ?? undefined }] : [];
+              return d ? [{ name: n, file: d.source, sheet: d.table ?? undefined, time: d.time ?? undefined, value: d.value ?? undefined, prepare: d.prepare }] : [];
             })
           : undefined,
         chronos_model: usesChronos && chronosModel !== "chronos-bolt-tiny" ? chronosModel : undefined,
+        prepare: entry?.prepare?.length ? entry.prepare : undefined,
       }
     : null;
   const key = JSON.stringify(req);

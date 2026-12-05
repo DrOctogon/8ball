@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Modal } from "./Modal";
 
 export type Command = { id: string; label: string; hint?: string; action: () => void };
 
@@ -16,8 +17,8 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
     c.action();
   };
   return (
-    <div className="overlay" onMouseDown={onClose}>
-      <div className="palette" role="dialog" aria-label="Command palette" onMouseDown={(e) => e.stopPropagation()}>
+    <Modal onClose={onClose} onMouseDown={onClose}>
+      <div className="palette" role="dialog" aria-modal="true" aria-label="Command palette" onMouseDown={(e) => e.stopPropagation()}>
         <input
           autoFocus
           value={q}
@@ -30,7 +31,6 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
             if (e.key === "ArrowDown") setI((x) => Math.min(x + 1, list.length - 1));
             else if (e.key === "ArrowUp") setI((x) => Math.max(x - 1, 0));
             else if (e.key === "Enter") pick(list[i]);
-            else if (e.key === "Escape") onClose();
             else return;
             e.preventDefault();
           }}
@@ -45,6 +45,6 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
           {list.length === 0 && <li className="muted">No matching command</li>}
         </ul>
       </div>
-    </div>
+    </Modal>
   );
 }

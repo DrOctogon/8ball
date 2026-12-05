@@ -159,7 +159,15 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
                 {a.label && <div className="sub">{a.label}</div>}
               </td>
               <td className="dist">
-                {a.process ? describeProcess(a.process) : describeDist(a.dist)}
+                {a.process ? (
+                  describeProcess(a.process)
+                ) : (
+                  // The row's click handler opens the editor; this button makes it reachable by keyboard.
+                  <button className="dist-edit">
+                    <span className="sr-only">Edit distribution of {name}: </span>
+                    {describeDist(a.dist)}
+                  </button>
+                )}
                 {a.truncate && <span className="tag">truncated</span>}
                 {(a.per_period || a.process) && <span className="tag">per period</span>}
               </td>

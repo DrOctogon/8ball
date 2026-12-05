@@ -924,7 +924,11 @@ test("problems read in plain language and jump to the sheet row or the YAML line
   // A distribution problem selects the assumption's row in the sheet.
   await sd.click();
   await expect(page.getByRole("tab", { name: "Sheet" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator('.sheet [data-node="assumptions.customers"]')).toBeFocused();
+  // Its Edit button gets the focus, so Enter opens the distribution editor.
+  await expect(page.getByRole("button", { name: /^Edit distribution of customers: / })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Define assumption customers" })).toBeVisible();
+  await page.keyboard.press("Escape");
   // A formula problem focuses the formula cell.
   await problems.getByRole("button", { name: /Unknown name 'spend'/ }).click();
   await expect(page.getByLabel("Formula profit")).toBeFocused();
@@ -1056,4 +1060,139 @@ test("Import Excel shows an error for an unreadable workbook", async ({ page }) 
   await expect(dialog.getByRole("alert")).toContainText(`cannot read ${file}`);
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
+});
+
+test("assumption rows open the distribution editor from the keyboard", async ({ page }) => {
+  await open(page);
+  // Keyboard only: Tab from the last input cell to the first assumption's Edit button.
+  await page.getByLabel("Input rent_per_unit").focus();
+  const edit = page.getByRole("button", { name: /^Edit distribution of units_rented: / });
+  for (let i = 0; i < 10 && !(await edit.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await expect(edit).toBeFocused();
+  await expect(edit).toContainText(/Discrete uniform|Uniform|Triangular|Normal/);
+  await page.keyboard.press("Enter");
+  const editor = page.getByRole("dialog", { name: "Define assumption units_rented" });
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveAttribute("aria-modal", "true");
+  expect(await editor.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  expect(serious(await new AxeBuilder({ page }).include(".sheet").include(".drawer").analyze())).toEqual([]);
+  // Esc closes it and the focus returns to the row's Edit button; Space opens it again.
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeHidden();
+  await expect(edit).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(editor).toBeVisible();
+  await editor.getByRole("button", { name: "Cancel" }).click();
+  await expect(edit).toBeFocused();
+});
+
+/** Tab and Shift+Tab stay inside `dialog`; returns how many stops Tab cycles through. */
+async function expectFocusTrapped(page: Page, dialog: ReturnType<Page["getByRole"]>) {
+  const inside = () => dialog.evaluate((el) => el.closest(".overlay, .drawer")!.contains(document.activeElement));
+  expect(await inside()).toBe(true);
+  const seen = new Set<string>();
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press("Tab");
+    expect(await inside()).toBe(true);
+    seen.add(await page.evaluate(() => document.activeElement!.outerHTML));
+  }
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press("Shift+Tab");
+    expect(await inside()).toBe(true);
+  }
+  return seen.size;
+}
+
+test("modal dialogs trap focus, close on Esc and return focus to their opener", async ({ page }) => {
+  await open(page);
+  // Template gallery: Shift+Tab from the search box wraps to the last control, Tab wraps back.
+  const templates = page.getByRole("button", { name: "Templates", exact: true });
+  await templates.focus();
+  await page.keyboard.press("Enter");
+  const gallery = page.getByRole("dialog", { name: "Templates" });
+  const search = gallery.getByLabel("Search templates");
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(gallery.getByRole("button", { name: "Close" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(search).toBeFocused();
+  expect(await expectFocusTrapped(page, gallery)).toBeGreaterThan(5);
+  await page.keyboard.press("Escape");
+  await expect(gallery).toBeHidden();
+  await expect(templates).toBeFocused();
+
+  // Open shared model (from the File menu): four stops, cycling.
+  const file = page.getByRole("button", { name: "File" });
+  await file.click();
+  await page.getByRole("menuitem", { name: "Open shared model…" }).click();
+  const follow = page.getByRole("dialog", { name: "Open shared model" });
+  await expect(follow.getByLabel("Share URL")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(follow.getByRole("button", { name: "Open" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(follow.getByLabel("Share URL")).toBeFocused();
+  expect(await expectFocusTrapped(page, follow)).toBe(4);
+  expect(serious(await new AxeBuilder({ page }).include(".overlay").analyze())).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(follow).toBeHidden();
+  await expect(file).toBeFocused();
+
+  // Welcome screen.
+  await file.click();
+  await page.getByRole("menuitem", { name: "Welcome & how it works" }).click();
+  const welcome = page.getByRole("dialog", { name: "Welcome to 8ball" });
+  await expect(welcome.getByRole("button", { name: "Browse templates" })).toBeFocused();
+  await expectFocusTrapped(page, welcome);
+  await page.keyboard.press("Escape");
+  await expect(welcome).toBeHidden();
+  await expect(file).toBeFocused();
+
+  // Command palette, and a dialog opened from it: focus returns to the palette's opener.
+  const paletteButton = page.getByRole("button", { name: "⌘K" });
+  await paletteButton.focus();
+  await page.keyboard.press("Enter");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await expect(palette).toHaveAttribute("aria-modal", "true");
+  await expectFocusTrapped(page, palette);
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+  await expect(paletteButton).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("import excel");
+  await page.keyboard.press("Enter");
+  const importer = page.getByRole("dialog", { name: /Import Excel/ });
+  await expect(importer.getByLabel(/Workbook path/)).toBeFocused();
+  await expectFocusTrapped(page, importer);
+  await page.keyboard.press("Escape");
+  await expect(importer).toBeHidden();
+  await expect(paletteButton).toBeFocused();
+});
+
+test("header keeps Run and moves Templates, Open and Save into the File menu below 1000 px", async ({ page }) => {
+  await open(page);
+  const header = page.locator("header.bar");
+  for (const width of [900, 760]) {
+    await page.setViewportSize({ width, height: 800 });
+    const run = header.getByRole("button", { name: "▶ Run" });
+    await expect(run).toBeInViewport({ ratio: 1 });
+    await expect(header.getByRole("button", { name: "Run settings" })).toBeInViewport({ ratio: 1 });
+    await expect(header.getByLabel("Trials")).toBeInViewport({ ratio: 1 });
+    await expect(header.getByRole("button", { name: "Templates", exact: true })).toBeHidden();
+    await expect(header.getByRole("button", { name: "Save", exact: true })).toBeHidden();
+    expect(await header.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await header.getByRole("button", { name: "File" }).click();
+    const menu = page.getByRole("menu", { name: "File" });
+    await expect(menu).toBeInViewport();
+    // Menu item names include their shortcut ("Open… ⌘O").
+    for (const item of [/^Templates…$/, /^Open…/, /^Save(?! as)/]) await expect(menu.getByRole("menuitem", { name: item })).toBeVisible();
+    expect(serious(await new AxeBuilder({ page }).include("header.bar").analyze())).toEqual([]);
+    await page.keyboard.press("Escape");
+  }
+  // The overflow menu still reaches the hidden commands.
+  await header.getByRole("button", { name: "File" }).click();
+  await page.getByRole("menuitem", { name: "Templates…" }).click();
+  await expect(page.getByRole("dialog", { name: "Templates" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await expect(header.getByRole("button", { name: "Templates", exact: true })).toBeVisible();
 });

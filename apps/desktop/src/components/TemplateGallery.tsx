@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Template } from "../api";
+import { Modal } from "./Modal";
 
 export const CATEGORIES = [
   "Getting started",
@@ -68,20 +69,8 @@ export function TemplateGallery({ templates, initialCategory, onOpen, onBlank, o
     (i) => (!category || i.category === category) && words.every((w) => `${i.t.name} ${i.description} ${i.category}`.toLowerCase().includes(w)),
   );
   return (
-    <div className="overlay" onMouseDown={onClose}>
-      <div
-        className="palette gallery-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="gallery-title"
-        onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.stopPropagation();
-            onClose();
-          }
-        }}
-      >
+    <Modal onClose={onClose} onMouseDown={onClose}>
+      <div className="palette gallery-dialog" role="dialog" aria-modal="true" aria-labelledby="gallery-title" onMouseDown={(e) => e.stopPropagation()}>
         <div className="gallery-head">
           <h2 id="gallery-title">Templates</h2>
           <p className="muted">Start from a worked example and change it to fit your case.</p>
@@ -111,6 +100,6 @@ export function TemplateGallery({ templates, initialCategory, onOpen, onBlank, o
           <button className="ghost" onClick={onClose}>Close</button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

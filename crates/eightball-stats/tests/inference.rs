@@ -1,9 +1,11 @@
 //! Hypothesis tests vs SciPy (oracles/fixtures/stats.json, oracles/gen_stats.py).
 
 use eightball_stats::inference::{
-    self, PValueMethod, Sample, TestData, TestError, TestKind, TestOptions, TestStat,
+    self, Alternative, PValueMethod, Sample, TestData, TestError, TestKind, TestOptions, TestStat,
 };
 use serde_json::Value;
+
+const TWO: Alternative = Alternative::TwoSided;
 
 fn fixture() -> Value {
     let path = concat!(
@@ -49,17 +51,17 @@ fn compute(f: &Value, c: &Value) -> TestStat {
             .collect()
     };
     match c["kind"].as_str().unwrap() {
-        "t" => inference::t_test(&s("x"), &s("y"), c["equal_var"].as_bool().unwrap()),
-        "paired_t" => inference::paired_t(&s("x"), &s("y")),
-        "one_sample_t" => inference::one_sample_t(&s("x"), c["mu"].as_f64().unwrap()),
-        "mann_whitney" => inference::mann_whitney(&s("x"), &s("y")),
+        "t" => inference::t_test(&s("x"), &s("y"), c["equal_var"].as_bool().unwrap(), TWO),
+        "paired_t" => inference::paired_t(&s("x"), &s("y"), TWO),
+        "one_sample_t" => inference::one_sample_t(&s("x"), c["mu"].as_f64().unwrap(), TWO),
+        "mann_whitney" => inference::mann_whitney(&s("x"), &s("y"), TWO),
         "wilcoxon" => {
             let x = s("x");
             let d: Vec<f64> = match c["y"].as_str() {
                 Some(_) => x.iter().zip(s("y")).map(|(a, b)| a - b).collect(),
                 None => x.iter().map(|a| a - c["mu"].as_f64().unwrap()).collect(),
             };
-            inference::wilcoxon(&d)
+            inference::wilcoxon(&d, TWO)
         }
         "anova" | "kruskal" => {
             let g = groups();
@@ -79,9 +81,9 @@ fn compute(f: &Value, c: &Value) -> TestStat {
                 .collect();
             inference::chi_square(&t)
         }
-        "pearson" => inference::pearson(&s("x"), &s("y")),
-        "spearman" => inference::spearman(&s("x"), &s("y")),
-        "kendall" => inference::kendall(&s("x"), &s("y")),
+        "pearson" => inference::pearson(&s("x"), &s("y"), TWO),
+        "spearman" => inference::spearman(&s("x"), &s("y"), TWO),
+        "kendall" => inference::kendall(&s("x"), &s("y"), TWO),
         k => panic!("unknown kind {k}"),
     }
     .unwrap()
@@ -290,9 +292,9 @@ fn too_small_groups_give_clear_errors() {
     let one = TestData::Samples(vec![sample("A", &[1.0, 2.0, 3.0])]);
     let e = inference::run(TestKind::Anova, &one, TestOptions::default()).unwrap_err();
     assert!(e.to_string().contains("at least 2"), "{e}");
-    let e = inference::wilcoxon(&[0.0, 0.0]).unwrap_err();
+    let e = inference::wilcoxon(&[0.0, 0.0], TWO).unwrap_err();
     assert!(e.to_string().contains("all differences are zero"), "{e}");
-    let e = inference::pearson(&[1.0, 2.0], &[2.0, 1.0]).unwrap_err();
+    let e = inference::pearson(&[1.0, 2.0], &[2.0, 1.0], TWO).unwrap_err();
     assert!(e.to_string().contains("at least 3"), "{e}");
 }
 
@@ -300,13 +302,13 @@ fn too_small_groups_give_clear_errors() {
 fn edge_cases_found_in_review() {
     use eightball_stats::inference::*;
     // Constant groups whose values are not exactly representable are still constant.
-    assert!(t_test(&[0.1; 3], &[0.2; 3], false).is_err());
-    assert!(one_sample_t(&[0.1; 3], 0.0).is_err());
+    assert!(t_test(&[0.1; 3], &[0.2; 3], false, TWO).is_err());
+    assert!(one_sample_t(&[0.1; 3], 0.0, TWO).is_err());
     assert!(anova(&[&[0.1; 3], &[0.2; 3]]).is_err());
     // One value per group: no within-group information.
     assert!(kruskal(&[&[1.0], &[2.0], &[3.0]]).is_err());
     // Differences below 1e-162 must not underflow into ties: perfect concordance.
     let x = [0.0, 1e-170, 2e-170, 3e-170];
-    let r = kendall(&x, &x).unwrap();
+    let r = kendall(&x, &x, TWO).unwrap();
     assert!((r.statistic - 1.0).abs() < 1e-12, "{}", r.statistic);
 }

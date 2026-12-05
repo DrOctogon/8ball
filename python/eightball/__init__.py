@@ -592,6 +592,7 @@ def import_excel(
     uncertain: Optional[Iterable[dict]] = None,
     output_model: Union[None, str, os.PathLike] = None,
     overwrite: bool = False,
+    iterate: bool = False,
 ) -> Tuple[Model, dict]:
     """Turn a spreadsheet model (.xlsx, .xlsm, .xls, .ods) into a model, as ``8ball import-excel``.
 
@@ -607,7 +608,8 @@ def import_excel(
         ])
 
     ``output_model`` also writes the model and ``<model stem>.import.json`` next to it; existing
-    files are kept unless ``overwrite=True``.
+    files are kept unless ``overwrite=True``. ``iterate=True`` imports circular references as
+    formulas solved by iteration (the workbook's iteration settings); otherwise they are refused.
     """
     r = call(
         "import_excel",
@@ -617,6 +619,7 @@ def import_excel(
         uncertain=list(uncertain) if uncertain else None,
         output_model=output_model,
         overwrite=overwrite or None,
+        iterate=iterate or None,
     )
     if "model_path" in r:
         return Model.load(r["model_path"]), r["report"]

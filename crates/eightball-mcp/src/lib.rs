@@ -572,6 +572,7 @@ pub fn tools() -> Vec<Value> {
                 "uncertain": { "type": "array", "description": "Constant cells to import as assumptions: {cell: \"Model!C7\", name: \"operating_costs\", dist: {type: normal, mean: 15000, sd: 1000}, truncate?: {min, max}}. A distribution parameter may name another cell (\"Model!B4\", or \"B4\" on the same sheet), which is imported as an input.", "items": { "type": "object", "properties": {
                     "cell": { "type": "string" }, "name": { "type": "string" }, "dist": { "type": "object" }, "truncate": { "type": "object" }
                 }, "required": ["cell", "name", "dist"] } },
+                "iterate": { "type": "boolean", "description": "Import circular references as formulas solved by iteration with the workbook's iteration settings (default false: cycles are refused)." },
                 "output_model": { "type": "string", "description": "Model file to write (optional); the report goes next to it as <model stem>.import.json." },
                 "overwrite": { "type": "boolean", "default": false, "description": "Replace existing model and report files." }
             }, "required": ["path"] },
@@ -1122,6 +1123,7 @@ fn import_excel(a: &Value) -> Result<Value, String> {
         );
     }
     options.sheet = s(a, "sheet").map(String::from);
+    options.iterate = a.get("iterate").and_then(Value::as_bool).unwrap_or(false);
     if let Some(u) = a.get("uncertain").filter(|u| !u.is_null()) {
         options.uncertain = serde_json::from_value(u.clone())
             .map_err(|e| format!("invalid list of uncertain cells: {e}"))?;
@@ -1945,5 +1947,22 @@ mod import_excel_tests {
             let e = call("import_excel", &args).unwrap_err();
             assert!(e.contains(message), "{args}: {e}");
         }
+    }
+
+    #[test]
+    fn iterate_imports_circular_references() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../eightball-excel/tests/fixtures/cycles.xlsx");
+        let path = path.to_str().unwrap();
+        let circular = |r: &Value| {
+            r["report"]["cells"].as_array().unwrap().iter().any(|c| {
+                c["status"] == "refused" && c["reason"].as_str().unwrap_or("").contains("circular")
+            })
+        };
+        let refused = call("import_excel", &json!({ "path": path })).unwrap();
+        assert!(circular(&refused));
+        let r = call("import_excel", &json!({ "path": path, "iterate": true })).unwrap();
+        assert!(!circular(&r), "{}", r["report"]);
+        assert!(r["model"].as_str().unwrap().contains("iteration"));
     }
 }

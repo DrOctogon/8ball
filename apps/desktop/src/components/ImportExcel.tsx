@@ -19,6 +19,7 @@ export function ImportExcel({ initialPath, onLoad, onClose }: { initialPath: str
   const [path, setPath] = useState(initialPath ?? "");
   const [cells, setCells] = useState<ExcelCell[] | null>(null);
   const [outputs, setOutputs] = useState<Set<string>>(new Set());
+  const [iterate, setIterate] = useState(false);
   const [imported, setImported] = useState<Imported | null>(null);
   const [marks, setMarks] = useState<UncertainCell[]>([]);
   const [marking, setMarking] = useState<InputRow | null>(null);
@@ -53,7 +54,7 @@ export function ImportExcel({ initialPath, onLoad, onClose }: { initialPath: str
     setBusy(true);
     setError(null);
     try {
-      const r = await api.importExcel(path, [...outputs], next);
+      const r = await api.importExcel(path, [...outputs], next, iterate);
       const v = await api.validate(r.model);
       if (!v.model) throw { kind: "error", message: "the imported model did not parse" };
       setImported({ yaml: r.model, model: v.model, report: r.report });
@@ -259,6 +260,11 @@ export function ImportExcel({ initialPath, onLoad, onClose }: { initialPath: str
             <button className="ghost" onClick={() => setCells(null)}>Other workbook</button>
           ) : null}
           <div className="spacer" />
+          {cells && !imported && (
+            <label className="check" title="Solve circular references (e.g. interest ↔ debt) by iteration, as Excel does with iterative calculation on">
+              <input type="checkbox" checked={iterate} onChange={(e) => setIterate(e.target.checked)} /> Solve circular references
+            </label>
+          )}
           <button className="ghost" onClick={onClose}>Cancel</button>
           {imported ? (
             <button className="primary" onClick={() => onLoad(imported.yaml)} disabled={busy}>Load model</button>

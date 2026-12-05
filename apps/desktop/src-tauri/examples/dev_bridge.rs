@@ -61,6 +61,7 @@ fn main() {
                 &s("path"),
                 &arg::<Vec<String>>(&args, "outputs").unwrap_or_default(),
                 &args["uncertain"],
+                args["iterate"].as_bool().unwrap_or(false),
             )
             .map_err(|e| json!(e)),
             "fetch_preview" => app::fetch_preview(&args["request"]).map_err(|e| json!(e)),

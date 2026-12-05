@@ -1218,10 +1218,11 @@ pub fn import_excel(
     path: &str,
     outputs: &[String],
     uncertain: &serde_json::Value,
+    iterate: bool,
 ) -> Result<serde_json::Value, UiError> {
     eightball_mcp::call(
         "import_excel",
-        &serde_json::json!({ "path": path, "outputs": outputs, "uncertain": uncertain }),
+        &serde_json::json!({ "path": path, "outputs": outputs, "uncertain": uncertain, "iterate": iterate }),
     )
     .map_err(err)
 }
@@ -1328,9 +1329,10 @@ mod commands {
         path: String,
         outputs: Vec<String>,
         uncertain: serde_json::Value,
+        iterate: Option<bool>,
     ) -> Result<serde_json::Value, UiError> {
         tauri::async_runtime::spawn_blocking(move || {
-            super::import_excel(&path, &outputs, &uncertain)
+            super::import_excel(&path, &outputs, &uncertain, iterate.unwrap_or(false))
         })
         .await
         .map_err(err)?

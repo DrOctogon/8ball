@@ -294,8 +294,8 @@ export const api = {
   /** Every formula cell of a workbook, default outputs flagged. */
   excelCells: (path: string) => invoke<ExcelCell[]>("excel_cells", { path }),
   /** Import a workbook (writes nothing): the model's YAML and the conversion report. */
-  importExcel: (path: string, outputs: string[], uncertain: UncertainCell[]) =>
-    invoke<{ model: string; report: ImportReport }>("import_excel", { path, outputs, uncertain }),
+  importExcel: (path: string, outputs: string[], uncertain: UncertainCell[], iterate = false) =>
+    invoke<{ model: string; report: ImportReport }>("import_excel", { path, outputs, uncertain, iterate }),
   engineCall: <T,>(tool: string, args: Record<string, unknown>) => invoke<T>("engine_call", { tool, args }),
   optimize: (text: string, path?: string | null, maxCandidates?: number, trials?: number) =>
     invoke<OptimizeView>("optimize", { text, path: path ?? undefined, maxCandidates, trials }),

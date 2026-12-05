@@ -162,7 +162,7 @@ fn live_holidays() {
 }
 
 #[test]
-#[ignore = "live: alfred.stlouisfed.org"]
+#[ignore = "live: alfred.stlouisfed.org (api.stlouisfed.org real-time period with FRED_API_KEY)"]
 fn live_alfred_vintage_matches_the_release() {
     // 2019-12-31 falls between releases: ALFRED answers with the 2019-12-20 vintage.
     let f = fetch(&Request::Fred {
@@ -170,9 +170,36 @@ fn live_alfred_vintage_matches_the_release() {
         vintage: Some("2019-12-31".into()),
     })
     .unwrap();
+    if std::env::var_os("FRED_API_KEY").is_some_and(|k| !k.is_empty()) {
+        assert!(f.url.contains("realtime_start=2019-12-31"), "{}", f.url);
+    }
+    assert!(!f.url.contains("api_key"), "{}", f.url);
     let i = f.labels.iter().position(|d| d == "2019-07-01").unwrap();
     assert_eq!(f.values[i], Some(19121.112));
     assert_eq!(f.labels.last().unwrap(), "2019-07-01");
+}
+
+#[test]
+#[ignore = "live: fred.stlouisfed.org (api.stlouisfed.org with FRED_API_KEY)"]
+fn live_fred_latest() {
+    let f = fetch(&Request::Fred {
+        series: "GDPC1".into(),
+        vintage: None,
+    })
+    .unwrap();
+    let keyed = std::env::var_os("FRED_API_KEY").is_some_and(|k| !k.is_empty());
+    let host = if keyed {
+        "https://api.stlouisfed.org/"
+    } else {
+        "https://fred.stlouisfed.org/"
+    };
+    assert!(
+        f.url.starts_with(host) && !f.url.contains("api_key"),
+        "{}",
+        f.url
+    );
+    assert_eq!(f.labels[0], "1947-01-01");
+    assert!(f.labels.len() > 300);
 }
 
 #[test]

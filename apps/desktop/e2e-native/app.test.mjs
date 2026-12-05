@@ -63,7 +63,11 @@ const css = (selector) => driver.wait(until.elementLocated(By.css(selector)), WA
 const button = (name, within = "") =>
   driver.wait(until.elementLocated(By.xpath(`${within}//button[normalize-space()="${name}"]`)), WAIT, `no button ${name}`);
 const importer = '//*[contains(@class, "import-excel")]';
-const textOf = async (selector) => (await css(selector)).getText();
+// textContent: WebKitWebDriver's getText returned "" for some header text.
+const textOf = async (selector) => {
+  await css(selector);
+  return driver.executeScript("return document.querySelector(arguments[0]).textContent", selector);
+};
 async function waitFor(check, message) {
   await driver.wait(async () => Boolean(await check()), WAIT, message);
 }

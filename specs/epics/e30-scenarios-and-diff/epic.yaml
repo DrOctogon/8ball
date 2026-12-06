@@ -1,0 +1,37 @@
+epic_id: e30
+slug: scenarios-and-diff
+title: Named scenarios with common random numbers, and a semantic model diff
+status: in progress
+scope_ref: specs/product/SCOPE_LATEST.yaml#e30
+wsjf: 2.4
+goal: >
+  Analysts keep named variants of one model (a downturn, a price rise) inside the model file instead of
+  hand-copied files, run them all with common random numbers and compare them with the e25 comparison and
+  reports; and they can see in plain language what changed between two model versions.
+depends_on: [e25]
+stories:
+  - id: e30s01
+    title: Named scenarios in the model file, run and compared with common random numbers
+    bcps: 5
+    delta: ADDED
+    status: planned
+    depends_on: []
+  - id: e30s02
+    title: Semantic model diff (8ball diff OLD NEW)
+    bcps: 3
+    delta: ADDED
+    status: planned
+    depends_on: []
+  - id: e30s03
+    title: Scenarios and diff on every surface (MCP, Python, R, desktop)
+    bcps: 5
+    delta: ADDED
+    status: planned
+    depends_on: [e30s01, e30s02]
+acceptance:
+  - A scenario's results are bit-identical to a separate run of the model edited by hand with the same overrides,
+    and the base run is bit-identical to the model without a scenarios section (same seed, outputs_sha256).
+  - Every existing template gives bit-identical `8ball run --seed 7 --json` results before and after the epic.
+  - "`8ball diff` lists every semantic change (inputs, assumptions with distribution and parameters, formulas,
+    outputs, settings, scenarios, data with fetch and prepare) on fixture pairs."
+  - Parity across model file, CLI, MCP, Python, R and desktop; Playwright + axe for the new desktop views.

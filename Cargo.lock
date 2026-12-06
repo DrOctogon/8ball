@@ -1723,11 +1723,13 @@ dependencies = [
 name = "eightball-report"
 version = "4.0.0-rc.1"
 dependencies = [
+ "calamine",
  "eightball-model",
  "eightball-sim",
  "eightball-stats",
  "miniz_oxide 0.8.9",
  "pdf-writer",
+ "rust_xlsxwriter",
  "serde_json",
  "subsetter",
 ]
@@ -5135,6 +5137,15 @@ checksum = "915e33dccbe7deb2b8a342dc4c517503fe85e0230ddbae40a4fb0220493dad9b"
 dependencies = [
  "sha2 0.11.3",
  "walkdir",
+]
+
+[[package]]
+name = "rust_xlsxwriter"
+version = "0.105.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2eedbb371a442ed16337a70bcbe143a1a4a2ecea6b0339dd0a62aa763a10604a"
+dependencies = [
+ "zip",
 ]
 
 [[package]]

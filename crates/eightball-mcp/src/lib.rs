@@ -666,11 +666,12 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "write_report",
-            "title": "Write a report (HTML, PDF)",
-            "description": "Simulate the model once and write a self-contained HTML report (charts, statistics, sensitivity, assumptions, receipt) to `output` and/or the same report as a PDF (vector charts, embedded font) to `pdf`. Give at least one. Returns `written` (the first file), `bytes` and every file written in `files`.",
+            "title": "Write a report (HTML, PDF, Excel)",
+            "description": "Simulate the model once and write a self-contained HTML report (charts, statistics, sensitivity, assumptions, receipt) to `output`, the same report as a PDF (vector charts, embedded font) to `pdf`, and/or an Excel workbook (sheets Inputs, Assumptions, Outputs with statistics and percentiles 1-99, Sensitivity, Charts with native Excel charts, Run) to `xlsx`. Give at least one. Returns `written` (the first file), `bytes` and every file written in `files`.",
             "inputSchema": with_model(json!({
                 "output": { "type": "string", "description": "Path of the .html file to write." },
                 "pdf": { "type": "string", "description": "Path of the .pdf file to write." },
+                "xlsx": { "type": "string", "description": "Path of the .xlsx workbook to write." },
                 "trials": { "type": "integer", "minimum": 1 },
                 "seed": { "type": "integer", "minimum": 0 }
             })),
@@ -1198,8 +1199,11 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
         }
         "write_report" => {
             let (m, base) = load_model(a)?;
-            if s(a, "output").is_none() && s(a, "pdf").is_none() {
-                return Err("give `output` (an .html path) or `pdf` (a .pdf path)".into());
+            if ["output", "pdf", "xlsx"].iter().all(|k| s(a, k).is_none()) {
+                return Err(
+                    "give `output` (an .html path), `pdf` (a .pdf path) or `xlsx` (an .xlsx path)"
+                        .into(),
+                );
             }
             let o = eightball_sim::RunOptions {
                 trials: u(a, "trials"),
@@ -1215,6 +1219,9 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
             }
             if let Some(out) = s(a, "pdf") {
                 files.push((out, eightball_report::render_pdf(&m, &r, &today)));
+            }
+            if let Some(out) = s(a, "xlsx") {
+                files.push((out, eightball_report::render_xlsx(&m, &r, &today)?));
             }
             for (out, bytes) in &files {
                 std::fs::write(out, bytes).map_err(|e| format!("cannot write {out}: {e}"))?;

@@ -47,7 +47,7 @@ The 45 Playwright tests include:
 - the distribution gallery's Johnson SU, kernel density (values, data entry, bandwidth) and mixture (components) forms with live previews;
 - forecast coverage in Results, per period and for sums and means over each backtest window (rolling windows and holdout);
 - tornado, overlay/scatter views and history/result differences;
-- **History → Compare runs**: two recorded runs of `futura-apartments` side by side, the rent change's mean difference flagged beyond Monte Carlo error and P95 not tested, with an axe check;
+- **History → Compare runs**: two recorded runs of `futura-apartments` side by side, the rent change's mean difference flagged beyond Monte Carlo error and P95 not tested, with an axe check; **File** lists Export PDF… and Export workbook…;
 - single-series forecasting, data profiles, events and forecast-backed assumptions;
 - regression coefficients/driver selection (regression is pinned explicitly; unbiased holdout may select ARIMA instead);
 - single/multi-objective optimization, applying a solution and the efficient-frontier sweep;

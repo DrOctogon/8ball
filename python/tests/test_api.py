@@ -4,6 +4,7 @@ import json
 import math
 import os
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -48,6 +49,10 @@ def test_optimize_sensitivity_report(tmp_path):
     assert pdf == str(tmp_path / "r.pdf")
     data = open(pdf, "rb").read()
     assert data.startswith(b"%PDF-") and b"/FontFile2" in data
+    xlsx = m.report(xlsx=tmp_path / "r.xlsx", trials=500, seed=1)
+    names = zipfile.ZipFile(xlsx).namelist()
+    assert "xl/charts/chart1.xml" in names
+    assert len([n for n in names if n.startswith("xl/worksheets/sheet")]) == 6
 
 
 def test_forecast_values_and_files(tmp_path):

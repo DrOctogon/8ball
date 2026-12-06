@@ -8,6 +8,7 @@ import {
   isTauri,
   type Histogram,
   type Model,
+  type ReportKind,
   type Sampling,
   type ShareInfo,
   type SimResult,
@@ -369,11 +370,11 @@ export default function App() {
     }
   };
 
-  const exportReport = async (kind: "html" | "pdf" = "html") => {
+  const exportReport = async (kind: ReportKind = "html") => {
     if (!isTauri) return;
     const base = (model?.name ?? "model").replace(/[^\w-]+/g, "-").toLowerCase();
-    const filter = kind === "pdf" ? { name: "PDF report", extensions: ["pdf"] } : { name: "HTML report", extensions: ["html"] };
-    const p = await save({ defaultPath: `${base}-report.${kind}`, filters: [filter] });
+    const filter = { html: "HTML report", pdf: "PDF report", xlsx: "Excel workbook" }[kind];
+    const p = await save({ defaultPath: `${base}-${kind === "xlsx" ? "results" : "report"}.${kind}`, filters: [{ name: filter, extensions: [kind] }] });
     if (!p) return;
     try {
       await api.exportReport(text, p, trials ? Number(trials) : undefined, seed ? Number(seed) : undefined, path, kind);
@@ -493,6 +494,7 @@ export default function App() {
     { id: "new", label: "New model", action: () => loadText(BLANK, null) },
     { id: "report", label: "Export HTML report…", action: () => exportReport("html") },
     { id: "report-pdf", label: "Export PDF…", action: () => exportReport("pdf") },
+    { id: "report-xlsx", label: "Export workbook…", action: () => exportReport("xlsx") },
     { id: "templates", label: "Browse templates…", action: () => setGallery({}) },
     { id: "welcome", label: "Show welcome screen (how 8ball works)", action: () => setWelcome(true) },
     { id: "v-distribution", label: "Results: distribution and certainty", action: () => showView("distribution") },
@@ -577,6 +579,7 @@ export default function App() {
             "separator",
             { label: "Export HTML report…", action: () => exportReport("html"), disabled: !isTauri || errors > 0 },
             { label: "Export PDF…", action: () => exportReport("pdf"), disabled: !isTauri || errors > 0 },
+            { label: "Export workbook…", action: () => exportReport("xlsx"), disabled: !isTauri || errors > 0 },
             "separator",
             { label: "Welcome & how it works", action: () => setWelcome(true) },
           ]}

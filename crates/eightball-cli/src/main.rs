@@ -134,8 +134,9 @@ enum Command {
         #[arg(long, value_delimiter = ',', default_value = "0.1,0.9")]
         percentiles: Vec<f64>,
     },
-    /// Run the model and write a self-contained HTML report, a PDF report or both.
-    #[command(group(clap::ArgGroup::new("dest").required(true).multiple(true).args(["output", "pdf"])))]
+    /// Run the model once and write a self-contained HTML report, a PDF report and/or an Excel
+    /// workbook of the results.
+    #[command(group(clap::ArgGroup::new("dest").required(true).multiple(true).args(["output", "pdf", "xlsx"])))]
     Report {
         file: PathBuf,
         /// HTML report to write.
@@ -144,6 +145,10 @@ enum Command {
         /// PDF report to write (same content, vector charts, embedded font).
         #[arg(long)]
         pdf: Option<PathBuf>,
+        /// Excel workbook to write: inputs, assumptions, output statistics and percentiles,
+        /// sensitivity, native charts.
+        #[arg(long)]
+        xlsx: Option<PathBuf>,
         #[arg(long)]
         trials: Option<u64>,
         #[arg(long)]
@@ -357,9 +362,19 @@ fn run() -> ExitCode {
             file,
             output,
             pdf,
+            xlsx,
             trials,
             seed,
-        } => run::cmd_report(&file, run::ReportFiles { html: output, pdf }, trials, seed),
+        } => run::cmd_report(
+            &file,
+            run::ReportFiles {
+                html: output,
+                pdf,
+                xlsx,
+            },
+            trials,
+            seed,
+        ),
         Command::History { action } => history::cmd(action, cli.json),
         Command::Compare(args) => comparecmd::cmd(args, cli.json),
         Command::Forecast(args) => forecastcmd::cmd(args, cli.json),

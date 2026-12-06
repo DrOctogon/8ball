@@ -239,6 +239,12 @@ test("history compares recorded runs and flags differences beyond Monte Carlo er
   expect(serious(await new AxeBuilder({ page }).include(".compare").analyze())).toEqual([]);
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
+  // The PDF and workbook exports sit next to the HTML report (native save dialogs: desktop only).
+  await page.getByRole("button", { name: "File" }).click();
+  for (const name of ["Export HTML report…", "Export PDF…", "Export workbook…"]) {
+    await expect(page.getByRole("menuitem", { name })).toBeVisible();
+  }
+  await page.keyboard.press("Escape");
 });
 
 test("time series view ranks methods, charts the forecast and adds it to the model", async ({ page }) => {

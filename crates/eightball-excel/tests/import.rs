@@ -31,6 +31,7 @@ const SYNTHETIC: &[&str] = &[
     "refused.xlsx",
     "text.xlsx",
     "lookups.xlsx",
+    "shared.xlsx",
 ];
 
 fn options(outputs: &[CellRef]) -> ImportOptions {
@@ -548,6 +549,35 @@ fn ods_and_xls_import_like_xlsx() {
         assert_eq!(model.inputs, reference.0.inputs, "{name}");
         assert_eq!(report.names, reference.1.names, "{name}");
     }
+}
+
+#[test]
+fn shared_formula_children_read_from_their_master_cell() {
+    let path = fixture("shared.xlsx");
+    // calamine 0.39 expands D2 (master D1, `ref="C1:D4"`) from C1, one column off.
+    let mut wb = open_workbook_auto(&path).unwrap();
+    let calamine = wb.worksheet_formula("Model").unwrap();
+    assert!(calamine.get_value((1, 3)).unwrap().starts_with("C2*2"));
+
+    let formulas: HashMap<String, String> = eightball_excel::formula_cells(&path)
+        .unwrap()
+        .into_iter()
+        .map(|c| (c.cell.to_string(), c.formula))
+        .collect();
+    for (cell, want) in [
+        ("Model!D1", "=B1*2+$A$1+B$1+'Data sheet'!B1+SUM($A1:B1)"),
+        ("Model!C2", "=A2*2+$A$1+A$1+'Data sheet'!A2+SUM($A2:A2)"),
+        ("Model!D4", "=B4*2+$A$1+B$1+'Data sheet'!B4+SUM($A4:B4)"),
+        ("Model!H3", "=D3+1"),
+        ("Model!G6", "=D1*10+$B1"),
+        ("Model!E7", "=B2*10+$B2"),
+    ] {
+        assert_eq!(formulas[cell], want, "{cell}");
+    }
+    // Values: `synthetic_workbooks_reproduce_their_cached_values` (every child converts).
+    let everything: Vec<CellRef> = formula_cells(&path).into_iter().map(|(c, _)| c).collect();
+    let (_, report) = import(&path, &options(&everything)).unwrap();
+    assert_eq!(report.summary.converted, 18, "{:?}", report.cells);
 }
 
 #[test]

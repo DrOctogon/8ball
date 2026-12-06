@@ -268,13 +268,13 @@ histogram (it reproduces the spike's table above on the first sample).
 | Annex 3 network cost allowance, gas (v1.21) | 46,583 | 0.0% | 13.9% | 48.0% |
 | Annex 4 policy cost allowance (v1.25) | 10,582 | 6.9% | 10.3% | 50.2% |
 | Annex 5 smart metering and industry charges (v1.22) | 3,334 | 15.7% | 22.3% | 37.7% |
-| Annex 8 adjustment allowance (v1.14) | 4,868 | 20.1% | 20.1% | 20.7% |
+| Annex 8 adjustment allowance (v1.14) | 4,868 | 19.6% | 19.6% | 20.2% |
 | Annex 9 levelisation and levelised cap levels | 33,680 | 30.5% | 37.5% | 64.6% |
 | Default tariff cap level | 166,569 | 6.1% | 21.5% | 42.6% |
 | Pre-levelised rates model (v1.30) | 164,079 | 5.7% | 20.2% | 43.7% |
 | Supplementary workbook: demand and losses (v1.19) | 1,717,444 | 14.3% | 14.3% | 14.3% |
 | **Total (3,155,946 cells)** | | **14.9%** | **16.9%** | **33.4%** |
-| Mean of the 10 workbooks | | 13.9% | 20.1% | 44.9% |
+| Mean of the 10 workbooks | | 13.9% | 20.1% | 44.8% |
 
 With `--iterate` the numbers are identical: the sample has no circular references. The first
 sample, measured the same way on the same code: 61.5% / 69.0% / 72.1% (converted / imported /
@@ -282,14 +282,16 @@ handled); with `--iterate` 74.7% / 88.2% / 91.2%; with `--iterate --ref-as-missi
 / 96.0%. The total is dominated by the three largest workbooks (data plumbing over half-hourly
 and regional tables), hence the per-workbook mean.
 
-Values (`--iterate` compares every imported cell with a numeric cached value): all match to
-1e-6 except 22 of 979 cells in Annex 8, 108 of 33,083 in the pre-levelised model and 108 of
-35,849 in the cap level model. Those checked are an importer input bug, not a conversion
-difference: calamine 0.39 expands a shared formula relative to the top-left of its `ref` range
-instead of the cell that holds it, and these workbooks have shared formulas whose master is not
-that corner (`<f t="shared" ref="F121:G131">` on G121; `ref="I131:AC132"` on O131), so derived
-cells read a shifted column. Not fixed here (follow-up: re-expand derived cells from the master
-cell, from the sheet XML the importer already reads, or fix calamine).
+Values (`--iterate` compares every imported cell with a numeric cached value): every imported
+cell matches to 1e-6. As first measured, 22 of 979 cells in Annex 8, 108 of 33,083 in the
+pre-levelised model and 108 of 35,849 in the cap level model did not: calamine 0.39 expands a
+shared formula relative to the top-left of its `ref` range instead of the cell that holds it, and
+these workbooks have shared formulas whose master is not that corner (`<f t="shared"
+ref="F121:G131">` on G121; `ref="I131:AC132"` on O131), so derived cells read a shifted column.
+Fixed in the importer (children are translated from their master cell, read from the sheet XML;
+upstream report in `calamine-shared-formula-issue.md`): 955 of 955, 33,083 of 33,083 and 35,849
+of 35,849 cells now match. Annex 8 imports 24 fewer cells (read through their correct references,
+they depend on refused array formulas; the table above is after the fix); the other workbooks are unchanged.
 
 Root reasons (cells; "via" = depends on such a cell):
 

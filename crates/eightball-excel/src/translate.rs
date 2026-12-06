@@ -213,13 +213,24 @@ pub(crate) fn translate(
     formula: &str,
     ref_as_missing: bool,
 ) -> Result<Translation, Reason> {
+    // A shared-formula child is parsed as its master's formula at the master cell; its relative
+    // references then resolve from `at`, without rewriting the text.
+    let s = &book.sheets[sheet];
+    let (formula, written_at) = match s
+        .shared
+        .get(&at)
+        .and_then(|m| Some((s.formulas.get(m)?, m)))
+    {
+        Some((f, &m)) => (f.as_str(), m),
+        None => (formula, at),
+    };
     if external_link(formula) {
         return Err(Reason::ExternalLink);
     }
     let ctx = CellReferenceRC {
-        sheet: book.sheets[sheet].name.clone(),
-        column: at.1 as i32 + 1,
-        row: at.0 as i32 + 1,
+        sheet: s.name.clone(),
+        column: written_at.1 as i32 + 1,
+        row: written_at.0 as i32 + 1,
     };
     let tree = parser.parse(formula, &ctx);
     let mut e = Emitter {

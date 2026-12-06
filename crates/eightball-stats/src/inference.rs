@@ -777,11 +777,20 @@ pub fn spearman(x: &[f64], y: &[f64], alt: Alternative) -> Result<TestStat, Test
     Ok(stat(rho, Some(df), tail(t_two_sided(t, df), t, alt), rho))
 }
 
-/// Kendall tau-b test. Exact when there are no ties and n ≤ 33 (or at most one discordant /
-/// concordant pair), else normal approximation with tie correction. Effect: tau.
-// shortcut: O(n²) pair counting, fine to ~20k rows; use Knight's O(n log n) beyond that.
-pub fn kendall(x: &[f64], y: &[f64], alt: Alternative) -> Result<TestStat, TestError> {
-    need_pairs(x, y)?;
+/// Largest sample counted pair by pair; above it Knight's O(n log n) algorithm gives the
+/// same integer counts.
+const KENDALL_PAIRWISE_MAX: usize = 1_000;
+
+/// Concordant and discordant pairs (pairs tied in x or y are neither).
+fn concordance(x: &[f64], y: &[f64]) -> (i64, i64) {
+    if x.len() > KENDALL_PAIRWISE_MAX && x.iter().chain(y).all(|v| v.is_finite()) {
+        concordance_knight(x, y)
+    } else {
+        concordance_pairwise(x, y)
+    }
+}
+
+fn concordance_pairwise(x: &[f64], y: &[f64]) -> (i64, i64) {
     let n = x.len();
     let (mut con, mut dis) = (0i64, 0i64);
     for i in 0..n {
@@ -795,6 +804,81 @@ pub fn kendall(x: &[f64], y: &[f64], alt: Alternative) -> Result<TestStat, TestE
             }
         }
     }
+    (con, dis)
+}
+
+/// Knight (1966): sort by (x, y), then discordant pairs are the strict inversions of y in that
+/// order, counted by merge sort; ties in x, in y and in both give the concordant count
+/// (finite values only, so the order is total and −0 equals 0).
+fn concordance_knight(x: &[f64], y: &[f64]) -> (i64, i64) {
+    let n = x.len();
+    let cmp = |a: f64, b: f64| a.partial_cmp(&b).expect("finite values");
+    let pairs = |k: usize| (k * k.saturating_sub(1) / 2) as i64;
+    let mut idx: Vec<usize> = (0..n).collect();
+    idx.sort_unstable_by(|&i, &j| cmp(x[i], x[j]).then(cmp(y[i], y[j])));
+    // Pairs tied in x, and tied in both.
+    let (mut x_ties, mut both_ties) = (0, 0);
+    let mut i = 0;
+    while i < n {
+        let j = i + idx[i..].iter().take_while(|&&k| x[k] == x[idx[i]]).count();
+        x_ties += pairs(j - i);
+        let mut k = i;
+        while k < j {
+            let l = k + idx[k..j].iter().take_while(|&&m| y[m] == y[idx[k]]).count();
+            both_ties += pairs(l - k);
+            k = l;
+        }
+        i = j;
+    }
+    let (ys, dis) = inversions(idx.iter().map(|&i| y[i]).collect());
+    let mut y_ties = 0;
+    let mut i = 0;
+    while i < n {
+        let j = i + ys[i..].iter().take_while(|v| **v == ys[i]).count();
+        y_ties += pairs(j - i);
+        i = j;
+    }
+    (pairs(n) - x_ties - y_ties + both_ties - dis, dis)
+}
+
+/// Sorts `v` (bottom-up merge sort) and counts pairs i < j with v[i] > v[j]; equal values are
+/// not inversions.
+fn inversions(mut v: Vec<f64>) -> (Vec<f64>, i64) {
+    let n = v.len();
+    let mut buf = vec![0.0; n];
+    let mut count = 0i64;
+    let mut width = 1;
+    while width < n {
+        for lo in (0..n).step_by(2 * width) {
+            let (mid, hi) = ((lo + width).min(n), (lo + 2 * width).min(n));
+            let (mut i, mut j, mut k) = (lo, mid, lo);
+            while i < mid && j < hi {
+                if v[j] < v[i] {
+                    buf[k] = v[j];
+                    j += 1;
+                    count += (mid - i) as i64;
+                } else {
+                    buf[k] = v[i];
+                    i += 1;
+                }
+                k += 1;
+            }
+            buf[k..k + mid - i].copy_from_slice(&v[i..mid]);
+            k += mid - i;
+            buf[k..hi].copy_from_slice(&v[j..hi]);
+        }
+        std::mem::swap(&mut v, &mut buf);
+        width *= 2;
+    }
+    (v, count)
+}
+
+/// Kendall tau-b test. Exact when there are no ties and n ≤ 33 (or at most one discordant /
+/// concordant pair), else normal approximation with tie correction. Effect: tau.
+pub fn kendall(x: &[f64], y: &[f64], alt: Alternative) -> Result<TestStat, TestError> {
+    need_pairs(x, y)?;
+    let n = x.len();
+    let (con, dis) = concordance(x, y);
     let tie_stats = |v: &[f64]| -> (f64, f64, f64) {
         let (_, ties) = ranks(v);
         ties.iter().fold((0.0, 0.0, 0.0), |(t, a, b), &c| {
@@ -1585,4 +1669,57 @@ fn interpret(
         _ => "the association is negative".into(),
     };
     format!("{reading} One-sided test: the alternative is that {h1}.")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Deterministic integers with many ties, −0/0 and duplicate (x, y) points.
+    fn sample(n: usize, levels: u64, seed: u64) -> (Vec<f64>, Vec<f64>) {
+        let mut state = seed;
+        let mut next = || {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            state >> 33
+        };
+        (0..n)
+            .map(|_| {
+                let a = (next() % levels) as f64;
+                let b = if next() % 3 == 0 {
+                    -a
+                } else {
+                    a + (next() % 4) as f64
+                };
+                (if a == 0.0 { -0.0 } else { a }, b)
+            })
+            .unzip()
+    }
+
+    #[test]
+    fn knight_counts_equal_pairwise_counts() {
+        for (n, levels, seed) in [
+            (3, 2, 1),
+            (40, 1_000_000, 2),
+            (200, 5, 3),
+            (1_001, 30, 4),
+            (2_500, 1_000_000, 5),
+            (3_000, 7, 6),
+        ] {
+            let (x, y) = sample(n, levels, seed);
+            assert_eq!(
+                concordance_knight(&x, &y),
+                concordance_pairwise(&x, &y),
+                "n {n}"
+            );
+            // Constant x: every pair is tied.
+            let flat = vec![1.0; n];
+            assert_eq!(concordance_knight(&flat, &y), (0, 0));
+        }
+        assert_eq!(
+            inversions(vec![3.0, 1.0, 2.0, 1.0]),
+            (vec![1.0, 1.0, 2.0, 3.0], 4)
+        );
+    }
 }

@@ -32,6 +32,7 @@ import { RegressionView } from "./components/RegressionView";
 import { EstimateView } from "./components/EstimateView";
 import { WhatIfView } from "./components/WhatIfView";
 import { TreeView } from "./components/TreeView";
+import { ScenariosView } from "./components/ScenariosView";
 import { AssistantPanel } from "./components/AssistantPanel";
 import { Tabs } from "./components/Tabs";
 import { MenuButton } from "./components/MenuButton";
@@ -55,14 +56,14 @@ outputs:
   revenue: {}
 `;
 
-type View = "distribution" | "tornado" | "charts" | "timeseries" | "panel" | "optimize" | "whatif" | "tree" | "classify" | "regression" | "estimate" | "sources" | "prepare" | "history";
+type View = "distribution" | "tornado" | "charts" | "timeseries" | "panel" | "optimize" | "whatif" | "tree" | "scenarios" | "classify" | "regression" | "estimate" | "sources" | "prepare" | "history";
 type Group = "results" | "forecasting" | "decisions" | "data" | "history";
 
 /** The analysis pane: task groups, each with its views (first = default). */
 const GROUPS: { id: Group; label: string; views: { id: View; label: string }[] }[] = [
   { id: "results", label: "Results", views: [{ id: "distribution", label: "Distribution" }, { id: "tornado", label: "Tornado" }, { id: "charts", label: "Overlay & scatter" }] },
   { id: "forecasting", label: "Forecasting", views: [{ id: "timeseries", label: "Time series" }, { id: "panel", label: "Many series (panel)" }] },
-  { id: "decisions", label: "Decisions", views: [{ id: "optimize", label: "Optimize" }, { id: "whatif", label: "Decision table · 2D" }, { id: "tree", label: "Tree" }] },
+  { id: "decisions", label: "Decisions", views: [{ id: "optimize", label: "Optimize" }, { id: "whatif", label: "Decision table · 2D" }, { id: "tree", label: "Tree" }, { id: "scenarios", label: "Scenarios" }] },
   { id: "data", label: "Data", views: [{ id: "classify", label: "Classify (ABC/XYZ)" }, { id: "sources", label: "Data sources" }, { id: "prepare", label: "Prepare" }, { id: "regression", label: "Regression" }, { id: "estimate", label: "Estimate" }] },
   { id: "history", label: "History", views: [{ id: "history", label: "History" }] },
 ];
@@ -71,7 +72,7 @@ const groupOf = (v: View) => GROUPS.find((g) => g.views.some((x) => x.id === v))
 const SECTION_NAMES: Record<string, string> = {
   inputs: "input", assumptions: "assumption", formulas: "formula", outputs: "output", decisions: "decision", data: "data entry",
   forecasts: "forecast", correlations: "correlations", settings: "settings", optimize: "optimization", timeline: "timeline",
-  decision_tree: "decision tree",
+  decision_tree: "decision tree", scenarios: "scenario",
 };
 
 /** Where a problem is, in words: `assumptions.cost.dist.sd` → "assumption cost (dist.sd)". */
@@ -373,8 +374,10 @@ export default function App() {
   const exportReport = async (kind: ReportKind = "html") => {
     if (!isTauri) return;
     const base = (model?.name ?? "model").replace(/[^\w-]+/g, "-").toLowerCase();
-    const filter = { html: "HTML report", pdf: "PDF report", xlsx: "Excel workbook" }[kind];
-    const p = await save({ defaultPath: `${base}-${kind === "xlsx" ? "results" : "report"}.${kind}`, filters: [{ name: filter, extensions: [kind] }] });
+    const ext = kind.endsWith("xlsx") ? "xlsx" : kind.endsWith("pdf") ? "pdf" : "html";
+    const filter = { html: "HTML report", pdf: "PDF report", xlsx: "Excel workbook" }[ext];
+    const stem = kind.startsWith("scenarios") ? "scenarios" : ext === "xlsx" ? "results" : "report";
+    const p = await save({ defaultPath: `${base}-${stem}.${ext}`, filters: [{ name: filter, extensions: [ext] }] });
     if (!p) return;
     try {
       await api.exportReport(text, p, trials ? Number(trials) : undefined, seed ? Number(seed) : undefined, path, kind);
@@ -505,6 +508,7 @@ export default function App() {
     { id: "v-optimize", label: "Decisions: optimize (OptQuest)", action: () => showView("optimize") },
     { id: "v-whatif", label: "Decisions: decision table and 2D simulation", action: () => showView("whatif") },
     { id: "v-tree", label: "Decisions: decision tree (policy, break-even probabilities, EVPI)", action: () => showView("tree") },
+    { id: "v-scenarios", label: "Decisions: scenarios (edit and compare named variants)", action: () => showView("scenarios") },
     { id: "v-classify", label: "Data: ABC/XYZ classification", action: () => showView("classify") },
     { id: "v-regression", label: "Data: Regression", action: () => showView("regression") },
     { id: "v-estimate", label: "Data: Estimate (elasticity, lift)", action: () => showView("estimate") },
@@ -720,6 +724,19 @@ export default function App() {
               {rightView === "optimize" && <OptimizeView text={text} path={path} model={model} errors={errors} onApply={editText} onChange={editModel} />}
               {rightView === "whatif" && <WhatIfView text={text} path={path} model={model} errors={errors} />}
               {rightView === "tree" && <TreeView text={text} path={path} model={model} errors={errors} onChange={editModel} />}
+              {rightView === "scenarios" && (
+                <ScenariosView
+                  text={text}
+                  path={path}
+                  model={model}
+                  errors={errors}
+                  trials={trials ? Number(trials) : undefined}
+                  seed={seed ? Number(seed) : undefined}
+                  sampling={sampling || undefined}
+                  onChange={editModel}
+                  onExport={exportReport}
+                />
+              )}
               {rightView === "history" && (
                 <HistoryPanel path={path} text={text} model={model} selected={selected} version={historyVersion} onLoadText={editText} />
               )}

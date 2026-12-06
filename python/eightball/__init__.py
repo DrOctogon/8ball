@@ -26,7 +26,7 @@ __all__ = [
     "Model", "Result", "OutputStats", "ModelError", "call", "tools", "templates",
     "forecast", "forecast_hierarchy", "reconcile", "classify", "fit", "fetch", "data_sources", "schema", "test", "regress",
     "estimate_elasticity", "estimate_lift",
-    "import_excel", "prepare", "compare",
+    "import_excel", "prepare", "compare", "diff",
 ]
 
 
@@ -260,10 +260,20 @@ class Model:
         seed: Optional[int] = None,
         sampling: Optional[str] = None,
         decisions: Optional[Dict[str, float]] = None,
+        scenario: Optional[str] = None,
     ) -> Result:
-        """Monte Carlo simulation. ``sampling``: monte_carlo, latin_hypercube or sobol."""
-        args = dict(trials=trials, seed=seed, sampling=sampling, decisions=decisions)
+        """Monte Carlo simulation. ``sampling``: monte_carlo, latin_hypercube or sobol.
+        ``scenario`` runs that scenario of the model's ``scenarios`` section instead of the base."""
+        args = dict(trials=trials, seed=seed, sampling=sampling, decisions=decisions, scenario=scenario)
         return Result(call("run_simulation", **self._args(**args)), self, args)
+
+    def scenarios(self, trials: Optional[int] = None, seed: Optional[int] = None,
+                  sampling: Optional[str] = None, decisions: Optional[Dict[str, float]] = None) -> dict:
+        """Run the base model and every scenario with common random numbers (one seed, trials and
+        sampling), as ``8ball scenarios``. Returns ``seed``, ``trials``, ``sampling``, ``scenarios``
+        (base first: ``name``, ``description``, ``overrides`` in words) and ``comparison`` as
+        :func:`compare` returns it, the base being the baseline."""
+        return call("run_scenarios", **self._args(trials=trials, seed=seed, sampling=sampling, decisions=decisions))
 
     def tornado(self) -> dict:
         """One-at-a-time sensitivity (P10 → P90 swing of each output per assumption)."""
@@ -341,12 +351,15 @@ class Model:
 
     def report(self, output: Optional[Union[str, os.PathLike]] = None, trials: Optional[int] = None,
                seed: Optional[int] = None, *, pdf: Optional[Union[str, os.PathLike]] = None,
-               xlsx: Optional[Union[str, os.PathLike]] = None) -> str:
+               xlsx: Optional[Union[str, os.PathLike]] = None, scenario: Optional[str] = None,
+               scenarios: bool = False) -> str:
         """Simulate once and write a self-contained HTML report (``output``), the same report as a
         PDF (``pdf``: vector charts, embedded font) and/or an Excel workbook (``xlsx``: inputs,
         assumptions, statistics, percentiles 1-99, sensitivity, native charts); returns the first
-        path written."""
-        return call("write_report", **self._args(output=output, pdf=pdf, xlsx=xlsx, trials=trials, seed=seed))["written"]
+        path written. ``scenario`` reports on one scenario; ``scenarios=True`` writes the scenario
+        comparison report of the base and every scenario (``pdf`` and/or ``xlsx``)."""
+        return call("write_report", **self._args(output=output, pdf=pdf, xlsx=xlsx, trials=trials, seed=seed,
+                                                 scenario=scenario, scenarios=scenarios or None))["written"]
 
     def __repr__(self) -> str:
         first = next((l for l in self.text.splitlines() if l.startswith("name:")), "name: ?")
@@ -573,6 +586,18 @@ def compare(
     errors; ``None`` where not tested, always for median, P5 and P95)."""
     items = [r.raw if isinstance(r, Result) else os.fspath(r) if isinstance(r, os.PathLike) else r for r in runs]
     return call("compare_runs", runs=items, model_path=model, labels=list(labels) if labels else None)
+
+
+def diff(old: Union["Model", str, os.PathLike], new: Union["Model", str, os.PathLike]) -> dict:
+    """What changed between two models, as ``8ball diff --json``: ``counts`` (added, removed,
+    changed) and ``changes`` with ``path``, ``kind``, ``section``, ``name``, ``summary`` (the
+    change in a sentence) and ``detail``. Each side is a :class:`Model`, a model file or model text."""
+    def side(which: str, m: Union["Model", str, os.PathLike]) -> dict:
+        if isinstance(m, Model):
+            return {f"{which}_model": m.text}
+        m = os.fspath(m)
+        return {f"{which}_path": m} if "\n" not in m and os.path.exists(m) else {f"{which}_model": m}
+    return call("diff_models", **side("old", old), **side("new", new))
 
 
 def fetch(source: str, output: Union[str, os.PathLike], **request: Any) -> dict:

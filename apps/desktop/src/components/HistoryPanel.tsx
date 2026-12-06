@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, errorText, type Change, type Comparison, type Explanation, type HistoryEntry, type HistoryView, type Model } from "../api";
+import { open } from "@tauri-apps/plugin-dialog";
+import { api, errorText, isTauri, type Change, type Comparison, type Explanation, type HistoryEntry, type HistoryView, type Model, type ModelDiff } from "../api";
 import { fmt } from "../format";
 import { CompareView } from "./CompareView";
+import { Modal } from "./Modal";
 
 type Props = {
   path: string | null;
@@ -23,6 +25,84 @@ function ago(ms: number): string {
 
 const signed = (v: number | null | undefined, format?: string) =>
   v == null ? "—" : `${v > 0 ? "+" : ""}${fmt(v, { format, digits: format === "currency" && Math.abs(v) < 1000 ? 2 : undefined })}`;
+
+const SYMBOL = { added: "+", removed: "−", changed: "~" } as const;
+
+/// History → Diff with…: pick another model file (a native dialog; a path field in the dev
+/// bridge) and list what changed from it to the current model, as `8ball diff` does.
+function DiffWith({ text }: { text: string }) {
+  const [asking, setAsking] = useState<{ error: string | null } | null>(null);
+  const [diff, setDiff] = useState<{ file: string; result: ModelDiff } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (file: string) => {
+    try {
+      const result = await api.engineCall<ModelDiff>("diff_models", { old_path: file, new_model: text });
+      setDiff({ file, result });
+      setAsking(null);
+      setError(null);
+    } catch (e) {
+      if (asking) setAsking({ error: errorText(e) });
+      else setError(errorText(e));
+    }
+  };
+  const pick = async () => {
+    if (!isTauri) return setAsking({ error: null });
+    const p = await open({ filters: [{ name: "8ball model", extensions: ["yaml", "yml", "json", "age"] }] });
+    if (typeof p === "string") void run(p);
+  };
+  const c = diff?.result.counts;
+  return (
+    <>
+      <button className="ghost small" onClick={pick} title="Compare the current model with another model file">Diff with…</button>
+      {error && <p className="warn" role="alert">{error}</p>}
+      {diff && (
+        <section className="panel model-diff" aria-label="Model diff">
+          <h3>
+            Changes from <code>{diff.file.split(/[\\/]/).pop()}</code> to this model
+            <span className="muted">{c!.added} added · {c!.removed} removed · {c!.changed} changed</span>
+            <button className="ghost small" onClick={() => setDiff(null)}>Close</button>
+          </h3>
+          {diff.result.changes.length === 0 ? (
+            <p className="muted">No model changes.</p>
+          ) : (
+            <ul className="changes">
+              {diff.result.changes.map((ch) => (
+                <li key={ch.path} className={ch.kind}>
+                  <span aria-hidden="true">{SYMBOL[ch.kind]} </span>
+                  <span className="sr-only">{ch.kind}: </span>
+                  {ch.summary}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      {asking && (
+        <Modal onClose={() => setAsking(null)}>
+          <form
+            className="palette passphrase"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="diff-with-title"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run(String(new FormData(e.currentTarget).get("file") ?? "").trim());
+            }}
+          >
+            <h3 id="diff-with-title">Diff with another model</h3>
+            <p className="muted">Lists what changed from that model to the current one.</p>
+            <input name="file" aria-label="Model file path" placeholder="/path/to/model.8ball.yaml" autoFocus required />
+            {asking.error && <p className="banner bad" role="alert">{asking.error}</p>}
+            <div className="actions">
+              <button type="button" className="ghost" onClick={() => setAsking(null)}>Cancel</button>
+              <button type="submit">Diff</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </>
+  );
+}
 
 /// Saved versions and runs of this model, with diffs and change attribution.
 export function HistoryPanel({ path, text, model, selected, version, onLoadText }: Props) {
@@ -53,6 +133,9 @@ export function HistoryPanel({ path, text, model, selected, version, onLoadText 
       <div className="empty">
         <p>Save the model to keep its history.</p>
         <p className="muted">Every save and every run is recorded next to the file in <code>.8ball/</code>, so you can compare versions and see why results changed.</p>
+        <div className="diff-with">
+          <DiffWith text={text} />
+        </div>
       </div>
     );
   }
@@ -118,6 +201,9 @@ export function HistoryPanel({ path, text, model, selected, version, onLoadText 
         <button className="small" onClick={compare} disabled={toCompare.length < 2} title="Tick two or more runs to compare them">
           Compare {toCompare.length >= 2 ? `${toCompare.length} runs` : "runs"}
         </button>
+      </div>
+      <div className="diff-with">
+        <DiffWith text={text} />
       </div>
       {error && <p className="warn">{error}</p>}
       <ol className="history">

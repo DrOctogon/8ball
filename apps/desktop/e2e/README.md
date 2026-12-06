@@ -36,7 +36,7 @@ Open `http://localhost:1420`. Reuse an existing test server only when it serves 
 
 ## Current coverage
 
-The 45 Playwright tests include:
+The 49 Playwright tests include:
 
 - no serious/critical axe findings in the main authoring view;
 - the first-launch welcome screen (three steps, opens the template gallery, shown once, reopened from **File**), with an axe check;
@@ -64,9 +64,11 @@ The 45 Playwright tests include:
 - the **Data → Estimate** view: price elasticity of `templates/data/beauty-mascara-weekly-sales.csv` (with promotion, month seasonality and holidays) and promotion lift with the two-week dip of `beauty-serum-weekly-sales.csv`, as printed by `8ball estimate`, and the error for zero sales, with axe checks;
 - the dark theme (`prefers-color-scheme: dark`): axe, including colour contrast, on the authoring view, File menu, welcome screen, gallery, results, each analysis group, the distribution editor and the YAML editor with problems, with a screenshot of each attached to the report;
 - warnings shown next to errors: on a model whose formulas do not compile, the distribution and correlation lints (W104–W106) still run and the problems list reads `1 error blocks running · 1 warning` (aria snapshot);
+- the **Decisions → Scenarios** view on `saas-dcf-scenarios`: the comparison with the base as `8ball scenarios --seed 1 --trials 2000` prints it (every scenario's mean flagged, P95 not tested), the reserved name `base` refused, a scenario added, renamed, described and given an input and a parameter override, a distribution replaced and reset, compared again with its overrides listed, and deleted, with axe checks (also in the dark theme);
+- **History → Diff with…**: an unreadable path shows an error; `templates/saas-dcf.8ball.yaml` against the open `saas-dcf-scenarios` lists the six changes `8ball diff` prints, and an edit shows up in the next diff, with axe checks;
 - the **Decisions → Optimize** view's **Islands** field: written to `optimize.islands` and used by Optimize and Frontier (results as `8ball optimize`/`frontier --islands`), with an axe check.
 
-Proof is browser DOM assertions and axe checks, not just screenshots. All 44 passed on 2026-12-05. The Panel view calls an allow-listed `engine_call` command, which the bridge serves the same way.
+Proof is browser DOM assertions and axe checks, not just screenshots. All 49 passed on 2026-12-06. The Panel view calls an allow-listed `engine_call` command, which the bridge serves the same way.
 
 ## Native app checks (CI job `desktop-e2e`)
 

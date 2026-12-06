@@ -5,7 +5,7 @@
 Runs \code{8ball run} on a model and returns its statistics as data frames.
 }
 \usage{
-eb_run(model, trials = NULL, seed = NULL, sampling = NULL, decisions = NULL, ...)
+eb_run(model, trials = NULL, seed = NULL, sampling = NULL, decisions = NULL, scenario = NULL, ...)
 }
 \arguments{
   \item{model}{Path to a \code{.8ball.yaml} file, or the model's YAML text (written to a
@@ -14,6 +14,8 @@ eb_run(model, trials = NULL, seed = NULL, sampling = NULL, decisions = NULL, ...
   \item{seed}{Random seed; a fixed seed gives identical results.}
   \item{sampling}{\code{"monte-carlo"}, \code{"lhs"} or \code{"sobol"}.}
   \item{decisions}{Named numeric vector of decision values, e.g. \code{c(price = 550)}.}
+  \item{scenario}{Name of a scenario in the model's \code{scenarios} section to run instead of
+    the base model; the receipt names it. See \code{\link{eb_scenarios}}.}
   \item{...}{Other \code{8ball run} options by name (\code{out = "dir"}, \code{record = TRUE}).
     Underscores become dashes, \code{TRUE} gives a bare flag, \code{NULL}/\code{FALSE} omit it.}
 }

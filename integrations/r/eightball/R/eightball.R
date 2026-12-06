@@ -82,19 +82,53 @@ eb_stats_frame <- function(items) {
   }))
 }
 
-eb_run <- function(model, trials = NULL, seed = NULL, sampling = NULL, decisions = NULL, ...) {
+eb_run <- function(model, trials = NULL, seed = NULL, sampling = NULL, decisions = NULL, scenario = NULL, ...) {
   if (length(decisions)) decisions <- paste0(names(decisions), "=", decisions)
   text <- eb_exec(c("run", eb_model_file(model),
-                    eb_flags(c(list(trials = trials, seed = seed, sampling = sampling, decision = decisions),
+                    eb_flags(c(list(trials = trials, seed = seed, sampling = sampling, decision = decisions,
+                                    scenario = scenario),
                                list(...)))))
   raw <- eb_json(text)
   list(outputs = eb_stats_frame(raw$outputs), assumptions = eb_stats_frame(raw$assumptions),
        receipt = raw$receipt, warnings = unlist(raw$warnings), raw = raw, json = text)
 }
 
-eb_report <- function(model, file, trials = NULL, seed = NULL) {
-  eb_exec(c("report", eb_model_file(model), eb_flags(list(output = file, trials = trials, seed = seed))))
+eb_report <- function(model, file, trials = NULL, seed = NULL, scenario = NULL) {
+  eb_exec(c("report", eb_model_file(model),
+            eb_flags(list(output = file, trials = trials, seed = seed, scenario = scenario))))
   invisible(normalizePath(file))
+}
+
+eb_scenarios <- function(model, trials = NULL, seed = NULL, sampling = NULL, decisions = NULL,
+                         pdf = NULL, xlsx = NULL) {
+  if (length(decisions)) decisions <- paste0(names(decisions), "=", decisions)
+  text <- eb_exec(c("scenarios", eb_model_file(model),
+                    eb_flags(list(trials = trials, seed = seed, sampling = sampling, decision = decisions,
+                                  pdf = pdf, xlsx = xlsx))))
+  raw <- eb_json(text)
+  runs <- vapply(raw$comparison$runs, function(r) r$label, "")
+  comparison <- eb_rbind(unlist(lapply(raw$comparison$outputs, function(o) {
+    unlist(lapply(o$stats, function(s) {
+      if (all(vapply(s$values, is.null, TRUE))) return(list())
+      lapply(seq_along(runs), function(i) list(
+        output = o$output, stat = s$stat, scenario = runs[[i]], value = na_if_null(s$values[[i]]),
+        delta = na_if_null(s$deltas[[i]]), std_error = na_if_null(s$delta_std_errors[[i]]),
+        beyond_error = na_if_null(s$beyond_error[[i]])))
+    }), recursive = FALSE)
+  }), recursive = FALSE))
+  scenarios <- eb_rbind(lapply(raw$scenarios, function(s) list(
+    name = s$name, description = na_if_null(s$description),
+    overrides = paste(unlist(s$overrides), collapse = "; "))))
+  list(comparison = comparison, scenarios = scenarios, seed = raw$seed, trials = raw$trials,
+       raw = raw, json = text)
+}
+
+eb_diff <- function(old, new) {
+  text <- eb_exec(c("diff", eb_model_file(old), eb_model_file(new)))
+  raw <- eb_json(text)
+  changes <- eb_rbind(lapply(raw$changes, function(c) c[c("kind", "path", "section", "name", "summary", "detail")]))
+  attr(changes, "counts") <- unlist(raw$counts)
+  changes
 }
 
 eb_optimize <- function(model, algorithm = NULL, max_candidates = NULL, trials = NULL, seed = NULL, ...) {

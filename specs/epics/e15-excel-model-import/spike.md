@@ -438,6 +438,73 @@ presentation when nothing imported reads them (`ddm3st` +6, `fcffginzu` +55 with
 five more cells have a cached value to compare (date-valued results now count). Zero value
 mismatches.
 
+## After e29
+
+Re-measured for e29s03 after the importer fixes (e29s01) and the engine change (e29s02). Same
+method as "After e28": release build of the measure example, `--iterate`, each workbook under
+`/usr/bin/time -l` (now `timeout 600`). *Before* is the e29 branch point (v2 after e28) measured on
+the same machine the same day. The measure outputs (shares, reasons, value comparison) are
+**byte-identical** before and after for every workbook that finished before (diff of the outputs),
+and for the first sample.
+
+**Where the time went (profiled with `sample` on a release build with debug symbols).**
+- `import`: the outputs given by the measure (every formula cell, 1.7 million for the
+  Supplementary workbook) were de-duplicated with `Vec::contains`, quadratic: half of the 8.5 s of
+  the default tariff cap workbook. `build` checked every input cell against that list the same way.
+  Both now use a hash set.
+- Translation: `INDEX` over a line and `NETWORKDAYS` scanned the whole range for text in every
+  formula; Annex 2 spent 27,500 of 44,000 samples there (re-scanning the same ranges in thousands of
+  shared formulas). Whether a range holds text is now memoized per range. Cell values are kept in an
+  Fx-hashed map (`rustc-hash`, already in the dependency graph) instead of SipHash: translation looks
+  up every cell of every range it reads (the Supplementary workbook's `SUMIFS` over long criteria
+  ranges).
+- Memory peaks in `build` and the engine compile (the model and report strings, the cell graph) and
+  is not reduced by e29: per-cell `Piece`s, one copy of the formula text in the report and one in
+  the translation, node-name strings in the expressions.
+
+| Workbook | Formula cells | Time, peak RSS before | After |
+|---|---:|---|---|
+| Annex 2 wholesale cost allowance | 541,893 | 112 s, 1.13 GB | 18 s, 1.32 GB |
+| Annex 3 network, electricity (v1.25) | 466,914 | 118 s, 1.54 GB | 19 s, 1.30 GB |
+| Annex 3 network, gas (v1.21) | 46,583 | 1.2 s, 0.12 GB | 5.7 s, 0.11 GB* |
+| Annex 4 policy cost allowance (v1.25) | 10,582 | 0.2 s, 0.04 GB | 1.1 s, 0.04 GB* |
+| Annex 5 smart metering and industry charges (v1.22) | 3,334 | 0.1 s, 0.03 GB | 0.4 s, 0.03 GB* |
+| Annex 8 adjustment allowance (v1.14) | 4,868 | 0.2 s, 0.03 GB | 0.9 s, 0.03 GB* |
+| Annex 9 levelisation and levelised cap levels | 33,680 | 1.6 s, 0.18 GB | 1.4 s, 0.18 GB* |
+| Default tariff cap level | 166,569 | 8.9 s, 0.35 GB | 5.5 s, 0.35 GB* (3.9 s, 0.35 GB alone) |
+| Pre-levelised rates model (v1.30) | 164,079 | 7.9 s, 0.35 GB | 16.5 s, 0.32 GB* |
+| Supplementary workbook: demand and losses (v1.19) | 1,717,444 | > 900 s, 7.23 GB (killed, "After e28") | 281 s, 8.88 GB (first fix only); 416 s*, 6.35 GB (all) |
+
+\* Measured while `cargo test --workspace` and the Supplementary run used the machine: the small
+workbooks' times are inflated by contention (the default tariff cap workbook took 3.9 s alone,
+8.5 s before); their outputs are identical.
+
+The Supplementary workbook finishes for the first time (with the first fix alone, the quadratic
+output checks, in 281 s on a less loaded machine; with all e29s01 fixes in 416 s wall, 276 s CPU,
+under the load above, peak 6.35 GB; identical outputs): 490,578 cells converted (28.6%), 490,770 imported (28.6%), 490,932 handled
+(28.6%) of 1,717,444, and **all 490,770 imported cells match the workbook** (1e-6), no iterated
+cells. Peak memory 6.35 GB (7.23 GB at the kill before, without finishing).
+
+**Targets.** Not met. The full Ofgem measure takes about 6 minutes in total (the Supplementary
+workbook about 4.7 of them, Annex 2 and 3 18–19 s each), against under 2 minutes; peak memory is
+under 1 GB for 7 of the 10 workbooks, 1.3 GB for Annex 2 and 3 and 6.4 GB for the Supplementary
+workbook, against 1 GB. Before e29 the measure did not finish at all (> 15 minutes on the
+Supplementary workbook alone). What is left: memory in the cell graph and model strings (shared
+range pieces instead of one `Piece` per cell, no duplicate formula text, interned node names), and
+translation time of `SUMIFS` over long criteria ranges (each cell re-evaluates its criteria over the
+whole range; a per-range, per-criterion cache would remove most of it). The engine target is met:
+100,000 formulas over 10,000 trials in 7 s and 143 MB.
+
+**Engine** (e29s02): a generated model of 100,000 formulas (`oracles/gen_large_model.py`: 100
+chains of 1,000 formulas over 10 normal assumptions, five outputs) runs 10,000 trials in 8.9 s with
+a 4.06 GB peak before and 7.0 s with 143 MB after (`8ball run --json`, 0.5 s of it loading and
+compiling). Blocks of 4,096 trials kept every node's values until the end of the block; single-period
+models without iterated cycles now drop them after the node's last reader. Results bit-identical:
+the benchmark's JSON and all 34 templates' `run --seed 7 --json` (without the run id) are identical
+before and after. Evaluation itself is still a tree walk allocating a vector per node and block
+(about 6.5 ns per node and trial, mostly allocation); a compiled instruction list with reused
+buffers and more parallel blocks are the next steps if needed.
+
 ## Proposed slicing
 
 See `epic.yaml`: import core and report (same-sheet, today's functions) → cross-sheet and naming →

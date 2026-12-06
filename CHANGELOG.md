@@ -4,6 +4,10 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ## [Unreleased]
 
+### Changed
+
+- Large models (e29): the Excel importer no longer checks outputs and inputs against a list (quadratic in the number of outputs), memoizes whether a range holds text (`INDEX`, `NETWORKDAYS`) and hashes cell positions with Fx hashing. On the Ofgem sample Annex 2 takes 18 s instead of 112 s and Annex 3 (electricity) 19 s instead of 118 s with identical results; the 1.7-million-cell Supplementary workbook now finishes (4.7–7 minutes depending on load, 6.4 GB peak; it timed out after 15 minutes before), importing 28.6% with every imported value matching the workbook. The e29 targets (whole Ofgem measure under 2 minutes and 1 GB) are not met; see `specs/epics/e15-excel-model-import/spike.md`, "After e29". The engine drops a node's trial values after their last reader in single-period models without iterated cycles: a generated 100,000-formula model (`oracles/gen_large_model.py`) runs 10,000 trials in 7 s with a 143 MB peak instead of 8.9 s and 4.06 GB. Results are bit-identical (every template, `run --seed 7 --json`; importer outputs on both workbook samples).
+
 ### Fixed
 
 - Excel import: `SUM`, `COUNT`, `MIN` and `MAX` over ranges with no numbers (every cell blank, text or logical) import as 0, as Excel computes them, instead of an empty call the engine rejects ("formula rejected by the 8ball engine"; reachable once `IFERROR(SUM(…), "")` imports). A `MATCH` key is text as written: `"Jan 2020"` or `"<5"` are no longer read as a date or an operator (they were refused as "criteria match not certain").

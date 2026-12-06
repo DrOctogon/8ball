@@ -372,6 +372,7 @@ def forecast(
     events_from: Union[None, str, os.PathLike, Iterable[Union[str, os.PathLike]]] = None,
     chronos_model: Optional[str] = None,
     resample: Optional[dict] = None,
+    arima_search: Optional[str] = None,
 ) -> dict:
     """Forecast values, a pandas Series, or a data file.
 
@@ -411,6 +412,11 @@ def forecast(
     (pandas ``'W-SUN'``), months, quarters and years by their first day (``'MS'``, ``'QS'``,
     ``'YS'``); periods without values are missing (pandas ``sum(min_count=1)``). Upsampling
     is refused; not for panels.
+
+    ``arima_search="fast"`` refits only the CSS-best automatic ARIMA candidate by exact
+    maximum likelihood instead of the best two (default ``"exact"``): faster, but the chosen
+    order can differ. Panels then report ``summary["arima_search_check"]`` — how many of up to
+    20 sampled series get a different order from the exact search.
     """
     if id is not None and not isinstance(data, (str, os.PathLike)):
         raise ValueError("panel forecasting requires a data file path")
@@ -440,6 +446,7 @@ def forecast(
         ),
         chronos_model=chronos_model,
         resample=resample,
+        arima_search=arima_search,
     )
 
 

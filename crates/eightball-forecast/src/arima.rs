@@ -30,6 +30,19 @@ pub struct Order {
     pub constant: bool,
 }
 
+/// How automatic order selection confirms its CSS search with exact maximum likelihood.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Search {
+    /// Refit the two CSS-best candidates exactly and keep the lower AICc.
+    #[default]
+    Exact,
+    /// Refit only the CSS-best candidate (the second if that fit fails), in the spirit of R
+    /// `auto.arima(approximation = TRUE)`: about half the exact-likelihood work, but the
+    /// chosen order can differ from `Exact`.
+    Fast,
+}
+
 impl Order {
     fn seasonal(&self) -> bool {
         self.m > 1 && (self.sp + self.sd + self.sq) > 0
@@ -843,6 +856,11 @@ pub fn nsdiffs(y: &[f64], m: usize) -> usize {
 /// stepwise search over (p, q, P, Q, constant) by AICc on conditional-sum-of-squares fits, with
 /// the two best candidates refitted by exact maximum likelihood.
 pub fn auto(y: &[f64], m: usize) -> Option<Arima> {
+    auto_with(y, m, Search::Exact)
+}
+
+/// [`auto`] with a choice of how many CSS-best candidates are refitted exactly.
+pub fn auto_with(y: &[f64], m: usize, search: Search) -> Option<Arima> {
     let m = if m >= 2 && y.len() >= 2 * m + 4 { m } else { 0 };
     let sd = if m > 0 { nsdiffs(y, m) } else { 0 };
     let ys = if sd > 0 {
@@ -957,11 +975,17 @@ pub fn auto(y: &[f64], m: usize) -> Option<Arima> {
     // Refit the few best candidates exactly and keep the lowest AICc.
     let mut cands: Vec<(Order, f64)> = seen.into_iter().filter(|(_, v)| v.is_finite()).collect();
     cands.sort_by(|a, b| a.1.total_cmp(&b.1));
-    cands
-        .into_iter()
-        .take(2)
-        .filter_map(|(o, _)| fit_opts(o, y, false))
-        .min_by(|a, b| a.aicc.total_cmp(&b.aicc))
+    match search {
+        Search::Exact => cands
+            .into_iter()
+            .take(2)
+            .filter_map(|(o, _)| fit_opts(o, y, false))
+            .min_by(|a, b| a.aicc.total_cmp(&b.aicc)),
+        Search::Fast => cands
+            .into_iter()
+            .take(2)
+            .find_map(|(o, _)| fit_opts(o, y, false)),
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -678,3 +678,13 @@ def test_compare_flags_a_difference_beyond_monte_carlo_error(tmp_path):
     assert mean["beyond_error"] == [None, False, True]
     p95 = next(s for s in c["outputs"][0]["stats"] if s["stat"] == "p95")
     assert p95["beyond_error"] == [None, None, None]
+
+
+def test_fast_arima_search_reports_a_selection_check():
+    path = os.path.join(os.path.dirname(__file__), "..", "..", "templates", "data", "store-sales.csv")
+    r = eb.forecast(path, 3, id="store", methods=["arima"], arima_search="fast")
+    check = r["summary"]["arima_search_check"]
+    assert 1 <= check["sampled"] <= 20 and 0 <= check["differing"] <= check["sampled"]
+    assert "arima_search_check" not in eb.forecast(path, 3, id="store", methods=["arima"])["summary"]
+    with pytest.raises(eb.ModelError, match="arima_search"):
+        eb.forecast(path, 3, id="store", arima_search="slow")

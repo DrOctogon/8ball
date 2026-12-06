@@ -4,7 +4,12 @@
 use rayon::prelude::*;
 use serde::Serialize;
 
-use crate::{Forecast, Options, forecast};
+use crate::arima::{Order, Search};
+use crate::{Forecast, Method, Options, Validation, forecast};
+
+/// With the fast ARIMA search, up to this many series are re-selected with the exact search to
+/// measure how often the two choose different orders.
+pub const ARIMA_SEARCH_SAMPLE: usize = 20;
 
 /// One series of a panel.
 pub struct PanelInput<'a> {
@@ -42,6 +47,20 @@ pub struct PanelSummary {
     /// Backtest interval coverage pooled over series (rolling windows only).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub coverage: Vec<crate::calibrate::Coverage>,
+    /// Only with `arima_search: fast` and automatic orders.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub arima_search_check: Option<ArimaSearchCheck>,
+}
+
+/// Fast vs exact automatic ARIMA selection on a sample of the panel.
+#[derive(Debug, Clone, Serialize)]
+pub struct ArimaSearchCheck {
+    /// Series re-selected with the exact search, evenly spaced over those with an automatic
+    /// ARIMA fit.
+    pub sampled: usize,
+    /// Sampled series whose exact search chose a different order.
+    pub differing: usize,
+    pub share: f64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -109,6 +128,9 @@ pub fn forecast_panel(inputs: &[PanelInput], opts: &Options) -> Result<Panel, St
     }
     wins.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     let failed = entries.iter().filter(|e| e.error.is_some()).count();
+    let arima_search_check = (opts.arima_search == Search::Fast && opts.arima.is_none())
+        .then(|| arima_search_check(inputs, &entries, opts))
+        .flatten();
     Ok(Panel {
         summary: PanelSummary {
             series: entries.len(),
@@ -140,7 +162,49 @@ pub fn forecast_panel(inputs: &[PanelInput], opts: &Options) -> Result<Panel, St
             } else {
                 vec![]
             },
+            arima_search_check,
         },
         entries,
+    })
+}
+
+fn automatic_order(f: &Forecast) -> Option<Order> {
+    let r = f.ranking.iter().find(|r| r.method == Method::Arima)?;
+    Some(r.spec.params.arima.as_ref()?.order)
+}
+
+/// Re-run the exact search (ARIMA only, in-sample: the full-history fit is the same) on an
+/// evenly spaced sample of the series that got an automatic ARIMA fit.
+fn arima_search_check(
+    inputs: &[PanelInput],
+    entries: &[PanelEntry],
+    opts: &Options,
+) -> Option<ArimaSearchCheck> {
+    let fitted: Vec<(&PanelInput, Order)> = inputs
+        .iter()
+        .zip(entries)
+        .filter_map(|(inp, e)| Some((inp, automatic_order(e.forecast.as_ref()?)?)))
+        .collect();
+    let step = fitted.len().div_ceil(ARIMA_SEARCH_SAMPLE).max(1);
+    let sample: Vec<&(&PanelInput, Order)> = fitted.iter().step_by(step).collect();
+    let same: Vec<bool> = sample
+        .par_iter()
+        .filter_map(|(inp, fast)| {
+            let o = Options {
+                period_hint: inp.period_hint.or(opts.period_hint),
+                methods: Some(vec![Method::Arima]),
+                validation: Validation::InSample,
+                arima_search: Search::Exact,
+                ..opts.clone()
+            };
+            let exact = automatic_order(&forecast(inp.values, &o).ok()?)?;
+            Some(exact == *fast)
+        })
+        .collect();
+    let differing = same.iter().filter(|s| !**s).count();
+    (!same.is_empty()).then(|| ArimaSearchCheck {
+        sampled: same.len(),
+        differing,
+        share: differing as f64 / same.len() as f64,
     })
 }

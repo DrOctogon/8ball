@@ -59,6 +59,11 @@ pub struct Args {
     /// Include a mean/drift term in the fixed ARIMA model.
     #[arg(long)]
     arima_constant: bool,
+    /// Automatic ARIMA selection: `exact` refits the two CSS-best candidates by exact maximum
+    /// likelihood; `fast` refits only the best (panels report how often that changes the order
+    /// on a sample).
+    #[arg(long, value_enum, default_value = "exact", conflicts_with = "arima")]
+    arima_search: ArimaSearchArg,
     /// Regressor column for multiple linear regression, optionally lagged: NAME or NAME:LAG
     /// (repeatable).
     #[arg(long = "regressor", value_name = "NAME[:LAG]")]
@@ -101,6 +106,12 @@ enum SelectionArg {
     Standard,
     Forward,
     Iterative,
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum ArimaSearchArg {
+    Exact,
+    Fast,
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -347,6 +358,10 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
         screen_outliers: a.screen.map(|k| (OutlierRule::MedianMad, k)),
         interval: a.interval,
         arima,
+        arima_search: match a.arima_search {
+            ArimaSearchArg::Exact => eightball_forecast::arima::Search::Exact,
+            ArimaSearchArg::Fast => eightball_forecast::arima::Search::Fast,
+        },
         regressors,
         regression,
         events,
@@ -846,6 +861,14 @@ fn panel_cmd(
                 100.0 * cov.level,
                 pct(cov.model),
                 pct(cov.conformal)
+            );
+        }
+        if let Some(c) = &s.arima_search_check {
+            println!(
+                "  fast ARIMA search: {} of {} sampled series get a different order from the exact search ({:.0}%)",
+                c.differing,
+                c.sampled,
+                100.0 * c.share
             );
         }
         if s.failed > 0 {

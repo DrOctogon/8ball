@@ -130,6 +130,41 @@ fn arima_backed_assumptions_with_fixed_orders() {
     assert!((jan.mean - 447.05).abs() < 3.0, "january mean {}", jan.mean);
 }
 
+/// `arima: { search: fast }` keeps automatic orders (and every method) and reaches the search;
+/// it is refused next to fixed orders, as are seasonal/constant without `order`.
+#[test]
+fn arima_search_fast_is_automatic_and_validated() {
+    let dir = setup();
+    let m = io::from_yaml_str(&MODEL.replace(
+        "traffic: { series: air, horizon: 12 }",
+        "traffic: { series: air, horizon: 12, methods: [arima], arima: { search: fast } }",
+    ))
+    .unwrap();
+    assert!(
+        eightball_model::validate(&m)
+            .iter()
+            .all(|d| d.severity != eightball_model::Severity::Error)
+    );
+    let fc = eightball_sim::forecasting::run_forecasts(&m, Some(&dir), 3).unwrap();
+    assert!(fc["traffic"].summary.method.contains("ARIMA"));
+    for (arima, field) in [
+        ("{ order: [0, 1, 1], search: fast }", "arima.search"),
+        ("{ seasonal: [0, 1, 1] }", "arima.order"),
+    ] {
+        let bad = io::from_yaml_str(&MODEL.replace(
+            "traffic: { series: air, horizon: 12 }",
+            &format!("traffic: {{ series: air, horizon: 12, arima: {arima} }}"),
+        ))
+        .unwrap();
+        assert!(
+            eightball_model::validate(&bad)
+                .iter()
+                .any(|d| d.severity == eightball_model::Severity::Error && d.path.ends_with(field)),
+            "{arima}"
+        );
+    }
+}
+
 #[test]
 fn events_resolve_by_date_and_shift_the_forecast() {
     let dir = setup();

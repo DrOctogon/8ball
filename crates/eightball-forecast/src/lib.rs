@@ -81,6 +81,8 @@ pub struct Options {
     pub seed: u64,
     /// Fixed ARIMA orders (default: automatic selection).
     pub arima: Option<arima::Order>,
+    /// How automatic ARIMA selection refits its CSS-best candidates (ignored with fixed orders).
+    pub arima_search: arima::Search,
     /// Independent series for multiple linear regression (same rows as the dependent series).
     pub regressors: Vec<RegressorInput>,
     pub regression: regression::Settings,
@@ -152,6 +154,7 @@ impl Default for Options {
             paths: 1000,
             seed: 1,
             arima: None,
+            arima_search: arima::Search::Exact,
             regressors: vec![],
             regression: regression::Settings::default(),
             events: vec![],
@@ -305,9 +308,9 @@ fn validate(
                 return Some(Metrics::undefined());
             }
             let train = &y[..n - size];
-            // Refit on the training part; ARIMA keeps the selected orders.
+            // Refit on the training part; ARIMA keeps the selected orders (no search).
             let order = order.or_else(|| spec.params.arima.as_ref().map(|a| a.order));
-            let tspec = methods::fit_with(method, train, m, order);
+            let tspec = methods::fit_with(method, train, m, order, arima::Search::Exact);
             let pred: Vec<f64> = (n - size..n)
                 .map(|t| methods::run(&tspec, &y[..t], 1).1[0])
                 .collect();
@@ -560,7 +563,7 @@ fn forecast_core_with_validation(
             )
         })
         .filter_map(|meth| {
-            let spec = methods::fit_with(meth, &y, m, arima_order);
+            let spec = methods::fit_with(meth, &y, m, arima_order, opts.arima_search);
             // A failed ARIMA or GARCH fit must not masquerade as a successful forecast.
             if (meth == Method::Arima && spec.params.arima.is_none())
                 || (meth == Method::Garch && spec.params.garch.is_none())
@@ -711,7 +714,13 @@ fn forecast_core_with_validation(
             .min_by(|a, b| a.score.total_cmp(&b.score))
             .cloned();
         if let Some(classic) = classic {
-            let validation_spec = methods::fit_with(classic.method, &y[..split], m, arima_order);
+            let validation_spec = methods::fit_with(
+                classic.method,
+                &y[..split],
+                m,
+                arima_order,
+                opts.arima_search,
+            );
             let (_, classic_validation) =
                 methods::run(&validation_spec, &y[..split], validation_size);
             let ensemble_validation: Vec<f64> = classic_validation

@@ -558,15 +558,16 @@ const PHI: (f64, f64) = (0.8, 0.995);
 /// Fit a method's parameters by minimizing in-sample one-step squared error (ARIMA: by
 /// maximum likelihood, with automatic order selection).
 pub fn fit(method: Method, y: &[f64], period: usize) -> Spec {
-    fit_with(method, y, period, None)
+    fit_with(method, y, period, None, crate::arima::Search::Exact)
 }
 
-/// `fit`, with fixed ARIMA orders.
+/// `fit`, with fixed ARIMA orders or the automatic search mode.
 pub fn fit_with(
     method: Method,
     y: &[f64],
     period: usize,
     order: Option<crate::arima::Order>,
+    search: crate::arima::Search,
 ) -> Spec {
     use Method::*;
     let base = Spec {
@@ -586,7 +587,7 @@ pub fn fit_with(
         Arima => {
             let a = match order {
                 Some(o) => crate::arima::fit(o, y),
-                None => crate::arima::auto(y, period),
+                None => crate::arima::auto_with(y, period, search),
             };
             Spec {
                 params: Params {

@@ -135,6 +135,30 @@ fn auto_arima_finds_sensible_models() {
     assert_eq!(arima::auto(&walk, 0).unwrap().order.d, 1);
 }
 
+/// The fast search refits only the CSS-best candidate, which the exact search also refits, so
+/// its AICc can never beat the exact search's.
+#[test]
+fn fast_search_refits_one_candidate_and_never_beats_exact_aicc() {
+    let f = fixture();
+    for (name, m) in [("air", 12), ("ar2", 0), ("walk", 0)] {
+        let y = floats(&f["series"][name]);
+        let exact = arima::auto_with(&y, m, arima::Search::Exact).unwrap();
+        let fast = arima::auto_with(&y, m, arima::Search::Fast).unwrap();
+        assert_eq!(exact.order, arima::auto(&y, m).unwrap().order, "{name}");
+        assert!(
+            exact.aicc <= fast.aicc,
+            "{name}: {} vs {}",
+            exact.aicc,
+            fast.aicc
+        );
+        assert_eq!(
+            (fast.order.d, fast.order.sd),
+            (exact.order.d, exact.order.sd),
+            "{name}: differencing is chosen before the search"
+        );
+    }
+}
+
 #[test]
 fn simulated_paths_agree_with_analytic_intervals() {
     let f = fixture();

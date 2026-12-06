@@ -1132,7 +1132,8 @@ pub struct ForecastSpec {
     /// Prediction interval coverage, e.g. 0.9.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interval: Option<f64>,
-    /// Fixed ARIMA orders (default: chosen automatically).
+    /// Fixed ARIMA orders, or how automatic order selection searches (default: automatic,
+    /// exact search).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arima: Option<ArimaOrder>,
     /// Independent variables for multiple linear regression (Predictor's X's). Each is
@@ -1318,18 +1319,34 @@ fn yes() -> bool {
     true
 }
 
-/// ARIMA(p,d,q)(P,D,Q) orders; the seasonal period comes from the data.
+/// ARIMA(p,d,q)(P,D,Q) orders (the seasonal period comes from the data), or without `order`
+/// the automatic search mode.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ArimaOrder {
-    /// `[p, d, q]`.
-    pub order: [u32; 3],
+    /// `[p, d, q]`; omit to choose orders automatically.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<[u32; 3]>,
     /// `[P, D, Q]` (default none).
     #[serde(default)]
     pub seasonal: [u32; 3],
     /// Mean (no differencing) or drift (one difference) term.
     #[serde(default)]
     pub constant: bool,
+    /// Automatic selection only (without `order`).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub search: ArimaSearch,
+}
+
+/// How automatic ARIMA order selection confirms its approximate (CSS) search.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ArimaSearch {
+    /// Refit the two best candidates by exact maximum likelihood.
+    #[default]
+    Exact,
+    /// Refit only the best candidate: faster, but the chosen order can differ from `exact`.
+    Fast,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

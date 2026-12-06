@@ -357,6 +357,87 @@ blocked by conditional sums and lookups over large data tables rather than by st
 second gap is in the engine's function set, and the first candidates are importer folds of
 constant-table lookups and sums, as e15s04 did for VLOOKUP.
 
+## After e28
+
+Re-measured for e28s04 after the conditional aggregates (e28s01), MATCH / 2-D INDEX / IFNA and
+display-text fallbacks (e28s02), date functions (e28s03) and the follow-up fix (sums of ranges
+without numbers, literal MATCH keys). Same method as above: release build of the measure example,
+`--iterate`, each workbook under `timeout 900` and `/usr/bin/time -l`. *Before* is the branch point
+of e28 (v2 after the v5 scope, i.e. e27 with the shared-formula fix), measured on the same machine
+the same day; *approximated* counts cells imported with an approximation (display text treated as
+0, `#N/A` imported as NaN); *imported* = converted + approximated + folded (folded is under 0.1%
+except Annex 8, 2.5% after: text criteria folded).
+
+| Workbook | Formula cells | Converted | Approximated | Imported | Handled | Time, peak RSS |
+|---|---:|---:|---:|---:|---:|---|
+| Annex 2 wholesale cost allowance | 541,893 | 7.6% → 18.9% | 0.4% → 2.0% | 7.9% → 20.9% | 28.3% → 42.5% | 60 s, 1.15 GB → 101 s, 1.32 GB |
+| Annex 3 network, electricity (v1.25) | 466,914 | 32.2% → 32.2% | 0.8% → 2.5% | 33.0% → 34.7% | 98.4% → 99.4% | 164 s, 1.39 GB → 110 s, 1.67 GB |
+| Annex 3 network, gas (v1.21) | 46,583 | 0.0% → 0.0% | 13.9% → 16.0% | 13.9% → 16.0% | 48.0% → 48.9% | 1.3 s, 0.11 GB → 1.2 s, 0.11 GB |
+| Annex 4 policy cost allowance (v1.25) | 10,582 | 6.9% → 7.0% | 3.4% → 12.9% | 10.3% → 20.0% | 50.2% → 50.1% | 0.6 s, 0.03 GB → 0.6 s, 0.04 GB |
+| Annex 5 smart metering and industry charges (v1.22) | 3,334 | 15.7% → 42.3% | 6.6% → 44.9% | 22.3% → **87.2%** | 37.7% → 91.2% | 0.1 s, 0.02 GB → 0.1 s, 0.03 GB |
+| Annex 8 adjustment allowance (v1.14) | 4,868 | 19.6% → 32.2% | 0.0% → 0.7% | 19.6% → 35.4% | 20.2% → 35.9% | 0.2 s, 0.02 GB → 0.2 s, 0.03 GB |
+| Annex 9 levelisation and levelised cap levels | 33,680 | 30.5% → 32.3% | 6.7% → 45.6% | 37.5% → **78.2%** | 64.6% → 83.4% | 0.7 s, 0.10 GB → 1.4 s, 0.17 GB |
+| Default tariff cap level | 166,569 | 6.1% → 6.1% | 15.4% → 15.8% | 21.5% → 21.9% | 42.6% → 52.3% | 8.1 s, 0.34 GB → 7.9 s, 0.35 GB |
+| Pre-levelised rates model (v1.30) | 164,079 | 5.7% → 5.7% | 14.4% → 14.8% | 20.2% → 20.6% | 43.7% → 54.9% | 8.9 s, 0.33 GB → 7.6 s, 0.34 GB |
+| Supplementary workbook: demand and losses (v1.19) | 1,717,444 | timed out | timed out | timed out | timed out | > 900 s, 2.50 GB → > 900 s, 7.23 GB (killed) |
+| **Pooled, 9 measured workbooks (1,438,502 cells)** | | **15.5% → 20.0%** | **4.5% → 6.9%** | **20.0% → 26.9%** | **56.1% → 64.8%** | |
+| Mean of the 9 workbooks | | 13.8% → 19.6% | 6.8% → 17.2% | 20.7% → 37.2% | 48.2% → 62.1% | |
+
+The Supplementary workbook (53 MB .xlsx; 1,717,444 formula cells as counted for e27s03, when it
+imported 14.3% / 14.3% / 14.3%) did not finish within 900 s on this machine either before or after
+e28, so it has no e28 figures and is left out of the pooled rows; its peak memory at the kill rose
+from 2.50 to 7.23 GB. Its SUMIFS mostly take their sum range from `INDIRECT` (245,280 cells) and
+wildcard criteria built from text (`"*_"&…&"_*"`), which e28 does not import. Counting it at its
+e27 shares, the 10-workbook pooled imported share is 16.9% → 20.0%.
+
+**Values.** Every compared cell matches the workbook to 1e-6: 0 mismatches of 361,685 imported
+cells with a numeric or date cached value after (0 of 263,267 before); no iterated cells (no
+cycles). Approximated cells are compared too where their cached value is a number; a cell showing
+its display-text fallback caches text and is not compared.
+
+**Target.** The e28 target, above 60% imported on Ofgem, is **not reached** pooled (26.9% of the 9
+measured workbooks, of which 20.0 points converted exactly and 6.9 approximated; 20.0% with the
+Supplementary workbook at its e27 share) nor on the per-workbook mean (37.2%: 19.6 exact, 17.2
+approximated). Two workbooks pass it: Annex 5 (87.2%: 42.3 exact, 44.9 approximated) and Annex 9
+(78.2%: 32.3 exact, 45.6 approximated) — in both more than half of the imported share is
+approximated, nearly all "display text treated as 0" (`IFERROR(…, "-")` fallbacks). The functions
+named in the e27 list are no longer blockers (SUMIFS, SUMIF, COUNTIF(S), AVERAGEIFS, MATCH, 2-D
+INDEX, MONTH, IFNA, NA all at 0 refused cells); the cells they gated mostly now stop at the next
+blocker below, chiefly text.
+
+Remaining blockers after e28 (cells in the 9 workbooks; own / via precedents):
+
+| Reason | Own | Via precedents | Before (own / via) |
+|---|---:|---:|---:|
+| text value (formula cells whose result is text: labels, keys built with `&`) | 238,552 | 40,615 | 186,588 / 61,769 |
+| LEFT not supported (Annex 2, reached now that MATCH and MONTH import) | 74,198 | 116 | 326 / 116 |
+| array formula | 42,476 | 30,285 | 42,026 / 25,985 |
+| VALUE not supported | 12,312 | 41,040 | 12,312 / 53,352 |
+| XLOOKUP not supported | 8,240 | 16,480 | 32 / 64 |
+| unsupported construct (`INDIRECT` inside `INDEX`/`MATCH`) | 504 | 264 | — (were "INDEX with row and column") |
+| range outside an aggregate | 420 | — | 420 |
+| ISBLANK not supported | 179 | — | 179 |
+| text lookup key | 53 | — | — |
+| COUNTA not supported | 1 | — | 1 |
+
+Not blockers: presentation (text not read by an imported cell) 546,403 (519,178 before), handled;
+folded 400 (280). Plus the Supplementary workbook's time-out (performance) and its `INDIRECT`
+ranges (refused by design).
+
+**First sample** (`/tmp/e15-core-xlsx`, 27 workbooks, 7,099 formula cells), before → after:
+
+| Mode | Converted | Imported | Handled | Values |
+|---|---:|---:|---:|---|
+| default | 61.5% → 61.5% | 69.0% → 69.0% | 72.1% → 73.0% | (not compared without `--iterate`) |
+| `--iterate` | 74.7% → 74.7% | 88.2% → 88.2% | 91.2% → 91.3% | 6,140 of 6,140 → 6,145 of 6,145 imported, 225 of 225 iterated |
+| `--iterate --ref-as-missing` | 78.8% → 78.8% | 92.9% → 92.9% | 96.0% → 96.1% | 6,477 of 6,477 → 6,482 of 6,482 imported, 264 of 264 iterated |
+
+With `--iterate`, 10.6% of the cells are approximated and 2.9% folded, unchanged. Unchanged
+import, more handled: display-text cells refused only through their precedents are now
+presentation when nothing imported reads them (`ddm3st` +6, `fcffginzu` +55 without `--iterate`);
+five more cells have a cached value to compare (date-valued results now count). Zero value
+mismatches.
+
 ## Proposed slicing
 
 See `epic.yaml`: import core and report (same-sheet, today's functions) → cross-sheet and naming →

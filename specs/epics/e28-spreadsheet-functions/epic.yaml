@@ -1,7 +1,7 @@
 epic_id: e28
 slug: spreadsheet-functions
 title: Spreadsheet function coverage
-status: in_progress
+status: implemented
 scope_ref: specs/product/SCOPE_LATEST.yaml#e28
 wsjf: { score: 3.4 }
 depends_on: [e15, e21, e27]
@@ -28,7 +28,7 @@ stories:
     title: Re-measure both workbook samples
     bcps: 1
     delta: MODIFIED
-    status: planned
+    status: done
     depends_on: [e28s01, e28s02, e28s03]
 acceptance:
   - Every new function matches LibreOffice-recalculated fixtures to 1e-12 (Excel's documented values where LibreOffice differs, stated per case).

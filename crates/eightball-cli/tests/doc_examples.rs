@@ -32,7 +32,12 @@ fn blocks(markdown: &str) -> Vec<(usize, String, String)> {
         let indent = line.len() - trimmed.len();
         match open.take() {
             None if trimmed.starts_with("```") => {
-                open = Some((i + 1, trimmed[3..].trim().to_string(), String::new(), indent))
+                open = Some((
+                    i + 1,
+                    trimmed[3..].trim().to_string(),
+                    String::new(),
+                    indent,
+                ))
             }
             None => {}
             Some((l, info, body, _)) if trimmed.starts_with("```") => out.push((l, info, body)),
@@ -160,10 +165,7 @@ fn check_commands(dir: &Path, body: &str) -> Result<(), String> {
         if let Some(want) = line.strip_prefix("# =>") {
             let (cmd, output) = last.as_ref().ok_or("`# =>` before any command")?;
             if !output.contains(want.trim()) {
-                return Err(format!(
-                    "`{cmd}`: output lacks `{}`\n{output}",
-                    want.trim()
-                ));
+                return Err(format!("`{cmd}`: output lacks `{}`\n{output}", want.trim()));
             }
         } else if line.starts_with('#') {
         } else if let Some(rest) = line.strip_prefix("8ball ") {
@@ -192,7 +194,15 @@ fn check_page(markdown: &str, dir: &Path) -> Vec<String> {
                 let path = models.join(format!("doc-example-{line}.8ball.yaml"));
                 std::fs::create_dir_all(&models).unwrap();
                 std::fs::write(&path, &body).unwrap();
-                run_8ball(dir, &["validate".into(), "--strict".into(), path.display().to_string()]).map(|_| ())
+                run_8ball(
+                    dir,
+                    &[
+                        "validate".into(),
+                        "--strict".into(),
+                        path.display().to_string(),
+                    ],
+                )
+                .map(|_| ())
             }
             ("yaml", "snippet") => check_model_snippet(&body),
             ("yaml", "skip") | ("sh", "norun") if reason.trim().is_empty() => {
@@ -285,7 +295,10 @@ fn every_model_section_has_a_reference_page() {
         .collect();
     assert!(keys.len() > 10);
     let missing = missing_reference_pages(&keys, &root().join("docs/reference/model"));
-    assert!(missing.is_empty(), "no docs/reference/model page for {missing:?}");
+    assert!(
+        missing.is_empty(),
+        "no docs/reference/model page for {missing:?}"
+    );
 }
 
 #[test]

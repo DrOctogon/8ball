@@ -1,7 +1,7 @@
 epic_id: e32
 slug: docs-by-task
 title: Documentation by task — a user guide by task, a reference page per model section, tested examples, what's new per release
-status: in progress
+status: implemented (2026-12-07)
 scope_ref: specs/product/SCOPE_LATEST.yaml#e32
 wsjf: 1.8
 goal: >
@@ -15,25 +15,25 @@ stories:
     title: User guide by task (docs/guide/), docs/v2.md becomes a map of old sections to new pages
     bcps: 3
     delta: MODIFIED
-    status: todo
+    status: done
     depends_on: []
   - id: e32s02
     title: Reference page per model section (docs/reference/model/), checked against the JSON schema
     bcps: 3
     delta: ADDED
-    status: todo
+    status: done
     depends_on: []
   - id: e32s03
     title: Tested doc examples (YAML models validated, `8ball` commands run) in CI
     bcps: 3
     delta: ADDED
-    status: todo
+    status: done
     depends_on: [e32s01, e32s02]
   - id: e32s04
     title: What's new per release (docs/whats-new.md)
     bcps: 1
     delta: ADDED
-    status: todo
+    status: done
     depends_on: [e32s01]
 acceptance:
   - Every ```yaml and ```sh block in docs/guide and docs/reference is checked by `cargo test -p eightball-cli --test doc_examples`

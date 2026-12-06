@@ -404,3 +404,100 @@ fn ref_table_misuse_is_a_compile_error() {
     let e = errs("[[0, f]]", "t + 1");
     assert!(e[0].contains("'t' is a table"), "{e:?}");
 }
+
+#[test]
+fn conditional_aggregates_read_node_tables_and_varying_criteria_per_trial() {
+    // `amounts` names a formula; `cut` varies per trial.
+    let p = program(
+        "schema: 8ball/v0\nname: t\ninputs:\n  base: 1\n  cut: 0\n  keys: [1, 2, 3]\n  amounts: [[10], [extra], [30]]\nformulas:\n  extra: base * 20\n  over: SUMIFS(amounts, keys, \">=\" & cut)\n  n: COUNTIF(keys, \">\" & cut)\n  low: MINIFS(amounts, keys, \"<>\" & cut)\n  none: NA()\n",
+    );
+    let mut env: Vec<Val> = p
+        .nodes
+        .iter()
+        .map(|n| match &n.def {
+            Def::Const(v) => v.clone(),
+            _ => Val::Const(f64::NAN),
+        })
+        .collect();
+    env[p.index_of("base").unwrap()] = Val::Trials(vec![1.0, 2.0]);
+    env[p.index_of("cut").unwrap()] = Val::Trials(vec![2.0, 3.0]);
+    solve(&p, &mut env, 2);
+    let at = |n: &str| env[p.index_of(n).unwrap()].to_trials(2);
+    assert_eq!(at("over"), [50.0, 30.0]);
+    assert_eq!(at("n"), [1.0, 0.0]);
+    assert_eq!(at("low"), [10.0, 10.0]);
+    assert!(at("none").iter().all(|v| v.is_nan()));
+}
+
+#[test]
+fn conditional_aggregate_misuse_is_a_compile_error() {
+    let errs = |formula: &str| {
+        Program::compile(
+            &from_yaml_str(&format!(
+                "schema: 8ball/v0\nname: t\ninputs:\n  a: [1, 2]\n  b: [1, 2, 3]\n  t: [[1, 2], [3, 4]]\n  label: x\nformulas:\n  f: {formula}\n"
+            ))
+            .unwrap(),
+        )
+        .unwrap_err()
+        .into_iter()
+        .map(|d| format!("{} {}", d.code, d.message))
+        .collect::<Vec<_>>()
+        .join("; ")
+    };
+    assert!(errs("SUMIFS(a, b, 1)").contains("E024 SUMIFS: 'b' has 3 cells and 'a' 2"));
+    assert!(errs("SUMIFS(a, a, \"yes\")").contains("E024 criterion \"yes\""));
+    assert!(errs("COUNTIF(a, \"x\" & 1)").contains("E024 criterion \"x\""));
+    assert!(errs("SUMIFS(a, a + 1, 1)").contains("must name a list, a table or a value"));
+    assert!(errs("SUMIFS(a, a)").contains("E023 SUMIFS takes at least 3"));
+    assert!(
+        errs("SUMIFS(a, a, 1, b)")
+            .contains("E023 SUMIFS takes a range, then range/criterion pairs")
+    );
+    assert!(errs("COUNTIFS(a, 1, b)").contains("E023 COUNTIFS takes range/criterion pairs"));
+    assert!(errs("COUNTIF(label, 1)").contains("'label' is text"));
+    // A 2 × 2 table and a 4-value list have the same number of cells.
+    assert!(
+        Program::compile(
+            &from_yaml_str("schema: 8ball/v0\nname: t\ninputs:\n  l: [1, 2, 3, 4]\n  t: [[1, 2], [3, 4]]\nformulas:\n  f: SUMIFS(t, l, \">2\")\n").unwrap()
+        )
+        .is_ok()
+    );
+}
+
+#[test]
+fn criterion_numbers_compare_like_libreoffice() {
+    use eightball_formula::func::{Criterion, approx_eq, plain_number, round15};
+    assert!(approx_eq(0.1 + 0.2, 0.3));
+    assert!(!approx_eq(0.3, 0.3 + 1e-14));
+    assert!(!approx_eq(0.0, 1e-300));
+    // Two different integers are never equal, however close.
+    assert!(!approx_eq(4e15, 4e15 + 1.0));
+    assert_eq!(round15(1.0 / 3.0), 0.333333333333333);
+    assert_eq!(round15(45000.0 + 1.0 / 48.0), 45000.0208333333);
+    assert!(Criterion::Le.matches(1.0 / 3.0, round15(1.0 / 3.0)));
+    assert!(!Criterion::Lt.matches(0.1 + 0.2, 0.3));
+    assert!(Criterion::Ne.matches(f64::NAN, 1.0) && !Criterion::Eq.matches(f64::NAN, f64::NAN));
+    for (text, want) in [
+        ("5", Some(5.0)),
+        (" -0.25 ", Some(-0.25)),
+        ("1e3", Some(1000.0)),
+        (".5", Some(0.5)),
+        ("5.", Some(5.0)),
+        ("5%", None),
+        ("$5", None),
+        ("1/1/2020", None),
+        ("inf", None),
+        ("", None),
+        (".", None),
+        ("1e", None),
+    ] {
+        assert_eq!(plain_number(text), want, "{text:?}");
+    }
+    assert_eq!(Criterion::split("<>x"), (Criterion::Ne, "x"));
+    assert_eq!(Criterion::split("=<5"), (Criterion::Eq, "<5"));
+    for op in [Criterion::Eq, Criterion::Ge] {
+        for rounded in [false, true] {
+            assert_eq!(Criterion::from_code(op.code(rounded)), (op, rounded));
+        }
+    }
+}

@@ -361,3 +361,16 @@ fn correlated_per_period_draws_and_one_draw_groups_coexist() {
         ),
     }
 }
+
+#[test]
+fn conditional_aggregates_over_per_period_rows() {
+    let m = io::from_yaml_str(
+        "schema: 8ball/v0\nname: t\ntimeline: { periods: 5, start: 2027 }\ninputs:\n  flags: [1, 0, 1, 0, 1]\nformulas:\n  year: 2026 + PERIOD()\n  cash: 100 * PERIOD()\n  late: SUMIFS(cash, year, \">=2029\")\n  flagged: SUMIFS(cash, flags, 1)\n  count: COUNTIFS(year, \"<>2028\", flags, 0)\noutputs:\n  late: {}\n  flagged: {}\n  count: {}\n",
+    )
+    .unwrap();
+    let r = run(&m, &opts(3)).unwrap();
+    let mean = |n: &str| r.output(n).unwrap().summary.as_ref().unwrap().mean;
+    assert_eq!(mean("late"), 300.0 + 400.0 + 500.0);
+    assert_eq!(mean("flagged"), 100.0 + 300.0 + 500.0);
+    assert_eq!(mean("count"), 1.0);
+}

@@ -227,6 +227,8 @@ fn every_function_name_parses_to_itself() {
     for &f in Func::ALL {
         let args = match f {
             Func::Vlookup | Func::Hlookup => "1, t, 1".to_string(),
+            Func::Sumif | Func::Countif | Func::Countifs => "t, 1".to_string(),
+            Func::Sumifs | Func::Averageifs | Func::Minifs | Func::Maxifs => "t, t, 1".to_string(),
             _ => vec!["1"; f.arity().0].join(", "),
         };
         let expr = format!("{}({args})", f.name());
@@ -235,4 +237,56 @@ fn every_function_name_parses_to_itself() {
             other => panic!("{expr}: {other:?}"),
         }
     }
+}
+
+/// Every node's deterministic value, in evaluation order (no assumptions).
+fn deterministic(p: &Program) -> Vec<Val> {
+    let mut env = vec![Val::Const(f64::NAN); p.nodes.len()];
+    for &i in &p.order {
+        env[i] = match &p.nodes[i].def {
+            Def::Const(v) => v.clone(),
+            Def::Formula(e) => p.eval(e, &env, 1),
+            _ => Val::Const(f64::NAN),
+        };
+    }
+    env
+}
+
+/// e28 groups: each expression over the group's inputs equals LibreOffice's recalculated value
+/// (or Excel's documented one where the fixture says LibreOffice differs) to 1e-12; `null` is an
+/// Excel error, NaN here.
+#[test]
+fn formula_groups_match_libreoffice() {
+    let f = fixture();
+    let groups = f["groups"].as_object().expect("groups (soffice needed)");
+    let mut n = 0;
+    for (name, g) in groups {
+        let model = serde_json::json!({
+            "schema": "8ball/v0", "name": name, "inputs": g["inputs"], "formulas": g["formulas"],
+        });
+        let p = Program::compile(&serde_json::from_value(model).unwrap())
+            .unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        let env = deterministic(&p);
+        for case in g["cases"].as_array().unwrap() {
+            let expr = case["expr"].as_str().unwrap();
+            let e = p
+                .compile_expr(expr)
+                .unwrap_or_else(|e| panic!("{expr}: {}", e.message));
+            let got = match p.eval(&e, &env, 1) {
+                Val::Const(v) => v,
+                other => panic!("{expr}: {other:?}"),
+            };
+            match case["expected"].as_f64() {
+                None => assert!(got.is_nan(), "{name}: {expr} = {got}, expected an error"),
+                Some(want) => assert!(
+                    rel_err(got, want) <= 1e-12 || (got - want).abs() <= 1e-12,
+                    "{name}: {expr} = {got}, expected {want} ({})",
+                    case["source"]
+                ),
+            }
+            n += 1;
+        }
+    }
+    assert!(n > 0);
+    println!("{n} cases");
 }

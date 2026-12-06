@@ -668,6 +668,7 @@ impl Program {
                 }
                 Ok(())
             }
+            Expr::Call(f, args) if f.is_range(0) => self.check_ranges(*f, args),
             Expr::Call(f, args) => {
                 for (i, a) in args.iter().enumerate() {
                     self.check_shapes(a, f.accepts_list(i) && matches!(a, Expr::Node(_)))?;
@@ -675,6 +676,58 @@ impl Program {
                 Ok(())
             }
         }
+    }
+
+    /// A conditional aggregate's ranges name a list, table or scalar (a per-period value is one
+    /// row per trial), and lists and tables in one call have the same number of cells.
+    fn check_ranges(&self, f: Func, args: &[Expr]) -> Result<(), LowerError> {
+        let e = |message: String| LowerError {
+            code: "E024",
+            message,
+        };
+        let mut size: Option<(usize, &str)> = None;
+        for (i, a) in args.iter().enumerate() {
+            if !f.is_range(i) {
+                self.check_shapes(a, false)?;
+                continue;
+            }
+            let Expr::Node(k) = a else {
+                return Err(e(format!(
+                    "the ranges of {} must name a list, a table or a value",
+                    f.name()
+                )));
+            };
+            let node = &self.nodes[*k];
+            let cells = match (&node.shape, &node.def) {
+                (Shape::List, Def::Const(Val::List(l))) => Some(l.len()),
+                (Shape::Table, Def::Const(Val::Table(rows))) => {
+                    Some(rows.len() * rows.first().map_or(0, Vec::len))
+                }
+                (Shape::Table, Def::Formula(Expr::Call(Func::Table, cells))) => {
+                    Some(cells.len() - 1)
+                }
+                (Shape::Text, _) => {
+                    return Err(e(format!(
+                        "'{}' is text and cannot be used in a calculation",
+                        node.name
+                    )));
+                }
+                _ => None,
+            };
+            if let (Some(n), Some((m, other))) = (cells, size)
+                && n != m
+            {
+                return Err(e(format!(
+                    "{}: '{}' has {n} cells and '{other}' {m}; the ranges must have the same size",
+                    f.name(),
+                    node.name
+                )));
+            }
+            if let Some(n) = cells {
+                size = Some((n, node.name.as_str()));
+            }
+        }
+        Ok(())
     }
 
     /// The table argument names a table input; a constant column/row index is in range; the
@@ -922,6 +975,78 @@ fn map2(a: &Val, b: &Val, n: usize, f: impl Fn(f64, f64) -> f64) -> Val {
     }
 }
 
+/// Number of cells of a range argument.
+fn range_len(v: &Val) -> usize {
+    match v {
+        Val::Const(_) | Val::Trials(_) => 1,
+        Val::List(l) => l.len(),
+        Val::Table(rows) => rows.len() * rows.first().map_or(0, Vec::len),
+        Val::RefTable { cells, .. } => cells.len(),
+        Val::Matrix { periods, .. } => *periods,
+    }
+}
+
+/// Cell `i` (row-major) of a range argument in trial `t`.
+#[inline]
+fn range_at(v: &Val, i: usize, t: usize) -> f64 {
+    match v {
+        Val::Const(_) | Val::Trials(_) => v.at(t),
+        Val::List(l) => l[i],
+        Val::Table(rows) => {
+            let cols = rows[0].len();
+            rows[i / cols][i % cols]
+        }
+        Val::RefTable { cells, .. } => cells[i].at(t),
+        Val::Matrix { periods, data } => data[t * periods + i],
+    }
+}
+
+/// SUMIF(S), COUNTIF(S), AVERAGEIFS, MINIFS, MAXIFS over ranges of one size (else NaN).
+fn conditional(f: Func, vals: &[Val], n: usize, varying: bool) -> Val {
+    use crate::func::{Criterion, round15};
+    // Value range (none for COUNTIF(S)) and (range, criterion code, criterion value) triples.
+    let (value, crits): (Option<&Val>, Vec<&[Val]>) = match f {
+        Func::Sumif => (Some(vals.get(3).unwrap_or(&vals[0])), vec![&vals[..3]]),
+        Func::Countif | Func::Countifs => (None, vals.chunks(3).collect()),
+        _ => (Some(&vals[0]), vals[1..].chunks(3).collect()),
+    };
+    let len = range_len(&crits[0][0]);
+    let same =
+        crits.iter().all(|c| range_len(&c[0]) == len) && value.is_none_or(|v| range_len(v) == len);
+    let varying = varying
+        || vals.iter().any(|v| match v {
+            Val::RefTable { cells, .. } => cells.iter().any(|c| matches!(c, Val::Trials(_))),
+            _ => false,
+        });
+    let at = |t: usize| {
+        if !same {
+            return f64::NAN;
+        }
+        let mut tests = Vec::with_capacity(crits.len());
+        for c in &crits {
+            let (op, rounded) = Criterion::from_code(c[1].at(t));
+            let x = c[2].at(t);
+            if x.is_nan() {
+                return f64::NAN;
+            }
+            tests.push((&c[0], op, if rounded { round15(x) } else { x }));
+        }
+        let selected = (0..len)
+            .filter(|&i| {
+                tests
+                    .iter()
+                    .all(|(r, op, x)| op.matches(range_at(r, i, t), *x))
+            })
+            .map(|i| value.map_or(0.0, |v| range_at(v, i, t)));
+        crate::func::conditional(f, selected)
+    };
+    if varying {
+        Val::Trials((0..n).map(at).collect())
+    } else {
+        Val::Const(at(0))
+    }
+}
+
 fn call(f: Func, vals: &[Val], n: usize) -> Val {
     let varying = vals
         .iter()
@@ -931,6 +1056,9 @@ fn call(f: Func, vals: &[Val], n: usize) -> Val {
             cols: vals[0].at(0) as usize,
             cells: Arc::new(vals[1..].to_vec()),
         };
+    }
+    if f.is_range(0) {
+        return conditional(f, vals, n, varying);
     }
     if let (Func::Vlookup | Func::Hlookup, Some(Val::RefTable { cols, cells })) = (f, vals.get(1)) {
         let rows = cells.len() / (*cols).max(1);

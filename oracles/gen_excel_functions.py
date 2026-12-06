@@ -2,7 +2,8 @@
 # requires-python = ">=3.11"
 # dependencies = ["scipy>=1.15", "numpy>=2.2", "openpyxl>=3.1"]
 # ///
-"""Oracle fixtures for the Excel functions of e15s04 (NORMSDIST, NORM.S.DIST, STDEV, VLOOKUP, HLOOKUP).
+"""Oracle fixtures for the Excel functions of e15s04 (NORMSDIST, NORM.S.DIST, STDEV, VLOOKUP, HLOOKUP)
+and e28 (conditional aggregates, MATCH/INDEX, dates).
 
 - NORMSDIST / NORM.S.DIST: scipy.stats.norm.cdf and .pdf.
 - STDEV / STDEV.S / STDEV.P: numpy std with ddof=1 / ddof=0.
@@ -14,9 +15,17 @@
   (`soffice --headless --calc --convert-to xlsx`) and reading the cached values back; it stops
   on any disagreement. Without soffice it says so and writes the fixture unchecked.
 
+- e28 formula groups (`GROUPS`): each group's inputs are written to a sheet and each 8ball
+  expression is written as the Excel formula over those cells (names replaced by addresses,
+  `_xlfn.` added where the file format needs it); the expected value is LibreOffice's
+  recalculated one (an error is `null`), except where a case gives Excel's documented value
+  (`excel`) because LibreOffice differs (stated in `why`). Without soffice the groups are not
+  written.
+
 Run:  uv run --with scipy --with numpy --with openpyxl python oracles/gen_excel_functions.py
       → oracles/fixtures/excel_functions.json
 """
+import datetime
 import json
 import shutil
 import subprocess
@@ -96,6 +105,148 @@ CASES = [
 ]
 
 
+# e28 formula groups. Inputs: a number (one cell), a list (a column), a table (rows). `None` is a
+# blank cell; in the 8ball model the list becomes a one-column table whose cell names the node
+# `missing: NA()` (the importer's representation of blank and text cells in criteria ranges).
+# Cases: an 8ball expression, or (expression, Excel's value, why LibreOffice differs).
+GROUPS = {
+    "conditional": {
+        "inputs": {
+            "region": [1, 2, 1, 3, 2, 1, None, 2],
+            "amount": [10, 20.5, 30, 40, 0, 60, 70, 0.25],
+            "year": [2024, 2025, 2025, 2026, 2027, 2025, 2024, 2026],
+            "fracs": [0.1, 0.1 + 0.2, 0.3, 1 / 3, 0.2, 1 / 3 + 1e-14],
+            "fracs_value": [1, 2, 4, 8, 16, 32],
+            "grid": [[1, 2, 3], [4, 5, 6]],
+            "grid_key": [[1, 0, 1], [0, 1, 1]],
+            "threshold": 2025,
+            "third": 1 / 3,
+            "near": 0.1 + 0.2,
+        },
+        "cases": [
+            "SUMIFS(amount, region, 1)",
+            "SUMIFS(amount, region, \"<>1\")",          # the blank region is selected
+            "SUMIFS(amount, region, \">=2\", year, \"<2026\")",
+            "SUMIFS(amount, year, \">=\" & threshold)",
+            "SUMIFS(amount, year, \">\" & threshold, region, 2)",
+            "SUMIFS(amount, year, threshold)",
+            "SUMIFS(amount, region, 4)",                # nothing selected
+            "SUMIF(region, 2, amount)",
+            "SUMIF(amount, \">20\")",
+            "SUMIF(amount, \"<=0.25\")",
+            "SUMIF(region, \"=1\", amount)",
+            "COUNTIF(region, \"<>2\")",                 # counts the blank
+            "COUNTIF(region, 0)",                       # a blank is not 0
+            "COUNTIF(region, \">0\")",
+            "COUNTIFS(region, 1, year, 2025)",
+            "COUNTIFS(region, \"<3\", year, \"<>2025\", amount, \">=10\")",
+            "COUNTIF(fracs, 0.3)",                      # 0.1 + 0.2 equals 0.3 (relative 2^-48)
+            "COUNTIF(fracs, near)",
+            "COUNTIF(fracs, \"<0.3\")",
+            "COUNTIF(fracs, \"<=\" & third)",            # 1/3 as text has 15 digits
+            "COUNTIF(fracs, third)",                    # 1/3 + 1e-14 is not 1/3
+            "SUMIFS(fracs_value, fracs, \">\" & near)",
+            "SUMIFS(fracs_value, fracs, \">=\" & third)",
+            "AVERAGEIFS(amount, region, 1)",
+            "AVERAGEIFS(amount, year, \">=2026\")",
+            "AVERAGEIFS(amount, region, 9)",            # #DIV/0!
+            "MINIFS(amount, region, 2)",
+            "MAXIFS(amount, region, 2)",
+            "MAXIFS(amount, region, \"<>2\", year, 2025)",
+            "MINIFS(amount, region, 9)",                # 0 when nothing is selected
+            "MAXIFS(amount, region, 9)",
+            "SUMIFS(grid, grid_key, 1)",
+            "COUNTIFS(grid, \">2\", grid_key, 1)",
+        ],
+    },
+}
+
+XLFN = ("MINIFS", "MAXIFS", "IFNA", "DAYS")
+
+
+def group_sheet(ws, group):
+    """Write a group's inputs; return name -> absolute address and the first free column."""
+    import re
+
+    addr, col = {}, 1
+    for name, v in group["inputs"].items():
+        rows = [[v]] if not isinstance(v, list) else [r if isinstance(r, list) else [r] for r in v]
+        for r, row in enumerate(rows):
+            for c, x in enumerate(row):
+                if x is not None:
+                    ws.cell(row=r + 1, column=col + c, value=x)
+        last = f"${get_column_letter(col + len(rows[0]) - 1)}${len(rows)}"
+        first = f"${get_column_letter(col)}$1"
+        addr[name] = first if not isinstance(v, list) else f"{first}:{last}"
+        col += len(rows[0]) + 1
+
+    def excel(expr):
+        out, parts = [], re.split(r'("[^"]*")', expr)
+        for p in parts:
+            if not p.startswith('"'):
+                p = re.sub(r"[A-Za-z_][A-Za-z0-9_.]*", lambda m: addr.get(m.group(0), m.group(0)), p)
+                for f in XLFN:
+                    p = re.sub(rf"\b{f}\(", f"_xlfn.{f}(", p)
+            out.append(p)
+        return "=" + "".join(out)
+
+    return excel, col
+
+
+def eightball_inputs(group):
+    """The group's inputs as an 8ball model's `inputs` and `formulas`."""
+    inputs, formulas = {}, {}
+    for name, v in group["inputs"].items():
+        if isinstance(v, list) and any(x is None for x in v):
+            inputs[name] = [["missing" if x is None else x] for x in v]
+            formulas["missing"] = "NA()"
+        else:
+            inputs[name] = v
+    return inputs, formulas
+
+
+def libreoffice_groups():
+    """Recalculate every group in LibreOffice; return the fixture's groups, or None without soffice."""
+    if not Path(SOFFICE).exists():
+        print("soffice not found: e28 formula groups not written")
+        return None
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    where = {}
+    for gname, group in GROUPS.items():
+        ws = wb.create_sheet(gname)
+        excel, col = group_sheet(ws, group)
+        for i, case in enumerate(group["cases"]):
+            expr = case if isinstance(case, str) else case[0]
+            ws.cell(row=i + 1, column=col + 1, value=excel(expr))
+            ws.cell(row=i + 1, column=col + 2, value=excel(expr)[1:])
+        where[gname] = col + 1
+    with tempfile.TemporaryDirectory() as d:
+        src, out = Path(d) / "groups.xlsx", Path(d) / "out"
+        wb.save(src)
+        subprocess.run([SOFFICE, "--headless", "--calc", "--convert-to", "xlsx", "--outdir",
+                        str(out), str(src)], check=True, capture_output=True)
+        got = openpyxl.load_workbook(out / "groups.xlsx", data_only=True)
+    groups = {}
+    for gname, group in GROUPS.items():
+        ws = got[gname]
+        inputs, formulas = eightball_inputs(group)
+        cases = []
+        for i, case in enumerate(group["cases"]):
+            v = ws.cell(row=i + 1, column=where[gname]).value
+            if hasattr(v, "toordinal"):  # a date-formatted serial
+                v = (v - datetime.datetime(1899, 12, 30)).days
+            lo_value = v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+            if isinstance(case, str):
+                cases.append({"expr": case, "expected": lo_value, "source": "libreoffice"})
+            else:
+                expr, excel_value, why = case
+                cases.append({"expr": expr, "expected": excel_value, "source": "excel",
+                              "libreoffice": lo_value, "why": why})
+        groups[gname] = {"inputs": inputs, "formulas": formulas, "cases": cases}
+    return groups
+
+
 def libreoffice_check():
     """Recalculate every lookup case in LibreOffice; return its version or None if absent."""
     if not Path(SOFFICE).exists():
@@ -131,11 +282,13 @@ def libreoffice_check():
                 bad.append((case, v))
         if bad:
             raise SystemExit(f"LibreOffice disagrees: {bad}")
-    version = subprocess.run([SOFFICE, "--version"], capture_output=True, text=True).stdout
+    version = subprocess.run([SOFFICE, "--version"], check=False, capture_output=True,
+                             text=True).stdout
     return version.split()[1] if version else "unknown"
 
 
 lo = libreoffice_check()
+groups = libreoffice_groups()
 OUT.write_text(json.dumps({
     "generator": f"oracles/gen_excel_functions.py (scipy {scipy.__version__}, numpy {np.__version__})",
     "libreoffice_checked": lo,
@@ -146,6 +299,7 @@ OUT.write_text(json.dumps({
         {"function": f, "table": t, "key": k, "index": i, "approximate": a, "expected": e}
         for f, t, k, i, a, e in CASES
     ],
+    "groups": groups,
 }, indent=1) + "\n")
 print(f"wrote {OUT} ({len(normal)} normal, {len(stdev)} stdev, {len(CASES)} lookup cases; "
       f"LibreOffice {lo or 'not checked'})")

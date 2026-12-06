@@ -12,7 +12,9 @@ use ironcalc_base::expressions::types::CellReferenceRC;
 use ironcalc_base::language::get_default_language;
 
 use crate::Reason;
+use crate::criteria::{self, Cell, Crit, general_text};
 use crate::workbook::{Book, Pos};
+use eightball_formula::func::{Criterion, round15};
 
 /// A cell anywhere in the workbook: (sheet index, position).
 pub(crate) type Key = (usize, Pos);
@@ -26,6 +28,13 @@ pub(crate) enum Piece {
     Table(Rect, Vec<Key>),
     /// A constant cell compared with a literal: one boolean input.
     Switch(Switch),
+    /// A range a criterion or key is compared with: one table input whose blank and text cells
+    /// are missing values (node references to `non_numeric_cell`, `NA()`) and whose formula cells
+    /// (listed) are node references.
+    Keys(Rect, Vec<Key>),
+    /// Which cells of a conditional aggregate's ranges the import already knows are selected
+    /// (row-major): one 0/1 list input, named after the range.
+    Mask(Rect, Vec<bool>),
 }
 
 /// `cell = literal` where the cell is a constant and the cell or the literal is text.
@@ -54,6 +63,8 @@ pub(crate) enum Note {
     Switch(Switch),
     /// A constant text key lookup folded to the cell it finds.
     TextLookup { key: String, found: Key },
+    /// A conditional aggregate's text criterion evaluated at import.
+    TextCriterion(String),
 }
 
 #[derive(Debug, Clone)]
@@ -69,7 +80,7 @@ impl Translation {
             .iter()
             .flat_map(|p| match p {
                 Piece::Cell(k) => std::slice::from_ref(k),
-                Piece::Table(_, refs) => refs.as_slice(),
+                Piece::Table(_, refs) | Piece::Keys(_, refs) => refs.as_slice(),
                 _ => &[],
             })
             .copied()
@@ -303,6 +314,25 @@ pub(crate) fn table_input(book: &Book, r: Rect) -> Vec<Vec<f64>> {
         .collect()
 }
 
+/// A constant value of a formula's argument.
+enum Konst {
+    Num(f64),
+    Text(String),
+    Bool(bool),
+    Blank,
+}
+
+/// A conditional aggregate's criterion as the import sees it.
+enum Condition<'n> {
+    Known(Crit),
+    /// Compared per trial: `value` (an expression of formula cells), through text when `rounded`.
+    PerTrial {
+        op: Criterion,
+        rounded: bool,
+        value: &'n Node,
+    },
+}
+
 /// What a cell inside a range contributes, by its (cached) value type: aggregates skip blank,
 /// text and logical cells, SUMPRODUCT reads them as 0, INDEX returns them.
 enum Member {
@@ -528,6 +558,13 @@ impl Emitter<'_> {
             return Err(Reason::UnsupportedFunction(name.to_string()));
         };
         match f {
+            Func::Sumif
+            | Func::Sumifs
+            | Func::Countif
+            | Func::Countifs
+            | Func::Averageifs
+            | Func::Minifs
+            | Func::Maxifs => return self.conditional(f, args),
             Func::Sumproduct => return self.sumproduct(args),
             Func::Index => return self.index(args),
             Func::Vlookup | Func::Hlookup => return self.lookup(f, args, top),
@@ -828,6 +865,347 @@ impl Emitter<'_> {
         }
         self.text(")");
         Ok(())
+    }
+
+    /// A constant: a literal, a constant cell (blank is [`Konst::Blank`]), a negated number, or
+    /// constants joined with `&`. `None` when the node depends on a formula cell or is not a
+    /// constant expression.
+    fn konst(&self, n: &Node) -> Option<Result<Konst, Reason>> {
+        Some(Ok(match n {
+            Node::NumberKind(v) => Konst::Num(*v),
+            Node::StringKind(t) => Konst::Text(t.clone()),
+            Node::BooleanKind(b) => Konst::Bool(*b),
+            Node::UnaryKind {
+                kind: OpUnary::Minus,
+                right,
+            } => match self.konst(right)? {
+                Ok(Konst::Num(v)) => Konst::Num(-v),
+                Ok(_) => return Some(Err(Reason::TextValue)),
+                Err(e) => return Some(Err(e)),
+            },
+            Node::OpConcatenateKind { left, right } => {
+                let (l, r) = (self.konst(left)?, self.konst(right)?);
+                let text = |k: Result<Konst, Reason>| match k? {
+                    Konst::Num(v) => general_text(v).ok_or(Reason::UncertainCriteria),
+                    Konst::Text(t) => Ok(t),
+                    Konst::Bool(b) => Ok(if b { "TRUE" } else { "FALSE" }.to_string()),
+                    Konst::Blank => Ok(String::new()),
+                };
+                return Some((|| Ok(Konst::Text(text(l)? + &text(r)?)))());
+            }
+            n => {
+                let r = match self.rect(n)? {
+                    Ok(r) if r.from == r.to => r,
+                    Ok(_) => return Some(Err(Reason::RangeOutsideAggregate)),
+                    Err(e) => return Some(Err(e)),
+                };
+                let sheet = &self.book.sheets[r.sheet];
+                if sheet.formulas.contains_key(&r.from) {
+                    return None;
+                }
+                match sheet.value(r.from) {
+                    Data::Empty => Konst::Blank,
+                    Data::String(t) => Konst::Text(t.clone()),
+                    Data::Bool(b) => Konst::Bool(*b),
+                    Data::Error(calamine::CellErrorType::Ref) => {
+                        return Some(Err(Reason::BrokenReference));
+                    }
+                    Data::Error(_) => return Some(Err(Reason::ErrorValue)),
+                    v => match number_of(v) {
+                        Some(x) => Konst::Num(x),
+                        None => return Some(Err(Reason::TextValue)),
+                    },
+                }
+            }
+        }))
+    }
+
+    /// A conditional aggregate's criterion: constant ([`Crit`]) or compared per trial (an
+    /// expression, or `"<op>" & expression`).
+    fn criterion<'n>(&self, n: &'n Node) -> Result<Condition<'n>, Reason> {
+        if let Node::OpConcatenateKind { left, right } = n
+            && let Node::StringKind(op) = left.as_ref()
+            && Criterion::split(op).1.is_empty()
+        {
+            let op = Criterion::split(op).0;
+            match self.konst(right) {
+                // Excel writes the number as text: 15 significant digits.
+                Some(Ok(Konst::Num(x))) => return Ok(Condition::Known(Crit::Num(op, round15(x)))),
+                None => {
+                    return Ok(Condition::PerTrial {
+                        op,
+                        rounded: true,
+                        value: right,
+                    });
+                }
+                Some(_) => {}
+            }
+        }
+        match self.konst(n) {
+            Some(Ok(Konst::Num(x))) => Ok(Condition::Known(Crit::Num(Criterion::Eq, x))),
+            // Excel reads a blank criterion cell as 0.
+            Some(Ok(Konst::Blank)) => Ok(Condition::Known(Crit::Num(Criterion::Eq, 0.0))),
+            Some(Ok(Konst::Text(t))) => Ok(Condition::Known(criteria::parse(&t)?)),
+            Some(Ok(Konst::Bool(_))) => Err(Reason::UncertainCriteria),
+            Some(Err(e)) => Err(e),
+            None if matches!(n, Node::OpConcatenateKind { .. }) => Err(Reason::TextValue),
+            None => Ok(Condition::PerTrial {
+                op: Criterion::Eq,
+                rounded: false,
+                value: n,
+            }),
+        }
+    }
+
+    /// What a range cell holds; a formula cell with a text value is refused (text value).
+    fn range_cell(&self, k: Key) -> Result<Cell<'_>, Reason> {
+        let sheet = &self.book.sheets[k.0];
+        if let Some(f) = sheet.formulas.get(&k.1) {
+            return match sheet.value(k.1) {
+                v if is_text(v) => Err(Reason::TextValue),
+                Data::Bool(_) => Err(Reason::UncertainCriteria),
+                _ => Ok(Cell::Formula {
+                    quotes: f.contains('"'),
+                }),
+            };
+        }
+        Ok(match sheet.value(k.1) {
+            Data::Empty => Cell::Blank,
+            Data::String(t) => Cell::Text(t),
+            Data::Bool(_) => Cell::Logical,
+            Data::Error(calamine::CellErrorType::Ref) => return Err(Reason::BrokenReference),
+            Data::Error(_) => return Err(Reason::ErrorValue),
+            v => match number_of(v) {
+                Some(x) => Cell::Number(x),
+                None => return Err(Reason::UncertainCriteria), // ISO date or duration text
+            },
+        })
+    }
+
+    /// SUMIF(S), COUNTIF(S), AVERAGEIFS, MINIFS, MAXIFS. The ranges (one shape; SUMIF's sum range
+    /// resized to its range's from the top-left, as Excel does) are clipped to the sheets' used
+    /// area. Criteria whose outcome is known for every cell are evaluated here; when all are, the
+    /// call folds to SUM/AVERAGE/MIN/MAX of the selected cells or a count. Otherwise it is the
+    /// engine's function over table inputs: criteria ranges as [`Piece::Keys`], the value range
+    /// as [`Piece::Table`], and a [`Piece::Mask`] for what is known here.
+    fn conditional(&mut self, f: Func, args: &[Node]) -> Result<(), Reason> {
+        fn pairs<'n>(e: &Emitter, a: &'n [Node]) -> Result<Vec<(Rect, &'n Node)>, Reason> {
+            a.chunks(2)
+                .map(|p| match p {
+                    [r, c] => Ok((e.range_rect(r)?, c)),
+                    _ => Err(Reason::UnsupportedConstruct),
+                })
+                .collect()
+        }
+        let (value, crits) = match f {
+            Func::Sumif if (2..=3).contains(&args.len()) => {
+                let crits = pairs(self, &args[..2])?;
+                let r = crits[0].0;
+                let value = match args.get(2) {
+                    Some(v) => {
+                        let v = self.range_rect(v)?;
+                        Rect {
+                            sheet: v.sheet,
+                            from: v.from,
+                            to: (v.from.0 + r.rows() - 1, v.from.1 + r.cols() - 1),
+                        }
+                    }
+                    None => r,
+                };
+                (Some(value), crits)
+            }
+            Func::Countif | Func::Countifs if !args.is_empty() => (None, pairs(self, args)?),
+            _ if args.len() >= 3 => (Some(self.range_rect(&args[0])?), pairs(self, &args[1..])?),
+            _ => return Err(Reason::UnsupportedConstruct),
+        };
+        let (rows, cols) = (crits[0].0.rows(), crits[0].0.cols());
+        let all: Vec<Rect> = value.into_iter().chain(crits.iter().map(|c| c.0)).collect();
+        if all.iter().any(|r| r.rows() != rows || r.cols() != cols) {
+            return Err(Reason::CriteriaShapes);
+        }
+        // Cells past every range's used area are blank: clip there.
+        let used = |r: &Rect, i: usize| {
+            let max = self.book.sheets[r.sheet].max;
+            let (m, from) = if i == 0 {
+                (max.0, r.from.0)
+            } else {
+                (max.1, r.from.1)
+            };
+            (m + 1).saturating_sub(from)
+        };
+        let clip_rows = all.iter().map(|r| used(r, 0)).max().unwrap_or(0).min(rows);
+        let clip_cols = all.iter().map(|r| used(r, 1)).max().unwrap_or(0).min(cols);
+        let clip = |r: Rect| Rect {
+            sheet: r.sheet,
+            from: r.from,
+            to: (
+                r.from.0 + clip_rows.max(1) - 1,
+                r.from.1 + clip_cols.max(1) - 1,
+            ),
+        };
+        let cells = (clip_rows * clip_cols) as usize;
+        let at = |r: &Rect, i: usize| {
+            (
+                r.sheet,
+                (
+                    r.from.0 + i as u32 / clip_cols,
+                    r.from.1 + i as u32 % clip_cols,
+                ),
+            )
+        };
+        let mut known = vec![true; cells];
+        let mut per_trial = Vec::new();
+        let mut blank_selected = true;
+        let mut text = None;
+        for (r, node) in &crits {
+            let c = self.criterion(node)?;
+            let mut varies = false;
+            let mut mask = vec![true; cells];
+            for (i, m) in mask.iter_mut().enumerate() {
+                let cell = self.range_cell(at(r, i))?;
+                match &c {
+                    Condition::Known(k) => match criteria::selects(k, &cell)? {
+                        Some(s) => *m = s,
+                        None => varies = true,
+                    },
+                    // Blank and text cells are missing values to the engine, which matches them
+                    // as Excel does (`<>` only); text Excel may read as a number is not certain.
+                    Condition::PerTrial { .. } => match cell {
+                        Cell::Text(t) if criteria::may_be_number(t) => {
+                            return Err(Reason::UncertainCriteria);
+                        }
+                        Cell::Logical => return Err(Reason::UncertainCriteria),
+                        _ => {}
+                    },
+                }
+            }
+            blank_selected &= match &c {
+                Condition::Known(k) => criteria::selects(k, &Cell::Blank)? == Some(true),
+                Condition::PerTrial { op, .. } => *op == Criterion::Ne,
+            };
+            if let (Condition::Known(Crit::Text { .. }), None) = (&c, &text) {
+                text = match self.konst(node) {
+                    Some(Ok(Konst::Text(t))) => Some(t),
+                    _ => Some(String::new()),
+                };
+            }
+            match c {
+                Condition::Known(Crit::Num(op, x)) if varies => {
+                    per_trial.push((*r, Err((op, x))));
+                }
+                Condition::Known(_) => known.iter_mut().zip(&mask).for_each(|(k, m)| *k &= m),
+                Condition::PerTrial { op, rounded, value } => {
+                    per_trial.push((*r, Ok((op, rounded, value))));
+                }
+            }
+        }
+        // Value cells that are not numbers are skipped (SUM: as 0).
+        let mut numeric = vec![true; cells];
+        if let Some(v) = value {
+            for (i, n) in numeric.iter_mut().enumerate() {
+                *n = match self.range_cell(at(&v, i))? {
+                    Cell::Number(_) | Cell::Formula { .. } => true,
+                    // LibreOffice adds TRUE as 1; Excel's handling is not documented.
+                    Cell::Logical if known[i] => return Err(Reason::UncertainCriteria),
+                    _ => false,
+                };
+            }
+        }
+        if let Some(t) = text {
+            self.notes.push(Note::TextCriterion(t));
+        }
+        // Cells past the used area are blank, so only a count can include them.
+        let past = if value.is_none() && blank_selected {
+            u64::from(rows) * u64::from(cols) - cells as u64
+        } else {
+            0
+        };
+
+        if per_trial.is_empty() {
+            let selected: Vec<usize> = (0..cells).filter(|&i| known[i] && numeric[i]).collect();
+            let Some(v) = value else {
+                self.text(number(selected.len() as f64 + past as f64));
+                return Ok(());
+            };
+            if selected.is_empty() {
+                self.text(if f == Func::Averageifs { "(0/0)" } else { "0" });
+                return Ok(());
+            }
+            let name = match f {
+                Func::Averageifs => "AVERAGE",
+                Func::Minifs => "MIN",
+                Func::Maxifs => "MAX",
+                _ => "SUM",
+            };
+            self.text(format!("{name}("));
+            for (j, &i) in selected.iter().enumerate() {
+                if j > 0 {
+                    self.text(", ");
+                }
+                self.out.push(Piece::Cell(at(&v, i)));
+            }
+            self.text(")");
+            return Ok(());
+        }
+
+        let formulas = |r: Rect| -> Vec<Key> {
+            (0..cells)
+                .map(|i| at(&r, i))
+                .filter(|k| self.book.sheets[k.0].formulas.contains_key(&k.1))
+                .collect()
+        };
+        let name = match f {
+            Func::Sumif => "SUMIFS".to_string(),
+            Func::Countif => "COUNTIFS".to_string(),
+            f => f.name(),
+        };
+        if past > 0 {
+            self.text("(");
+        }
+        self.text(format!("{name}("));
+        if let Some(v) = value {
+            let v = clip(v);
+            self.out.push(Piece::Table(v, formulas(v)));
+            self.text(", ");
+            if matches!(f, Func::Averageifs | Func::Minifs | Func::Maxifs) {
+                known.iter_mut().zip(&numeric).for_each(|(k, n)| *k &= n);
+            }
+        }
+        for (j, (r, c)) in per_trial.into_iter().enumerate() {
+            if j > 0 {
+                self.text(", ");
+            }
+            let r = clip(r);
+            self.out.push(Piece::Keys(r, formulas(r)));
+            match c {
+                Err((op, x)) => self.text(format!(", \"{}{}\"", op.symbol(), number(x))),
+                Ok((op, rounded, value)) => {
+                    self.text(", ");
+                    if rounded {
+                        self.text(format!("\"{}\" & ", op.symbol()));
+                    }
+                    self.operand(value)?;
+                }
+            }
+        }
+        if known.contains(&false) {
+            self.text(", ");
+            self.out.push(Piece::Mask(clip(crits[0].0), known));
+            self.text(", 1");
+        }
+        self.text(")");
+        if past > 0 {
+            self.text(format!(" + {past})"));
+        }
+        Ok(())
+    }
+
+    /// A range argument's cells.
+    fn range_rect(&self, n: &Node) -> Result<Rect, Reason> {
+        match self.rect(n) {
+            Some(r) => r,
+            None => Err(Reason::UnsupportedConstruct),
+        }
     }
 
     /// SUMPRODUCT(r1, r2, …) → (r1[1]*r2[1] + r1[2]*r2[2] + …); positions where a factor is

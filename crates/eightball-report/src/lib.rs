@@ -4,17 +4,32 @@
 //! scripts, no external requests; safe to email or archive alongside the model and receipt),
 //! as a PDF ([`render_pdf`]) with the same content and vector charts, or as an Excel workbook
 //! ([`render_xlsx`]) of the inputs, assumptions, statistics, percentiles, sensitivity and charts.
+//! Scenario comparisons render as a PDF ([`render_scenarios_pdf`]) or workbook
+//! ([`render_scenarios_xlsx`]) from the same parts.
 
 use std::fmt::Write as _;
 
 mod font;
 mod pdf;
 mod xlsx;
-pub use pdf::render_pdf;
-pub use xlsx::render_xlsx;
+pub use pdf::{render_pdf, render_scenarios_pdf};
+pub use xlsx::{render_scenarios_xlsx, render_xlsx};
 
-use eightball_model::{Distribution, Model, OutputFormat, Tail};
+use eightball_model::{Model, OutputFormat, Tail};
 use eightball_sim::{OutputResult, SimResult, histogram};
+
+/// Display name of a compared statistic (`eightball_store::compare`).
+pub fn stat_label(stat: &str) -> &str {
+    match stat {
+        "mean" => "Mean",
+        "median" => "Median",
+        "std" => "Std. deviation",
+        "p5" => "P5",
+        "p95" => "P95",
+        "certainty" => "Certainty",
+        other => other,
+    }
+}
 
 fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -69,47 +84,6 @@ pub fn num(v: f64, format: Option<OutputFormat>) -> String {
     } else {
         format!("{sign}{body}")
     }
-}
-
-/// Short description of a distribution, e.g. `normal(mean 15000, sd 1000)`.
-pub fn describe(d: &Distribution) -> String {
-    format!(
-        "{}({})",
-        d.kind().replace('_', " "),
-        params_text(serde_json::to_value(d).expect("dist serializes"))
-    )
-}
-
-/// Short description of a process, e.g. `GBM process per period(start 100, drift 0.01, …)`.
-pub fn describe_process(p: &eightball_model::Process) -> String {
-    let kind = match p.kind() {
-        "gbm" => "GBM",
-        "mean_reverting" => "mean-reverting",
-        _ => "jump-diffusion",
-    };
-    format!(
-        "{kind} process, per period({})",
-        params_text(serde_json::to_value(p).expect("process serializes"))
-    )
-}
-
-fn params_text(v: serde_json::Value) -> String {
-    let v = eightball_model::io::presentable_value(v);
-    let params: Vec<String> = v
-        .as_object()
-        .map(|o| {
-            o.iter()
-                .filter(|(k, _)| *k != "type")
-                .map(|(k, v)| {
-                    format!(
-                        "{k} {}",
-                        v.as_str().map_or_else(|| v.to_string(), String::from)
-                    )
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    params.join(", ")
 }
 
 fn histogram_svg(
@@ -274,8 +248,8 @@ fn assumption_rows(model: &Model) -> Vec<[String; 3]> {
         .iter()
         .map(|(name, a)| {
             let dist = match (&a.dist, &a.process, &a.from_estimate) {
-                (Some(d), _, _) => describe(d),
-                (None, Some(p), _) => describe_process(p),
+                (Some(d), _, _) => d.describe(),
+                (None, Some(p), _) => p.describe(),
                 (None, None, Some(fe)) => {
                     format!("from estimate {} ({})", fe.estimate, fe.parameter)
                 }

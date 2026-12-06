@@ -10,9 +10,11 @@ use pdf_writer::types::{CidFontType, FontFlags, SystemInfo, UnicodeCmap};
 use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect, Ref, Str, TextStr};
 
 use crate::font::{Font, LIBERATION_SANS};
+use eightball_store::ScenarioComparison;
+
 use crate::{
     FORECAST_COLUMNS, assumption_rows, certainty_sentence, drawdown_sentence, forecast_table, num,
-    plain, reproducibility_text, risk_sentence, sampling_label, statistic_rows,
+    plain, reproducibility_text, risk_sentence, sampling_label, stat_label, statistic_rows,
 };
 
 /// Subset tag + PostScript name (the tag marks the embedded font as a subset).
@@ -481,8 +483,13 @@ pub fn render_pdf(model: &Model, result: &SimResult, generated_at: &str) -> Vec<
         8.0,
         MUTED,
     );
+    finish(l, &model.name)
+}
+
+/// Page footers (title, page numbers), then the PDF bytes.
+fn finish(mut l: Layout, title: &str) -> Vec<u8> {
     let pages = l.pages.len();
-    let title = l.fit(&model.name, 8.0, WIDTH - 80.0);
+    let short = l.fit(title, 8.0, WIDTH - 80.0);
     for i in 0..pages {
         let n = format!("Page {} of {pages}", i + 1);
         let w = l.width(&n, 8.0);
@@ -491,7 +498,7 @@ pub fn render_pdf(model: &Model, result: &SimResult, generated_at: &str) -> Vec<
             y: MARGIN - 20.0,
             size: 8.0,
             color: MUTED,
-            text: title.clone(),
+            text: short.clone(),
         });
         l.pages[i].push(Op::Text {
             x: MARGIN + WIDTH - w,
@@ -501,7 +508,136 @@ pub fn render_pdf(model: &Model, result: &SimResult, generated_at: &str) -> Vec<
             text: n,
         });
     }
-    write(&l, &model.name)
+    write(&l, title)
+}
+
+/// The scenario report: every run's overrides, the comparison with the base (differences beyond
+/// Monte Carlo error marked `*`), then each run's output sections as in [`render_pdf`].
+pub fn render_scenarios_pdf(sc: &ScenarioComparison, generated_at: &str) -> Vec<u8> {
+    let base = &sc.scenarios[0].model;
+    let title = format!("Scenarios: {}", base.name);
+    let mut l = Layout::new();
+    l.title(&title);
+    if let Some(d) = &base.description {
+        l.paragraph(d, 12.0, TEXT);
+    }
+    l.paragraph(
+        &format!(
+            "{} runs · {} trials each · {} sampling · seed {} shared by every run (common random numbers) · generated {}",
+            sc.scenarios.len(),
+            sc.trials,
+            sampling_label(sc.sampling),
+            sc.seed,
+            generated_at
+        ),
+        9.0,
+        MUTED,
+    );
+    l.heading("Scenarios");
+    let rows: Vec<Vec<String>> = sc
+        .scenarios
+        .iter()
+        .map(|r| {
+            vec![
+                r.name.clone(),
+                r.description.clone().unwrap_or_default(),
+                if r.overrides.is_empty() {
+                    "—".into()
+                } else {
+                    r.overrides.join("; ")
+                },
+            ]
+        })
+        .collect();
+    l.table(
+        Some(&["Scenario", "Description", "Overrides"]),
+        &rows,
+        &[90.0, 150.0, 255.0],
+        &[false; 3],
+        8.0,
+    );
+    for o in &sc.comparison.outputs {
+        let format = base.outputs.get(&o.output).and_then(|s| s.format);
+        let label = base
+            .outputs
+            .get(&o.output)
+            .and_then(|s| s.label.clone())
+            .unwrap_or_else(|| o.output.clone());
+        l.heading(&format!("{label}: comparison"));
+        let stats: Vec<_> = o
+            .stats
+            .iter()
+            .filter(|s| s.values.iter().any(Option::is_some))
+            .collect();
+        let rows: Vec<Vec<String>> = (0..sc.comparison.runs.len())
+            .map(|i| {
+                let mut row = vec![sc.comparison.runs[i].label.clone()];
+                row.extend(stats.iter().map(|s| {
+                    let f = if s.stat == "certainty" {
+                        Some(OutputFormat::Percent)
+                    } else {
+                        format
+                    };
+                    match (s.values[i], s.deltas[i]) {
+                        (None, _) => "—".into(),
+                        (Some(v), None) => num(v, f),
+                        (Some(v), Some(d)) => format!(
+                            "{} ({}{}){}",
+                            num(v, f),
+                            if d > 0.0 { "+" } else { "" },
+                            num(d, f),
+                            if s.beyond_error[i] == Some(true) {
+                                " *"
+                            } else {
+                                ""
+                            }
+                        ),
+                    }
+                }));
+                row
+            })
+            .collect();
+        let header: Vec<&str> = std::iter::once("Scenario")
+            .chain(stats.iter().map(|s| stat_label(s.stat)))
+            .collect();
+        let w = 400.0 / stats.len().max(1) as f32;
+        let widths: Vec<f32> = std::iter::once(95.0)
+            .chain(stats.iter().map(|_| w))
+            .collect();
+        let numeric: Vec<bool> = std::iter::once(false)
+            .chain(stats.iter().map(|_| true))
+            .collect();
+        l.table(Some(&header), &rows, &widths, &numeric, 8.0);
+    }
+    l.paragraph(
+        &format!(
+            "In brackets: the difference from the base. * beyond Monte Carlo error: more than {:.2} standard errors of the difference, treating the runs as independent samples; the runs share random numbers, so the test is conservative (a flagged difference is real). Median, P5 and P95 are not tested.",
+            sc.comparison.z
+        ),
+        8.0,
+        MUTED,
+    );
+    for r in &sc.scenarios {
+        l.heading(&if r.name == eightball_model::scenario::BASE {
+            "Base model".to_string()
+        } else {
+            format!("Scenario: {}", r.name)
+        });
+        for line in &r.overrides {
+            l.paragraph(&format!("• {line}"), 9.0, TEXT);
+        }
+        for o in &r.result.outputs {
+            output_section(&mut l, &r.model, o);
+        }
+        if !r.result.warnings.is_empty() {
+            l.subheading("Warnings");
+            for w in &r.result.warnings {
+                l.paragraph(&format!("• {w}"), 9.0, WARN);
+            }
+        }
+        l.paragraph(&reproducibility_text(&r.result), 8.0, MUTED);
+    }
+    finish(l, &title)
 }
 
 fn deflate(data: &[u8]) -> Vec<u8> {

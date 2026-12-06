@@ -167,6 +167,8 @@ pub fn validate(model: &Model) -> Vec<Diagnostic> {
     check_grid(model, &mut c);
     check_timeline(model, &mut c);
     check_decision_tree(model, &mut c);
+    // Last: a scenario reports only the errors its overrides add to the base model's.
+    check_scenarios(model, &mut c);
 
     if model.outputs.is_empty() && model.decision_tree.is_none() {
         c.warn(
@@ -178,6 +180,36 @@ pub fn validate(model: &Model) -> Vec<Diagnostic> {
 
     c.out.sort_by_key(|d| d.severity);
     c.out
+}
+
+fn check_scenarios(model: &Model, c: &mut Ctx) {
+    let base: Vec<(&str, String, String)> = c
+        .out
+        .iter()
+        .map(|d| (d.code, d.path.clone(), d.message.clone()))
+        .collect();
+    let mut added = Vec::new();
+    for (name, s) in &model.scenarios {
+        let problems = crate::scenario::check(model, name, s);
+        if !problems.is_empty() {
+            added.extend(problems);
+            continue;
+        }
+        let applied = crate::scenario::apply_checked(model, s);
+        for d in validate(&applied) {
+            if d.severity == Severity::Error
+                && !base
+                    .iter()
+                    .any(|b| b.0 == d.code && b.1 == d.path && b.2 == d.message)
+            {
+                added.push(Diagnostic {
+                    path: format!("scenarios.{name}.{}", d.path),
+                    ..d
+                });
+            }
+        }
+    }
+    c.out.extend(added);
 }
 
 fn check_identifiers(model: &Model, c: &mut Ctx) {

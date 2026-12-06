@@ -98,6 +98,14 @@ forecasts:
     validation: { kind: holdout, size: 12 }
     metric: rmse
     interval: 0.9
+scenarios:
+  downturn:
+    description: Fewer units at a lower price.
+    inputs: { discount_rate: 0.1 }
+    assumptions:
+      units: { params: { mode: 1200 } }
+      price: { dist: { type: triangular, min: 9, mode: 11, max: 13 } }
+      next_year_sales: { dist: { type: normal, mean: 100, sd: 10 } }
 grid:
   sheet: Model
   cells:

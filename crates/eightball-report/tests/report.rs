@@ -441,3 +441,90 @@ fn workbook_reads_back_with_every_statistic_and_native_charts() {
         m.inputs.len() + r.receipt.decisions.len() + 1
     );
 }
+
+#[test]
+fn scenario_report_reads_back_with_every_compared_statistic() {
+    use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
+    let m = io::load(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../templates/saas-dcf-scenarios.8ball.yaml"
+    )))
+    .unwrap();
+    let sc = eightball_store::run_scenarios(
+        &m,
+        &RunOptions {
+            trials: Some(2_000),
+            seed: Some(1),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let pdf = eightball_report::render_scenarios_pdf(&sc, "2026-12-06");
+    assert!(pdf.starts_with(b"%PDF-1.") && pdf.trim_ascii_end().ends_with(b"%%EOF"));
+    let objects = pdf_objects(&pdf);
+    // Comparison tables, then four runs' output sections with histograms: several pages.
+    let pages = objects.iter().filter(|o| o.contains("/Contents")).count();
+    assert!(pages >= 4, "{pages} pages");
+
+    let bytes = eightball_report::render_scenarios_xlsx(&sc, "2026-12-06").unwrap();
+    let mut wb: Xlsx<_> = open_workbook_from_rs(std::io::Cursor::new(bytes)).unwrap();
+    assert_eq!(
+        wb.sheet_names(),
+        [
+            "Scenarios",
+            "Comparison",
+            "1 base",
+            "2 bear",
+            "3 bull",
+            "4 higher_discount_rate",
+            "Run"
+        ]
+    );
+    let scenarios = wb.worksheet_range("Scenarios").unwrap();
+    assert_eq!(
+        scenarios.get_value((4, 2)),
+        Some(&Data::String("input discount_rate: 0.1 → 0.12".into()))
+    );
+    let rows: Vec<Vec<Data>> = wb
+        .worksheet_range("Comparison")
+        .unwrap()
+        .rows()
+        .map(<[Data]>::to_vec)
+        .collect();
+    let mut checked = 0;
+    for o in &sc.comparison.outputs {
+        for s in o
+            .stats
+            .iter()
+            .filter(|s| s.values.iter().any(Option::is_some))
+        {
+            for (i, run) in sc.comparison.runs.iter().enumerate() {
+                let row = rows
+                    .iter()
+                    .find(|r| {
+                        r[0] == Data::String(o.output.clone())
+                            && r[1] == Data::String(eightball_report::stat_label(s.stat).into())
+                            && r[2] == Data::String(run.label.clone())
+                    })
+                    .unwrap_or_else(|| panic!("{} {} {}", o.output, s.stat, run.label));
+                assert_eq!(row[3], s.values[i].map_or(Data::Empty, Data::Float));
+                assert_eq!(row[4], s.deltas[i].map_or(Data::Empty, Data::Float));
+                assert_eq!(row[6], s.beyond_error[i].map_or(Data::Empty, Data::Bool));
+                checked += 1;
+            }
+        }
+    }
+    // 3 outputs × 5 statistics (+ certainty of enterprise value) × 4 runs.
+    assert_eq!(checked, (3 * 5 + 1) * 4);
+    // Each run's statistics sheet is the single-run Outputs sheet of that run.
+    let bear = wb.worksheet_range("2 bear").unwrap();
+    let mean = bear
+        .rows()
+        .find(|r| r[0] == Data::String("Mean".into()))
+        .unwrap();
+    let bear_run = &sc.scenarios[1].result;
+    assert_eq!(
+        mean[1],
+        Data::Float(bear_run.outputs[0].summary.as_ref().unwrap().mean)
+    );
+}

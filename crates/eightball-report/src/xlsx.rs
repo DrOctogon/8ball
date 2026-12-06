@@ -8,7 +8,9 @@ use eightball_sim::{OutputResult, SimResult, histogram};
 use eightball_stats::{percentile, sort_finite};
 use rust_xlsxwriter::{Chart, ChartType, Format, Workbook, Worksheet, XlsxError};
 
-use crate::{assumption_rows, sampling_label};
+use eightball_store::ScenarioComparison;
+
+use crate::{assumption_rows, sampling_label, stat_label};
 
 /// Rows of the Charts sheet per output (a histogram and a tornado side by side).
 const CHART_ROWS: u32 = 18;
@@ -353,6 +355,107 @@ pub fn render_xlsx(
         wb.push_worksheet(sensitivity);
         wb.push_worksheet(charts_sheet(result, &spans)?);
         wb.push_worksheet(run_sheet(model, result, generated_at)?);
+        wb.save_to_buffer()
+    };
+    build().map_err(|e| format!("cannot build the workbook: {e}"))
+}
+
+/// One row per scenario: name, description, overrides (one per line).
+fn scenarios_sheet(sc: &ScenarioComparison) -> Result<Worksheet, XlsxError> {
+    let mut ws = sheet("Scenarios")?;
+    header(&mut ws, &["Scenario", "Description", "Overrides"])?;
+    let wrap = Format::new().set_text_wrap();
+    for (r, run) in sc.scenarios.iter().enumerate() {
+        let row = r as u32 + 1;
+        ws.write_string(row, 0, &run.name)?;
+        ws.write_string(row, 1, run.description.as_deref().unwrap_or(""))?;
+        ws.write_string_with_format(row, 2, run.overrides.join("\n"), &wrap)?;
+    }
+    ws.set_column_width(0, 18)?;
+    ws.set_column_width(1, 40)?;
+    ws.set_column_width(2, 70)?;
+    Ok(ws)
+}
+
+/// The comparison in long form: one row per output, statistic and run.
+fn comparison_sheet(sc: &ScenarioComparison) -> Result<Worksheet, XlsxError> {
+    let mut ws = sheet("Comparison")?;
+    header(
+        &mut ws,
+        &[
+            "Output",
+            "Statistic",
+            "Scenario",
+            "Value",
+            "Difference from base",
+            "Std. error of difference",
+            "Beyond Monte Carlo error",
+        ],
+    )?;
+    let base = &sc.scenarios[0].model;
+    let mut row = 1;
+    for o in &sc.comparison.outputs {
+        let units = number_format(base.outputs.get(&o.output).and_then(|s| s.format));
+        let ratio = Format::new().set_num_format("0.00%");
+        for s in &o.stats {
+            if s.values.iter().all(Option::is_none) {
+                continue;
+            }
+            let f = if s.stat == "certainty" {
+                &ratio
+            } else {
+                &units
+            };
+            for (i, run) in sc.comparison.runs.iter().enumerate() {
+                ws.write_string(row, 0, &o.output)?;
+                ws.write_string(row, 1, stat_label(s.stat))?;
+                ws.write_string(row, 2, &run.label)?;
+                if let Some(v) = s.values[i] {
+                    number(&mut ws, row, 3, v, f)?;
+                }
+                if let Some(d) = s.deltas[i] {
+                    number(&mut ws, row, 4, d, f)?;
+                }
+                if let Some(e) = s.delta_std_errors[i] {
+                    number(&mut ws, row, 5, e, f)?;
+                }
+                if let Some(b) = s.beyond_error[i] {
+                    ws.write_boolean(row, 6, b)?;
+                }
+                row += 1;
+            }
+        }
+    }
+    for (c, w) in [24, 16, 18, 16, 20, 22, 24].into_iter().enumerate() {
+        ws.set_column_width(c as u16, w)?;
+    }
+    Ok(ws)
+}
+
+/// The scenario comparison as a workbook: sheets Scenarios, Comparison, one statistics sheet per
+/// run (as the Outputs sheet of [`render_xlsx`], named `1 base`, `2 <scenario>`, …) and Run (the
+/// base receipt; every run shares its seed, trials and sampling).
+pub fn render_scenarios_xlsx(
+    sc: &ScenarioComparison,
+    generated_at: &str,
+) -> Result<Vec<u8>, String> {
+    let build = || -> Result<Vec<u8>, XlsxError> {
+        let mut wb = Workbook::new();
+        wb.push_worksheet(scenarios_sheet(sc)?);
+        wb.push_worksheet(comparison_sheet(sc)?);
+        for (i, run) in sc.scenarios.iter().enumerate() {
+            let mut ws = outputs_sheet(&run.model, &run.result)?;
+            // Sheet names: at most 31 characters, none of []:*?/\
+            let name: String = format!("{} {}", i + 1, run.name)
+                .chars()
+                .map(|c| if "[]:*?/\\".contains(c) { '_' } else { c })
+                .take(31)
+                .collect();
+            ws.set_name(name.trim_end())?;
+            wb.push_worksheet(ws);
+        }
+        let base = &sc.scenarios[0];
+        wb.push_worksheet(run_sheet(&base.model, &base.result, generated_at)?);
         wb.save_to_buffer()
     };
     build().map_err(|e| format!("cannot build the workbook: {e}"))

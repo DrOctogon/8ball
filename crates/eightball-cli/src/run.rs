@@ -193,7 +193,7 @@ fn report(r: &SimResult) -> String {
     o
 }
 
-fn print_sim_error(e: &SimError, as_json: bool) -> ExitCode {
+pub(crate) fn print_sim_error(e: &SimError, as_json: bool) -> ExitCode {
     match e {
         SimError::Invalid(diags) => {
             if as_json {
@@ -265,6 +265,7 @@ pub struct RunArgs {
     pub seed: Option<u64>,
     pub sampling: Option<Sampling>,
     pub decisions: Vec<(String, f64)>,
+    pub scenario: Option<String>,
     pub out: Option<std::path::PathBuf>,
     /// History message when the run should be recorded.
     pub record: Option<String>,
@@ -276,6 +277,7 @@ pub fn cmd_run(file: &Path, args: RunArgs, as_json: bool) -> ExitCode {
         seed,
         sampling,
         decisions,
+        scenario,
         out,
         record,
     } = args;
@@ -308,7 +310,11 @@ pub fn cmd_run(file: &Path, args: RunArgs, as_json: bool) -> ExitCode {
         decisions: decisions.into_iter().collect(),
         ..Default::default()
     };
-    let result = match run(&model, &opts) {
+    let ran = match &scenario {
+        Some(name) => eightball_sim::run_scenario(&model, name, &opts).map(|(_, r)| r),
+        None => run(&model, &opts),
+    };
+    let result = match ran {
         Ok(r) => r,
         Err(e) => return print_sim_error(&e, as_json),
     };
@@ -320,6 +326,10 @@ pub fn cmd_run(file: &Path, args: RunArgs, as_json: bool) -> ExitCode {
     }
     if let Some(message) = record {
         let text = std::fs::read_to_string(file).unwrap_or_default();
+        let message = match &scenario {
+            Some(name) => format!("{message} (scenario {name})"),
+            None => message,
+        };
         match eightball_store::History::for_model(file).record_run(&text, &result, &message) {
             Ok(e) => eprintln!("recorded run as history entry {}", e.id),
             Err(e) => eprintln!("warning: could not record history: {e}"),
@@ -356,6 +366,13 @@ pub fn cmd_replay(receipt_path: &Path, model_path: &Path, as_json: bool) -> Exit
             eprintln!("{e}");
             return ExitCode::from(2);
         }
+    };
+    // A scenario run's receipt holds the hash of the scenario's model.
+    let scenario = receipt["scenario"].as_str();
+    let model = match scenario.map(|s| eightball_model::scenario::apply(&model, s)) {
+        None => model,
+        Some(Ok(m)) => m,
+        Some(Err(d)) => return print_sim_error(&SimError::Invalid(d), as_json),
     };
     let model_matches = receipt["model_sha256"].as_str() == Some(content_hash(&model).as_str());
     let sampling: Option<Sampling> = serde_json::from_value(receipt["sampling"].clone()).ok();
@@ -528,20 +545,23 @@ pub fn cmd_report(
     files: ReportFiles,
     trials: Option<u64>,
     seed: Option<u64>,
+    scenario: Option<&str>,
 ) -> ExitCode {
     let model = match load_or_exit(file) {
         Ok(m) => m,
         Err(c) => return c,
     };
-    let result = match run(
-        &model,
-        &RunOptions {
-            base_dir: base_dir(file),
-            trials,
-            seed,
-            ..Default::default()
-        },
-    ) {
+    let opts = RunOptions {
+        base_dir: base_dir(file),
+        trials,
+        seed,
+        ..Default::default()
+    };
+    let ran = match scenario {
+        Some(name) => eightball_sim::run_scenario(&model, name, &opts),
+        None => run(&model, &opts).map(|r| (model, r)),
+    };
+    let (model, result) = match ran {
         Ok(r) => r,
         Err(e) => return print_sim_error(&e, false),
     };

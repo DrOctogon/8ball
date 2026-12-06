@@ -1,7 +1,7 @@
 story_id: e30s01
 title: Named scenarios in the model file
 spec: e30s01-named-scenarios.md
-status: planned
+status: passing
 bcps: 5
 risk: P1
 tasks:
@@ -9,29 +9,29 @@ tasks:
     description: "Model types Scenario/AssumptionOverride, `scenarios` section, scenario::apply/describe, E026/E027 validation, schema regenerated"
     verify: "cargo test -p eightball-model scenario && cargo test -p eightball-cli --test cli schema"
     risk: P1
-    status: planned
+    status: passing
     allure: { severity: critical, categories: ["model-format", "validation"] }
   - id: 2
     description: "Bit-identity: a scenario equals the hand-edited model, the base equals the model without scenarios (MC, LHS, Sobol, per-period, correlated). depends-on: 1"
     verify: "cargo test -p eightball-store --test scenarios"
     risk: P1
-    status: planned
+    status: passing
     allure: { severity: critical, categories: ["determinism"] }
   - id: 3
     description: "eightball_store::run_scenarios (common seed, e25 compare); CLI `run --scenario`, `scenarios`, receipt.scenario and replay. depends-on: 1"
     verify: "cargo test -p eightball-cli --test cli scenario"
     risk: P2
-    status: planned
+    status: passing
     allure: { severity: normal, categories: ["cli"] }
   - id: 4
     description: "Scenario PDF and workbook reusing the e25 report code. depends-on: 3"
     verify: "cargo test -p eightball-report --test report scenario"
     risk: P2
-    status: planned
+    status: passing
     allure: { severity: normal, categories: ["report"] }
   - id: 5
     description: "Template saas-dcf-scenarios registered; every template bit-identical before/after (`run --seed 7 --json`). depends-on: 3"
     verify: "cargo run -q -p eightball-cli -- validate --strict templates/saas-dcf-scenarios.8ball.yaml"
     risk: P2
-    status: planned
+    status: passing
     allure: { severity: normal, categories: ["template", "determinism"] }

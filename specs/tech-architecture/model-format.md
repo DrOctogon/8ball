@@ -316,6 +316,28 @@ decision_tree:
 - Names, not cell addresses, are canonical; the grid maps cells ↔ names.
 - Statically typed (number, bool, text, vector, table); errors surfaced by the linter.
 
+## Scenarios (`scenarios`)
+
+Named variants of the model, kept in the same file as overrides of the base model:
+
+```yaml
+scenarios:
+  downturn:                                  # any non-empty name except `base`
+    description: Occupancy falls and costs rise
+    inputs:                                  # existing inputs → new values (any input value)
+      rent_per_unit: 480
+    assumptions:                             # existing assumptions → override
+      units_rented:
+        dist: { type: uniform_discrete, min: 25, max: 35 }   # replaces how it is drawn
+      operating_costs:
+        params: { mean: 16000 }              # these parameters; the others keep their values
+```
+
+- **Applying a scenario** is a plain edit: the base model with the overrides written in and no `scenarios` section (`eightball_model::scenario::apply`). `dist` replaces the assumption's `dist`, `from_forecast`, `from_estimate` or `process`; `params` sets parameters (numbers or expressions) of its distribution, else of its process, and with `dist` of the new distribution; `truncate`, `per_period`, labels and correlations are kept. Formulas, decisions, settings and correlations cannot be overridden.
+- **Common random numbers.** Overrides never add, remove or reorder assumptions, and every assumption draws from a stream keyed by its name (per-period draws by `name@period`, process jumps by `name@period/jumps`; its Sobol dimension is its position), so with the same seed, trials and sampling a scenario uses the base run's random numbers. A scenario's results are bit-identical to the model edited by hand; the base model's to the model without `scenarios`.
+- **Runs.** `8ball run MODEL --scenario NAME` (and `report --scenario`) runs one scenario; its receipt adds `"scenario": "NAME"` and `model_sha256` is the scenario model's, which `8ball replay` re-applies. `8ball scenarios MODEL` runs the base and every scenario with one seed (drawn once when neither the model nor `--seed` sets it) and compares them as `8ball compare` does, the base first.
+- **Checks.** `E026`: an empty scenario name or `base` (case-insensitive; it labels the base run), an override of a name that is not an input (`inputs`) or assumption (`assumptions`), and an unknown scenario name in `--scenario` or a tool call. `E027`: an override with neither `dist` nor `params`, a parameter the distribution or process does not have, or `params` on an assumption without parameters (mixtures, kernel densities, metalogs, custom distributions, `from_forecast`, `from_estimate`; replace it with `dist`). A scenario whose model has an error the base model has not (e.g. `params: { sd: -1 }`) reports it with its own code at `scenarios.<name>.<path>`. Changing an input to a value of another kind (a number to a table) is caught when the scenario's formulas compile at run time.
+
 ## Run receipt
 
 `8ball run MODEL --out DIRECTORY` writes `receipt.json`, `results.json` and `trials.csv`. JSON run responses also include `receipt`; no default `runs/<id>` directory is implied. The following fields come from a 16-trial seeded Futura run; IDs, hashes, times and platform details vary by run:

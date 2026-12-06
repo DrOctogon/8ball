@@ -1,6 +1,7 @@
 """Check `8ball report --pdf/--xlsx` with independent readers: pypdf extracts the PDF's text and
 openpyxl reads the workbook; every output statistic of `8ball run --json` (same model, seed and
-trials) must be in both.
+trials) must be in both. The scenario report (`8ball scenarios --pdf/--xlsx`) must hold every
+run's statistics as separate `8ball run --scenario` runs give them.
 
     cargo build -p eightball-cli
     uv run --with pypdf --with openpyxl python oracles/check_reports.py target/debug/8ball
@@ -117,6 +118,33 @@ def check_xlsx(path, outputs):
     return checked
 
 
+def check_scenarios(out):
+    model = ROOT / "templates" / "saas-dcf-scenarios.8ball.yaml"
+    pdf, xlsx = out / "scenarios.pdf", out / "scenarios.xlsx"
+    sc = json.loads(subprocess.run([BIN, "--json", "scenarios", model, *ARGS, "--pdf", pdf, "--xlsx", xlsx],
+                                   check=True, capture_output=True).stdout)
+    names = [r["name"] for r in sc["scenarios"]]
+    runs = {}
+    for name in names:
+        extra = [] if name == "base" else ["--scenario", name]
+        runs[name] = json.loads(subprocess.run([BIN, "--json", "run", model, *ARGS, *extra],
+                                               check=True, capture_output=True).stdout)
+    # The PDF repeats each run's output sections in run order.
+    n = check_pdf(pdf, [o for name in names for o in runs[name]["outputs"] if o["summary"]])
+    ws = openpyxl.load_workbook(xlsx)["Comparison"]
+    stats = {"Mean": lambda o: o["summary"]["mean"], "Median": lambda o: o["summary"]["median"],
+             "Std. deviation": lambda o: o["summary"]["std"], "P5": lambda o: pct(o, 0.05),
+             "P95": lambda o: pct(o, 0.95), "Certainty": lambda o: o["certainty"]["certainty"]}
+    m = 0
+    for output, stat, run, value, delta, _, _ in list(ws.iter_rows(values_only=True))[1:]:
+        o = next(x for x in runs[run]["outputs"] if x["name"] == output)
+        base = next(x for x in runs["base"]["outputs"] if x["name"] == output)
+        if value != stats[stat](o) or (run != "base" and abs(delta - (stats[stat](o) - stats[stat](base))) > 1e-12):
+            sys.exit(f"FAIL {xlsx} {output} {stat} {run}: {value} ({delta}), separate run {stats[stat](o)}")
+        m += 1
+    print(f"ok scenarios: {len(names)} runs, {n} PDF statistics (pypdf), {m} comparison cells (openpyxl)")
+
+
 def main():
     out = Path(tempfile.mkdtemp(prefix="8ball-reports-"))
     for t in TEMPLATES:
@@ -128,6 +156,7 @@ def main():
         n = check_pdf(pdf, outputs)
         m = check_xlsx(xlsx, outputs)
         print(f"ok {t}: {len(outputs)} outputs, {n} PDF statistics (pypdf), {m} workbook cells (openpyxl)")
+    check_scenarios(out)
 
 
 if __name__ == "__main__":

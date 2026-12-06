@@ -1,0 +1,80 @@
+# The SaaS DCF (saas-dcf) with named scenarios instead of hand-copied variants of the file.
+# `8ball scenarios templates/saas-dcf-scenarios.8ball.yaml` runs the base and each scenario with the
+# same seed and random numbers and compares them; `8ball run … --scenario bear` runs one.
+# Scenario numbers are illustrative. Units: USD millions.
+schema: 8ball/v0
+name: SaaS DCF scenarios
+description: Enterprise value of a SaaS company in a base case, a bear case, a bull case and with a higher discount rate.
+units:
+  currency: USD millions
+
+settings:
+  trials: 10000
+  sampling: latin_hypercube
+
+timeline:
+  periods: 5
+  start: 2027
+
+inputs:
+  starting_arr: 10
+  discount_rate: 0.10
+  terminal_growth: 0.03
+  starting_margin: -0.10
+  margin_cap: 0.35
+
+assumptions:
+  new_business_growth:
+    label: Gross new ARR growth (each year)
+    dist: { type: normal, mean: 0.30, sd: 0.08 }
+    truncate: { min: 0 }
+    per_period: true
+  churn:
+    label: Annual churn
+    dist: { type: beta_pert, min: 0.05, mode: 0.08, max: 0.15 }
+  margin_step:
+    label: Operating margin gain per year
+    dist: { type: triangular, min: 0.02, mode: 0.06, max: 0.09 }
+
+formulas:
+  arr: PREV(arr, starting_arr) * (1 + new_business_growth - churn)
+  operating_margin: MIN(margin_cap, starting_margin + margin_step * PERIOD())
+  free_cash_flow: arr * operating_margin
+  terminal_value: INDEX(free_cash_flow, 5) * (1 + terminal_growth) / (discount_rate - terminal_growth)
+  enterprise_value: NPV(discount_rate, free_cash_flow) + terminal_value / (1 + discount_rate) ^ 5
+
+outputs:
+  enterprise_value:
+    label: Enterprise value
+    format: currency
+    certainty: { min: 50 }
+  arr:
+    label: Annual recurring revenue
+    format: currency
+  free_cash_flow:
+    label: Free cash flow
+    format: currency
+
+scenarios:
+  bear:
+    description: New business grows more slowly and more customers churn.
+    assumptions:
+      new_business_growth:
+        params: { mean: 0.20 }
+      churn:
+        dist: { type: beta_pert, min: 0.08, mode: 0.12, max: 0.20 }
+  bull:
+    description: Faster, more volatile growth and quicker margin expansion.
+    assumptions:
+      new_business_growth:
+        params: { mean: 0.40, sd: 0.10 }
+      margin_step:
+        params: { mode: 0.08 }
+  higher_discount_rate:
+    description: Investors require 12% instead of 10%.
+    inputs:
+      discount_rate: 0.12
+
+meta:
+  created_by: human
+  tags: [template, finance, dcf, timeline, scenarios]

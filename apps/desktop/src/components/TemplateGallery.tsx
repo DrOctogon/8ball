@@ -20,6 +20,7 @@ const CATEGORY_BY_ID: Record<string, Category> = {
   "futura-apartments": "Getting started",
   "vision-research": "Getting started",
   "saas-dcf": "Finance & risk",
+  "saas-dcf-scenarios": "Finance & risk",
   "european-option": "Finance & risk",
   "portfolio-var": "Finance & risk",
   "cvar-allocation": "Finance & risk",

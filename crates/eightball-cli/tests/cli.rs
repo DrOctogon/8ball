@@ -1442,3 +1442,167 @@ fn report_writes_html_pdf_and_workbook_from_one_run() {
         .unwrap();
     assert_eq!(none.status.code(), Some(2));
 }
+
+#[test]
+fn scenario_runs_replays_and_compares_with_common_random_numbers() {
+    let model = root().join("templates/saas-dcf-scenarios.8ball.yaml");
+    let dir = std::env::temp_dir().join(format!("8ball-scenarios-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let json = |args: &[&str]| -> serde_json::Value {
+        let out = bin().arg("--json").args(args).output().unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+    let m = model.to_str().unwrap();
+    // `run --scenario` equals the model edited by hand.
+    let hand = tmp(
+        "rate.8ball.yaml",
+        &std::fs::read_to_string(&model).unwrap().replacen(
+            "discount_rate: 0.10",
+            "discount_rate: 0.12",
+            1,
+        ),
+    );
+    let run = json(&[
+        "run",
+        m,
+        "--scenario",
+        "higher_discount_rate",
+        "--seed",
+        "3",
+        "--trials",
+        "2000",
+    ]);
+    let by_hand = json(&[
+        "run",
+        hand.to_str().unwrap(),
+        "--seed",
+        "3",
+        "--trials",
+        "2000",
+    ]);
+    assert_eq!(
+        run["receipt"]["outputs_sha256"],
+        by_hand["receipt"]["outputs_sha256"]
+    );
+    assert_eq!(run["receipt"]["scenario"], "higher_discount_rate");
+    // The receipt replays against the model file (the scenario is applied again).
+    let out_dir = dir.join("run");
+    json(&[
+        "run",
+        m,
+        "--scenario",
+        "bear",
+        "--seed",
+        "3",
+        "--trials",
+        "500",
+        "--out",
+        out_dir.to_str().unwrap(),
+    ]);
+    let replay = json(&[
+        "replay",
+        out_dir.join("receipt.json").to_str().unwrap(),
+        "--model",
+        m,
+    ]);
+    assert_eq!(
+        (
+            replay["identical"].as_bool(),
+            replay["model_matches"].as_bool()
+        ),
+        (Some(true), Some(true))
+    );
+    // An unknown scenario is E026.
+    let out = bin()
+        .args(["--json", "run", m, "--scenario", "nope"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["diagnostics"][0]["code"], "E026");
+
+    // `scenarios`: every run shares the seed; the comparison has the base first.
+    let (pdf, xlsx) = (dir.join("s.pdf"), dir.join("s.xlsx"));
+    let sc = json(&[
+        "scenarios",
+        m,
+        "--seed",
+        "3",
+        "--trials",
+        "2000",
+        "--pdf",
+        pdf.to_str().unwrap(),
+        "--xlsx",
+        xlsx.to_str().unwrap(),
+    ]);
+    assert_eq!(sc["seed"], 3);
+    let labels: Vec<&str> = sc["comparison"]["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(labels, ["base", "bear", "bull", "higher_discount_rate"]);
+    assert_eq!(
+        sc["scenarios"][3]["overrides"][0],
+        "input discount_rate: 0.1 → 0.12"
+    );
+    let ev = sc["comparison"]["outputs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["output"] == "enterprise_value")
+        .unwrap();
+    let mean = &ev["stats"][0];
+    assert_eq!(mean["stat"], "mean");
+    assert_eq!(
+        mean["beyond_error"],
+        serde_json::json!([null, true, true, true])
+    );
+    // The scenario's mean equals its separate run.
+    let alone = json(&[
+        "run",
+        m,
+        "--scenario",
+        "higher_discount_rate",
+        "--seed",
+        "3",
+        "--trials",
+        "2000",
+    ]);
+    let alone_mean = alone["outputs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["name"] == "enterprise_value")
+        .unwrap()["summary"]["mean"]
+        .clone();
+    assert_eq!(mean["values"][3], alone_mean);
+    assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF-"));
+    assert!(std::fs::read(&xlsx).unwrap().starts_with(b"PK"));
+
+    // Text output names the overrides and flags differences.
+    let out = bin()
+        .args(["scenarios", m, "--seed", "3", "--trials", "2000"])
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains("assumption new_business_growth (normal): mean 0.3 → 0.2"),
+        "{text}"
+    );
+    assert!(text.contains(" *"), "{text}");
+    // A model without scenarios is refused.
+    let out = bin()
+        .args(["scenarios"])
+        .arg(root().join("templates/saas-dcf.8ball.yaml"))
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no `scenarios` section"));
+}

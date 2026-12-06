@@ -11,6 +11,7 @@ publish = false
 [dependencies]
 eightball-model.workspace = true
 eightball-sim = { path = "../eightball-sim" }
+eightball-store = { path = "../eightball-store" }
 eightball-stats = { path = "../eightball-stats" }
 serde_json.workspace = true
 miniz_oxide = "0.8"

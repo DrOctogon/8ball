@@ -5,6 +5,7 @@
 
 pub mod dist;
 pub mod io;
+pub mod scenario;
 pub mod snapshot;
 pub mod types;
 pub mod validate;

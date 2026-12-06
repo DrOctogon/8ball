@@ -33,6 +33,7 @@ mod optcmd;
 mod reconcilecmd;
 mod regresscmd;
 mod run;
+mod scenarioscmd;
 mod servecmd;
 mod sharecmd;
 mod testcmd;
@@ -41,7 +42,7 @@ mod testcmd;
 pub(crate) const MAX_SHOWN: usize = 25;
 
 #[derive(Clone, Copy, clap::ValueEnum)]
-enum SamplingArg {
+pub(crate) enum SamplingArg {
     MonteCarlo,
     Lhs,
     Sobol,
@@ -77,7 +78,7 @@ impl From<RankArg> for eightball_stats::fit::RankBy {
     }
 }
 
-fn parse_kv(s: &str) -> Result<(String, f64), String> {
+pub(crate) fn parse_kv(s: &str) -> Result<(String, f64), String> {
     let (k, v) = s.split_once('=').ok_or("expected name=value")?;
     let v: f64 = v
         .trim()
@@ -117,6 +118,9 @@ enum Command {
         /// Set a decision variable, e.g. `--decision price=550` (repeatable).
         #[arg(long = "decision", value_parser = parse_kv)]
         decisions: Vec<(String, f64)>,
+        /// Run this scenario of the model's `scenarios` section instead of the base model.
+        #[arg(long)]
+        scenario: Option<String>,
         /// Write receipt.json, results.json and trials.csv into this directory.
         #[arg(long)]
         out: Option<PathBuf>,
@@ -153,6 +157,9 @@ enum Command {
         trials: Option<u64>,
         #[arg(long)]
         seed: Option<u64>,
+        /// Report on this scenario of the model instead of the base model.
+        #[arg(long)]
+        scenario: Option<String>,
     },
     /// Forecast a time series from a data file (Predictor): ranks methods, prints the forecast.
     Forecast(forecastcmd::Args),
@@ -242,6 +249,9 @@ enum Command {
     Share(sharecmd::ShareArgs),
     /// Keep a read-only local copy of a model shared with `8ball share`.
     Follow(sharecmd::FollowArgs),
+    /// Run the base model and every scenario of its `scenarios` section with common random numbers
+    /// (one seed, trials and sampling) and compare them; optionally write a PDF and/or workbook.
+    Scenarios(scenarioscmd::Args),
     /// Compare saved runs side by side (result JSON files or history entries): statistics,
     /// certainty and differences from the first run, flagged when beyond Monte Carlo error.
     Compare(comparecmd::Args),
@@ -342,6 +352,7 @@ fn run() -> ExitCode {
             seed,
             sampling,
             decisions,
+            scenario,
             out,
             record,
             message,
@@ -352,6 +363,7 @@ fn run() -> ExitCode {
                 seed,
                 sampling: sampling.map(Into::into),
                 decisions,
+                scenario,
                 out,
                 record: record.then(|| message.unwrap_or_else(|| "run".into())),
             },
@@ -365,6 +377,7 @@ fn run() -> ExitCode {
             xlsx,
             trials,
             seed,
+            scenario,
         } => run::cmd_report(
             &file,
             run::ReportFiles {
@@ -374,9 +387,11 @@ fn run() -> ExitCode {
             },
             trials,
             seed,
+            scenario.as_deref(),
         ),
         Command::History { action } => history::cmd(action, cli.json),
         Command::Compare(args) => comparecmd::cmd(args, cli.json),
+        Command::Scenarios(args) => scenarioscmd::cmd(args, cli.json),
         Command::Forecast(args) => forecastcmd::cmd(args, cli.json),
         Command::Reconcile(args) => reconcilecmd::cmd(args, cli.json),
         Command::Classify(args) => classifycmd::cmd(args, cli.json),

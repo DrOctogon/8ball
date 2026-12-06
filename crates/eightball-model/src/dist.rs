@@ -217,7 +217,37 @@ pub enum CustomEntry {
 /// A parameter problem: (field name, message).
 pub type ParamIssue = (&'static str, String);
 
+/// `k v, k v` of a serialized distribution or process (without its `type`), integral numbers
+/// without a decimal point.
+pub(crate) fn params_text(v: serde_json::Value) -> String {
+    let v = crate::io::presentable_value(v);
+    let params: Vec<String> = v
+        .as_object()
+        .map(|o| {
+            o.iter()
+                .filter(|(k, _)| *k != "type")
+                .map(|(k, v)| {
+                    format!(
+                        "{k} {}",
+                        v.as_str().map_or_else(|| v.to_string(), String::from)
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    params.join(", ")
+}
+
 impl Distribution {
+    /// Short description, e.g. `normal(mean 15000, sd 1000)`.
+    pub fn describe(&self) -> String {
+        format!(
+            "{}({})",
+            self.kind().replace('_', " "),
+            params_text(serde_json::to_value(self).expect("dist serializes"))
+        )
+    }
+
     /// Gallery name in snake_case (matches the YAML `type` tag).
     pub fn kind(&self) -> &'static str {
         use Distribution::*;

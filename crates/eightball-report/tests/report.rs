@@ -349,3 +349,95 @@ fn pdf_stream(pdf: &[u8], id: usize) -> Vec<u8> {
     let e = rest.windows(9).position(|w| w == b"endstream").unwrap();
     miniz_oxide::inflate::decompress_to_vec_zlib(rest[s..e].trim_ascii_end()).unwrap()
 }
+
+#[test]
+fn workbook_reads_back_with_every_statistic_and_native_charts() {
+    use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
+    let m = io::load(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../templates/beauty-product-launch.8ball.yaml"
+    )))
+    .unwrap();
+    let r = run(
+        &m,
+        &RunOptions {
+            trials: Some(2_000),
+            seed: Some(1),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let bytes = eightball_report::render_xlsx(&m, &r, "2026-12-05").unwrap();
+    // Two native charts per output (histogram, tornado) in the package.
+    let charts = (1..=8)
+        .filter(|i| find(&bytes, format!("xl/charts/chart{i}.xml").as_bytes()).is_some())
+        .count();
+    assert_eq!(charts, 2 * r.outputs.len());
+    let mut wb: Xlsx<_> = open_workbook_from_rs(std::io::Cursor::new(bytes)).unwrap();
+    assert_eq!(
+        wb.sheet_names(),
+        [
+            "Inputs",
+            "Assumptions",
+            "Outputs",
+            "Sensitivity",
+            "Charts",
+            "Run"
+        ]
+    );
+    let outputs = wb.worksheet_range("Outputs").unwrap();
+    let rows: Vec<&[Data]> = outputs.rows().collect();
+    let cell = |label: &str, col: usize| -> f64 {
+        let row = rows
+            .iter()
+            .find(|r| r[0] == Data::String(label.into()))
+            .unwrap_or_else(|| panic!("row {label}"));
+        match &row[col] {
+            Data::Float(v) => *v,
+            other => panic!("{label}: {other:?}"),
+        }
+    };
+    for (i, o) in r.outputs.iter().enumerate() {
+        let col = i + 1;
+        assert_eq!(rows[0][col], Data::String(o.name.clone()));
+        let s = o.summary.as_ref().unwrap();
+        for (label, v) in [
+            ("Mean", s.mean),
+            ("Median", s.median),
+            ("Standard deviation", s.std),
+            ("Skewness", s.skewness),
+            ("Kurtosis", s.kurtosis),
+            ("Minimum", s.min),
+            ("Maximum", s.max),
+            ("Mean standard error", s.mean_std_error),
+        ] {
+            assert_eq!(cell(label, col), v, "{} {label}", o.name);
+        }
+        for (p, v) in &o.percentiles {
+            if *p > 0.0 && *p < 1.0 {
+                assert_eq!(cell(&format!("P{}", (p * 100.0).round()), col), *v);
+            }
+        }
+        if let Some(c) = &o.certainty {
+            assert_eq!(cell("Certainty", col), c.certainty);
+        }
+        if let Some(risk) = &o.risk {
+            assert_eq!(cell("Value at Risk (95%)", col), risk.var);
+        }
+    }
+    assert_eq!(cell("P1", 1), {
+        let mut v = r.outputs[0].values.clone();
+        eightball_stats::sort_finite(&mut v);
+        eightball_stats::percentile(&v, 0.01)
+    });
+    let assumptions = wb.worksheet_range("Assumptions").unwrap();
+    assert_eq!(assumptions.rows().count(), m.assumptions.len() + 1);
+    let sensitivity = wb.worksheet_range("Sensitivity").unwrap();
+    let pairs: usize = r.outputs.iter().map(|o| o.sensitivity.len()).sum();
+    assert_eq!(sensitivity.rows().count(), pairs + 1);
+    let inputs = wb.worksheet_range("Inputs").unwrap();
+    assert_eq!(
+        inputs.rows().count(),
+        m.inputs.len() + r.receipt.decisions.len() + 1
+    );
+}

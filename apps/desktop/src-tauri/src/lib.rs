@@ -1101,7 +1101,7 @@ pub fn ai_elicit(
 }
 
 /// Run the model and render the self-contained HTML report.
-/// Simulate and render a report: `kind` is `html` (default) or `pdf`.
+/// Simulate and render a report: `kind` is `html` (default), `pdf` or `xlsx` (a workbook).
 pub fn report_for(
     text: &str,
     trials: Option<u64>,
@@ -1122,6 +1122,7 @@ pub fn report_for(
     let today = eightball_report::today_utc();
     Ok(match kind {
         Some("pdf") => eightball_report::render_pdf(&model, &result, &today),
+        Some("xlsx") => eightball_report::render_xlsx(&model, &result, &today).map_err(err)?,
         _ => eightball_report::render(&model, &result, &today).into_bytes(),
     })
 }

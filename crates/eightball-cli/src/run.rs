@@ -520,6 +520,7 @@ pub fn cmd_tornado(file: &Path, percentiles: &[f64], as_json: bool) -> ExitCode 
 pub struct ReportFiles {
     pub html: Option<std::path::PathBuf>,
     pub pdf: Option<std::path::PathBuf>,
+    pub xlsx: Option<std::path::PathBuf>,
 }
 
 pub fn cmd_report(
@@ -554,6 +555,15 @@ pub fn cmd_report(
     }
     if let Some(p) = &files.pdf {
         outputs.push((p, eightball_report::render_pdf(&model, &result, &today)));
+    }
+    if let Some(p) = &files.xlsx {
+        match eightball_report::render_xlsx(&model, &result, &today) {
+            Ok(bytes) => outputs.push((p, bytes)),
+            Err(e) => {
+                eprintln!("error: {e}");
+                return ExitCode::from(2);
+            }
+        }
     }
     for (path, bytes) in outputs {
         if let Err(e) = std::fs::write(path, bytes) {

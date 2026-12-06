@@ -2,13 +2,16 @@
 //!
 //! Renders a simulation result as one self-contained HTML file (inline CSS and SVG, no
 //! scripts, no external requests; safe to email or archive alongside the model and receipt),
-//! or as a PDF ([`render_pdf`]) with the same content and vector charts.
+//! as a PDF ([`render_pdf`]) with the same content and vector charts, or as an Excel workbook
+//! ([`render_xlsx`]) of the inputs, assumptions, statistics, percentiles, sensitivity and charts.
 
 use std::fmt::Write as _;
 
 mod font;
 mod pdf;
+mod xlsx;
 pub use pdf::render_pdf;
+pub use xlsx::render_xlsx;
 
 use eightball_model::{Distribution, Model, OutputFormat, Tail};
 use eightball_sim::{OutputResult, SimResult, histogram};

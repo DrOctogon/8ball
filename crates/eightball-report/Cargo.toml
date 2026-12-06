@@ -15,7 +15,11 @@ eightball-stats = { path = "../eightball-stats" }
 serde_json.workspace = true
 miniz_oxide = "0.8"
 pdf-writer = "0.15"
+rust_xlsxwriter = "0.105"
 subsetter = { version = "0.2", default-features = false }
+
+[dev-dependencies]
+calamine = "0.39"
 
 [lints]
 workspace = true

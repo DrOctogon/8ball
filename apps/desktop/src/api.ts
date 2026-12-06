@@ -109,6 +109,7 @@ export type HistoryEntry = {
   run?: { run_id: string; seed: number; trials: number; sampling: string; outputs: Record<string, OutputSummary> };
 };
 export type HistoryView = { current: string; branches: Record<string, string>; entries: HistoryEntry[] };
+export type ReportKind = "html" | "pdf" | "xlsx";
 export type Change = { path: string; kind: "added" | "removed" | "changed"; detail: string };
 /** `eightball_store::Comparison`: per output and statistic, one entry per run (first = baseline). */
 export type Comparison = {
@@ -302,8 +303,8 @@ export const api = {
   scatter: (x: string, y: string, max = 2000) => invoke<Scatter>("scatter", { x, y, max }),
   tornado: (text: string, percentiles: number[], path?: string | null) =>
     invoke<TornadoResult>("tornado", { text, percentiles, path: path ?? undefined }),
-  /** Simulate and write a report: `html` (default) or `pdf`. */
-  exportReport: (text: string, path: string, trials?: number, seed?: number, modelPath?: string | null, kind: "html" | "pdf" = "html") =>
+  /** Simulate and write a report: `html` (default), `pdf` or `xlsx` (a results workbook). */
+  exportReport: (text: string, path: string, trials?: number, seed?: number, modelPath?: string | null, kind: ReportKind = "html") =>
     invoke<void>("export_report", { text, path, trials, seed, modelPath: modelPath ?? undefined, kind }),
   historyLog: (path: string) => invoke<HistoryView>("history_log", { path }),
   historySnapshot: (path: string, text: string, message: string) => invoke<HistoryEntry>("history_snapshot", { path, text, message }),

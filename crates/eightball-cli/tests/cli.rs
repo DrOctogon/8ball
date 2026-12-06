@@ -1412,10 +1412,10 @@ fn compare_flags_differences_beyond_monte_carlo_error() {
 }
 
 #[test]
-fn report_writes_html_and_pdf_from_one_run() {
+fn report_writes_html_pdf_and_workbook_from_one_run() {
     let dir = std::env::temp_dir().join(format!("8ball-report-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let (html, pdf) = (dir.join("r.html"), dir.join("r.pdf"));
+    let (html, pdf, xlsx) = (dir.join("r.html"), dir.join("r.pdf"), dir.join("r.xlsx"));
     let out = bin()
         .arg("report")
         .arg(root().join("templates/futura-apartments.8ball.yaml"))
@@ -1423,6 +1423,8 @@ fn report_writes_html_and_pdf_from_one_run() {
         .arg(&html)
         .arg("--pdf")
         .arg(&pdf)
+        .arg("--xlsx")
+        .arg(&xlsx)
         .output()
         .unwrap();
     assert!(
@@ -1432,6 +1434,7 @@ fn report_writes_html_and_pdf_from_one_run() {
     );
     assert!(std::fs::read_to_string(&html).unwrap().contains("<svg"));
     assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF-"));
+    assert!(std::fs::read(&xlsx).unwrap().starts_with(b"PK"));
     let none = bin()
         .arg("report")
         .arg(root().join("templates/futura-apartments.8ball.yaml"))

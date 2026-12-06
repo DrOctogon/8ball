@@ -8,12 +8,17 @@ Compare runs, write PDF and Excel reports, see what changed between two models, 
 
 `8ball compare` puts two or more saved runs side by side. A run is a result JSON file (`8ball run --json > a.json`, the `results.json` that `run --out DIR` writes, or that folder) or, with `--model`, a history entry id or branch of that model (`8ball run MODEL --record` records one):
 
-```sh norun plan.8ball.yaml stands for your model; the history ids are examples
-8ball run plan.8ball.yaml --seed 1 --json > base.json
-# … edit the plan …
-8ball run plan.8ball.yaml --seed 2 --json > cheaper-rent.json
+```sh run
+8ball run templates/futura-apartments.8ball.yaml --seed 1 --json > base.json
+# … edit the model …
+8ball run templates/futura-apartments.8ball.yaml --seed 2 --json > cheaper-rent.json
 8ball compare base.json cheaper-rent.json          # --json for machine output
-8ball compare --model plan.8ball.yaml 3f2a91c 8be04d7
+# => baseline
+8ball run templates/futura-apartments.8ball.yaml --seed 1 --record
+8ball history branch templates/futura-apartments.8ball.yaml cheaper-rent   # … then edit the model …
+8ball run templates/futura-apartments.8ball.yaml --seed 2 --record
+8ball compare --model templates/futura-apartments.8ball.yaml main cheaper-rent   # or entry ids from `history log`
+# => beyond Monte Carlo error
 ```
 
 For every output it prints the mean, median, standard deviation, P5, P95 and certainty of each run and, for every run after the first (the baseline), the difference from the baseline. A difference marked `*` is beyond Monte Carlo error: larger than 1.96 standard errors of the difference, √(SE₁² + SE₂²), treating the runs as independent samples of their trial counts:

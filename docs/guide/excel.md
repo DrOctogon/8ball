@@ -18,11 +18,11 @@ Every cell that does not convert exactly is in the report with its address, form
 
 **`#REF!`.** A reference to deleted cells (`=#REF!`, `VLOOKUP(D7, #REF!, 4)`) is refused, with every cell that depends on it, as "#REF! (reference to deleted cells)". Workbooks often keep such a reference on an `IF` branch they never take; `--ref-as-missing` imports it as a missing value (NaN), reported approximated ("#REF! treated as missing"), so the cell and its dependents import and a NaN shows up only where the workbook really reads the broken reference. A constant cell or lookup-table cell holding `#REF!` stays refused.
 
-The Crystal Ball Futura Apartments tutorial, rebuilt as a workbook (`specs/epics/e15-excel-model-import/spike/fixtures/futura-apartments.xlsx`; labels in column B, values in C):
+The Crystal Ball Futura Apartments tutorial, rebuilt as a workbook (labels in column B, values in C):
 
-```sh norun needs futura.xlsx (specs/epics/e15-excel-model-import/spike/fixtures/futura-apartments.xlsx under that name)
-8ball import-excel futura.xlsx
-# Imported futura.xlsx → futura.8ball.yaml
+```sh run
+8ball import-excel specs/epics/e15-excel-model-import/spike/fixtures/futura-apartments.xlsx -o futura.8ball.yaml
+# => Imported futura-apartments.xlsx → futura.8ball.yaml
 #   2 formula cells: 2 converted, 0 approximated, 0 folded, 0 presentation, 0 refused, 0 not imported
 #   model: 3 inputs, 0 assumptions, 2 formulas, 1 output
 #   report: futura.import.json
@@ -31,11 +31,13 @@ The Crystal Ball Futura Apartments tutorial, rebuilt as a workbook (`specs/epics
 
 All three constants come in as inputs (`rent_per_unit`, `units_rented_per_month`, `operating_costs_per_month`). Mark the uncertain ones: each `--uncertain SHEET!A1=name:DIST` (repeatable; DIST in YAML, as in a model's `dist:`) turns an imported input into an assumption called `name`, renamed everywhere it is read and kept in the grid:
 
-```sh norun needs futura.xlsx (as above)
-8ball import-excel futura.xlsx --force \
+```sh run
+8ball import-excel specs/epics/e15-excel-model-import/spike/fixtures/futura-apartments.xlsx -o futura.8ball.yaml --force \
   --uncertain 'Model!C5=units_rented:{type: uniform_discrete, min: 30, max: 40}' \
   --uncertain 'Model!C7=operating_costs:{type: normal, mean: 15000, sd: 1000}'
+# => 1 input, 2 assumptions
 8ball run futura.8ball.yaml --seed 1
+# => units_rented
 ```
 
 ```yaml snippet

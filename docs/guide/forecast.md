@@ -47,8 +47,9 @@ Methods are fitted and selected separately for each series. The summary contains
 
 Automatic ARIMA dominates panel time. It searches orders stepwise by AICc on conditional-sum-of-squares (CSS) fits, then refits the **two** CSS-best candidates by exact maximum likelihood and keeps the lower AICc (`exact`, the default). `fast` refits only the CSS-best candidate (the second only if that fit fails), the idea behind R `auto.arima(approximation = TRUE)`:
 
-```sh norun panel.csv stands for your own panel file
-8ball forecast panel.csv --id store --horizon 12 --arima-search fast
+```sh run
+8ball forecast templates/data/store-sales.csv --id store --horizon 12 --arima-search fast
+# => fast ARIMA search
 ```
 
 MCP `forecast_data`/`forecast_hierarchy`: `"arima_search": "fast"`; Python `forecast(..., arima_search="fast")`; in a model, `arima: { search: fast }` (without `order`; `search` next to fixed orders, and `seasonal`/`constant` without `order`, are validation errors). Default results are unchanged.
@@ -170,10 +171,35 @@ Set `"method"` in the request (or `--method`, Python `method=`). These methods n
 | `wls_var` | weighted by each node's mean squared in-sample residual | `"residuals"` per node |
 | `mint_shrink` | MinT with a shrinkage covariance of residuals (as R `hts`) | `"residuals"` per node, time-aligned |
 
-```sh norun request.json is built by hand from fc.json
+In `templates/data/store-sales.csv`, `north` is `shop_a` + `shop_b` and `south` is `shop_c` + `shop_d`. Forecast every node, then build the request from `fc.json`: the hierarchy, and one record per node with its `labels` and `forecast` (rounded here):
+
+```sh run
 8ball forecast templates/data/store-sales.csv --id store --horizon 6 --json > fc.json
-# build {hierarchy, series, method} from fc.json (one record per node), then:
+```
+
+```json file=request.json
+{
+  "method": "wls_struct",
+  "hierarchy": [
+    { "parent": "north", "child": "shop_a" },
+    { "parent": "north", "child": "shop_b" },
+    { "parent": "south", "child": "shop_c" },
+    { "parent": "south", "child": "shop_d" }
+  ],
+  "series": [
+    { "id": "north",  "labels": ["2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01", "2026-05-01", "2026-06-01"], "forecast": [284.7, 266.2, 300.5, 321.1, 339.4, 360.8] },
+    { "id": "south",  "labels": ["2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01", "2026-05-01", "2026-06-01"], "forecast": [122.4, 115.2, 138.0, 140.5, 143.9, 158.0] },
+    { "id": "shop_a", "labels": ["2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01", "2026-05-01", "2026-06-01"], "forecast": [173.4, 164.0, 175.7, 196.9, 203.7, 218.4] },
+    { "id": "shop_b", "labels": ["2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01", "2026-05-01", "2026-06-01"], "forecast": [105.8, 97.1, 119.0, 118.3, 129.4, 135.7] },
+    { "id": "shop_c", "labels": ["2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01", "2026-05-01", "2026-06-01"], "forecast": [76.9, 72.0, 82.9, 85.6, 87.9, 94.0] },
+    { "id": "shop_d", "labels": ["2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01", "2026-05-01", "2026-06-01"], "forecast": [47.2, 45.6, 56.0, 55.4, 56.3, 63.3] }
+  ]
+}
+```
+
+```sh run
 8ball --json reconcile request.json --method wls_struct
+# => "base"
 ```
 
 Every result is coherent: parents equal the sum of their children. Projection methods support up to 500 leaves / 2,000 nodes (MinT shrinkage 1,000). Joint paths, if supplied for every node, pass through the same map.

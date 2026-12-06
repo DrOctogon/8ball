@@ -26,6 +26,10 @@ pub const TEMPLATES: &[Template] = &[
         "Loan Process Quality (CB tutorial 3)"
     ),
     t!("saas-dcf", "SaaS DCF (multi-period)"),
+    t!(
+        "saas-dcf-scenarios",
+        "SaaS DCF scenarios (bear, bull, discount rate)"
+    ),
     t!("airline-capacity", "Airline capacity (forecast-backed)"),
     t!("toledo-gas", "Toledo Gas (regression forecast)"),
     t!(

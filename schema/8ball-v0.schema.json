@@ -133,6 +133,13 @@
         "$ref": "#/$defs/EstimateSpec"
       }
     },
+    "scenarios": {
+      "description": "Named variants of the model: overrides of input values and assumption distributions,\nrun with common random numbers by `8ball scenarios` (see [`crate::scenario`]).",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Scenario"
+      }
+    },
     "grid": {
       "description": "Optional spreadsheet view mapping.",
       "anyOf": [
@@ -3312,6 +3319,58 @@
         "month",
         "week"
       ]
+    },
+    "Scenario": {
+      "description": "A named scenario: the base model with some input values and assumption distributions replaced.",
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "inputs": {
+          "description": "New values of existing inputs.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/InputValue"
+          }
+        },
+        "assumptions": {
+          "description": "Overrides of existing assumptions.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/AssumptionOverride"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "AssumptionOverride": {
+      "description": "How a scenario changes an assumption: a replacement distribution and/or some parameters of its\ndistribution (or process). `truncate`, `per_period` and correlations are kept.",
+      "type": "object",
+      "properties": {
+        "dist": {
+          "description": "Replaces the assumption's `dist`, `from_forecast`, `from_estimate` or `process`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Distribution"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "params": {
+          "description": "Parameters by name (e.g. `mean`, `sd`); the others keep their values.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Param"
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "Grid": {
       "type": "object",

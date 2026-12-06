@@ -62,11 +62,42 @@ pub struct Model {
     /// the model runs; `from_estimate` assumptions sample their coefficients.
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub estimates: NamedMap<EstimateSpec>,
+    /// Named variants of the model: overrides of input values and assumption distributions,
+    /// run with common random numbers by `8ball scenarios` (see [`crate::scenario`]).
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub scenarios: NamedMap<Scenario>,
     /// Optional spreadsheet view mapping.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid: Option<Grid>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub meta: Option<Meta>,
+}
+
+/// A named scenario: the base model with some input values and assumption distributions replaced.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Scenario {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// New values of existing inputs.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub inputs: NamedMap<InputValue>,
+    /// Overrides of existing assumptions.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub assumptions: NamedMap<AssumptionOverride>,
+}
+
+/// How a scenario changes an assumption: a replacement distribution and/or some parameters of its
+/// distribution (or process). `truncate`, `per_period` and correlations are kept.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AssumptionOverride {
+    /// Replaces the assumption's `dist`, `from_forecast`, `from_estimate` or `process`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dist: Option<Distribution>,
+    /// Parameters by name (e.g. `mean`, `sd`); the others keep their values.
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
+    pub params: NamedMap<Param>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -335,6 +366,19 @@ pub enum Process {
 }
 
 impl Process {
+    /// Short description, e.g. `GBM process, per period(start 100, drift 0.01, …)`.
+    pub fn describe(&self) -> String {
+        let kind = match self.kind() {
+            "gbm" => "GBM",
+            "mean_reverting" => "mean-reverting",
+            _ => "jump-diffusion",
+        };
+        format!(
+            "{kind} process, per period({})",
+            crate::dist::params_text(serde_json::to_value(self).expect("process serializes"))
+        )
+    }
+
     pub fn kind(&self) -> &'static str {
         match self {
             Process::Gbm { .. } => "gbm",

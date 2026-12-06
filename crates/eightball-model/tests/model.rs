@@ -942,3 +942,114 @@ fn decision_tree_structure_and_probabilities_are_validated() {
         ["E017"]
     );
 }
+
+#[test]
+fn scenarios_apply_overrides_and_name_every_problem() {
+    use eightball_model::{InputValue, Scenario, scenario};
+    let base = io::from_yaml_str(&fixture()).unwrap();
+    let m = scenario::apply(&base, "downturn").unwrap();
+    assert!(m.scenarios.is_empty());
+    assert_eq!(m.inputs["discount_rate"], InputValue::Number(0.1));
+    // `params` changes only the named parameter; `dist` replaces a forecast-backed draw.
+    assert_eq!(
+        m.assumptions["units"].dist.as_ref().unwrap().describe(),
+        "triangular(min 1000, mode 1200, max 2500)"
+    );
+    assert_eq!(
+        m.assumptions["price"].dist.as_ref().unwrap().describe(),
+        "triangular(min 9, mode 11, max 13)"
+    );
+    let sales = &m.assumptions["next_year_sales"];
+    assert!(sales.from_forecast.is_none() && sales.dist.is_some());
+    // Everything else, including the order of assumptions (their random streams), is the base's.
+    assert_eq!(
+        m.assumptions.keys().collect::<Vec<_>>(),
+        base.assumptions.keys().collect::<Vec<_>>()
+    );
+    assert_eq!(m.assumptions["unit_cost"], base.assumptions["unit_cost"]);
+    assert_eq!(m.formulas, base.formulas);
+    assert_eq!(
+        scenario::describe(&base, &base.scenarios["downturn"]),
+        [
+            "input discount_rate: 0.08 → 0.1",
+            "assumption units (triangular): mode 1500 → 1200",
+            "assumption price: normal(mean INDEX(base_prices, 2), sd 1.5) → triangular(min 9, mode 11, max 13)",
+            "assumption next_year_sales: forecast sales_fc → normal(mean 100, sd 10)",
+        ]
+    );
+    let unknown = scenario::apply(&base, "boom").unwrap_err();
+    assert_eq!(unknown[0].code, "E026");
+    assert!(
+        unknown[0].message.contains("scenarios: downturn"),
+        "{}",
+        unknown[0].message
+    );
+
+    let with = |name: &str, s: serde_json::Value| {
+        let mut m = base.clone();
+        let s: Scenario = serde_json::from_value(s).unwrap();
+        m.scenarios.insert(name.into(), s);
+        validate(&m)
+            .into_iter()
+            .filter(|d| d.path.starts_with("scenarios"))
+            .map(|d| format!("{} {}: {}", d.code, d.path, d.message))
+            .collect::<Vec<_>>()
+    };
+    let ok = serde_json::json!({ "inputs": { "region": "APAC" } });
+    assert_eq!(
+        with("Base", ok.clone()),
+        [
+            "E026 scenarios.Base: 'Base' names the base model in comparisons; choose another scenario name"
+        ]
+    );
+    assert_eq!(
+        with(" ", ok)[0].split(':').next().unwrap(),
+        "E026 scenarios. "
+    );
+    assert_eq!(
+        with(
+            "x",
+            serde_json::json!({ "inputs": { "units": 1, "nope": 2 }, "assumptions": { "discount_rate": { "params": { "mean": 1 } } } })
+        ),
+        [
+            "E026 scenarios.x.inputs.units: 'units' is not an input of the model (it is an assumption)",
+            "E026 scenarios.x.inputs.nope: 'nope' is not an input of the model",
+            "E026 scenarios.x.assumptions.discount_rate: 'discount_rate' is not an assumption of the model (it is an input)",
+        ]
+    );
+    assert_eq!(
+        with(
+            "x",
+            serde_json::json!({ "assumptions": {
+            "units": {},
+            "share": { "params": { "sd": 1 } },
+            "churn": { "params": { "lower": 0 } },
+            "next_year_sales": { "params": { "mean": 1 } },
+        } })
+        ),
+        [
+            "E027 scenarios.x.assumptions.units: give a replacement `dist` or `params` to change",
+            "E027 scenarios.x.assumptions.share.params.sd: 'sd' is not a parameter of beta pert (parameters: min, mode, max)",
+            "E027 scenarios.x.assumptions.churn.params.lower: metalog has no parameters to set by name; give a replacement `dist`",
+            "E027 scenarios.x.assumptions.next_year_sales.params.mean: a forecast-backed assumption has no parameters to set by name; give a replacement `dist`",
+        ]
+    );
+    // `params` on top of a replacement `dist` name the new distribution's parameters.
+    assert_eq!(
+        with(
+            "x",
+            serde_json::json!({ "assumptions": { "share": { "dist": { "type": "normal", "mean": 0.1, "sd": 0.01 }, "params": { "sd": 0.02 } } } })
+        ),
+        Vec::<String>::new()
+    );
+    // Errors of the scenario's model that the base model does not have, at the scenario's path.
+    assert_eq!(
+        with(
+            "x",
+            serde_json::json!({ "assumptions": { "units": { "params": { "min": 2000 } } } })
+        ),
+        [
+            "E005 scenarios.x.assumptions.units.dist.mode: triangular: min must be <= mode (got 2000 and 1500)"
+        ]
+    );
+}

@@ -43,6 +43,13 @@ pub fn cmd(args: Args, as_json: bool) -> ExitCode {
         println!("{}", serde_json::to_string_pretty(&c).expect("json"));
         return ExitCode::SUCCESS;
     }
+    print(&c, "independent runs");
+    ExitCode::SUCCESS
+}
+
+/// The comparison as text: the runs, then one table per output. `runs` says how the runs relate,
+/// for the footnote.
+pub fn print(c: &eightball_store::Comparison, runs: &str) {
     for (i, r) in c.runs.iter().enumerate() {
         println!(
             "[{}] {}  ({} trials · seed {} · {}){}",
@@ -91,9 +98,8 @@ pub fn cmd(args: Args, as_json: bool) -> ExitCode {
         }
     }
     println!(
-        "\n* beyond Monte Carlo error: |Δ| > {:.2} standard errors of the difference (independent runs). \
+        "\n* beyond Monte Carlo error: |Δ| > {:.2} standard errors of the difference ({runs}). \
 Median, P5 and P95 are not tested.",
         c.z
     );
-    ExitCode::SUCCESS
 }

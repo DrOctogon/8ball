@@ -103,6 +103,10 @@ pub struct Receipt {
     pub duration_ms: u128,
     /// SHA-256 of each output's values (f64 little-endian, trial order).
     pub outputs_sha256: BTreeMap<String, String>,
+    /// The scenario run (`8ball run --scenario`); `model_sha256` is then that of the scenario's
+    /// model, and `8ball replay` applies the scenario again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scenario: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1114,6 +1118,7 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
             .iter()
             .map(|o| (o.name.clone(), hash_values(&o.values)))
             .collect(),
+        scenario: None,
     };
     Ok(SimResult {
         receipt,
@@ -1124,6 +1129,19 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
         forecasts: plan.forecasts.clone(),
         attribution: snapshot::attributions(model, opts.base_dir.as_deref()),
     })
+}
+
+/// Run scenario `name` of the model: its model (returned) is the base model with the scenario's
+/// overrides written in, and the receipt names the scenario.
+pub fn run_scenario(
+    model: &Model,
+    name: &str,
+    opts: &RunOptions,
+) -> Result<(Model, SimResult), SimError> {
+    let m = eightball_model::scenario::apply(model, name).map_err(SimError::Invalid)?;
+    let mut r = run(&m, opts)?;
+    r.receipt.scenario = Some(name.to_string());
+    Ok((m, r))
 }
 
 fn precision_reached(

@@ -18,5 +18,5 @@ pub mod tornado;
 
 pub use runner::{
     AssumptionResult, Drawdown, Histogram, OutputResult, PERCENTILES, PeriodStats, Progress,
-    Receipt, RiskResult, RunOptions, SimError, SimResult, StopReason, histogram, run,
+    Receipt, RiskResult, RunOptions, SimError, SimResult, StopReason, histogram, run, run_scenario,
 };

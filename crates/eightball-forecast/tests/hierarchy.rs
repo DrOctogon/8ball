@@ -300,7 +300,7 @@ fn phase_out_shops() -> (Leaves, Vec<Vec<f64>>) {
     (history, full.iter().map(|v| v[48..].to_vec()).collect())
 }
 
-/// Accuracy impact of `non_negative` (reported in docs/v2.md): mean RMSE and MASE over all
+/// Accuracy impact of `non_negative` (reported in docs/guide/forecast.md): mean RMSE and MASE over all
 /// seven nodes on the 6 held-out periods, before and after the constraint.
 #[test]
 fn non_negative_reconciliation_accuracy_on_phase_out_fixture() {

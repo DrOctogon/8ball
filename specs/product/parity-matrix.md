@@ -4,7 +4,7 @@ Legend — **Plan**: `P` = parity (match), `I` = improve beyond reference, `N` =
 **Src**: `CBT` = crystal_ball_tutorials.pdf, `CB73` = MonteCarloSimulationinCrystal_Ball_7.3_UK.pdf, `CBP` = CBPUG.pdf / cb_predictor_user.pdf, `SPB` = SPSS Brief Guide, `SPC` = SPSS Core Guide, `CB*` = full Crystal Ball product feature not detailed in the supplied guides (from general product knowledge; verify).
 **M**: target milestone (see `specs/release-plan.md`).
 
-These are intended coverage comparisons, not a certification or a completed-feature checklist. Exact proprietary workbook parity is still blocked for Packaging Pump, Toledo Gas and Shampoo Sales. Synthetic stand-ins and independent numerical fixtures do not prove those workbook results. Current implementation details are in [architecture](../tech-architecture/architecture.md) and the [v2 guide](../../docs/v2.md).
+These are intended coverage comparisons, not a certification or a completed-feature checklist. Exact proprietary workbook parity is still blocked for Packaging Pump, Toledo Gas and Shampoo Sales. Synthetic stand-ins and independent numerical fixtures do not prove those workbook results. Current implementation details are in [architecture](../tech-architecture/architecture.md) and the [user guide](../../docs/guide/README.md).
 
 ## 1. Monte Carlo simulation (Crystal Ball)
 

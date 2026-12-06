@@ -1,6 +1,6 @@
 # Release plan — v1 candidate and unreleased v2
 
-Milestones are vertical slices with runnable checks. `v1.0.0-rc.1` is tagged and published as a GitHub prerelease (2026-12-02, https://github.com/DrOctogon/8ball); v2 development continues on `v2`. This document separates implemented source from release gates and future proposals; use [docs/v2.md](../docs/v2.md) for current API workflows.
+Milestones are vertical slices with runnable checks. `v1.0.0-rc.1` is tagged and published as a GitHub prerelease (2026-12-02, https://github.com/DrOctogon/8ball); v2 development continues on `v2`. This document separates implemented source from release gates and future proposals; use the [user guide](../docs/guide/README.md) for current API workflows.
 
 ## M0 — Foundations ✅ (2026-10-22)
 - Cargo workspace + `apps/desktop` Tauri 2 shell; CI (fmt, clippy, test, cargo-deny, JS lint) on macOS/Windows/Linux.

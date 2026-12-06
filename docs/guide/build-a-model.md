@@ -1,0 +1,162 @@
+# Build a model
+
+Distributions, price paths, spreadsheet functions, encrypted files and the shipped templates. Field-by-field rules are in the [model reference](../reference/model/README.md).
+
+## Price and rate paths: process assumptions
+
+With a timeline, an assumption can be a path instead of a single draw:
+
+```yaml
+timeline: { periods: 12 }
+assumptions:
+  price: { process: { type: gbm, start: 100, drift: 0.01, volatility: 0.05 } }
+outputs:
+  price: { risk: {} }        # fan chart, VaR/CVaR and max drawdown of the path
+```
+
+Types are `gbm`, `mean_reverting` and `jump_diffusion`; see the [model format](../../specs/tech-architecture/model-format.md#process-assumptions-process) for parameters and formulas. Parameters are **per period**: convert annual figures (drift/12, volatility/√12 for months). Each type is tested against its analytic mean and variance.
+
+To make paths move together, correlate them like any assumptions: `correlations: { pairs: [[oil, freight, 0.6]] }`. The shocks are correlated within each period, not across periods. Pairing a path with a one-draw assumption is refused with an explanation.
+
+## Johnson SU, kernel density and mixtures
+
+Three distributions for shapes the classic gallery does not reach. All three are sampled through their quantile function like every other distribution, so Latin hypercube, Sobol, truncation and correlations work unchanged, and existing models give the same results.
+
+```yaml
+data:
+  delays: { source: data/delays.csv, time: day, value: minutes }
+inputs:
+  base_demand: 500
+assumptions:
+  # Unbounded with adjustable skew and tails: gamma + delta·asinh((x − xi)/lambda) is standard normal
+  # (SciPy's johnsonsu(a=gamma, b=delta, loc=xi, scale=lambda)).
+  return_pct: { dist: { type: johnson_su, gamma: -0.8, delta: 1.4, xi: 2.2, lambda: 1.4 } }
+  # Smooth density through observed values: a data entry's value column (read when the model runs,
+  # after its resample) or a list.
+  delay: { dist: { type: kde, data: delays, bandwidth: silverman } }
+  lead_time: { dist: { type: kde, values: [4, 5, 5, 6, 9, 12], bandwidth: 1.5 } }
+  # Weighted blend; weights are normalized and components may use expressions.
+  demand:
+    dist:
+      type: mixture
+      components:
+        - { weight: 0.85, dist: { type: normal, mean: base_demand, sd: 40 } }
+        - { weight: 0.15, dist: { type: lognormal, mean: 900, sd: 300 } }   # promotion weeks
+correlations:
+  pairs: [[demand, delay, 0.3]]
+```
+
+- **Johnson SU** `{gamma, delta, xi, lambda}` (`delta`, `lambda` > 0): closed-form density, cdf, quantile and moments.
+- **Kernel density** `{data | values, bandwidth}`: a Gaussian kernel at every value. `bandwidth` is `scott` (default; n^(−1/5) × sample sd) or `silverman` ((3n/4)^(−1/5) × sd), SciPy's factors, or a number: the kernel's standard deviation in the data's units (SciPy's `bw_method` = width / sd with ddof 1). Density and cdf are exact sums over the values; quantiles are found numerically, so each draw evaluates every value: above 5,000 values validation warns (`W013`, or a run warning for a data entry). Mean is the sample mean; variance is the sample variance (divided by n) plus the squared width.
+- **Mixture** `{components: [{weight, dist}]}`: weights ≥ 0 with a positive total; components are any distribution except another mixture. Density and cdf are weighted sums (a mixture of continuous and discrete components has a cdf but no density), quantiles invert the mixture cdf (integers for all-discrete mixtures), and moments are exact. Correlating a mixture correlates its quantiles through the copula, as for any other assumption.
+
+All three match SciPy (`scipy.stats.johnsonsu`, `gaussian_kde`, and weighted sums of SciPy distributions) to 1e-10 in density, cdf, quantiles and moments (`oracles/gen_dists_e18.py`).
+
+**Fitting.** `8ball fit`, MCP `fit_distribution` and Python `fit()` consider Johnson SU for continuous data, fitted by maximum likelihood (reaching at least SciPy's likelihood on the fixtures), and list a kernel density (Scott bandwidth over the data) after the ranked fits with `ranked: false`: it is built from the same data, so its goodness of fit is in-sample and it has no AIC or BIC. It is offered for up to 5,000 values.
+
+**Desktop.** The distribution gallery has **Johnson SU** under Continuous and a **Data & mixtures** group: **Kernel density** (values, or a data entry name, and the bandwidth) and **Mixture** (components with a weight, a type and that type's parameters; **Add component**). The preview updates as you type; a kernel density over a data entry is previewed only after the run reads the data.
+
+## Spreadsheet functions
+
+Unreleased (e28). Formulas use Excel syntax over the model's names. The functions:
+
+| Group | Functions |
+|---|---|
+| Logic | `IF`, `IFS`, `IFERROR`, `IFNA`, `AND`, `OR`, `NOT`, `XOR`, `TRUE`, `FALSE`, `NA` |
+| Math | `ABS`, `SQRT`, `EXP`, `LN`, `LOG`, `LOG10`, `POWER`, `ROUND`, `ROUNDUP`, `ROUNDDOWN`, `INT`, `TRUNC`, `MOD`, `SIGN`, `CEILING`, `FLOOR`, `MROUND`, `PI`, `SIN`, `COS`, `TAN`, `ASIN`, `ACOS`, `ATAN`, `ATAN2`, `SINH`, `COSH`, `TANH` |
+| Aggregates | `SUM`, `PRODUCT`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `MEDIAN`, `SUMPRODUCT`, `STDEV`, `STDEV.S`, `STDEV.P` |
+| Conditional aggregates | `SUMIF`, `SUMIFS`, `COUNTIF`, `COUNTIFS`, `AVERAGEIFS`, `MINIFS`, `MAXIFS` |
+| Lookup | `INDEX`, `MATCH`, `CHOOSE`, `VLOOKUP`, `HLOOKUP` |
+| Dates | `YEAR`, `MONTH`, `DAY`, `DATE`, `EDATE`, `EOMONTH`, `DAYS`, `WEEKDAY`, `NETWORKDAYS` |
+| Statistics | `NORMSDIST`, `NORM.S.DIST` |
+| Finance | `NPV`, `IRR`, `PMT`, `PV`, `FV`, `NPER` |
+| Timeline | `PREV`, `PERIOD` |
+
+**Conditional aggregates.** `SUMIF(range, criterion, [sum_range])`, `SUMIFS(sum_range, range1, criterion1, …)`, `COUNTIF(range, criterion)`, `COUNTIFS(range1, criterion1, …)`, `AVERAGEIFS(average_range, range1, criterion1, …)`, `MINIFS(min_range, range1, criterion1, …)`, `MAXIFS(max_range, range1, criterion1, …)`.
+
+- A range is a list input, a table input (its cells row by row; also a table naming other nodes) or a per-period value (its row of periods, like `SUM(cash)`). The ranges of one call have the same number of cells (`E024` when known, NaN otherwise); `SUMIF`'s `sum_range` is not resized as Excel does.
+- A criterion is a number or expression (equals it), a text `"<op><number>"` with `<op>` one of `=`, `<>`, `<`, `<=`, `>`, `>=` (`">=2027"`, `"<>0"`, `"5"`), or `"<op>" & expression` (`">=" & start_year`), whose value is written with 15 significant digits and read back, as Excel turns a number into text. Text criteria (`"North"`, wildcards) are `E024`: formulas are numeric; the Excel import folds them ([importing an Excel model](excel.md#importing-an-excel-model)).
+- Numbers compare as LibreOffice compares them: equal within a relative 2⁻⁴⁸, so `0.1 + 0.2` equals `0.3`; `<`, `>` exclude, `<=`, `>=` include equal values. A missing value (NaN: an error, a blank or text cell of an imported range) equals nothing, so only `<>` selects it; a NaN criterion gives NaN; a selected NaN value gives NaN.
+- Nothing selected: `SUMIFS` and `COUNTIFS` give 0, `MINIFS`/`MAXIFS` 0 (as Excel), `AVERAGEIFS` NaN (Excel's #DIV/0!).
+
+```yaml
+timeline: { periods: 5, start: 2027 }
+inputs:
+  regions: [1, 2, 1, 3]
+  sales: [120, 80, 95, 60]
+formulas:
+  year: 2026 + PERIOD()
+  cash: 100 * PERIOD()
+  late_cash: SUMIFS(cash, year, ">=2029")    # 1,200
+  region_1: SUMIF(regions, 1, sales)          # 215
+  big: COUNTIF(sales, ">" & 90)               # 2
+```
+
+**MATCH and INDEX.** `MATCH(key, range, [type])` searches a list or a one-row or one-column table: type `0` finds the first value equal to the key, `1` (the default) the last value ≤ the key on a range sorted ascending, `-1` the last value ≥ the key on a range sorted descending (binary search, as Excel; a constant range must be sorted, else `E024`). It returns the 1-based position, or NaN (#N/A). `INDEX(table, row, column)` returns a cell of a table (row and column truncated), `INDEX(list, k)` or `INDEX(one-line table, k)` the k-th value; an index outside the range, or `INDEX(table, k)` on a 2-D table, gives NaN (`E024` when known). Keys, indexes and table cells (tables naming nodes) may vary per trial:
+
+```yaml
+inputs:
+  years: [[2026, 2027, 2028]]
+  regions: [10, 20, 30]
+  price: [[1.5, 2.5, 3.5], [4, 5, 6], [7, 8, 9]]
+formulas:
+  p: INDEX(price, MATCH(region, regions, 0), MATCH(year, years, 0))
+```
+
+**Dates** are Excel serial numbers in the 1900 date system: serial 1 is 1900-01-01, serial 60 is 1900-02-29 (Excel keeps Lotus 1-2-3's leap year 1900), from 61 (1900-03-01) a serial counts real days from 1899-12-30, and serial 0 is "1900-01-00"; the last date is 9999-12-31 (2958465). Fractions (times of day) are dropped; a serial below 0 or past the last date gives NaN (#NUM!). `YEAR`, `MONTH`, `DAY` take a serial apart; `DATE(year, month, day)` builds one (years 0–1899 mean 1900–3799, months and days carry over: `DATE(2020, 13, 0)` is 2020-12-31; a year outside 0–9999 is NaN); `EDATE(start, months)` is the same day `months` later, at most the month's last day (2020-01-31 + 1 month = 2020-02-29); `EOMONTH(start, months)` that month's last day; `DAYS(end, start)` is `end − start`; `WEEKDAY(serial, [type])` numbers the days as Excel (type 1 Sunday = 1 … Saturday = 7, 2 Monday = 1, 3 Monday = 0, 11–17 the week starting Monday … Sunday); `NETWORKDAYS(start, end, [holidays])` counts Monday–Friday days from start to end inclusive, less the holidays (a list, each counted once), negative when end is before start. Before 1900-03-01 the values are Excel's; LibreOffice, which has no 1900-02-29, differs there.
+
+`NA()` is a missing value (Excel's #N/A); `IFNA(value, fallback)` gives `fallback` when `value` is missing. 8ball has one missing value (NaN) for #N/A, `0/0` and invalid arguments (Excel's #NUM!), so `IFNA` also catches those; a division of a non-zero number by zero is ±infinity (Excel's #DIV/0!), which `IFNA` passes on and `IFERROR` catches.
+
+## Encrypted model and data files
+
+```sh
+8ball credentials set passphrase               # or: export EIGHTBALL_PASSPHRASE=...
+8ball encrypt model.8ball.yaml                 # writes model.8ball.yaml.age
+8ball encrypt data/sales.csv                   # writes data/sales.csv.age
+8ball run model.8ball.yaml.age                 # the model can reference data/sales.csv.age
+8ball decrypt model.8ball.yaml.age --out plain.8ball.yaml
+```
+
+Files use the [age](https://age-encryption.org) format with a passphrase (scrypt) recipient, so the standard `age`/`rage` tools can also open them. `encrypt` and `decrypt` refuse to overwrite an existing output without `--force`, and leave the input in place (delete the plaintext yourself). The passphrase comes from a passphrase given for the session (Python `passphrase=`, the desktop dialog), then `EIGHTBALL_PASSPHRASE`, then the OS keychain entry, then a terminal prompt (CLI only; the MCP server never prompts). A wrong passphrase fails with "wrong passphrase" and writes nothing.
+
+Data files are decrypted into memory and parsed from there: CSV/TSV, JSON, Excel/ODS and Parquet. SQLite can only be read from a file on disk, so an encrypted SQLite database is refused rather than written out as plaintext; decrypt it yourself first. Commands that write a model back (`fmt`, `optimize --apply`, Python `Model.save`, desktop Save) encrypt it again when the path ends in `.age`. Model history stores plaintext model text, so it is refused for `.age` models (`run --record` warns and skips it).
+
+**What this protects:** the contents of model and data files at rest (a copied disk, backup or shared folder). **What it does not protect:** the decrypted model and data in memory while 8ball runs; file names, sizes and timestamps; and everything 8ball writes in plaintext unless you encrypt it — run outputs (`run --out` receipts, results and trials), HTML reports, forecast CSVs, fetched data, and anything an AI provider receives. Anyone with the passphrase (or the keychain entry, or the environment variable) can read the files. Each open derives the key with scrypt, which takes about a second by design.
+
+## Large models
+
+**Large models** (e29, measured on a 10-core M4 laptop, release build). A model of 100,000 formulas
+(`python3 oracles/gen_large_model.py 100000 > large.8ball.yaml`: 100 chains of 1,000 formulas over 10
+normal assumptions) runs 10,000 trials in about 7 s with a 143 MB peak (`8ball run large.8ball.yaml
+--json`; 0.5 s of it loading and compiling); before e29 it took 8.9 s and 4.06 GB, because a block
+of 4,096 trials kept every node's values until the block ended. Single-period models without
+iterated cycles now drop a node's values after its last reader; multi-period models and models
+with iterated cycles keep them. Excel import: the Ofgem workbooks of half a million formula cells
+import and check their values in about 20 s (Annex 2 and 3), the 1.7-million-cell Supplementary
+workbook in a few minutes with several GB of memory (see the e15 spike, "After e29").
+
+## Templates
+
+New templates: `reorder-point`, `sq-policy`, `spare-parts`, `segment-pricing`, `seat-protection` and `competitive-pricing`. Finance templates: `european-option` (GBM price paths checked against Black–Scholes for every expiry month), `portfolio-var` (ten-day VaR, CVaR and drawdown of three correlated assets) and `cvar-allocation` (maximize return with a CVaR floor; analytic optimum 63.5% risky).
+
+### Beauty & cosmetics templates
+
+Eight unreleased templates model decisions of a beauty brand (skincare, makeup, fragrance, body care). Each header states the business question, the mechanics and which numbers are illustrative industry-typical assumptions (all of them, except the fetched data in `beauty-ingredient-cost-risk`).
+
+| Template | Question | Features |
+|---|---|---|
+| `beauty-product-launch` | Is a new face-serum launch worth it over 24 months, and when does it break even? | monthly timeline with `PREV`, ACV build, trial and repeat, correlated trial/repeat/ACV, NPV with certainty and VaR/CVaR, fan chart of cumulative contribution |
+| `beauty-shade-range-inventory` | How many units per shade group of a 36-shade foundation to produce? | Dirichlet shade mix from gamma draws, MOQ as decision minima, expiry write-offs and retailer returns, CMA-ES over 5 integer decisions with a worst-group fill-rate requirement |
+| `beauty-holiday-gift-sets` | How many Q4 fragrance gift sets to build, and in which box? | newsvendor with returns, liquidation and chargebacks; integer × categorical grid search; sell-through chance requirement; checked against the critical-ratio answer |
+| `beauty-trade-promotion-roi` | How deep and how long should a mascara price promotion be? | weekly timeline, pantry loading with `PREV`, cannibalization, forward buying, retailer funding; incremental profit and ROI with VaR/CVaR; grid over depth × duration with a CVaR floor (`decision-table … --stat cvar`) |
+| `beauty-trade-promotion-roi-estimated` | The same, with the price elasticity estimated from three years of weekly scan data | `estimates:` (log-log elasticity with promotion, month seasonality and holidays) and a `from_estimate` assumption on synthetic sales (`scripts/gen_beauty_sales.py`) |
+| `beauty-product-launch-estimated` | The serum launch, with promotion lift and the post-promotion dip measured on an analogue serum | `estimates:` (lift against a trend + seasonality baseline, two dip weeks) and `from_estimate` with `dist: t` |
+| `beauty-influencer-marketing-mix` | How to split $2M across creators, retail media, search and sampling? | saturating response curves, correlated channel effectiveness (Gaussian copula), CMA-ES over budget shares with a sum constraint and a CVaR floor, efficient frontier (`8ball frontier`) |
+| `beauty-ingredient-cost-risk` | How much gross margin is at risk from fragrance-material prices and the euro, and what should be hedged? | fetched BLS PPI and ECB EUR/USD forecast 12 months, correlated with an illustrative cost driver; VaR/CVaR; 5 × 5 hedge grid under a CVaR floor |
+
+```sh
+8ball run templates/beauty-product-launch.8ball.yaml
+8ball optimize templates/beauty-holiday-gift-sets.8ball.yaml
+8ball decision-table templates/beauty-trade-promotion-roi.8ball.yaml --vars promo_depth,promo_weeks --output incremental_profit --stat cvar
+8ball frontier templates/beauty-influencer-marketing-mix.8ball.yaml --points 8
+```

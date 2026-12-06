@@ -248,6 +248,18 @@ fn an_agent_builds_runs_and_reports_a_model_via_mcp() {
     );
     assert!(w["bytes"].as_u64().unwrap() > 1000);
     assert!(std::fs::read_to_string(&report).unwrap().contains("<svg"));
+    let pdf = dir.join("launch.pdf");
+    let w = c.tool(
+        "write_report",
+        json!({ "path": path, "output": report, "pdf": pdf, "seed": 1 }),
+    );
+    assert_eq!(w["files"].as_array().unwrap().len(), 2);
+    assert_eq!(w["files"][1]["path"], json!(pdf));
+    assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF-"));
+    assert!(
+        c.tool_error("write_report", json!({ "path": path }))
+            .contains("give `output`")
+    );
 
     // Templates with data, forecasting and optimization through the same interface.
     let t = c.tool(

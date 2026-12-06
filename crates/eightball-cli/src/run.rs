@@ -516,7 +516,18 @@ pub fn cmd_tornado(file: &Path, percentiles: &[f64], as_json: bool) -> ExitCode 
     ExitCode::SUCCESS
 }
 
-pub fn cmd_report(file: &Path, output: &Path, trials: Option<u64>, seed: Option<u64>) -> ExitCode {
+/// Report files to write (at least one).
+pub struct ReportFiles {
+    pub html: Option<std::path::PathBuf>,
+    pub pdf: Option<std::path::PathBuf>,
+}
+
+pub fn cmd_report(
+    file: &Path,
+    files: ReportFiles,
+    trials: Option<u64>,
+    seed: Option<u64>,
+) -> ExitCode {
     let model = match load_or_exit(file) {
         Ok(m) => m,
         Err(c) => return c,
@@ -533,11 +544,23 @@ pub fn cmd_report(file: &Path, output: &Path, trials: Option<u64>, seed: Option<
         Ok(r) => r,
         Err(e) => return print_sim_error(&e, false),
     };
-    let html = eightball_report::render(&model, &result, &eightball_report::today_utc());
-    if let Err(e) = std::fs::write(output, html) {
-        eprintln!("cannot write {}: {e}", output.display());
-        return ExitCode::from(2);
+    let today = eightball_report::today_utc();
+    let mut outputs: Vec<(&Path, Vec<u8>)> = Vec::new();
+    if let Some(p) = &files.html {
+        outputs.push((
+            p,
+            eightball_report::render(&model, &result, &today).into_bytes(),
+        ));
     }
-    println!("wrote {}", output.display());
+    if let Some(p) = &files.pdf {
+        outputs.push((p, eightball_report::render_pdf(&model, &result, &today)));
+    }
+    for (path, bytes) in outputs {
+        if let Err(e) = std::fs::write(path, bytes) {
+            eprintln!("cannot write {}: {e}", path.display());
+            return ExitCode::from(2);
+        }
+        println!("wrote {}", path.display());
+    }
     ExitCode::SUCCESS
 }

@@ -339,9 +339,11 @@ class Model:
         the snapshots. Needs a saved model (``path``) or ``base_dir``."""
         return call("refresh_data", **self._args(names=list(names) if names else None))["refreshed"]
 
-    def report(self, output: Union[str, os.PathLike], trials: Optional[int] = None, seed: Optional[int] = None) -> str:
-        """Simulate and write a self-contained HTML report; returns its path."""
-        return call("write_report", **self._args(output=os.fspath(output), trials=trials, seed=seed))["written"]
+    def report(self, output: Optional[Union[str, os.PathLike]] = None, trials: Optional[int] = None,
+               seed: Optional[int] = None, *, pdf: Optional[Union[str, os.PathLike]] = None) -> str:
+        """Simulate once and write a self-contained HTML report (``output``) and/or the same report
+        as a PDF (``pdf``: vector charts, embedded font); returns the first path written."""
+        return call("write_report", **self._args(output=output, pdf=pdf, trials=trials, seed=seed))["written"]
 
     def __repr__(self) -> str:
         first = next((l for l in self.text.splitlines() if l.startswith("name:")), "name: ?")

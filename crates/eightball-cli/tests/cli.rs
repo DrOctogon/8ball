@@ -1410,3 +1410,32 @@ fn compare_flags_differences_beyond_monte_carlo_error() {
     let missing = bin().args(["compare", "nope", ids[0]]).output().unwrap();
     assert_eq!(missing.status.code(), Some(2));
 }
+
+#[test]
+fn report_writes_html_and_pdf_from_one_run() {
+    let dir = std::env::temp_dir().join(format!("8ball-report-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (html, pdf) = (dir.join("r.html"), dir.join("r.pdf"));
+    let out = bin()
+        .arg("report")
+        .arg(root().join("templates/futura-apartments.8ball.yaml"))
+        .args(["--seed", "1", "--trials", "2000", "-o"])
+        .arg(&html)
+        .arg("--pdf")
+        .arg(&pdf)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(std::fs::read_to_string(&html).unwrap().contains("<svg"));
+    assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF-"));
+    let none = bin()
+        .arg("report")
+        .arg(root().join("templates/futura-apartments.8ball.yaml"))
+        .output()
+        .unwrap();
+    assert_eq!(none.status.code(), Some(2));
+}

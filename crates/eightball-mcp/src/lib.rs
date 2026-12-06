@@ -666,10 +666,11 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "write_report",
-            "title": "Write an HTML report",
-            "description": "Simulate the model and write a self-contained HTML report (charts, statistics, sensitivity, assumptions, receipt) to `output`.",
+            "title": "Write a report (HTML, PDF)",
+            "description": "Simulate the model once and write a self-contained HTML report (charts, statistics, sensitivity, assumptions, receipt) to `output` and/or the same report as a PDF (vector charts, embedded font) to `pdf`. Give at least one. Returns `written` (the first file), `bytes` and every file written in `files`.",
             "inputSchema": with_model(json!({
                 "output": { "type": "string", "description": "Path of the .html file to write." },
+                "pdf": { "type": "string", "description": "Path of the .pdf file to write." },
                 "trials": { "type": "integer", "minimum": 1 },
                 "seed": { "type": "integer", "minimum": 0 }
             })),
@@ -1197,7 +1198,9 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
         }
         "write_report" => {
             let (m, base) = load_model(a)?;
-            let out = s(a, "output").ok_or("`output` (an .html path) is required")?;
+            if s(a, "output").is_none() && s(a, "pdf").is_none() {
+                return Err("give `output` (an .html path) or `pdf` (a .pdf path)".into());
+            }
             let o = eightball_sim::RunOptions {
                 trials: u(a, "trials"),
                 seed: u(a, "seed"),
@@ -1205,9 +1208,21 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
                 ..Default::default()
             };
             let r = eightball_sim::run(&m, &o).map_err(sim_err)?;
-            let html = eightball_report::render(&m, &r, &eightball_report::today_utc());
-            std::fs::write(out, &html).map_err(|e| format!("cannot write {out}: {e}"))?;
-            Ok(json!({ "written": out, "bytes": html.len(), "run_id": r.receipt.run_id }))
+            let today = eightball_report::today_utc();
+            let mut files = Vec::new();
+            if let Some(out) = s(a, "output") {
+                files.push((out, eightball_report::render(&m, &r, &today).into_bytes()));
+            }
+            if let Some(out) = s(a, "pdf") {
+                files.push((out, eightball_report::render_pdf(&m, &r, &today)));
+            }
+            for (out, bytes) in &files {
+                std::fs::write(out, bytes).map_err(|e| format!("cannot write {out}: {e}"))?;
+            }
+            Ok(json!({
+                "written": files[0].0, "bytes": files[0].1.len(), "run_id": r.receipt.run_id,
+                "files": files.iter().map(|(p, b)| json!({ "path": p, "bytes": b.len() })).collect::<Vec<_>>(),
+            }))
         }
         "compare_runs" => compare_runs(a),
         "import_excel" => import_excel(a),

@@ -44,6 +44,10 @@ def test_optimize_sensitivity_report(tmp_path):
     assert m.tornado()["outputs"][0]["bars"]
     out = m.report(tmp_path / "r.html", trials=500, seed=1)
     assert os.path.getsize(out) > 1000
+    pdf = m.report(pdf=tmp_path / "r.pdf", trials=500, seed=1)
+    assert pdf == str(tmp_path / "r.pdf")
+    data = open(pdf, "rb").read()
+    assert data.startswith(b"%PDF-") and b"/FontFile2" in data
 
 
 def test_forecast_values_and_files(tmp_path):

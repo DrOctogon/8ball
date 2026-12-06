@@ -1,9 +1,14 @@
 //! # eightball-report
 //!
-//! Renders a simulation result as one self-contained HTML file: inline CSS and SVG, no
-//! scripts, no external requests. Safe to email or archive alongside the model and receipt.
+//! Renders a simulation result as one self-contained HTML file (inline CSS and SVG, no
+//! scripts, no external requests; safe to email or archive alongside the model and receipt),
+//! or as a PDF ([`render_pdf`]) with the same content and vector charts.
 
 use std::fmt::Write as _;
+
+mod font;
+mod pdf;
+pub use pdf::render_pdf;
 
 use eightball_model::{Distribution, Model, OutputFormat, Tail};
 use eightball_sim::{OutputResult, SimResult, histogram};
@@ -203,6 +208,128 @@ fn risk_sentence(o: &OutputResult, label: &str, format: Option<OutputFormat>) ->
     ))
 }
 
+fn drawdown_sentence(o: &OutputResult, format: Option<OutputFormat>) -> Option<String> {
+    let d = o.risk.as_ref()?.max_drawdown.as_ref()?;
+    Some(format!(
+        "Its largest fall from a peak averages <strong>{}</strong>; 1 trial in 20 falls by <strong>{}</strong> or more.",
+        num(d.mean, format),
+        num(d.p95, format)
+    ))
+}
+
+/// An output's percentile at `p` (NaN when not computed).
+fn percentile_of(o: &OutputResult, p: f64) -> f64 {
+    o.percentiles
+        .iter()
+        .find(|(q, _)| (q - p).abs() < 1e-9)
+        .map_or(f64::NAN, |x| x.1)
+}
+
+/// The report's statistics table of an output, formatted: `(label, value)`.
+fn statistic_rows(o: &OutputResult, format: Option<OutputFormat>) -> Vec<(String, String)> {
+    let Some(s) = &o.summary else {
+        return Vec::new();
+    };
+    let mut rows: Vec<(String, String)> = [
+        ("Mean", s.mean),
+        ("Median", s.median),
+        ("Standard deviation", s.std),
+        ("5th percentile", percentile_of(o, 0.05)),
+        ("95th percentile", percentile_of(o, 0.95)),
+        ("Minimum", s.min),
+        ("Maximum", s.max),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), num(v, format)))
+    .collect();
+    rows.push(("Skewness".into(), format!("{:.3}", s.skewness)));
+    if let Some(c) = &o.certainty {
+        rows.push(("Certainty".into(), format!("{:.1}%", c.certainty * 100.0)));
+    }
+    if let Some(r) = &o.risk {
+        let c = pct_label(r.confidence);
+        rows.push((format!("Value at Risk ({c}%)"), num(r.var, format)));
+        rows.push((format!("Conditional VaR ({c}%)"), num(r.cvar, format)));
+        if let Some(d) = &r.max_drawdown {
+            for (k, v) in [
+                ("mean", d.mean),
+                ("P50", d.p50),
+                ("P95", d.p95),
+                ("P99", d.p99),
+            ] {
+                rows.push((format!("Max drawdown ({k})"), num(v, format)));
+            }
+        }
+    }
+    rows
+}
+
+/// Assumption rows: name, description, distribution.
+fn assumption_rows(model: &Model) -> Vec<[String; 3]> {
+    model
+        .assumptions
+        .iter()
+        .map(|(name, a)| {
+            let dist = match (&a.dist, &a.process, &a.from_estimate) {
+                (Some(d), _, _) => describe(d),
+                (None, Some(p), _) => describe_process(p),
+                (None, None, Some(fe)) => format!("from estimate {} ({})", fe.estimate, fe.parameter),
+                _ => "from forecast".into(),
+            };
+            let trunc = a.truncate.as_ref().map(|t| {
+                format!(
+                    ", truncated to [{}, {}]",
+                    t.min.map_or("−∞".into(), |v| num(v, None)),
+                    t.max.map_or("∞".into(), |v| num(v, None))
+                )
+            });
+            [
+                name.clone(),
+                a.label.clone().unwrap_or_default(),
+                format!(
+                    "{dist}{}{}",
+                    trunc.unwrap_or_default(),
+                    if a.per_period { " (each period)" } else { "" }
+                ),
+            ]
+        })
+        .collect()
+}
+
+/// One line on how to reproduce the run (plain text).
+fn reproducibility_text(result: &SimResult) -> String {
+    let rc = &result.receipt;
+    format!(
+        "Run {} · model {} · seed {} · {} trials · {} sampling · 8ball {} on {} · {} ms.",
+        rc.run_id,
+        &rc.model_sha256[..12.min(rc.model_sha256.len())],
+        rc.seed,
+        rc.trials_run,
+        sampling_label(rc.sampling),
+        rc.engine_version,
+        rc.platform,
+        rc.duration_ms
+    )
+}
+
+/// HTML fragment as plain text: tags dropped, entities decoded.
+fn plain(html: &str) -> String {
+    let mut out = String::new();
+    let mut in_tag = false;
+    for ch in html.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' if in_tag => in_tag = false,
+            _ if !in_tag => out.push(ch),
+            _ => {}
+        }
+    }
+    out.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&amp;", "&")
+}
+
 const CSS: &str = r#"
 :root { --text:#1b2130; --muted:#667085; --line:#e2e5ea; --forecast:#2f6fe4; --assumption:#12a86b; --bad:#d92d50; }
 body { font: 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); max-width: 860px; margin: 40px auto; padding: 0 24px; font-feature-settings: "tnum" 1; }
@@ -282,69 +409,19 @@ pub fn render(model: &Model, result: &SimResult, generated_at: &str) -> String {
         if let Some(sent) = risk_sentence(o, &label, format) {
             let _ = write!(h, r#"<p class="lead">{sent}</p>"#);
         }
-        if let Some(d) = o.risk.as_ref().and_then(|r| r.max_drawdown.as_ref()) {
-            let _ = write!(
-                h,
-                r#"<p class="lead">Its largest fall from a peak averages <strong>{}</strong>; 1 trial in 20 falls by <strong>{}</strong> or more.</p>"#,
-                num(d.mean, format),
-                num(d.p95, format)
-            );
+        if let Some(sent) = drawdown_sentence(o, format) {
+            let _ = write!(h, r#"<p class="lead">{sent}</p>"#);
         }
         let (lo, hi) = o
             .certainty
             .as_ref()
             .map_or((None, None), |c| (c.min, c.max));
         h.push_str(&histogram_svg(o, lo, hi, format));
-        if let Some(s) = &o.summary {
-            let pct = |p: f64| {
-                o.percentiles
-                    .iter()
-                    .find(|(q, _)| (q - p).abs() < 1e-9)
-                    .map_or(f64::NAN, |x| x.1)
-            };
+        let rows = statistic_rows(o, format);
+        if !rows.is_empty() {
             h.push_str("<h3>Statistics</h3><table><tbody>");
-            for (k, v) in [
-                ("Mean", s.mean),
-                ("Median", s.median),
-                ("Standard deviation", s.std),
-                ("5th percentile", pct(0.05)),
-                ("95th percentile", pct(0.95)),
-                ("Minimum", s.min),
-                ("Maximum", s.max),
-            ] {
-                let _ = write!(
-                    h,
-                    r#"<tr><td>{k}</td><td class="n">{}</td></tr>"#,
-                    num(v, format)
-                );
-            }
-            let _ = write!(
-                h,
-                r#"<tr><td>Skewness</td><td class="n">{:.3}</td></tr>"#,
-                s.skewness
-            );
-            if let Some(r) = &o.risk {
-                let c = pct_label(r.confidence);
-                let _ = write!(
-                    h,
-                    r#"<tr><td>Value at Risk ({c}%)</td><td class="n">{}</td></tr><tr><td>Conditional VaR ({c}%)</td><td class="n">{}</td></tr>"#,
-                    num(r.var, format),
-                    num(r.cvar, format)
-                );
-                if let Some(d) = &r.max_drawdown {
-                    for (k, v) in [
-                        ("mean", d.mean),
-                        ("P50", d.p50),
-                        ("P95", d.p95),
-                        ("P99", d.p99),
-                    ] {
-                        let _ = write!(
-                            h,
-                            r#"<tr><td>Max drawdown ({k})</td><td class="n">{}</td></tr>"#,
-                            num(v, format)
-                        );
-                    }
-                }
+            for (k, v) in rows {
+                let _ = write!(h, r#"<tr><td>{k}</td><td class="n">{v}</td></tr>"#);
             }
             h.push_str("</tbody></table>");
         }
@@ -393,28 +470,13 @@ pub fn render(model: &Model, result: &SimResult, generated_at: &str) -> String {
     }
 
     h.push_str(r#"<h2>Assumptions</h2><table><thead><tr><th>Name</th><th>Description</th><th>Distribution</th></tr></thead><tbody>"#);
-    for (name, a) in &model.assumptions {
-        let dist = match (&a.dist, &a.process, &a.from_estimate) {
-            (Some(d), _, _) => describe(d),
-            (None, Some(p), _) => describe_process(p),
-            (None, None, Some(fe)) => format!("from estimate {} ({})", fe.estimate, fe.parameter),
-            _ => "from forecast".into(),
-        };
-        let trunc = a.truncate.as_ref().map(|t| {
-            format!(
-                ", truncated to [{}, {}]",
-                t.min.map_or("−∞".into(), |v| num(v, None)),
-                t.max.map_or("∞".into(), |v| num(v, None))
-            )
-        });
+    for [name, label, dist] in assumption_rows(model) {
         let _ = write!(
             h,
-            "<tr><td><code>{}</code></td><td>{}</td><td>{}{}{}</td></tr>",
-            esc(name),
-            esc(a.label.as_deref().unwrap_or("")),
-            esc(&dist),
-            esc(&trunc.unwrap_or_default()),
-            if a.per_period { " (each period)" } else { "" }
+            "<tr><td><code>{}</code></td><td>{}</td><td>{}</td></tr>",
+            esc(&name),
+            esc(&label),
+            esc(&dist)
         );
     }
     h.push_str("</tbody></table>");
@@ -436,29 +498,42 @@ pub fn render(model: &Model, result: &SimResult, generated_at: &str) -> String {
     }
     let _ = write!(
         h,
-        r#"<h2>Reproducibility</h2><p class="receipt">Run <code>{}</code> · model <code>{}</code> · seed {} · {} trials · {} sampling · 8ball {} on {} · {} ms.<br>Replay with <code>8ball replay receipt.json --model &lt;model file&gt;</code>.</p></body></html>"#,
-        esc(&rc.run_id),
-        esc(&rc.model_sha256[..12.min(rc.model_sha256.len())]),
-        rc.seed,
-        rc.trials_run,
-        sampling_label(rc.sampling),
-        rc.engine_version,
-        esc(&rc.platform),
-        rc.duration_ms
+        r#"<h2>Reproducibility</h2><p class="receipt">{}<br>Replay with <code>8ball replay receipt.json --model &lt;model file&gt;</code>.</p></body></html>"#,
+        esc(&reproducibility_text(result))
     );
     h
 }
 
+/// Columns of the forecasts table.
+const FORECAST_COLUMNS: [&str; 9] = [
+    "Forecast",
+    "Method",
+    "History",
+    "Interval",
+    "80% coverage",
+    "95% coverage",
+    "Sum coverage",
+    "Mean coverage",
+    "Backtest data",
+];
+
 /// Time-series forecasts behind `from_forecast` assumptions, with backtest interval coverage
-/// when the forecast was validated on rolling windows.
-fn forecasts_section(h: &mut String, result: &SimResult) {
+/// when the forecast was validated on rolling windows: rows (plain text), per-forecast notes and
+/// an explanatory footnote (HTML).
+struct ForecastTable {
+    rows: Vec<[String; 9]>,
+    notes: Vec<(String, String)>,
+    footnote: String,
+}
+
+fn forecast_table(result: &SimResult) -> Option<ForecastTable> {
     if result.forecasts.is_empty() {
-        return;
+        return None;
     }
-    h.push_str(r#"<h2>Forecasts</h2><table><thead><tr><th>Forecast</th><th>Method</th><th class="n">History</th><th>Interval</th><th class="n">80% coverage</th><th class="n">95% coverage</th><th class="n">Sum coverage</th><th class="n">Mean coverage</th><th>Backtest data</th></tr></thead><tbody>"#);
     let pct = |v: Option<f64>| v.map_or("—".to_string(), |v| format!("{:.1}%", 100.0 * v));
     let mut unmeasured = false;
     let mut revised = false;
+    let mut rows = Vec::new();
     for f in &result.forecasts {
         let history = f.observations.map_or("—".into(), |n| n.to_string());
         let (source, c80, c95) = match &f.calibration {
@@ -498,38 +573,74 @@ fn forecasts_section(h: &mut String, result: &SimResult) {
             Some(a) => (pct(a.sum), pct(a.mean)),
             None => ("—".into(), "—".into()),
         };
-        let _ = write!(
-            h,
-            r#"<tr><td><code>{}</code></td><td>{}</td><td class="n">{}</td><td>{:.0}% {}</td><td class="n">{}</td><td class="n">{}</td><td class="n">{sum}</td><td class="n">{mean}</td><td>{data}</td></tr>"#,
-            esc(&f.name),
-            esc(&f.method),
+        rows.push([
+            f.name.clone(),
+            f.method.clone(),
             history,
-            100.0 * f.interval,
-            source,
+            format!("{:.0}% {source}", 100.0 * f.interval),
             c80,
-            c95
-        );
+            c95,
+            sum,
+            mean,
+            data.to_string(),
+        ]);
     }
-    h.push_str("</tbody></table>");
-    let notes: Vec<String> = result
+    let notes = result
         .forecasts
         .iter()
-        .filter_map(|f| {
-            let note = f.calibration.as_ref()?.note.as_ref()?;
-            Some(format!("<code>{}</code>: {}", esc(&f.name), esc(note)))
-        })
+        .filter_map(|f| Some((f.name.clone(), f.calibration.as_ref()?.note.clone()?)))
         .collect();
-    if !notes.is_empty() {
-        let _ = write!(h, r#"<p class="muted">{}</p>"#, notes.join("<br>"));
-    }
-    h.push_str(r#"<p class="muted">Coverage is the share of backtest values, period by period, that fell inside the interval; a calibrated 80% interval covers about 80%. Sum and mean coverage check the forecast's interval for the total and the average over each backtest window (what <code>aggregate: sum</code> and <code>mean</code> assumptions sample); holdout validation measures only these."#);
+    let mut footnote = String::from(
+        "Coverage is the share of backtest values, period by period, that fell inside the interval; a calibrated 80% interval covers about 80%. Sum and mean coverage check the forecast's interval for the total and the average over each backtest window (what <code>aggregate: sum</code> and <code>mean</code> assumptions sample); holdout validation measures only these.",
+    );
     if unmeasured {
-        h.push_str(r#" To measure it, validate the forecast with <code>validation: { kind: rolling_windows, size: N }</code>."#);
+        footnote.push_str(" To measure it, validate the forecast with <code>validation: { kind: rolling_windows, size: N }</code>.");
     }
     if revised {
-        h.push_str(r#" Backtests on <em>revised</em> data were fitted on today's values, which later revisions may have improved; for FRED series, <code>vintages: true</code> fits each window on the values published at the time."#);
+        footnote.push_str(" Backtests on <em>revised</em> data were fitted on today's values, which later revisions may have improved; for FRED series, <code>vintages: true</code> fits each window on the values published at the time.");
     }
-    h.push_str("</p>");
+    Some(ForecastTable {
+        rows,
+        notes,
+        footnote,
+    })
+}
+
+fn forecasts_section(h: &mut String, result: &SimResult) {
+    let Some(t) = forecast_table(result) else {
+        return;
+    };
+    h.push_str("<h2>Forecasts</h2><table><thead><tr>");
+    for (i, c) in FORECAST_COLUMNS.iter().enumerate() {
+        let class = if matches!(i, 2 | 4..=7) {
+            r#" class="n""#
+        } else {
+            ""
+        };
+        let _ = write!(h, "<th{class}>{c}</th>");
+    }
+    h.push_str("</tr></thead><tbody>");
+    for row in &t.rows {
+        h.push_str("<tr>");
+        for (i, cell) in row.iter().enumerate() {
+            let _ = match i {
+                0 => write!(h, "<td><code>{}</code></td>", esc(cell)),
+                2 | 4..=7 => write!(h, r#"<td class="n">{}</td>"#, esc(cell)),
+                _ => write!(h, "<td>{}</td>", esc(cell)),
+            };
+        }
+        h.push_str("</tr>");
+    }
+    h.push_str("</tbody></table>");
+    if !t.notes.is_empty() {
+        let notes: Vec<String> = t
+            .notes
+            .iter()
+            .map(|(n, note)| format!("<code>{}</code>: {}", esc(n), esc(note)))
+            .collect();
+        let _ = write!(h, r#"<p class="muted">{}</p>"#, notes.join("<br>"));
+    }
+    let _ = write!(h, r#"<p class="muted">{}</p>"#, t.footnote);
 }
 
 /// An efficient frontier as one self-contained HTML page: an inline-SVG chart (second statistic

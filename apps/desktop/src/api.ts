@@ -302,8 +302,9 @@ export const api = {
   scatter: (x: string, y: string, max = 2000) => invoke<Scatter>("scatter", { x, y, max }),
   tornado: (text: string, percentiles: number[], path?: string | null) =>
     invoke<TornadoResult>("tornado", { text, percentiles, path: path ?? undefined }),
-  exportReport: (text: string, path: string, trials?: number, seed?: number, modelPath?: string | null) =>
-    invoke<void>("export_report", { text, path, trials, seed, modelPath: modelPath ?? undefined }),
+  /** Simulate and write a report: `html` (default) or `pdf`. */
+  exportReport: (text: string, path: string, trials?: number, seed?: number, modelPath?: string | null, kind: "html" | "pdf" = "html") =>
+    invoke<void>("export_report", { text, path, trials, seed, modelPath: modelPath ?? undefined, kind }),
   historyLog: (path: string) => invoke<HistoryView>("history_log", { path }),
   historySnapshot: (path: string, text: string, message: string) => invoke<HistoryEntry>("history_snapshot", { path, text, message }),
   historyText: (path: string, id: string) => invoke<string>("history_text", { path, id }),

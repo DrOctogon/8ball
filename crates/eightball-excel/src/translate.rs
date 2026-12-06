@@ -1,6 +1,7 @@
 //! One formula (IronCalc parse tree) → an 8ball expression template whose cell references are
 //! filled in with node names once every node is named.
 
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -22,8 +23,11 @@ pub(crate) type Key = (usize, Pos);
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Piece {
-    Text(String),
+    /// Expression text; borrowed for the fixed parts (`, `, `(`, operators).
+    Text(Cow<'static, str>),
     Cell(Key),
+    /// Cells separated by `, ` (an aggregate's range): one piece instead of two per cell.
+    Cells(Vec<Key>),
     /// A VLOOKUP/HLOOKUP table: one table input, with node references to the formula cells
     /// the lookup can read (its key line and returned column/row).
     Table(Rect, Vec<Key>),
@@ -81,7 +85,9 @@ impl Translation {
             .iter()
             .flat_map(|p| match p {
                 Piece::Cell(k) => std::slice::from_ref(k),
-                Piece::Table(_, refs) | Piece::Keys(_, refs) => refs.as_slice(),
+                Piece::Cells(refs) | Piece::Table(_, refs) | Piece::Keys(_, refs) => {
+                    refs.as_slice()
+                }
                 _ => &[],
             })
             .copied()
@@ -363,7 +369,7 @@ enum Member {
 }
 
 impl Emitter<'_> {
-    fn text(&mut self, s: impl Into<String>) {
+    fn text(&mut self, s: impl Into<Cow<'static, str>>) {
         self.out.push(Piece::Text(s.into()));
     }
 
@@ -452,11 +458,17 @@ impl Emitter<'_> {
         match self.rect(n) {
             Some(r) => {
                 let r = r?;
-                for m in self.members(r) {
-                    if let Member::Node(k) = m {
-                        sep(self, first);
-                        self.out.push(Piece::Cell(k));
-                    }
+                let cells: Vec<Key> = self
+                    .members(r)
+                    .into_iter()
+                    .filter_map(|m| match m {
+                        Member::Node(k) => Some(k),
+                        _ => None,
+                    })
+                    .collect();
+                if !cells.is_empty() {
+                    sep(self, first);
+                    self.out.push(Piece::Cells(cells));
                 }
                 Ok(())
             }
@@ -1258,12 +1270,8 @@ impl Emitter<'_> {
                 _ => "SUM",
             };
             self.text(format!("{name}("));
-            for (j, &i) in selected.iter().enumerate() {
-                if j > 0 {
-                    self.text(", ");
-                }
-                self.out.push(Piece::Cell(at(&v, i)));
-            }
+            let cells = selected.iter().map(|&i| at(&v, i)).collect();
+            self.out.push(Piece::Cells(cells));
             self.text(")");
             return Ok(());
         }

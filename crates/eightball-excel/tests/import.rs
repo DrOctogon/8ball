@@ -869,7 +869,7 @@ fn match_and_index_fold_or_look_up_per_trial() {
             "lookup of constant text key \"north\" folded to Data!A2".into()
         ))
     );
-    for c in ["B10", "B12", "B13", "B23", "B24", "B25"] {
+    for c in ["B10", "B12", "B13", "B23", "B24", "B25", "B35", "B36"] {
         assert_eq!(cell(c).map(|x| x.0), Some(Status::Folded), "{c}");
     }
     for c in ["B11", "B20", "B26"] {
@@ -887,6 +887,7 @@ fn match_and_index_fold_or_look_up_per_trial() {
         );
     }
     assert_eq!(f_of(&model, "guarded"), "(display_source * 2) + 1");
+    assert_eq!(f_of(&model, "empty_sum"), "IFERROR(0, 0)");
     for c in ["B14", "B15", "B16", "B17", "B18", "B19", "B31"] {
         assert_eq!(cell(c), None, "{c} is converted");
     }

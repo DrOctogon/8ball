@@ -656,6 +656,13 @@ impl Emitter<'_> {
                 self.expr(a)?;
             }
         }
+        if first && !args.is_empty() && matches!(f, Func::Sum | Func::Count | Func::Min | Func::Max)
+        {
+            // Every cell of the ranges is blank, text or logical: Excel gives 0.
+            self.out.pop();
+            self.text("0");
+            return Ok(());
+        }
         self.text(")");
         Ok(())
     }
@@ -1427,9 +1434,13 @@ impl Emitter<'_> {
                     (!p.is_nan()).then(|| p as usize - 1)
                 }
                 Konst::Text(t) if kind == 0.0 && !t.is_empty() => {
-                    let want = criteria::parse(&format!("={t}"))?;
-                    let Crit::Text { .. } = want else {
-                        return Err(Reason::UncertainCriteria); // Excel may read the key as a number
+                    // A lookup key is text as written (no operators, never read as a number).
+                    let pattern = t.to_lowercase();
+                    let wild = pattern.contains(['*', '?', '~']);
+                    let want = Crit::Text {
+                        eq: true,
+                        pattern,
+                        wild,
                     };
                     let mut found = None;
                     for (i, (_, c)) in cells.iter().enumerate() {

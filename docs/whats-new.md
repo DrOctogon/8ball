@@ -2,7 +2,7 @@
 
 User-visible changes per release, in plain language. The full list, with developer detail, is in [CHANGELOG.md](../CHANGELOG.md). All releases so far are unsigned testing prereleases.
 
-## Unreleased (v5)
+## 5.0.0-rc.1
 
 - **Named scenarios.** Keep variants of a model (a downturn, a price rise) in its `scenarios` section instead of copies of the file. `8ball scenarios` runs them all with the same random numbers and compares them; `run --scenario` runs one. See [named scenarios](guide/decide.md#named-scenarios).
 - **Model diff.** `8ball diff OLD NEW` lists what changed between two model files, one sentence per change. Also in the desktop History view. See [model diff](guide/share-and-report.md#model-diff).

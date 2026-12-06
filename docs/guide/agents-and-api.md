@@ -16,4 +16,4 @@ Install a wheel or build the package as described in [INSTALL.md](../../INSTALL.
 
 ## R
 
-The `eightball` R package (`integrations/r/eightball`) drives `8ball --json` for every analysis command and returns lists and data frames: one `eb_*` function per command, such as `eb_run()`, `eb_report()`, `eb_optimize()` and `eb_forecast()`. Installation is in [INSTALL.md](../../INSTALL.md#r-package-unreleased-v2); functions and examples are in the [R README](../../integrations/r/eightball/README.md).
+The `eightball` R package (`integrations/r/eightball`) drives `8ball --json` for every analysis command and returns lists and data frames: one `eb_*` function per command, such as `eb_run()`, `eb_report()`, `eb_optimize()` and `eb_forecast()`. Installation is in [INSTALL.md](../../INSTALL.md#r-package); functions and examples are in the [R README](../../integrations/r/eightball/README.md).

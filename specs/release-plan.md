@@ -156,13 +156,15 @@ Scope: [SCOPE_v4.yaml](product/SCOPE_v4.yaml). Previous scope: [SCOPE_v3.yaml](p
 | 5 | e26 forecasting follow-ups (non-negative reconciliation, opt-in fast auto-ARIMA, O(n log n) Kendall) | 1.6 | implemented (2026-12-06), merged into `v2`; released in draft `4.0.0-rc.2` |
 | 6 | e27 Excel import follow-ups (text approximate lookups, opt-in #REF!-as-missing, second workbook sample) | 1.4 | implemented (2026-12-06), merged into `v2`; released in draft `4.0.0-rc.2` |
 
-## v5 (approved 2026-12-06)
+## v5 (approved 2026-12-06; released as draft 5.0.0-rc.1)
+
+All five epics finished before the first planned rc point, so one draft (`5.0.0-rc.1`) covers the whole scope instead of three.
 Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_v4.yaml](product/SCOPE_v4.yaml).
 
 | Order | Epic | WSJF | Status |
 |---|---|---|---|
-| 1 | e28 spreadsheet function coverage (SUMIFS family, MATCH/2-D INDEX, dates, MIN/MAXIFS) | 3.4 | proposed |
-| 2 | e29 large models (importer and engine performance on million-formula workbooks) | 2.8 | proposed — **rc.1 after e28 + e29** |
-| 3 | e30 scenarios and model diff | 2.4 | proposed |
-| 4 | e31 surface parity sweep (R for v3-v4 features, CI-checked parity matrix) | 2.0 | proposed — **rc.2 after e30 + e31** |
-| 5 | e32 documentation by task with tested examples | 1.8 | proposed — **rc.3 after e32** |
+| 1 | e28 spreadsheet function coverage (SUMIFS family, MATCH/2-D INDEX, dates, MIN/MAXIFS) | 3.4 | implemented (2026-12-06), merged into `v2`; released in draft `5.0.0-rc.1` |
+| 2 | e29 large models (importer and engine performance on million-formula workbooks) | 2.8 | implemented (2026-12-06), merged into `v2`; released in draft `5.0.0-rc.1` |
+| 3 | e30 scenarios and model diff | 2.4 | implemented (2026-12-06), merged into `v2`; released in draft `5.0.0-rc.1` |
+| 4 | e31 surface parity sweep (R for v3-v4 features, CI-checked parity matrix) | 2.0 | implemented (2026-12-06), merged into `v2`; released in draft `5.0.0-rc.1` |
+| 5 | e32 documentation by task with tested examples | 1.8 | implemented (2026-12-06), merged into `v2`; released in draft `5.0.0-rc.1` |

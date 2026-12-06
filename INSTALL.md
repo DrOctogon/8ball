@@ -1,20 +1,20 @@
-# Installing 8ball v4.0.0-rc.2 (draft v4)
+# Installing 8ball v5.0.0-rc.1 (draft v5)
 
-`v4.0.0-rc.2` is the second draft of v4, published as an unsigned testing prerelease; features and file formats may still change: [https://github.com/DrOctogon/8ball/releases/tag/v4.0.0-rc.2](https://github.com/DrOctogon/8ball/releases/tag/v4.0.0-rc.2).
+`v5.0.0-rc.1` is the first draft of v5, published as an unsigned testing prerelease; features and file formats may still change: [https://github.com/DrOctogon/8ball/releases/tag/v5.0.0-rc.1](https://github.com/DrOctogon/8ball/releases/tag/v5.0.0-rc.1).
 
 ## Desktop installers
 
 Download from the release page:
 
 - macOS: `.dmg` (Apple Silicon or Intel) or `.app.tar.gz`
-- Windows: `.msi` or setup `.exe` (the MSI reports version 3.99.2, because MSI versions cannot carry `-rc.2`; it upgrades over the earlier drafts (3.99.1, 2.99.x, 1.99.1, 0.99.1))
+- Windows: `.msi` or setup `.exe` (the MSI reports version 4.99.1, because MSI versions cannot carry `-rc.1`; it upgrades over the earlier drafts (3.99.x, 2.99.x, 1.99.1, 0.99.1))
 - Linux: `.AppImage`, `.deb` or `.rpm`
 
 Release-candidate artifacts are unsigned unless the release says otherwise. On macOS, Control-click the app and choose **Open** if Gatekeeper blocks it. On Windows, use **More info → Run anyway** only after verifying that the artifact came from the project's release page.
 
 ## CLI archive
 
-Download `8ball-4.0.0-rc.2-<platform>` (`linux-x86_64`, `macos-aarch64`, `macos-x86_64` or `windows-x86_64`) from the release page, extract it, and place `8ball` (`8ball.exe` on Windows) on `PATH`.
+Download `8ball-5.0.0-rc.1-<platform>` (`linux-x86_64`, `macos-aarch64`, `macos-x86_64` or `windows-x86_64`) from the release page, extract it, and place `8ball` (`8ball.exe` on Windows) on `PATH`.
 
 Verify it:
 
@@ -40,7 +40,7 @@ cargo build --locked --release -p eightball-cli
 
 The CLI is `target/release/8ball` (`8ball.exe` on Windows). Add its directory to `PATH` or call it by that path. From the source checkout, verify a bundled model with `8ball validate templates/futura-apartments.8ball.yaml`.
 
-A source build of the default branch matches the published draft v4; later commits may add unreleased features.
+A source build of the default branch matches the published draft v5; later commits may add unreleased features.
 
 Desktop:
 
@@ -55,7 +55,7 @@ npm run tauri build
 Install a wheel from the release page (abi3, Python ≥ 3.9; Linux wheels need glibc ≥ 2.28):
 
 ```sh
-pip install eightball-4.0.0rc2-<tag>.whl
+pip install eightball-5.0.0rc1-<tag>.whl
 ```
 
 Or build and install from source:
@@ -69,7 +69,7 @@ maturin develop --release
 python -c "import eightball; print(eightball.__version__)"
 ```
 
-## R package (unreleased v2)
+## R package
 
 The `eightball` R package (R ≥ 4.0, imports `jsonlite`) runs models through the `8ball` CLI, so install or build the CLI first. From a checkout:
 
@@ -79,11 +79,11 @@ R CMD INSTALL integrations/r/eightball
 
 Put `8ball` on the `PATH`, or point R at it with `options(eightball.bin = "/path/to/8ball")` or `EIGHTBALL_BIN`. `eb_template()` copies example models from the repository's `templates/` folder; set `options(eightball.templates = "/path/to/8ball/templates")` or `EIGHTBALL_TEMPLATES`. See [integrations/r/eightball/README.md](integrations/r/eightball/README.md).
 
-## Excel add-in (unreleased v2)
+## Excel add-in
 
 Build or install the CLI, run `npx office-addin-dev-certs install` once (Node.js), start `8ball serve`, and sideload `integrations/excel/manifest.xml`. See [integrations/excel/README.md](integrations/excel/README.md).
 
-## LAN sharing (unreleased v2)
+## LAN sharing
 
 No setup: `8ball share MODEL` prints a URL and pairing code, and colleagues run `8ball follow URL --code CODE` or use the desktop's **File → Open shared model…**. Allow the port (default 4889) through the sharer's firewall if asked. See [LAN model sharing](docs/guide/share-and-report.md#lan-model-sharing).
 

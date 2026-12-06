@@ -156,7 +156,7 @@ Scope: [SCOPE_v4.yaml](product/SCOPE_v4.yaml). Previous scope: [SCOPE_v3.yaml](p
 | 5 | e26 forecasting follow-ups (non-negative reconciliation, opt-in fast auto-ARIMA, O(n log n) Kendall) | 1.6 | implemented (2026-12-06), merged into `v2`; released in draft `4.0.0-rc.2` |
 | 6 | e27 Excel import follow-ups (text approximate lookups, opt-in #REF!-as-missing, second workbook sample) | 1.4 | implemented (2026-12-06), merged into `v2`; released in draft `4.0.0-rc.2` |
 
-## v5 (draft scope, 2026-12-06; awaiting approval)
+## v5 (approved 2026-12-06)
 Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_v4.yaml](product/SCOPE_v4.yaml).
 
 | Order | Epic | WSJF | Status |

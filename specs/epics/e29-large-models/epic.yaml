@@ -1,7 +1,7 @@
 epic_id: e29
 slug: large-models
 title: Large models — importer and engine performance
-status: in-progress
+status: implemented
 scope_ref: specs/product/SCOPE_LATEST.yaml#e29
 wsjf: { score: 2.8 }
 depends_on: [e15, e27, e28]
@@ -22,7 +22,7 @@ stories:
     title: Re-measure the Ofgem sample and the first sample
     bcps: 1
     delta: MODIFIED
-    status: planned
+    status: done
     depends_on: [e29s01, e29s02]
 acceptance:
   - Full Ofgem measure (10 workbooks) under 2 minutes and 1 GB peak memory per workbook, or an honest statement of what remains.

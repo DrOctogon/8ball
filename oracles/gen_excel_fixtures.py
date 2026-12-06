@@ -46,6 +46,11 @@ workbook per feature:
                     and INDEX on formula keys (a row picked by a constant, whole columns, an
                     approximate MATCH), IFERROR/IFNA with display text fallbacks, NA(),
                     IF(c="-",0,c) over a display text cell, and refused cases
+- dates.xlsx        date functions (e28s03) on date constants and formulas: YEAR, MONTH, DAY, DATE,
+                    EDATE (month ends), EOMONTH, DAYS, WEEKDAY, NETWORKDAYS with a holiday range
+                    (a blank cell and a duplicate), the Ofgem quarter pattern ROUNDUP(MONTH(d)/3,0)
+- dates1904.xlsx    the same kind of cells in a workbook using the 1904 date system: date
+                    functions are refused, arithmetic imports
 - shared.xlsx       written by hand (openpyxl cannot write shared formulas, LibreOffice rewrites
                     them as plain formulas): shared formulas whose master cell is not the top-left
                     of their `ref` range (calamine expands those from the wrong cell) and one
@@ -423,6 +428,42 @@ def match_index():
     return wb
 
 
+def dates(epoch1904=False):
+    import datetime as dt
+
+    wb = openpyxl.Workbook()
+    if epoch1904:
+        from openpyxl.utils.datetime import CALENDAR_MAC_1904
+        wb.epoch = CALENDAR_MAC_1904
+    ws = wb.active
+    ws.title = "Model"
+    h = wb.create_sheet("Holidays")
+    for r, v in enumerate([dt.datetime(2023, 4, 7), dt.datetime(2023, 4, 10), None,
+                           dt.datetime(2023, 4, 10), dt.datetime(2023, 4, 8)], 1):
+        h.cell(r, 1, v)
+    rows(ws, 1, [
+        ("Start", dt.datetime(2023, 1, 31)),
+        ("Months", "=1+1"),
+        ("End", "=B1+90"),
+        ("Year", "=YEAR(B1)"),
+        ("Month", "=MONTH(B3)"),
+        ("Day", "=DAY(B3)"),
+        ("Quarter", "=ROUNDUP(MONTH(B3)/3,0)"),
+        ("Next month", "=DATE(YEAR(B1),MONTH(B1)+1,1)"),
+        ("Month end later", "=EDATE(B1,1)"),
+        ("Two months later", "=EDATE(B1,B2)"),
+        ("Month end", "=EOMONTH(B1,B2)"),
+        ("Days", "=_xlfn.DAYS(B3,B1)"),
+        ("Weekday", "=WEEKDAY(B3,2)"),
+        ("Working days", "=NETWORKDAYS(B1,B3)"),
+        ("Working days off", "=NETWORKDAYS(B1,B3,Holidays!A1:A5)"),
+        ("Leap", "=DAY(DATE(2024,2,29)+365)"),
+        ("Total", "=B4+B5+B6+B7+B12+B13+B14+B15"),
+        ("Plain", "=B2*10"),
+    ])
+    return wb
+
+
 def refused():
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -614,6 +655,8 @@ def main(only):
             ("cycles", cycles, ()),
             ("conditional", conditional, ()),
             ("match_index", match_index, ()),
+            ("dates", dates, ()),
+            ("dates1904", lambda: dates(epoch1904=True), ()),
         ]:
             if want(name):
                 recalc(build(), f"{name}.xlsx", tmp, also=also)

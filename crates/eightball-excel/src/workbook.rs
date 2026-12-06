@@ -15,7 +15,7 @@ use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::Path;
 
-use calamine::{Data, Reader, SheetType, open_workbook_auto};
+use calamine::{Data, Reader, SheetType, Sheets, open_workbook_auto};
 use eightball_model::Iteration;
 use ironcalc_base::expressions::parser::new_parser_english;
 use ironcalc_base::expressions::parser::stringify::to_excel_string;
@@ -61,6 +61,8 @@ pub(crate) struct Book {
     /// Iteration count and max change from the .xlsx `calcPr` (whether or not iteration is on
     /// there); Excel's defaults when absent and for .xls/.ods.
     pub iteration: Iteration,
+    /// The workbook counts dates from 1904-01-01 (Excel for Mac's old date system), not 1900.
+    pub date1904: bool,
 }
 
 pub(crate) fn read(path: &Path) -> Result<Book, ImportError> {
@@ -83,6 +85,12 @@ pub(crate) fn read(path: &Path) -> Result<Book, ImportError> {
         (HashMap::new(), Iteration::default())
     };
     let mut wb = open_workbook_auto(path).map_err(|e| open_err(&e))?;
+    let date1904 = match &wb {
+        Sheets::Xlsx(x) => x.has_1904_epoch(),
+        Sheets::Xls(x) => x.has_1904_epoch(),
+        Sheets::Xlsb(x) => x.has_1904_epoch(),
+        Sheets::Ods(_) => false,
+    };
     let names = wb
         .defined_names()
         .iter()
@@ -170,6 +178,7 @@ pub(crate) fn read(path: &Path) -> Result<Book, ImportError> {
         sheets,
         names,
         iteration,
+        date1904,
     })
 }
 

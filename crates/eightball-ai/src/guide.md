@@ -43,7 +43,8 @@ Formula functions: arithmetic + - * / ^, comparisons, IF, IFS, AND, OR, NOT, MIN
 AVERAGE, PRODUCT, COUNT, MEDIAN, SUMPRODUCT, STDEV, STDEV.S, STDEV.P, INDEX, CHOOSE, ABS, SQRT,
 EXP, LN, LOG, LOG10, POWER, ROUND, ROUNDUP, ROUNDDOWN, INT, MOD, CEILING, FLOOR, NPV, IRR, PMT, PV,
 FV, NPER, NORMSDIST, NORM.S.DIST, NA, IFNA. MATCH(key, range, [0|1|-1]) and INDEX(table, row, col)
-work on list/table inputs. VLOOKUP/HLOOKUP(key, table, column, [approximate]) read a table
+work on list/table inputs. Dates are Excel serial numbers: YEAR, MONTH, DAY, DATE, EDATE, EOMONTH,
+DAYS, WEEKDAY, NETWORKDAYS(start, end, [holidays list]). VLOOKUP/HLOOKUP(key, table, column, [approximate]) read a table
 input written as rows (`rates: [[0, 0.1], [100, 0.2]]`); approximate match needs the first column
 sorted ascending. SUMIF, SUMIFS, COUNTIF, COUNTIFS, AVERAGEIFS, MINIFS, MAXIFS take list/table
 inputs or per-period values as ranges and numeric criteria: `SUMIFS(cash, year, ">=2029")`,

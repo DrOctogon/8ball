@@ -155,6 +155,7 @@ fn compare(p: &std::path::Path, model: &Model, r: &ImportReport) -> (usize, usiz
             let cached = match v {
                 Data::Float(x) => *x,
                 Data::Int(x) => *x as f64,
+                Data::DateTime(d) => d.as_f64(),
                 _ => continue,
             };
             let Some(&got) = r.names.get(&cell).and_then(|node| value.get(node.as_str())) else {

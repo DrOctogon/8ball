@@ -64,6 +64,9 @@
 //! allowed, others refused. A text fallback of `IFERROR`/`IFNA` is display text (0), and
 //! `IF(c="-", 0, c)` over a formula cell is `c` (approximated).
 //!
+//! Dates are serial numbers; the date functions pass through, except in a workbook using the 1904
+//! date system, where cells calling them are refused ([`Reason::Date1904`]).
+//!
 //! Text: a constant cell compared with a literal by `=` or `<>`, where the cell or the literal is
 //! text (`B5="Yes"`, `"yes"<>B5`, `B5=0`), folds into a boolean input
 //! `<switch cell's name>_is_<literal>` holding Excel's case-insensitive result (`<>` reads it
@@ -287,6 +290,9 @@ pub enum Reason {
     TextCriterion {
         criterion: String,
     },
+    /// A date function in a workbook using the 1904 date system (8ball's dates are Excel's 1900
+    /// serial numbers).
+    Date1904,
     /// A conditional aggregate whose ranges have different shapes.
     CriteriaShapes,
     /// A criterion whose match Excel and LibreOffice may decide differently or that 8ball cannot
@@ -360,6 +366,7 @@ impl fmt::Display for Reason {
                 write!(f, "text criterion {criterion:?} folded")
             }
             Reason::CriteriaShapes => write!(f, "criteria ranges of different sizes"),
+            Reason::Date1904 => write!(f, "1904 date system"),
             Reason::UncertainCriteria => write!(f, "criteria match not certain"),
             Reason::TextLookupKey => write!(f, "text lookup key"),
             Reason::TextLookupOrder => write!(f, "text lookup key order not certain"),

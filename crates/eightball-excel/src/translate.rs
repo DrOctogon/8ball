@@ -577,6 +577,31 @@ impl Emitter<'_> {
         let Some(f) = f else {
             return Err(Reason::UnsupportedFunction(name.to_string()));
         };
+        let date = matches!(
+            f,
+            Func::Year
+                | Func::Month
+                | Func::Day
+                | Func::Date
+                | Func::Edate
+                | Func::Eomonth
+                | Func::Days
+                | Func::Weekday
+                | Func::Networkdays
+        );
+        if date && self.book.date1904 {
+            return Err(Reason::Date1904);
+        }
+        // Excel's NETWORKDAYS refuses text holidays (#VALUE!), which a list would skip.
+        if f == Func::Networkdays {
+            for a in &args[2.min(args.len())..] {
+                if let Some(r) = self.rect(a)
+                    && self.members(r?).iter().any(|m| matches!(m, Member::Text))
+                {
+                    return Err(Reason::TextValue);
+                }
+            }
+        }
         match f {
             Func::Sumif
             | Func::Sumifs

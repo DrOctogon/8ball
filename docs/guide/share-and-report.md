@@ -8,7 +8,7 @@ Compare runs, write PDF and Excel reports, see what changed between two models, 
 
 `8ball compare` puts two or more saved runs side by side. A run is a result JSON file (`8ball run --json > a.json`, the `results.json` that `run --out DIR` writes, or that folder) or, with `--model`, a history entry id or branch of that model (`8ball run MODEL --record` records one):
 
-```sh
+```sh norun plan.8ball.yaml stands for your model; the history ids are examples
 8ball run plan.8ball.yaml --seed 1 --json > base.json
 # … edit the plan …
 8ball run plan.8ball.yaml --seed 2 --json > cheaper-rent.json
@@ -54,9 +54,9 @@ Numbers are full precision (currency and percent outputs get number formats); pe
 
 `8ball diff OLD NEW` says what changed between two model files (YAML, JSON or encrypted `.age`), one sentence per change: `+` added, `−` removed, `~` changed. Formatting, comments and key order are not changes.
 
-```sh
+```sh run
 8ball diff crates/eightball-store/tests/fixtures/diff-old.8ball.yaml crates/eightball-store/tests/fixtures/diff-new.8ball.yaml
-# …: 5 added, 3 removed, 13 changed
+# => 5 added, 3 removed, 13 changed
 # ~ Model name: Shop plan → Shop plan v2
 # ~ Setting trials: 1000 → 5000
 # + New setting seed: 42
@@ -74,7 +74,7 @@ Inputs, assumptions, formulas, outputs, decisions, data entries, forecasts, esti
 
 ## LAN model sharing
 
-```sh
+```sh norun serves until stopped; needs a second machine on the LAN
 8ball share futura.8ball.yaml          # prints url: http://192.168.1.20:4889 and code: 482913
 8ball follow http://192.168.1.20:4889 --code 482913 --out futura-shared.8ball.yaml
 ```

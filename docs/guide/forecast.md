@@ -6,7 +6,7 @@ Forecast one series, a panel of series or a hierarchy, check the intervals, and 
 
 A long-format file has one row per series and period. Save this small illustrative dataset as `stores.csv`:
 
-```csv
+```csv file=stores.csv
 store,month,sales
 north,2024-01-01,10
 south,2024-01-01,5
@@ -26,7 +26,7 @@ north,2024-08-01,24
 south,2024-08-01,8
 ```
 
-```sh
+```sh run
 8ball forecast stores.csv --id store --time month --value sales \
   --horizon 3 --validation holdout:3 --methods single_moving_average --out store-forecast.csv
 ```
@@ -47,7 +47,7 @@ Methods are fitted and selected separately for each series. The summary contains
 
 Automatic ARIMA dominates panel time. It searches orders stepwise by AICc on conditional-sum-of-squares (CSS) fits, then refits the **two** CSS-best candidates by exact maximum likelihood and keeps the lower AICc (`exact`, the default). `fast` refits only the CSS-best candidate (the second only if that fit fails), the idea behind R `auto.arima(approximation = TRUE)`:
 
-```sh
+```sh norun panel.csv stands for your own panel file
 8ball forecast panel.csv --id store --horizon 12 --arima-search fast
 ```
 
@@ -74,7 +74,7 @@ CLI panel JSON retains a nested native forecast object and labels. MCP/Python pr
 
 ## Refit at rolling origins
 
-```sh
+```sh run
 8ball forecast stores.csv --id store --time month --value sales \
   --horizon 3 --backtest-length 4 --stride 2 --methods single_moving_average --json
 ```
@@ -110,7 +110,7 @@ Restrictions:
 
 Try the shipped exact-answer example:
 
-```sh
+```sh run
 8ball --json reconcile templates/reconcile-shops.json
 ```
 
@@ -170,7 +170,7 @@ Set `"method"` in the request (or `--method`, Python `method=`). These methods n
 | `wls_var` | weighted by each node's mean squared in-sample residual | `"residuals"` per node |
 | `mint_shrink` | MinT with a shrinkage covariance of residuals (as R `hts`) | `"residuals"` per node, time-aligned |
 
-```sh
+```sh norun request.json is built by hand from fc.json
 8ball forecast templates/data/store-sales.csv --id store --horizon 6 --json > fc.json
 # build {hierarchy, series, method} from fc.json (one record per node), then:
 8ball --json reconcile request.json --method wls_struct
@@ -200,7 +200,7 @@ With equal weights (`ols`) the constraint can never increase the total squared e
 
 With `--backtest-length`, every series reports how often its intervals actually contained the held-out values:
 
-```sh
+```sh run
 8ball forecast templates/data/store-sales.csv --id store --horizon 6 --backtest-length 24
 ```
 
@@ -217,7 +217,7 @@ Read coverage before trusting an interval. In the example above, model intervals
 
 Forecasts inside a model work the same way. Give the forecast rolling-window validation, and the simulation result (`forecasts`) and the HTML report's **Forecasts** table show the chosen method, which interval backs the assumption (model or conformal), its 80%/95% backtest coverage and the coverage of sums and means over each window:
 
-```yaml
+```yaml snippet
 forecasts:
   demand:
     series: passengers
@@ -231,7 +231,7 @@ forecasts:
 
 Series with many zero periods are classified (smooth, erratic, intermittent, lumpy) and, when intermittent or lumpy, also try Croston, SBA and TSB. Their simulated paths keep zero periods.
 
-```sh
+```sh run
 8ball forecast templates/data/spare-parts.csv --horizon 3 --backtest-length 36 --measure mase
 ```
 
@@ -247,7 +247,7 @@ Every result lists `quality` findings found before fitting (missing or negative 
 
 Instead of supplying forecasts for every node, give the leaf data and the structure. 8ball sums leaf histories into every aggregate, forecasts each node, simulates joint paths and reconciles (MinT shrinkage by default):
 
-```sh
+```sh run
 8ball forecast-hierarchy templates/data/shop-sales.csv --id store \
   --hierarchy templates/shop-hierarchy.csv --horizon 6
 8ball forecast-hierarchy templates/data/region-product-sales.csv \
@@ -260,7 +260,7 @@ Instead of supplying forecasts for every node, give the leaf data and the struct
 
 In a model, a forecast can name a hierarchy node, and its reconciled paths back `from_forecast` assumptions:
 
-```yaml
+```yaml snippet
 forecasts:
   total_sales:
     series: shops            # data entry pointing at the long-format leaf file
@@ -276,7 +276,7 @@ See the `shop-hierarchy-plan` template.
 
 For a series of returns, ask for `garch`:
 
-```sh
+```sh run
 8ball forecast templates/data/garch-returns.csv --methods garch --horizon 10
 ```
 

@@ -56,6 +56,14 @@
 //! values (`non_numeric_cell: NA()`), the value range, and a 0/1 mask of what is known. Matches
 //! Excel and LibreOffice may decide differently are refused ([`Reason::UncertainCriteria`]).
 //!
+//! `MATCH` with a constant key over constant cells folds to the position (text keys, also built
+//! with `&`, `LEFT`, `RIGHT`, `MID` from constants: case-insensitive with wildcards, reported
+//! folded; a miss is `#N/A`, approximated); otherwise the engine's `MATCH` on the range with blank
+//! and text cells missing. `INDEX` with constant indexes folds to the cell, else reads a table
+//! input narrowed to a constant row or column; text cells an exact `MATCH` index cannot reach are
+//! allowed, others refused. A text fallback of `IFERROR`/`IFNA` is display text (0), and
+//! `IF(c="-", 0, c)` over a formula cell is `c` (approximated).
+//!
 //! Text: a constant cell compared with a literal by `=` or `<>`, where the cell or the literal is
 //! text (`B5="Yes"`, `"yes"<>B5`, `B5=0`), folds into a boolean input
 //! `<switch cell's name>_is_<literal>` holding Excel's case-insensitive result (`<>` reads it

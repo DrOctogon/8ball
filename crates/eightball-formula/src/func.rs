@@ -6,6 +6,8 @@ pub enum Func {
     If,
     Ifs,
     Iferror,
+    /// IFNA(value, fallback): `fallback` when `value` is missing (NaN).
+    Ifna,
     And,
     Or,
     Not,
@@ -77,7 +79,10 @@ pub enum Func {
     /// NORM.S.DIST(z, cumulative): standard normal CDF or density.
     NormSDist,
     // lookup
+    /// INDEX(list, k), INDEX(table, row, [column]); see [`index`].
     Index,
+    /// MATCH(key, range, [type]); see [`find`].
+    Match,
     Choose,
     /// VLOOKUP(key, table, column, [approximate]); evaluated by [`lookup`].
     Vlookup,
@@ -103,6 +108,7 @@ impl Func {
         Func::If,
         Func::Ifs,
         Func::Iferror,
+        Func::Ifna,
         Func::And,
         Func::Or,
         Func::Not,
@@ -158,6 +164,7 @@ impl Func {
         Func::Normsdist,
         Func::NormSDist,
         Func::Index,
+        Func::Match,
         Func::Choose,
         Func::Vlookup,
         Func::Hlookup,
@@ -195,10 +202,9 @@ impl Func {
             Vlookup | Hlookup => (3, Some(4)),
             Table => (1, None),
             Log | Trunc => (1, Some(2)),
-            Round | Roundup | Rounddown | Power | Mod | Ceiling | Floor | Mround | Iferror => {
-                (2, Some(2))
-            }
-            Index => (2, Some(2)),
+            Round | Roundup | Rounddown | Power | Mod | Ceiling | Floor | Mround | Iferror
+            | Ifna => (2, Some(2)),
+            Index | Match => (2, Some(3)),
             If => (2, Some(3)),
             Ifs => (2, None),
             And | Or | Xor | Sum | Product | Average | Min | Max | Count | Median | Sumproduct
@@ -275,6 +281,7 @@ impl Func {
             | StdevP | Irr => true,
             Npv => i >= 1,
             Index => i == 0,
+            Match => i == 1,
             Sumif | Sumifs | Countif | Countifs | Averageifs | Minifs | Maxifs => self.is_range(i),
             _ => false,
         }
@@ -310,6 +317,13 @@ impl Func {
                     x(0)
                 } else {
                     x(1)
+                }
+            }
+            Ifna => {
+                if x(0).is_nan() {
+                    x(1)
+                } else {
+                    x(0)
                 }
             }
             And => b(all().all(truthy)),
@@ -404,7 +418,7 @@ impl Func {
                     (-0.5 * z * z).exp() / (2.0 * std::f64::consts::PI).sqrt()
                 }
             }
-            Vlookup | Hlookup | Table | Na => f64::NAN,
+            Vlookup | Hlookup | Table | Na | Match => f64::NAN,
             Sumif | Sumifs | Countif | Countifs | Averageifs | Minifs | Maxifs => f64::NAN,
             Index => {
                 let k = x(1);
@@ -546,6 +560,59 @@ pub fn lookup_cells(
         (0..keys).find(|&i| at(i, 0) == key)
     };
     found.map_or(f64::NAN, |i| at(i, index as usize - 1))
+}
+
+/// MATCH of `key` in the `len` values `at(0)`, `at(1)`, …: the 1-based position of the first
+/// value equal to `key` (`kind` 0), else, on values sorted ascending (`kind` > 0), of the last
+/// value ≤ `key`, or sorted descending (`kind` < 0) the last value ≥ `key`, found by binary
+/// search as Excel does (an unsorted range gives an arbitrary position). Not found: NaN (#N/A).
+pub fn find(len: usize, at: impl Fn(usize) -> f64, key: f64, kind: f64) -> f64 {
+    if key.is_nan() || kind.is_nan() {
+        return f64::NAN;
+    }
+    let kind = kind.trunc();
+    let found = if kind == 0.0 {
+        (0..len).find(|&i| at(i) == key)
+    } else {
+        // First position past the run of values on the key's side.
+        let before = |v: f64| if kind > 0.0 { v <= key } else { v >= key };
+        let (mut lo, mut hi) = (0, len);
+        while lo < hi {
+            let mid = (lo + hi) / 2;
+            if before(at(mid)) {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        lo.checked_sub(1)
+    };
+    found.map_or(f64::NAN, |i| (i + 1) as f64)
+}
+
+/// INDEX of a `rows` × `cols` range read through `cell(row, column)`: `row` and `column`
+/// (truncated, 1-based) pick a cell; with one index (`column` `None`) a one-row or one-column
+/// range is indexed along its length. Outside the range, a 0 index (a whole row or column) or one
+/// index on a 2-D range: NaN.
+pub fn index(
+    rows: usize,
+    cols: usize,
+    cell: impl Fn(usize, usize) -> f64,
+    row: f64,
+    column: Option<f64>,
+) -> f64 {
+    let (r, c) = match column {
+        Some(c) => (row, c),
+        None if rows == 1 => (1.0, row),
+        None if cols == 1 => (row, 1.0),
+        None => return f64::NAN,
+    };
+    let (r, c) = (r.trunc(), c.trunc());
+    if r >= 1.0 && c >= 1.0 && r <= rows as f64 && c <= cols as f64 {
+        cell(r as usize - 1, c as usize - 1)
+    } else {
+        f64::NAN
+    }
 }
 
 /// The comparison of a conditional aggregate's criterion (`SUMIFS(…, range, ">=5")`). Compiled,

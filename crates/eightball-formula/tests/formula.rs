@@ -136,7 +136,7 @@ fn grid_cell_references_resolve_through_the_mapping() {
 #[test]
 fn errors_are_reported_together_with_paths() {
     let m = from_yaml_str(
-        "schema: 8ball/v0\nname: t\ninputs: { list: [1, 2], label: hello }\nformulas:\n  a: ghost + 1\n  b: MATCH(1, 2, 3)\n  c: list * 2\n  d: label + 1\n  e: 1 +* 2\n  f: D9\n",
+        "schema: 8ball/v0\nname: t\ninputs: { list: [1, 2], label: hello }\nformulas:\n  a: ghost + 1\n  b: XLOOKUP(1, 2, 3)\n  c: list * 2\n  d: label + 1\n  e: 1 +* 2\n  f: D9\n",
     )
     .unwrap();
     let errs = Program::compile(&m).unwrap_err();
@@ -500,4 +500,44 @@ fn criterion_numbers_compare_like_libreoffice() {
             assert_eq!(Criterion::from_code(op.code(rounded)), (op, rounded));
         }
     }
+}
+
+#[test]
+fn match_and_index_check_their_ranges_and_read_node_tables() {
+    let errs = |formula: &str| {
+        Program::compile(
+            &from_yaml_str(&format!(
+                "schema: 8ball/v0\nname: t\ninputs:\n  up: [1, 3, 2]\n  t: [[1, 2], [3, 4]]\nformulas:\n  f: {formula}\n"
+            ))
+            .unwrap(),
+        )
+        .err()
+        .map(|e| e.into_iter().map(|d| d.message).collect::<Vec<_>>().join("; "))
+        .unwrap_or_default()
+    };
+    assert!(errs("MATCH(1, t, 0)").contains("MATCH searches one row or column; 't' is 2 × 2"));
+    assert!(errs("MATCH(2, up)").contains("needs 'up' sorted ascending (2 comes after 3)"));
+    assert!(errs("MATCH(2, up, -1)").contains("sorted descending (3 comes after 1)"));
+    assert_eq!(errs("MATCH(2, up, 0)"), "");
+    assert!(errs("INDEX(t, 2)").contains("INDEX on table 't' (2 × 2) needs a row and a column"));
+    assert_eq!(errs("INDEX(t, 2, 1) + INDEX(up, 2)"), "");
+
+    // A table naming a formula is read per trial.
+    let p = program(
+        "schema: 8ball/v0\nname: t\ninputs:\n  base: 1\n  key: 0\n  grid: [[1, moving], [3, 4]]\n  row: [[5, moving, 7]]\nformulas:\n  moving: base * 10\n  pos: MATCH(key, row, 0)\n  at: INDEX(grid, 1, pos)\n",
+    );
+    let mut env: Vec<Val> = p
+        .nodes
+        .iter()
+        .map(|n| match &n.def {
+            Def::Const(v) => v.clone(),
+            _ => Val::Const(f64::NAN),
+        })
+        .collect();
+    env[p.index_of("base").unwrap()] = Val::Trials(vec![1.0, 2.0]);
+    env[p.index_of("key").unwrap()] = Val::Trials(vec![10.0, 5.0]);
+    solve(&p, &mut env, 2);
+    let at = |n: &str| env[p.index_of(n).unwrap()].to_trials(2);
+    assert_eq!(at("pos"), [2.0, 1.0]);
+    assert_eq!(at("at"), [10.0, 1.0]);
 }

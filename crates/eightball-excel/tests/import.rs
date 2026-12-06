@@ -33,6 +33,7 @@ const SYNTHETIC: &[&str] = &[
     "lookups.xlsx",
     "shared.xlsx",
     "conditional.xlsx",
+    "match_index.xlsx",
 ];
 
 fn options(outputs: &[CellRef]) -> ImportOptions {
@@ -208,7 +209,7 @@ fn refused_cells_carry_their_reason() {
     assert_eq!(r["Model!B8"].2, ["Model!B8", "Model!B9"]);
     assert_eq!(r["Model!B10"].2, ["Model!B10"]);
     assert_eq!(reason("B11"), "array formula");
-    assert_eq!(reason("B12"), "INDEX with row and column");
+    assert!(!r.contains_key("Model!B12")); // INDEX with a constant row and column: the cell
     assert_eq!(reason("B13"), "range outside an aggregate");
     assert_eq!(r["Model!B14"].0, Status::Approximated);
     assert_eq!(reason("B14"), "#N/A imported as NaN");
@@ -847,5 +848,65 @@ fn conditional_aggregates_fold_or_compare_per_trial() {
         f("codes_not_cut").ends_with(" + 1048566)"),
         "{}",
         f("codes_not_cut")
+    );
+}
+
+fn f_of<'a>(model: &'a Model, name: &str) -> &'a str {
+    model.formulas[name].as_str()
+}
+
+#[test]
+fn match_and_index_fold_or_look_up_per_trial() {
+    let (model, _, r) = report_of("match_index.xlsx");
+    let cell = |c: &str| r.get(&format!("Model!{c}")).cloned();
+    assert_eq!(
+        cell("B9"),
+        Some((
+            Status::Folded,
+            "lookup of constant text key \"north\" folded to Data!A2".into()
+        ))
+    );
+    for c in ["B10", "B12", "B13", "B23", "B24", "B25"] {
+        assert_eq!(cell(c).map(|x| x.0), Some(Status::Folded), "{c}");
+    }
+    for c in ["B11", "B20", "B26"] {
+        assert_eq!(
+            cell(c),
+            Some((Status::Approximated, "#N/A imported as NaN".into())),
+            "{c}"
+        );
+    }
+    for c in ["B21", "B22", "B32", "B33", "B34"] {
+        assert_eq!(
+            cell(c),
+            Some((Status::Approximated, "display text treated as 0".into())),
+            "{c}"
+        );
+    }
+    assert_eq!(f_of(&model, "guarded"), "(display_source * 2) + 1");
+    for c in ["B14", "B15", "B16", "B17", "B18", "B19", "B31"] {
+        assert_eq!(cell(c), None, "{c} is converted");
+    }
+    assert_eq!(cell("B28"), Some((Status::Refused, "text value".into())));
+    assert_eq!(
+        cell("B29"),
+        Some((Status::Refused, "criteria match not certain".into()))
+    );
+    assert_eq!(
+        cell("B30"),
+        Some((Status::Refused, "unsupported construct".into()))
+    );
+    let f = |name: &str| model.formulas[name].as_str();
+    assert_eq!(f("two_way_fold"), "data_east_d4");
+    assert_eq!(f("text_position"), "2");
+    assert!(
+        f("row_by_constant").starts_with("INDEX("),
+        "{}",
+        f("row_by_constant")
+    );
+    assert!(
+        f("approximate").starts_with("MATCH(approximate_code, "),
+        "{}",
+        f("approximate")
     );
 }

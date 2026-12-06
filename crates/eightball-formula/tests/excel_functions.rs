@@ -254,7 +254,7 @@ fn deterministic(p: &Program) -> Vec<Val> {
 
 /// e28 groups: each expression over the group's inputs equals LibreOffice's recalculated value
 /// (or Excel's documented one where the fixture says LibreOffice differs) to 1e-12; `null` is an
-/// Excel error, NaN here.
+/// Excel error: NaN here, or ±inf for a division by zero.
 #[test]
 fn formula_groups_match_libreoffice() {
     let f = fixture();
@@ -277,7 +277,10 @@ fn formula_groups_match_libreoffice() {
                 other => panic!("{expr}: {other:?}"),
             };
             match case["expected"].as_f64() {
-                None => assert!(got.is_nan(), "{name}: {expr} = {got}, expected an error"),
+                None => assert!(
+                    !got.is_finite(),
+                    "{name}: {expr} = {got}, expected an error"
+                ),
                 Some(want) => assert!(
                     rel_err(got, want) <= 1e-12 || (got - want).abs() <= 1e-12,
                     "{name}: {expr} = {got}, expected {want} ({})",

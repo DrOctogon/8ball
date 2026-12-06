@@ -795,6 +795,214 @@
      "source": "libreoffice"
     }
    ]
+  },
+  "lookup": {
+   "inputs": {
+    "asc": [
+     10,
+     20,
+     20,
+     30,
+     50
+    ],
+    "desc": [
+     50,
+     30,
+     20,
+     20,
+     10
+    ],
+    "codes": [
+     3,
+     1,
+     4,
+     1,
+     5
+    ],
+    "gaps": [
+     [
+      1
+     ],
+     [
+      "missing"
+     ],
+     [
+      3
+     ],
+     [
+      "missing"
+     ]
+    ],
+    "grid": [
+     [
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6
+     ],
+     [
+      7,
+      8,
+      9
+     ]
+    ],
+    "across": [
+     [
+      10,
+      20,
+      30
+     ]
+    ]
+   },
+   "formulas": {
+    "missing": "NA()"
+   },
+   "cases": [
+    {
+     "expr": "MATCH(20, asc)",
+     "expected": 3,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MATCH(25, asc, 1)",
+     "expected": 3,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MATCH(5, asc, 1)",
+     "expected": null,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MATCH(100, asc, 1)",
+     "expected": 5,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MATCH(20, asc, 0)",
+     "expected": 2,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MATCH(21, asc, 0)",
+     "expected": null,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MATCH(20, desc, -1)",
+     "expected": 4,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MATCH(25, desc, -1)",
+     "expected": 2,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MATCH(60, desc, -1)",
+     "expected": null,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MATCH(5, desc, -1)",
+     "expected": 5,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MATCH(1, codes, 0)",
+     "expected": 2,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MATCH(0, gaps, 0)",
+     "expected": null,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MATCH(3, gaps, 0)",
+     "expected": 3,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MATCH(20, across, 0)",
+     "expected": 2,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MATCH(31, across, 1)",
+     "expected": 3,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "INDEX(grid, 2, 3)",
+     "expected": 6,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "INDEX(grid, 3.9, 1.2)",
+     "expected": 7,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "INDEX(grid, 4, 1)",
+     "expected": null,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "INDEX(across, 2)",
+     "expected": 20,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "INDEX(asc, 4)",
+     "expected": 30,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "INDEX(asc, 6)",
+     "expected": null,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "INDEX(asc, 2, 1)",
+     "expected": 20,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "INDEX(grid, MATCH(4, codes, 0), MATCH(30, across, 0))",
+     "expected": 9,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "IFNA(MATCH(21, asc, 0), -1)",
+     "expected": -1,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "IFNA(MATCH(20, asc, 0), -1)",
+     "expected": 2,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "IFNA(NA(), 3)",
+     "expected": 3,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "IFNA(1/0, 7)",
+     "expected": null,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "IFERROR(MATCH(21, asc, 0), -2)",
+     "expected": -2,
+     "source": "libreoffice"
+    }
+   ]
   }
  }
 }

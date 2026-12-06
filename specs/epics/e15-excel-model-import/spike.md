@@ -505,6 +505,71 @@ before and after. Evaluation itself is still a tree walk allocating a vector per
 (about 6.5 ns per node and trial, mostly allocation); a compiled instruction list with reused
 buffers and more parallel blocks are the next steps if needed.
 
+## After e29s04
+
+Follow-up to e29s03 on the two remaining importer costs. Same method (release build of the measure
+example, `--iterate`, each workbook alone under `timeout 600` and `/usr/bin/time -l`). *Before* is
+v2 after e29 (`bc9d952`) measured on the same machine the same day; the measure outputs (shares,
+reasons, value comparison) are **byte-identical** before and after for all 10 Ofgem workbooks and
+for the first sample (27 workbooks; also identical to the e29s03 record).
+
+**Changes.**
+- Conditional aggregates (`SUMIFS`, `COUNTIFS`, …): the scan of a criteria range under a criterion
+  (which cells it selects, whether some depend on the trial, or why it is refused) is memoized per
+  (range, clipped size, criterion), and the value range's classification (number, logical, other,
+  up to the first refused cell) per (range, clipped size). The cached results are the ones the scan
+  returned, refusal reason included, so outcomes are unchanged. On the Supplementary workbook
+  1,227,050 of 1,227,140 criteria scans are cache hits (90 distinct); its translation went from
+  about 200 s to 25 s.
+- Translation pieces: an aggregate's cell list (`SUM(range)`, a folded `SUMIFS`) was two pieces per
+  cell (the cell and a `", "` string); it is now one piece holding the list, and fixed text pieces no
+  longer allocate. The Supplementary workbook's translations held 122.8 million pieces (56 bytes
+  each plus 63 million small strings); now 15.0 million. Formula text is borrowed from the workbook
+  instead of copied. Peak memory at the end of translation: 9.1 GB → 4.7 GB.
+
+| Workbook | Time, peak RSS before | After |
+|---|---|---|
+| Annex 2 wholesale cost allowance | 16.9 s, 1.27 GB | 16.9 s, 1.23 GB |
+| Annex 3 network, electricity (v1.25) | 16.2 s, 1.33 GB | 16.1 s, 1.59 GB |
+| Annex 3 network, gas (v1.21) | 0.8 s, 0.12 GB | 0.7 s, 0.10 GB |
+| Annex 4 policy cost allowance (v1.25) | 0.2 s, 0.04 GB | 0.2 s, 0.04 GB |
+| Annex 5 smart metering and industry charges (v1.22) | 0.1 s, 0.03 GB | 0.1 s, 0.03 GB |
+| Annex 8 adjustment allowance (v1.14) | 0.1 s, 0.03 GB | 0.2 s, 0.03 GB |
+| Annex 9 levelisation and levelised cap levels | 1.0 s, 0.18 GB | 1.0 s, 0.17 GB |
+| Default tariff cap level | 3.1 s, 0.35 GB | 3.1 s, 0.33 GB |
+| Pre-levelised rates model (v1.30) | 3.0 s, 0.34 GB | 2.9 s, 0.33 GB |
+| Supplementary workbook: demand and losses (v1.19) | 292 s, 8.09 GB | 169 s, 8.15 GB |
+| **Total** | **333 s** | **210 s** |
+
+Peak RSS on macOS varies with memory pressure (the memory compressor; e29s03 measured 6.35 GB for
+the Supplementary workbook under load, 8.09 GB alone here). Annex 3 electricity peaks about 0.3 GB
+higher after the criteria cache, repeatably (1.33 → 1.59–1.65 GB in four runs); the cache itself
+holds a few MB there (108 masks), and the cause was not found within this story. Annex 2 and 3 now
+spend their time in `INDEX`/`MATCH` scans (`range_cell` per cell of the looked-up line), not in
+criteria.
+
+**Where the Supplementary workbook's time and memory go now** (phase timings of an instrumented
+run under load): reading 12 s and +1.1 GB (calamine values and formula text), translation 25 s,
+`build` about 55 s and +1.6 GB, then the engine compile of the 490,770-formula model about 110 s
+(the 8ball parser over expressions listing every cell of their ranges by node name), done once in
+the import and once more by the measure's deterministic run. The peak (8.1 GB) is no longer in
+translation but in `build` and the compile: the model's expression strings (an expression names
+every cell of its ranges, tens of thousands of names for some cells), the report (formula text and
+cell address per visited cell), the workbook still held, and the compiled program.
+
+**Targets.** Not met. The full Ofgem measure takes 210 s in total (the Supplementary workbook 169
+s of it) against under 2 minutes; peak memory is under 1 GB for 7 of the 10 workbooks, 1.2–1.6 GB
+for Annex 2 and 3 and 8.1 GB for the Supplementary workbook against 1 GB. The 1 GB target for the
+Supplementary workbook is not reachable by trimming: it needs a redesign in which ranges stay
+ranges end to end. The importer would emit a range (`SUM(sheet_range)`) as a reference to a vector
+or table node instead of a list of per-cell node names; the model format and engine would accept
+such range nodes (a vector assembled from cell nodes, shared by every formula that reads the same
+range) so neither the model strings nor the compiled program grow with range length times readers;
+and the import would release the workbook's values and formula text once the nodes are built (the
+report's formula text generated from the workbook on demand rather than stored per cell). Smaller
+steps that remain: intern node names, a per-line cache for `INDEX`/`MATCH` scans (Annex 2/3 time),
+and compiling the model once (the measure compiles it twice).
+
 ## Proposed slicing
 
 See `epic.yaml`: import core and report (same-sheet, today's functions) → cross-sheet and naming →

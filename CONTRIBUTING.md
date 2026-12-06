@@ -50,7 +50,7 @@ For isolated Git worktrees, use a separate `CARGO_TARGET_DIR` per worktree when 
 
 ## Documentation checks
 
-- [docs/v2.md](docs/v2.md) describes implemented standalone workflows; [architecture](specs/tech-architecture/architecture.md) describes actual code, not proposed crates.
+- The [user guide](docs/guide/README.md) describes implemented workflows; [architecture](specs/tech-architecture/architecture.md) describes actual code, not proposed crates.
 - Keep historical ADR proposals separate from implementation notes.
 - Test copied CLI/Python examples against the current API. `Model.load()` and `result["output"].summary` are the existing Python interfaces.
 - Mark unreleased features, missing UI controls and unverified installer/workbook parity explicitly. A version string or changelog heading does not establish publication.

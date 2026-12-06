@@ -43,7 +43,7 @@ Then validate, run, and create a report:
 8ball report launch.8ball.yaml -o launch-report.html
 ```
 
-Example models and datasets are in [`templates/`](templates/), including six [beauty & cosmetics decision models](docs/v2.md#beauty--cosmetics-templates).
+Example models and datasets are in [`templates/`](templates/), including six [beauty & cosmetics decision models](docs/guide/build-a-model.md#beauty--cosmetics-templates).
 
 ## Command line
 
@@ -136,7 +136,7 @@ print(result["profit"].summary)
 
 The Python package also exposes forecasting, optimization, connectors, PRIM, VOI, and bootstrap. Optional pandas conversion is available with the `pandas` extra.
 
-Long-format panel files can be forecast through Python or MCP. The [v2 guide](docs/v2.md) provides a runnable CSV, a panel-to-hierarchy workflow, API contracts and validation limits:
+Long-format panel files can be forecast through Python or MCP. The [forecast guide](docs/guide/forecast.md) provides a runnable CSV, a panel-to-hierarchy workflow, API contracts and validation limits:
 
 ```python
 from eightball import forecast
@@ -189,7 +189,7 @@ The MCP tool is `reconcile_forecasts`. Input is leaf records, not the complete r
 
 Optional `paths[scenario][period]` must represent **aligned joint scenarios** across every leaf. Parents sum each scenario row, and intervals are empirical quantiles of those totals—not sums of marginal bounds. Dependence is not estimated, and independently sorted marginal quantiles must not be treated as joint scenarios. With points only, no aggregate intervals are invented. Point totals are sums of leaf points, not necessarily aggregate medians. Output is capped at 16 million numeric values (including paths and bounds) to prevent deep hierarchies from amplifying a small input into unbounded memory use.
 
-With a base forecast for every node (leaves and parents), set `method` to `top_down`, `middle_out` (with `level`), `ols`, `wls_struct`, `wls_var` or `mint_shrink` (the last two need in-sample `residuals`); see the [v2 guide](docs/v2.md#other-reconciliation-methods). Grouped totals (a leaf under several aggregates) use `aggregates` instead of edges. `8ball forecast-hierarchy` (MCP `forecast_hierarchy`, Python `forecast_hierarchy()`) builds every level from leaf data, simulates joint paths that share historical dates across series, and reconciles them; a model forecast can use one node through `hierarchy:`. The desktop **Forecasting → Many series (panel)** view does both.
+With a base forecast for every node (leaves and parents), set `method` to `top_down`, `middle_out` (with `level`), `ols`, `wls_struct`, `wls_var` or `mint_shrink` (the last two need in-sample `residuals`); see the [forecast guide](docs/guide/forecast.md#other-reconciliation-methods). Grouped totals (a leaf under several aggregates) use `aggregates` instead of edges. `8ball forecast-hierarchy` (MCP `forecast_hierarchy`, Python `forecast_hierarchy()`) builds every level from leaf data, simulates joint paths that share historical dates across series, and reconciles them; a model forecast can use one node through `hierarchy:`. The desktop **Forecasting → Many series (panel)** view does both.
 
 ## R (unreleased v2)
 
@@ -210,7 +210,7 @@ A task-pane add-in in [integrations/excel](integrations/excel) runs a model on w
 
 ## LAN sharing (unreleased v2)
 
-`8ball share MODEL` shares a saved model read-only with colleagues on the same network (URL plus a 6-digit pairing code; plain HTTP); `8ball follow URL --code CODE` or the desktop's **File → Open shared model…** follows it. See [LAN model sharing](docs/v2.md#18-lan-model-sharing) for hand-over and security limits.
+`8ball share MODEL` shares a saved model read-only with colleagues on the same network (URL plus a 6-digit pairing code; plain HTTP); `8ball follow URL --code CODE` or the desktop's **File → Open shared model…** follows it. See [LAN model sharing](docs/guide/share-and-report.md#lan-model-sharing) for hand-over and security limits.
 
 ## Monitoring metrics (unreleased v2)
 
@@ -230,7 +230,7 @@ Endpoint prefixes (for example VictoriaMetrics `/select/0/prometheus`) are suppo
 
 `8ball credentials set openai` stores supported cloud and market-data keys in the native OS credential store. Environment variables override keychain entries for CI and headless systems. Secret values are never shown by `credentials status`.
 
-`8ball encrypt FILE` protects a model or data file at rest with a passphrase (age format, `FILE.age`); every surface opens `.age` files in memory. Outputs, reports and run receipts are still written in plaintext. See [encrypted files](docs/v2.md#13-encrypted-model-and-data-files).
+`8ball encrypt FILE` protects a model or data file at rest with a passphrase (age format, `FILE.age`); every surface opens `.age` files in memory. Outputs, reports and run receipts are still written in plaintext. See [encrypted files](docs/guide/build-a-model.md#encrypted-model-and-data-files).
 
 Models, datasets and simulation results are processed locally by default. AI content goes to the configured endpoint: loopback stays on the device, but LAN/cloud or custom URLs may leave it. Connectors make only explicit requests. See [SECURITY.md](SECURITY.md) for reporting status and the trust boundary.
 
@@ -261,7 +261,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development details.
 ## Project documentation
 
 - [`INSTALL.md`](INSTALL.md) — release downloads and source installation
-- [`docs/v2.md`](docs/v2.md) — panels, rolling backtests, bottom-up reconciliation and metrics imports
+- [`docs/guide/`](docs/guide/README.md) — the user guide by task: build, data, forecast, decide, analyse, share, Excel, agents
+- [`docs/reference/model/`](docs/reference/model/README.md) — one reference page per model-file section
+- [`docs/whats-new.md`](docs/whats-new.md) — user-visible changes per release
 - [`docs/parity.md`](docs/parity.md) — every capability and its entry point in the model file, CLI, MCP, Python, R and desktop
 - [`CHANGELOG.md`](CHANGELOG.md) — release history
 - [`specs/product/SCOPE_v1.md`](specs/product/SCOPE_v1.md) — v1 scope and success criteria

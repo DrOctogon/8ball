@@ -45,9 +45,10 @@ pub fn import(path: &Path, options: &ImportOptions) -> Result<(Model, ImportRepo
     if options.outputs.is_empty() {
         outputs = unread(&formulas, default_sheet);
     } else {
+        let mut seen = HashSet::new();
         for c in &options.outputs {
             let k = (sheet_index(&c.sheet)?, (c.row, c.col));
-            if !outputs.contains(&k) {
+            if seen.insert(k) {
                 outputs.push(k);
             }
         }
@@ -370,6 +371,7 @@ fn build(
     let mut keys_tables: std::collections::BTreeMap<Rect, BTreeSet<Key>> = Default::default();
     // 0/1 lists → the range that names them.
     let mut masks: std::collections::BTreeMap<&[bool], Rect> = Default::default();
+    let output_set: HashSet<&Key> = outputs.iter().collect();
     for (&k, s) in &state {
         match s {
             State::Ok => {
@@ -397,7 +399,7 @@ fn build(
                     }
                 }
             }
-            State::Input(_) if outputs.contains(&k) || marks.params.contains(&k) => {
+            State::Input(_) if output_set.contains(&k) || marks.params.contains(&k) => {
                 needed.insert(k);
             }
             _ => {}

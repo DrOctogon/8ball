@@ -1,7 +1,7 @@
 story_id: e29s01
 title: Profile and fix the importer's hot paths
 spec: e29s01-importer-hot-paths.md
-status: planned
+status: passing
 bcps: 5
 risk: P1
 tasks:
@@ -9,9 +9,9 @@ tasks:
     description: "Profile the measure example on medium and large Ofgem workbooks; record where time and memory go"
     verify: "profiler output summarised in the spike"
     risk: P2
-    status: planned
+    status: passing
   - id: 2
     description: "Fix the hot paths found; measure output identical before/after on both samples. depends-on: 1"
     verify: "cargo test -p eightball-excel; diff of measure outputs"
     risk: P1
-    status: planned
+    status: passing

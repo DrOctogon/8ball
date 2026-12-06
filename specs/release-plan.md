@@ -144,8 +144,8 @@ Scope: [SCOPE_v3.yaml](product/SCOPE_v3.yaml). Previous scope: [SCOPE_beyond-v2.
 | 6 | e18 forecast and distribution quality (aggregate coverage; Johnson SU, KDE, mixtures) | 1.5 | implemented (2026-12-05), merged into `v2`; released in draft `3.0.0-rc.3` |
 | 7 | e21 v2 follow-ups (e06 oracle gaps; desktop frontier progress/cancel) | 1.3 | implemented (2026-12-05), merged into `v2`; released in draft `3.0.0-rc.3` |
 
-## v4 (draft scope, 2026-12-05; awaiting approval)
-Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_v3.yaml](product/SCOPE_v3.yaml), released as draft v3 `3.0.0-rc.3`.
+## v4 (approved 2026-12-05; released as drafts 4.0.0-rc.1 and 4.0.0-rc.2)
+Scope: [SCOPE_v4.yaml](product/SCOPE_v4.yaml). Previous scope: [SCOPE_v3.yaml](product/SCOPE_v3.yaml), released as draft v3 `3.0.0-rc.3`.
 
 | Order | Epic | WSJF | Status |
 |---|---|---|---|
@@ -155,3 +155,14 @@ Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_v3
 | 4 | e25 reports for managers (scenario comparison, PDF, results workbook) | 2.2 | implemented (2026-12-06), merged into `v2`; released in draft `4.0.0-rc.2` |
 | 5 | e26 forecasting follow-ups (non-negative reconciliation, opt-in fast auto-ARIMA, O(n log n) Kendall) | 1.6 | implemented (2026-12-06), merged into `v2`; released in draft `4.0.0-rc.2` |
 | 6 | e27 Excel import follow-ups (text approximate lookups, opt-in #REF!-as-missing, second workbook sample) | 1.4 | implemented (2026-12-06), merged into `v2`; released in draft `4.0.0-rc.2` |
+
+## v5 (draft scope, 2026-12-06; awaiting approval)
+Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_v4.yaml](product/SCOPE_v4.yaml).
+
+| Order | Epic | WSJF | Status |
+|---|---|---|---|
+| 1 | e28 spreadsheet function coverage (SUMIFS family, MATCH/2-D INDEX, dates, MIN/MAXIFS) | 3.4 | proposed |
+| 2 | e29 large models (importer and engine performance on million-formula workbooks) | 2.8 | proposed — **rc.1 after e28 + e29** |
+| 3 | e30 scenarios and model diff | 2.4 | proposed |
+| 4 | e31 surface parity sweep (R for v3-v4 features, CI-checked parity matrix) | 2.0 | proposed — **rc.2 after e30 + e31** |
+| 5 | e32 documentation by task with tested examples | 1.8 | proposed — **rc.3 after e32** |

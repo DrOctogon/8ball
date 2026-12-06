@@ -1,0 +1,67 @@
+feature_name: v4 — proof in the real apps, decision trees, analyst workflows and reports
+status: approved (2026-12-05)
+target: v4 (after draft 3.0.0-rc.3; unsigned prereleases only, D22)
+updated: "2026-12-05"
+slicing_note: Every story is vertical (engine, CLI, MCP, Python, R where the CLI covers it, desktop) and checked against a reference.
+source: v3 known limits (untried native dialogs, Excel add-in, LAN sharing, keyed sources), specs/ux/AUDIT-2026-12.md deferrals, v2_remaining in specs/state.yaml, `shortcut:` debt, and the beauty & cosmetics templates' gaps (elasticity and promotion lift are assumed, not estimated)
+
+core_value: >
+  Make what 8ball already does provably work where users run it (native desktop, Excel, real keys),
+  add the decision-analysis tool analysts still reach for elsewhere (decision trees), let CPG analysts
+  estimate the drivers they currently assume (price elasticity, promotion lift), and turn results into
+  something they can hand to a manager.
+
+in_scope:
+  - id: e22
+    item: Proof in the real apps — native desktop end-to-end in CI (Tauri WebDriver on Linux and Windows, covering open/save/report/import paths that the browser bridge cannot), a contract-test lane for keyed sources (BLS, FRED, Open-Meteo, EIA) that runs when repository secrets are set and is skipped otherwise, Excel add-in tests against Office's own test harness where available, dark-theme and screen-reader passes, and warnings shown alongside errors
+    wsjf: 3.4
+  - id: e23
+    item: Decision trees — decision, chance and end nodes with probabilities and payoffs (constants, formulas or simulated outputs), rollback to expected value or a chosen risk measure, optimal policy, sensitivity of the policy to probabilities, value of perfect information; model-file section, CLI, MCP, Python and a desktop tree editor
+    wsjf: 3.0
+  - id: e24
+    item: CPG analytics pack — estimate price elasticity (log-log regression with promotion, seasonality and holiday terms) and promotion lift (baseline vs. promoted weeks) from sales history using e16 preparation and e17 regression, feeding the estimates and their uncertainty straight into assumptions; beauty templates gain an "estimate from your data" path
+    wsjf: 2.6
+  - id: e25
+    item: Reports for managers — one-click scenario comparison (two or more saved runs side by side), PDF export (rendered, not print-to-PDF), and a results workbook export (.xlsx with inputs, statistics, percentiles and charts as images)
+    wsjf: 2.2
+  - id: e26
+    item: Forecasting accuracy and speed follow-ups — non-negative reconciliation (reconciled paths that cannot go below zero), an opt-in fast auto-ARIMA (refit only the CSS-best candidate, R's approximation) for large panels with its selection difference reported, and Knight's O(n log n) Kendall tau beyond 20k rows
+    wsjf: 1.6
+  - id: e27
+    item: Excel import follow-ups — text lookup keys with approximate match (Excel's text collation), an explicit `#REF!`-as-missing option for unused branches (off by default, reported), and a second measured workbook sample from a different author to check the function list
+    wsjf: 1.4
+
+release_cadence: >
+  Draft prereleases v4.0.0-rc.N (unsigned, D22) after every two finished epics, using the throwaway-tag dry run.
+  Planned cuts — rc.1 after e22 + e23, rc.2 after e24 + e25, rc.3 after e26 + e27.
+
+out_of_scope:
+  - item: Stable releases, signing, notarization
+    why: D22.
+  - item: Crystal Ball .xls definitions import
+    why: Proprietary format; e15 imports the spreadsheet model and users mark uncertainty.
+  - item: TimesFM 2.5, Granite TTM, Kronos
+    why: Still blocked by the ADR-0014 gate; revisit when upstream changes.
+  - item: Hosted services, Google Sheets add-in, real-time multi-writer editing
+    why: Contrary to local-first operation or needs a server/CRDT stack.
+  - item: Mixed models, factor analysis, SPSS formats
+    why: Cost far above value for the target users.
+
+constraints:
+  - Core stays pure Rust and offline; Python libraries are oracles only; new dependencies pass deny.toml.
+  - Existing models keep bit-identical results.
+  - Every capability reachable from the model file, CLI, MCP, Python and desktop.
+  - Keyed-source tests never print or commit keys; they run only with repository secrets.
+
+success_criteria:
+  - e22 native desktop e2e runs in CI on Linux and Windows and covers open, save, report export and Excel import through real dialogs or their test hooks; keyed contract tests pass when secrets are set; axe, dark theme and VoiceOver/NVDA checks recorded; warnings visible with errors.
+  - e23 rollback, optimal policy and EVPI match a hand-solved reference (and a published textbook example) exactly; trees with simulated payoffs match the simulation's expected values.
+  - e24 elasticity and lift estimates match statsmodels on fixtures; a template run from estimated parameters reproduces the estimated uncertainty.
+  - e25 PDF and xlsx exports open in standard readers (checked with a parser), contain every output's statistics, and scenario comparison flags differences beyond Monte Carlo error.
+  - e26 non-negative reconciliation keeps every path ≥ 0 with coherence; fast auto-ARIMA reports the share of series whose selected model differs; Kendall n log n matches the O(n²) result.
+  - e27 text approximate match matches Excel collation on fixtures; the second sample's converted share is recorded next to the first.
+
+references:
+  - specs/product/SCOPE_v3.yaml (previous scope)
+  - specs/ux/AUDIT-2026-12.md
+  - specs/state.yaml (v2_remaining)

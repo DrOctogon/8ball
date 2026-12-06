@@ -1,67 +1,61 @@
-feature_name: v4 — proof in the real apps, decision trees, analyst workflows and reports
-status: approved (2026-12-05)
-target: v4 (after draft 3.0.0-rc.3; unsigned prereleases only, D22)
-updated: "2026-12-05"
-slicing_note: Every story is vertical (engine, CLI, MCP, Python, R where the CLI covers it, desktop) and checked against a reference.
-source: v3 known limits (untried native dialogs, Excel add-in, LAN sharing, keyed sources), specs/ux/AUDIT-2026-12.md deferrals, v2_remaining in specs/state.yaml, `shortcut:` debt, and the beauty & cosmetics templates' gaps (elasticity and promotion lift are assumed, not estimated)
+feature_name: v5 — spreadsheet coverage, large models, scenarios and a complete, consistent product surface
+status: draft (2026-12-06); awaiting user approval
+target: v5 (after draft 4.0.0-rc.2; unsigned prereleases only, D22)
+updated: "2026-12-06"
+slicing_note: Every story is vertical (engine, CLI, MCP, Python, R, desktop) and checked against a reference.
+source: e27 second workbook sample (SUMIFS, MATCH/2-D INDEX, date/text functions block 83% of Ofgem formula cells; 22 min / 2.5 GB to measure), R package coverage (wraps only run/report/optimize/forecast/validate/template), docs/v2.md now documents v2-v4 under one v2 name, and analyst requests seen in templates (scenarios are hand-copied model variants)
 
 core_value: >
-  Make what 8ball already does provably work where users run it (native desktop, Excel, real keys),
-  add the decision-analysis tool analysts still reach for elsewhere (decision trees), let CPG analysts
-  estimate the drivers they currently assume (price elasticity, promotion lift), and turn results into
-  something they can hand to a manager.
+  Import the spreadsheets analysts actually use, handle the large ones quickly, let them compare named
+  scenarios inside one model, and make every capability reachable and documented the same way on every surface.
 
 in_scope:
-  - id: e22
-    item: Proof in the real apps — native desktop end-to-end in CI (Tauri WebDriver on Linux and Windows, covering open/save/report/import paths that the browser bridge cannot), a contract-test lane for keyed sources (BLS, FRED, Open-Meteo, EIA) that runs when repository secrets are set and is skipped otherwise, Excel add-in tests against Office's own test harness where available, dark-theme and screen-reader passes, and warnings shown alongside errors
+  - id: e28
+    item: Spreadsheet function coverage — SUMIFS/COUNTIFS/AVERAGEIFS/SUMIF/COUNTIF (numeric criteria and folded text criteria), MATCH and 2-D INDEX, date serials and YEAR/MONTH/DAY/DATE/EDATE/EOMONTH/DAYS/NETWORKDAYS, MIN/MAXIFS, IFERROR on lookups; in the engine where numeric and in the importer where foldable; Excel-equivalent results on LibreOffice-recalculated fixtures; re-measure both samples
     wsjf: 3.4
-  - id: e23
-    item: Decision trees — decision, chance and end nodes with probabilities and payoffs (constants, formulas or simulated outputs), rollback to expected value or a chosen risk measure, optimal policy, sensitivity of the policy to probabilities, value of perfect information; model-file section, CLI, MCP, Python and a desktop tree editor
-    wsjf: 3.0
-  - id: e24
-    item: CPG analytics pack — estimate price elasticity (log-log regression with promotion, seasonality and holiday terms) and promotion lift (baseline vs. promoted weeks) from sales history using e16 preparation and e17 regression, feeding the estimates and their uncertainty straight into assumptions; beauty templates gain an "estimate from your data" path
-    wsjf: 2.6
-  - id: e25
-    item: Reports for managers — one-click scenario comparison (two or more saved runs side by side), PDF export (rendered, not print-to-PDF), and a results workbook export (.xlsx with inputs, statistics, percentiles and charts as images)
-    wsjf: 2.2
-  - id: e26
-    item: Forecasting accuracy and speed follow-ups — non-negative reconciliation (reconciled paths that cannot go below zero), an opt-in fast auto-ARIMA (refit only the CSS-best candidate, R's approximation) for large panels with its selection difference reported, and Knight's O(n log n) Kendall tau beyond 20k rows
-    wsjf: 1.6
-  - id: e27
-    item: Excel import follow-ups — text lookup keys with approximate match (Excel's text collation), an explicit `#REF!`-as-missing option for unused branches (off by default, reported), and a second measured workbook sample from a different author to check the function list
-    wsjf: 1.4
+  - id: e29
+    item: Large models — importer and engine performance on million-formula workbooks (streaming XML read, cell-graph memory, compiled formula evaluation over trials); targets measured on the Ofgem sample (full measure under 2 minutes and 1 GB), plus simulation of a 100k-formula model
+    wsjf: 2.8
+  - id: e30
+    item: Scenarios and model diff — named scenarios (sets of input/assumption overrides) in the model file, run all scenarios with common random numbers and compare them (reusing e25 comparison and reports); a semantic diff between two model versions (what changed in inputs, distributions, formulas, outputs) in the CLI and History
+    wsjf: 2.4
+  - id: e31
+    item: Surface parity sweep — R package wraps every CLI capability added in v3-v4 (data fetch/refresh/prepare, test/regress, tree, estimate, compare, report pdf/xlsx, import-excel, frontier); a generated parity matrix (model file, CLI, MCP, Python, R, desktop) checked in CI so a missing surface fails the build
+    wsjf: 2.0
+  - id: e32
+    item: Documentation for v3-v5 — split docs/v2.md into a user guide by task (Build, Data, Forecast, Decide, Analyse, Share) with a reference page per model section, tested code examples (doc examples run in CI), and a "what's new" per release
+    wsjf: 1.8
 
 release_cadence: >
-  Draft prereleases v4.0.0-rc.N (unsigned, D22) after every two finished epics, using the throwaway-tag dry run.
-  Planned cuts — rc.1 after e22 + e23, rc.2 after e24 + e25, rc.3 after e26 + e27.
+  Draft prereleases v5.0.0-rc.N (unsigned, D22) after every two finished epics with the throwaway-tag dry run:
+  rc.1 after e28 + e29, rc.2 after e30 + e31, rc.3 after e32.
 
 out_of_scope:
   - item: Stable releases, signing, notarization
     why: D22.
-  - item: Crystal Ball .xls definitions import
-    why: Proprietary format; e15 imports the spreadsheet model and users mark uncertainty.
-  - item: TimesFM 2.5, Granite TTM, Kronos
-    why: Still blocked by the ADR-0014 gate; revisit when upstream changes.
-  - item: Hosted services, Google Sheets add-in, real-time multi-writer editing
-    why: Contrary to local-first operation or needs a server/CRDT stack.
-  - item: Mixed models, factor analysis, SPSS formats
-    why: Cost far above value for the target users.
+  - item: Text values in the engine (string-valued formulas)
+    why: The engine stays numeric; text is folded at import time or refused with a reason.
+  - item: VBA/macros, pivot tables, Power Query in imported workbooks
+    why: Not formula cells; reported as unsupported constructs.
+  - item: macOS native end-to-end in CI
+    why: tauri-driver does not support macOS; revisit if Tauri adds it.
+  - item: TimesFM, Granite TTM, Kronos; hosted services; multi-writer editing; SPSS; mixed models
+    why: Unchanged from v4 (licence gate, local-first, cost vs value).
 
 constraints:
   - Core stays pure Rust and offline; Python libraries are oracles only; new dependencies pass deny.toml.
   - Existing models keep bit-identical results.
-  - Every capability reachable from the model file, CLI, MCP, Python and desktop.
-  - Keyed-source tests never print or commit keys; they run only with repository secrets.
+  - Every capability reachable from the model file, CLI, MCP, Python, R and desktop (enforced by e31's parity check).
+  - The importer never produces silently wrong values: every cell is converted exactly or reported.
 
 success_criteria:
-  - e22 native desktop e2e runs in CI on Linux and Windows and covers open, save, report export and Excel import through real dialogs or their test hooks; keyed contract tests pass when secrets are set; axe, dark theme and VoiceOver/NVDA checks recorded; warnings visible with errors.
-  - e23 rollback, optimal policy and EVPI match a hand-solved reference (and a published textbook example) exactly; trees with simulated payoffs match the simulation's expected values.
-  - e24 elasticity and lift estimates match statsmodels on fixtures; a template run from estimated parameters reproduces the estimated uncertainty.
-  - e25 PDF and xlsx exports open in standard readers (checked with a parser), contain every output's statistics, and scenario comparison flags differences beyond Monte Carlo error.
-  - e26 non-negative reconciliation keeps every path ≥ 0 with coherence; fast auto-ARIMA reports the share of series whose selected model differs; Kendall n log n matches the O(n²) result.
-  - e27 text approximate match matches Excel collation on fixtures; the second sample's converted share is recorded next to the first.
+  - e28 every new function matches LibreOffice-recalculated fixtures (and Excel-saved cached values where available) to 1e-12; Ofgem imported share rises above 60% with zero value mismatches; first sample unchanged or better.
+  - e29 full Ofgem measure under 2 minutes and 1 GB peak memory; a 100k-formula model simulates 10k trials within a documented time; results bit-identical.
+  - e30 scenarios run with common random numbers and their comparison matches separate runs; diff lists every semantic change on fixtures.
+  - e31 the parity check passes in CI and fails when a surface is removed; R tests cover every wrapped command.
+  - e32 every doc code example runs in CI; each model section has a reference page.
 
 references:
-  - specs/product/SCOPE_v3.yaml (previous scope)
-  - specs/ux/AUDIT-2026-12.md
-  - specs/state.yaml (v2_remaining)
+  - specs/product/SCOPE_v4.yaml (previous scope)
+  - specs/epics/e15-excel-model-import/spike.md (second sample section)
+  - specs/epics/e15-excel-model-import/calamine-shared-formula-issue.md

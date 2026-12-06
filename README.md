@@ -262,6 +262,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development details.
 
 - [`INSTALL.md`](INSTALL.md) — release downloads and source installation
 - [`docs/v2.md`](docs/v2.md) — panels, rolling backtests, bottom-up reconciliation and metrics imports
+- [`docs/parity.md`](docs/parity.md) — every capability and its entry point in the model file, CLI, MCP, Python, R and desktop
 - [`CHANGELOG.md`](CHANGELOG.md) — release history
 - [`specs/product/SCOPE_v1.md`](specs/product/SCOPE_v1.md) — v1 scope and success criteria
 - [`specs/product/parity-matrix.md`](specs/product/parity-matrix.md) — supported and unverified parity

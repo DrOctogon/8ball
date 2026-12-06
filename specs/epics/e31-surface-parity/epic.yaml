@@ -1,7 +1,7 @@
 epic_id: e31
 slug: surface-parity
 title: Surface parity sweep — a CI-checked capability registry, R for v3-v4 features, a generated parity table
-status: proposed
+status: implemented (2026-12-06)
 scope_ref: specs/product/SCOPE_LATEST.yaml#e31
 wsjf: 2.0
 goal: >
@@ -28,7 +28,7 @@ stories:
     title: Generated parity table in the docs, checked up to date in CI
     bcps: 1
     delta: ADDED
-    status: proposed
+    status: done
     depends_on: [e31s01]
 acceptance:
   - The parity check runs in CI (`cargo test --workspace`, job `rust`) and passes.

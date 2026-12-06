@@ -12,6 +12,8 @@ export default defineConfig({
     {
       command: "cargo run -q -p eightball-desktop --features dev-bridge --example dev-bridge",
       cwd: "../..",
+      // Paces frontier sweeps (bridge only) so the Cancel test can catch one mid-sweep on any machine.
+      env: { EIGHTBALL_TEST_FRONTIER_DELAY_MS: "10" },
       url: "http://127.0.0.1:1430/invoke/templates",
       reuseExistingServer: !process.env.CI,
       timeout: 600_000,

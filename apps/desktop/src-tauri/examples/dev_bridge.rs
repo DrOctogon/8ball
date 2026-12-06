@@ -4,7 +4,7 @@
 //! Run:  cargo run -p eightball-desktop --features dev-bridge --bin dev-bridge
 //! Then: VITE_BRIDGE=1 npm run dev   (Vite proxies /invoke to this server)
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use eightball_desktop_lib as app;
@@ -38,6 +38,11 @@ fn main() {
     // Frontier sweeps run off the request loop, so progress polls and Cancel are served meanwhile.
     let frontier_cancel = Arc::new(AtomicBool::new(false));
     let frontier_progress: Arc<Mutex<Option<eightball_opt::FrontierProgress>>> = Arc::default();
+    // Test-only pacing: Playwright sets this so a fast machine cannot finish a sweep before Cancel.
+    let frontier_delay = std::env::var("EIGHTBALL_TEST_FRONTIER_DELAY_MS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .map(std::time::Duration::from_millis);
     for mut req in server.incoming_requests() {
         let cmd = req.url().trim_start_matches("/invoke/").to_string();
         let mut body = String::new();
@@ -57,7 +62,17 @@ fn main() {
             let points = arg(&args, "points").unwrap_or(10);
             let (max_candidates, trials) = (arg(&args, "maxCandidates"), arg(&args, "trials"));
             std::thread::spawn(move || {
-                let report = |p| *progress.lock().expect("lock") = Some(p);
+                let (start, events) = (std::time::Instant::now(), AtomicU32::new(0));
+                let report = |p| {
+                    *progress.lock().expect("lock") = Some(p);
+                    if let Some(d) = frontier_delay {
+                        // Event n is due at start + n·d: oversleeping (busy hosts) does not add up.
+                        let due = start + d * events.fetch_add(1, Ordering::Relaxed);
+                        std::thread::sleep(
+                            due.saturating_duration_since(std::time::Instant::now()),
+                        );
+                    }
+                };
                 let out = app::frontier_model(
                     &text,
                     path.as_deref(),

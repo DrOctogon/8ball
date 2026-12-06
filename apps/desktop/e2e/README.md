@@ -14,7 +14,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Playwright starts the bridge and Vite itself. Browser installation is setup work, not needed on every run. CI also installs the required browser/system packages.
+Playwright starts the bridge and Vite itself, with `EIGHTBALL_TEST_FRONTIER_DELAY_MS=10` so the bridge spaces frontier progress events 10 ms apart and the Cancel test catches a sweep mid-way on fast machines (an existing bridge reused outside CI needs the same variable). Browser installation is setup work, not needed on every run. CI also installs the required browser/system packages.
 
 ## Manual browser session
 

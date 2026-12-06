@@ -26,7 +26,7 @@ __all__ = [
     "Model", "Result", "OutputStats", "ModelError", "call", "tools", "templates",
     "forecast", "forecast_hierarchy", "reconcile", "classify", "fit", "fetch", "data_sources", "schema", "test", "regress",
     "estimate_elasticity", "estimate_lift",
-    "import_excel", "prepare", "compare", "diff",
+    "import_excel", "prepare", "resample", "compare", "diff",
 ]
 
 
@@ -349,6 +349,13 @@ class Model:
         the snapshots. Needs a saved model (``path``) or ``base_dir``."""
         return call("refresh_data", **self._args(names=list(names) if names else None))["refreshed"]
 
+    def preview_data(self, entry: str, steps: Optional[Sequence[dict]] = None, rows: Optional[int] = None) -> dict:
+        """The data entry ``entry`` as a run reads it, after its ``prepare:`` steps (or ``steps``
+        instead), as ``8ball data preview``: ``columns``, ``rows`` (all, or the first ``rows``),
+        ``total_rows`` and ``steps`` (rows in → out per step). Needs a saved model or ``base_dir``."""
+        return call("prepare_data", **self._args(entry=entry, steps=list(steps) if steps is not None else None,
+                                                 rows=rows))
+
     def report(self, output: Optional[Union[str, os.PathLike]] = None, trials: Optional[int] = None,
                seed: Optional[int] = None, *, pdf: Optional[Union[str, os.PathLike]] = None,
                xlsx: Optional[Union[str, os.PathLike]] = None, scenario: Optional[str] = None,
@@ -569,6 +576,24 @@ def prepare(
     Returns ``columns``, ``rows`` (all, or the first ``rows``), ``total_rows`` and ``steps``
     (rows in → out per step). The file is not changed."""
     return call("prepare_data", file=path, steps=list(steps), rows=rows, sheet=sheet)
+
+
+def resample(
+    path: Union[str, os.PathLike],
+    to: str,
+    how: str,
+    *,
+    time: Optional[str] = None,
+    value: Optional[str] = None,
+    sheet: Optional[str] = None,
+    week_end: Optional[str] = None,
+) -> dict:
+    """Downsample a dated series of a data file to calendar periods, as ``8ball data resample`` and
+    a data entry's ``resample:``: ``to`` is daily, weekly, monthly, quarterly or yearly, ``how`` sum,
+    mean, last, first, max or min. Weeks are labelled by their last day (``week_end``, default
+    ``"sun"``), months, quarters and years by their first day. Returns ``name``, ``time``,
+    ``labels``, ``values`` (``None`` for periods without values) and ``frequency``."""
+    return call("resample_data", file=path, to=to, how=how, time=time, value=value, sheet=sheet, week_end=week_end)
 
 
 def compare(

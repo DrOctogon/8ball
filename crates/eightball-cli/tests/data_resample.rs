@@ -105,3 +105,39 @@ fn validate_and_run_warn_about_mixed_and_coarser_regressors() {
         "{warnings}"
     );
 }
+
+#[test]
+fn mcp_resample_data_equals_the_cli_json() {
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../templates/data/daily-shop-sales.csv");
+    let f = file.to_str().unwrap();
+    let o = bin(&[
+        "--json",
+        "data",
+        "resample",
+        f,
+        "--to",
+        "weekly",
+        "--how",
+        "sum",
+        "--week-end",
+        "wed",
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let cli: Value = serde_json::from_slice(&o.stdout).unwrap();
+    let args = serde_json::json!({ "file": f, "to": "weekly", "how": "sum", "week_end": "wed" });
+    assert_eq!(eightball_mcp::call("resample_data", &args).unwrap(), cli);
+    assert_eq!(cli["frequency"], "weekly");
+    let err = eightball_mcp::call(
+        "resample_data",
+        &serde_json::json!({ "file": f, "to": "monthly", "how": "sum", "week_end": "wed" }),
+    )
+    .unwrap_err();
+    assert!(err.contains("week_end only applies"), "{err}");
+    let err = eightball_mcp::call(
+        "resample_data",
+        &serde_json::json!({ "file": f, "to": "hourly", "how": "sum" }),
+    )
+    .unwrap_err();
+    assert!(err.starts_with("resample:"), "{err}");
+}

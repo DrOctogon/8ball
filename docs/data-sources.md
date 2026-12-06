@@ -168,7 +168,7 @@ Try steps outside a model, or see what a run reads:
 - `8ball data prepare FILE --steps steps.yaml [-o out.csv] [--sheet S] [--json]` runs a YAML list of steps on a file and writes CSV (rows in → out per step on stderr). Text that a spreadsheet would run as a formula (`=`, `+`, `-`, `@` first) is refused in the CSV.
 - `8ball data preview MODEL ENTRY [--rows N]` prints rows in → out per step and the first rows of a data entry as runs read it.
 - The desktop **Data → Prepare** view: choose a model data entry (or a file), add, reorder and remove steps with a form for each kind, and see the first 20 rows and rows in → out per step update as you type; **Save steps to model** writes the entry's `prepare:`. The **Forecasting → Time series** view reads a model forecast's data entry (and `events_from` entries) with their steps.
-- MCP `prepare_data` (a `file`, or a model with `entry`; `steps` replace the entry's; `rows` limits the rows returned) and Python `eightball.prepare(path, steps, rows=None)` return `columns`, `rows`, `total_rows` and `steps` (rows in → out).
+- MCP `prepare_data` (a `file`, or a model with `entry`; `steps` replace the entry's; `rows` limits the rows returned), Python `eightball.prepare(path, steps, rows=None)` and `Model.preview_data(entry, steps=None, rows=None)` return `columns`, `rows`, `total_rows` and `steps` (rows in → out); R `eb_data_prepare(data, steps)` and `eb_data_preview(model, entry, rows)` return them as a data frame.
 
 ## Aligning frequencies
 
@@ -210,7 +210,7 @@ The same rules in pandas (the test fixtures in `oracles/fixtures/resample.json` 
 
 `how: sum` is `resample(rule).sum(min_count=1)` (plain `.sum()` gives 0 for empty periods); the others are `.mean()`, `.first()`, `.last()`, `.max()`, `.min()`. Note pandas' `'M'`/`'ME'`, `'Q'` and `'Y'` label by period **end**: use the start rules above to compare.
 
-Ad hoc, outside a model: `8ball data resample FILE --time COL --value COL --to monthly --how mean [--week-end sun] [--sheet S] [--out FILE]` writes `<time>,<value>` CSV (`--json` for the series). MCP `forecast_data` and Python `forecast(..., resample={"to": "monthly", "how": "sum"})` resample the series and its regressor columns before forecasting (not for panels). The desktop app has no editor for `resample`: set it in the model file (the Time series view reads the file with the entry's `prepare:` steps, without resampling).
+Ad hoc, outside a model: `8ball data resample FILE --time COL --value COL --to monthly --how mean [--week-end sun] [--sheet S] [--out FILE]` writes `<time>,<value>` CSV (`--json` for the series); MCP `resample_data` (`file`, `to`, `how`, optional `time`, `value`, `sheet`, `week_end`), Python `eightball.resample(path, to, how, ...)` and R `eb_data_resample(data, to, how, ...)` return the same series. MCP `forecast_data` and Python `forecast(..., resample={"to": "monthly", "how": "sum"})` resample the series and its regressor columns before forecasting (not for panels). The desktop app has no editor for `resample`: set it in the model file (the Time series view reads the file with the entry's `prepare:` steps, without resampling).
 
 ### Regressors from other data entries (as-of join)
 

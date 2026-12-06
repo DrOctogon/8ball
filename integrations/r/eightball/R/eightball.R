@@ -35,6 +35,22 @@ eb_model_file <- function(model) {
   path
 }
 
+# A data file path is used as is; a data frame or numeric vector is written to a temporary CSV.
+eb_data_file <- function(data) {
+  if (is.character(data) && length(data) == 1L) return(data)
+  file <- tempfile("data-", fileext = ".csv")
+  utils::write.csv(if (is.data.frame(data)) data else data.frame(value = as.numeric(data)), file, row.names = FALSE)
+  file
+}
+
+# A list (e.g. steps, a reconciliation request) is written to a temporary JSON file; a path is used as is.
+eb_json_file <- function(x) {
+  if (is.character(x) && length(x) == 1L) return(x)
+  file <- tempfile("request-", fileext = ".json")
+  jsonlite::write_json(x, file, auto_unbox = TRUE, digits = NA, null = "null")
+  file
+}
+
 eb_exec <- function(args, allow_status = FALSE) {
   out <- tempfile()
   err <- tempfile()
@@ -50,6 +66,9 @@ eb_exec <- function(args, allow_status = FALSE) {
     if (length(diags)) {
       msg <- paste(c(msg[nzchar(msg)], vapply(diags, function(d) paste0(d$path, ": ", d$message), "")), collapse = "\n")
     }
+    # `data refresh` answers {"ok": false, "error": ...} on stdout.
+    json_error <- tryCatch(jsonlite::fromJSON(stdout, simplifyVector = FALSE)$error, error = function(e) NULL)
+    if (!nzchar(msg) && is.character(json_error)) msg <- json_error
     if (!nzchar(msg)) msg <- trimws(stdout)
     stop("8ball ", args[1], " failed (exit ", status, "): ", msg, call. = FALSE)
   }
@@ -94,9 +113,26 @@ eb_run <- function(model, trials = NULL, seed = NULL, sampling = NULL, decisions
 }
 
 eb_report <- function(model, file, trials = NULL, seed = NULL, scenario = NULL) {
+  # The extension picks the format: .pdf, .xlsx, else HTML.
+  flag <- switch(tolower(sub(".*\\.", "", basename(file))), pdf = "pdf", xlsx = "xlsx", "output")
   eb_exec(c("report", eb_model_file(model),
-            eb_flags(list(output = file, trials = trials, seed = seed, scenario = scenario))))
+            eb_flags(c(stats::setNames(list(file), flag), list(trials = trials, seed = seed, scenario = scenario)))))
   invisible(normalizePath(file))
+}
+
+# One row per output, statistic and run of an e25 comparison (`compare`, `scenarios`); `column`
+# names the run column.
+eb_comparison_frame <- function(cmp, column) {
+  runs <- vapply(cmp$runs, function(r) r$label, "")
+  eb_rbind(unlist(lapply(cmp$outputs, function(o) {
+    unlist(lapply(o$stats, function(s) {
+      if (all(vapply(s$values, is.null, TRUE))) return(list())
+      lapply(seq_along(runs), function(i) c(
+        list(output = o$output, stat = s$stat), stats::setNames(list(runs[[i]]), column),
+        list(value = na_if_null(s$values[[i]]), delta = na_if_null(s$deltas[[i]]),
+             std_error = na_if_null(s$delta_std_errors[[i]]), beyond_error = na_if_null(s$beyond_error[[i]]))))
+    }), recursive = FALSE)
+  }), recursive = FALSE))
 }
 
 eb_scenarios <- function(model, trials = NULL, seed = NULL, sampling = NULL, decisions = NULL,
@@ -106,16 +142,7 @@ eb_scenarios <- function(model, trials = NULL, seed = NULL, sampling = NULL, dec
                     eb_flags(list(trials = trials, seed = seed, sampling = sampling, decision = decisions,
                                   pdf = pdf, xlsx = xlsx))))
   raw <- eb_json(text)
-  runs <- vapply(raw$comparison$runs, function(r) r$label, "")
-  comparison <- eb_rbind(unlist(lapply(raw$comparison$outputs, function(o) {
-    unlist(lapply(o$stats, function(s) {
-      if (all(vapply(s$values, is.null, TRUE))) return(list())
-      lapply(seq_along(runs), function(i) list(
-        output = o$output, stat = s$stat, scenario = runs[[i]], value = na_if_null(s$values[[i]]),
-        delta = na_if_null(s$deltas[[i]]), std_error = na_if_null(s$delta_std_errors[[i]]),
-        beyond_error = na_if_null(s$beyond_error[[i]])))
-    }), recursive = FALSE)
-  }), recursive = FALSE))
+  comparison <- eb_comparison_frame(raw$comparison, "scenario")
   scenarios <- eb_rbind(lapply(raw$scenarios, function(s) list(
     name = s$name, description = na_if_null(s$description),
     overrides = paste(unlist(s$overrides), collapse = "; "))))
@@ -156,13 +183,7 @@ eb_forecast_rows <- function(series, labels, f) {
 }
 
 eb_forecast <- function(data, horizon = 12, id = NULL, ...) {
-  if (is.character(data) && length(data) == 1L) {
-    file <- data
-  } else {
-    file <- tempfile("series-", fileext = ".csv")
-    on.exit(unlink(file))
-    utils::write.csv(if (is.data.frame(data)) data else data.frame(value = as.numeric(data)), file, row.names = FALSE)
-  }
+  file <- eb_data_file(data)
   text <- eb_exec(c("forecast", file, eb_flags(c(list(horizon = horizon, id = id), list(...)))),
                   allow_status = TRUE)
   raw <- eb_json(text)
@@ -209,4 +230,257 @@ eb_template <- function(id, dir = tempdir(),
     file.copy(file.path(templates, "data"), dir, recursive = TRUE, overwrite = TRUE)
   }
   normalizePath(dest)
+}
+
+# Turn the named list fields of a parsed result into data frames (when present).
+eb_frames <- function(raw, fields) {
+  for (f in intersect(fields, names(raw))) raw[[f]] <- eb_rbind(raw[[f]])
+  raw
+}
+
+# The `columns` and `rows` of `data prepare` / `data preview` as a data frame.
+eb_table_frame <- function(raw) {
+  cols <- unlist(raw$columns)
+  out <- lapply(seq_along(cols), function(j) unlist(lapply(raw$rows, function(r) na_if_null(r[[j]]))))
+  out <- lapply(out, function(v) if (is.null(v)) character() else v)
+  df <- as.data.frame(stats::setNames(out, cols), stringsAsFactors = FALSE, optional = TRUE)
+  attr(df, "total_rows") <- raw$total_rows
+  attr(df, "steps") <- eb_rbind(raw$steps)
+  df
+}
+
+eb_schema <- function() eb_json(eb_exec("schema"))
+
+eb_tornado <- function(model, percentiles = NULL) {
+  raw <- eb_json(eb_exec(c("tornado", eb_model_file(model),
+                           eb_flags(list(percentiles = if (length(percentiles)) paste(percentiles, collapse = ","))))))
+  bars <- eb_rbind(unlist(lapply(raw$outputs, function(o) lapply(o$bars, function(b) {
+    at <- stats::setNames(lapply(b$points, function(p) na_if_null(p$output)),
+                          vapply(b$points, function(p) paste0("p", round(p$percentile * 100, 4)), ""))
+    c(list(output = o$output, base = na_if_null(o$base), assumption = b$assumption, swing = na_if_null(b$swing)), at)
+  })), recursive = FALSE))
+  list(bars = bars, raw = raw)
+}
+
+eb_sensitivity <- function(model, samples = NULL, seed = NULL) {
+  raw <- eb_json(eb_exec(c("sensitivity", eb_model_file(model), eb_flags(list(samples = samples, seed = seed)))))
+  indices <- eb_rbind(unlist(lapply(raw$outputs, function(o) lapply(o$indices, function(i) {
+    c(list(output = o$output), i)
+  })), recursive = FALSE))
+  list(indices = indices, raw = raw)
+}
+
+eb_frontier <- function(model, points = NULL, max_candidates = NULL, trials = NULL, islands = NULL, seed = NULL, ...) {
+  raw <- eb_json(eb_exec(c("frontier", eb_model_file(model),
+                           eb_flags(c(list(points = points, max_candidates = max_candidates, trials = trials,
+                                           islands = islands, seed = seed), list(...))))))
+  frame <- eb_rbind(lapply(raw$points, function(p) {
+    obj <- stats::setNames(lapply(p$objectives, na_if_null), paste0("objective_", seq_along(p$objectives)))
+    c(p$decisions, obj, list(bound = na_if_null(p$bound), feasible = p$feasible))
+  }))
+  list(points = frame, objectives = raw$objectives, raw = raw)
+}
+
+eb_decision_table <- function(model, vars, output, stat = NULL, points = NULL, trials = NULL, seed = NULL, ...) {
+  raw <- eb_json(eb_exec(c("decision-table", eb_model_file(model),
+                           eb_flags(c(list(vars = paste(vars, collapse = ","), output = output, stat = stat,
+                                           points = points, trials = trials, seed = seed), list(...))))))
+  names <- unlist(raw$variables)
+  first <- unlist(raw$values[[1]])
+  second <- if (length(names) > 1L) unlist(raw$values[[2]]) else NA
+  cells <- eb_rbind(unlist(lapply(seq_along(first), function(i) lapply(seq_along(second), function(j) {
+    c(stats::setNames(as.list(c(first[[i]], second[[j]])[seq_along(names)]), names),
+      list(value = na_if_null(raw$cells[[i]][[j]])))
+  })), recursive = FALSE))
+  list(table = cells, best = raw$best, best_value = raw$best_value, raw = raw)
+}
+
+eb_sim2d <- function(model, uncertain, outer = NULL, inner = NULL, seed = NULL) {
+  raw <- eb_json(eb_exec(c("sim2d", eb_model_file(model),
+                           eb_flags(list(uncertain = paste(uncertain, collapse = ","), outer = outer,
+                                         inner = inner, seed = seed)))))
+  outputs <- eb_rbind(lapply(raw$outputs, function(o) {
+    list(output = o$output, mean_p05 = o$mean$p05, mean_p50 = o$mean$p50, mean_p95 = o$mean$p95)
+  }))
+  list(outputs = outputs, raw = raw)
+}
+
+eb_discover <- function(model, output, below = NULL, above = NULL, min_coverage = NULL, trials = NULL, seed = NULL) {
+  raw <- eb_json(eb_exec(c("discover", eb_model_file(model),
+                           eb_flags(list(output = output, below = below, above = above, min_coverage = min_coverage,
+                                         trials = trials, seed = seed)))))
+  trajectory <- eb_rbind(lapply(raw$trajectory, function(b) {
+    list(coverage = b$coverage, density = b$density, support = b$support, restricted = length(b$limits))
+  }))
+  # The CLI reports a 0-based box index.
+  suggested <- if (!is.null(raw$suggested)) eb_rbind(raw$trajectory[[raw$suggested + 1L]]$limits)
+  list(trajectory = trajectory, suggested = suggested, base_rate = raw$base_rate, raw = raw)
+}
+
+eb_bootstrap <- function(model, output, method = NULL, samples = NULL, confidence = NULL, trials = NULL, seed = NULL) {
+  raw <- eb_json(eb_exec(c("bootstrap", eb_model_file(model),
+                           eb_flags(list(output = output, method = method, samples = samples,
+                                         confidence = confidence, trials = trials, seed = seed)))))
+  list(stats = eb_rbind(raw$stats), raw = raw)
+}
+
+eb_voi <- function(model, output, minimize = FALSE, levels = NULL, trials = NULL, seed = NULL) {
+  raw <- eb_json(eb_exec(c("voi", eb_model_file(model),
+                           eb_flags(list(output = output, minimize = minimize, levels = levels,
+                                         trials = trials, seed = seed)))))
+  alternatives <- eb_rbind(lapply(raw$alternatives, function(a) c(a$decisions, list(expected = a$expected))))
+  list(evpi = raw$evpi, evppi = eb_rbind(raw$evppi), alternatives = alternatives, raw = raw)
+}
+
+eb_tree <- function(model, trials = NULL, seed = NULL) {
+  raw <- eb_json(eb_exec(c("tree", eb_model_file(model), eb_flags(list(trials = trials, seed = seed)))))
+  nodes <- eb_rbind(lapply(raw$nodes, function(n) n[intersect(names(n), c("name", "type", "value", "probability",
+                                                                          "optimal_path", "best"))]))
+  list(value = raw$value, policy = eb_rbind(raw$policy), nodes = nodes, evpi = raw$evpi$overall, raw = raw)
+}
+
+# One row per series and period of a reconciliation result.
+eb_reconciled_frame <- function(rec) {
+  eb_rbind(unlist(lapply(rec$series, function(s) lapply(seq_along(rec$labels), function(k) {
+    list(id = s$id, label = rec$labels[[k]], forecast = na_if_null(s$forecast[[k]]),
+         lower = na_if_null(s$lower[[k]]), upper = na_if_null(s$upper[[k]]))
+  })), recursive = FALSE))
+}
+
+eb_reconcile <- function(request, method = NULL, level = NULL, non_negative = FALSE) {
+  raw <- eb_json(eb_exec(c("reconcile", eb_json_file(request),
+                           eb_flags(list(method = method, level = level, non_negative = non_negative)))))
+  list(forecasts = eb_reconciled_frame(raw), method = raw$method, notes = unlist(raw$notes), raw = raw)
+}
+
+eb_forecast_hierarchy <- function(data, hierarchy, id, horizon = NULL, ...) {
+  if (is.data.frame(hierarchy)) hierarchy <- eb_data_file(hierarchy)
+  raw <- eb_json(eb_exec(c("forecast-hierarchy", eb_data_file(data),
+                           eb_flags(c(list(hierarchy = hierarchy, id = id, horizon = horizon), list(...))))))
+  nodes <- eb_rbind(lapply(raw$nodes, function(n) list(id = n$id, leaves = n$leaves, method = na_if_null(n$method))))
+  list(forecasts = eb_reconciled_frame(raw$reconciliation), nodes = nodes, raw = raw)
+}
+
+eb_classify <- function(data, id, value = NULL, time = NULL, sheet = NULL, a = NULL, b = NULL, x = NULL, y = NULL) {
+  raw <- eb_json(eb_exec(c("classify", eb_data_file(data),
+                           eb_flags(list(id = id, value = value, time = time, sheet = sheet, a = a, b = b, x = x, y = y)))))
+  out <- eb_rbind(lapply(raw, function(i) {
+    c(i[setdiff(names(i), "demand")],
+      list(demand = i$demand$class, adi = na_if_null(i$demand$adi), cv2 = na_if_null(i$demand$cv2)))
+  }))
+  attr(out, "raw") <- raw
+  out
+}
+
+eb_fit <- function(data, column = NULL, families = NULL, rank = NULL, top = NULL) {
+  raw <- eb_json(eb_exec(c("fit", eb_data_file(data),
+                           eb_flags(list(column = column, families = if (length(families)) paste(families, collapse = ","),
+                                         rank = rank, top = top)))))
+  fits <- eb_rbind(lapply(raw$fits, function(f) {
+    # `dist` is JSON, which is also YAML: paste it into an assumption.
+    c(list(family = f$dist$type, dist = as.character(jsonlite::toJSON(f$dist, auto_unbox = TRUE, digits = NA))),
+      f[setdiff(names(f), "dist")])
+  }))
+  list(fits = fits, column = raw$column, n = raw$n, raw = raw)
+}
+
+eb_test <- function(data, kind, value, group = NULL, value2 = NULL, ...) {
+  raw <- eb_json(eb_exec(c("test", eb_data_file(data),
+                           eb_flags(c(list(kind = kind, value = value, group = group, value2 = value2), list(...))))))
+  eb_frames(raw, c("samples", "pairwise", "checks"))
+}
+
+eb_regress <- function(data, y, x, logistic = FALSE, reference = NULL, sheet = NULL) {
+  if (length(reference)) reference <- paste0(names(reference), "=", reference)
+  raw <- eb_json(eb_exec(c("regress", eb_data_file(data),
+                           eb_flags(list(y = y, x = paste(x, collapse = ","), logistic = logistic,
+                                         reference = reference, sheet = sheet)))))
+  eb_frames(raw, c("coefficients", "checks"))
+}
+
+eb_estimate_elasticity <- function(data, units, price, promotion = NULL, depth = NULL, ...) {
+  raw <- eb_json(eb_exec(c("estimate", "elasticity", eb_data_file(data),
+                           eb_flags(c(list(units = units, price = price, promotion = promotion, depth = depth),
+                                      list(...))))))
+  raw$regression <- eb_frames(raw$regression, c("coefficients", "checks"))
+  raw
+}
+
+eb_estimate_lift <- function(data, units, promotion, dip_periods = NULL, ...) {
+  raw <- eb_json(eb_exec(c("estimate", "lift", eb_data_file(data),
+                           eb_flags(c(list(units = units, promotion = promotion, dip_periods = dip_periods),
+                                      list(...))))))
+  raw$baseline <- eb_frames(raw$baseline, c("coefficients", "checks"))
+  eb_frames(raw, "promotions")
+}
+
+eb_fetch <- function(source, ..., out = NULL) {
+  args <- list(...)
+  named <- if (is.null(names(args))) rep(FALSE, length(args)) else nzchar(names(args))
+  # Global options (--out) go before the source; unnamed arguments are its positional ones.
+  text <- eb_exec(c("fetch", eb_flags(list(out = out)), source, as.character(unlist(args[!named])),
+                    eb_flags(args[named])))
+  if (!is.null(out)) return(invisible(normalizePath(out)))
+  eb_json(text)
+}
+
+eb_data_refresh <- function(model, names = NULL) {
+  raw <- eb_json(eb_exec(c("data", "refresh", eb_model_file(model), as.character(names))))
+  eb_rbind(lapply(raw$refreshed, function(r) list(name = r$name, values = na_if_null(r$values),
+                                                  fetched_at = na_if_null(r$meta$fetched_at),
+                                                  attribution = na_if_null(r$meta$attribution))))
+}
+
+eb_data_sources <- function() {
+  raw <- eb_json(eb_exec(c("data", "sources")))
+  eb_rbind(lapply(raw$sources, function(s) s[setdiff(names(s), "example")]))
+}
+
+eb_data_resample <- function(data, to, how, time = NULL, value = NULL, sheet = NULL, week_end = NULL) {
+  raw <- eb_json(eb_exec(c("data", "resample", eb_data_file(data),
+                           eb_flags(list(to = to, how = how, time = time, value = value, sheet = sheet,
+                                         week_end = week_end)))))
+  out <- data.frame(unlist(raw$labels), unlist(lapply(raw$values, na_if_null)), stringsAsFactors = FALSE)
+  names(out) <- c(if (is.null(raw$time)) "date" else raw$time, raw$name)
+  attr(out, "frequency") <- raw$frequency
+  out
+}
+
+eb_data_prepare <- function(data, steps, sheet = NULL) {
+  eb_table_frame(eb_json(eb_exec(c("data", "prepare", eb_data_file(data),
+                                   eb_flags(list(steps = eb_json_file(steps), sheet = sheet))))))
+}
+
+eb_data_preview <- function(model, entry, rows = NULL) {
+  eb_table_frame(eb_json(eb_exec(c("data", "preview", eb_model_file(model), entry, eb_flags(list(rows = rows))))))
+}
+
+eb_import_excel <- function(workbook, out = NULL, outputs = NULL, sheet = NULL, uncertain = NULL, mark = NULL,
+                            iterate = FALSE, ref_as_missing = FALSE, force = FALSE) {
+  raw <- eb_json(eb_exec(c("import-excel", workbook,
+                           eb_flags(list(out = out, output = outputs, sheet = sheet, uncertain = uncertain,
+                                         mark = mark, iterate = iterate, ref_as_missing = ref_as_missing,
+                                         force = force)))))
+  list(model = raw$model_path, report_path = raw$report_path, summary = unlist(raw$report$summary),
+       cells = eb_rbind(raw$report$cells), raw = raw)
+}
+
+eb_compare <- function(runs, model = NULL) {
+  # eb_run() results are written to temporary files; paths and history entries are used as is.
+  files <- vapply(runs, function(r) {
+    if (is.list(r) && !is.null(r$json)) {
+      f <- tempfile("run-", fileext = ".json")
+      writeLines(r$json, f, useBytes = TRUE)
+      f
+    } else {
+      as.character(r)
+    }
+  }, "")
+  raw <- eb_json(eb_exec(c("compare", files, eb_flags(list(model = model)))))
+  list(comparison = eb_comparison_frame(raw, "run"), runs = eb_rbind(raw$runs), raw = raw)
+}
+
+eb_replay <- function(receipt, model) {
+  raw <- eb_json(eb_exec(c("replay", receipt, eb_flags(list(model = model))), allow_status = TRUE))
+  list(identical = raw$identical, model_matches = raw$model_matches, same_platform = raw$same_platform, raw = raw)
 }

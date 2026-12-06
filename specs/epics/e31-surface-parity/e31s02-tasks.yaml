@@ -1,7 +1,7 @@
 story_id: e31s02
 title: Close the gaps the registry reveals
 spec: e31s02-close-gaps.md
-status: proposed
+status: passing
 bcps: 5
 risk: P2
 tasks:
@@ -9,17 +9,17 @@ tasks:
     description: "R wrappers with Rd pages and testthat tests; README table; registry R column"
     verify: "cd integrations/r && R CMD build eightball && R CMD check --no-manual eightball_*.tar.gz"
     risk: P2
-    status: proposed
+    status: passing
     allure: { severity: normal, categories: ["r"] }
   - id: 2
     description: "MCP resample_data and Python eightball.resample; Python Model.preview_data; parity test. depends-on: 1"
     verify: "cargo test -p eightball-mcp resample && cd python && pytest -q tests -k 'resample or preview or parity'"
     risk: P2
-    status: proposed
+    status: passing
     allure: { severity: normal, categories: ["mcp", "python"] }
   - id: 3
     description: "Registry updated (gap: → entry points), CHANGELOG [Unreleased]. depends-on: 1, 2"
     verify: "cargo test -p eightball-cli --bin 8ball parity"
     risk: P3
-    status: proposed
+    status: passing
     allure: { severity: minor, categories: ["parity"] }

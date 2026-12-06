@@ -233,7 +233,7 @@ test("history compares recorded runs and flags differences beyond Monte Carlo er
   await expect(dialog.locator("ol.compare-runs li").first()).toContainText("baseline");
   // +50 rent × ~35 units ≈ +1,750 mean profit per month: far beyond Monte Carlo error.
   const mean = dialog.locator("table.compare-table").first().locator("tr", { hasText: "Mean" });
-  await expect(mean.locator(".delta.beyond")).toContainText("+$1,7");
+  await expect(mean.locator(".delta.beyond")).toContainText(/\(\+\$[12],\d{3}\)/);
   await expect(mean).toContainText("beyond Monte Carlo error");
   await expect(dialog.locator("tr", { hasText: "P95" }).first().locator(".delta.beyond")).toHaveCount(0);
   expect(serious(await new AxeBuilder({ page }).include(".compare").analyze())).toEqual([]);

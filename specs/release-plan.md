@@ -152,6 +152,6 @@ Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_v3
 | 1 | e22 proof in the real apps (native desktop e2e in CI, keyed-source contract lane, Excel add-in harness, dark theme and screen readers, warnings with errors) | 3.4 | implemented (2026-12-05), merged into `v2`; released in draft `4.0.0-rc.1` |
 | 2 | e23 decision trees (rollback, optimal policy, policy sensitivity, EVPI; tree editor) | 3.0 | implemented (2026-12-05), merged into `v2`; released in draft `4.0.0-rc.1` |
 | 3 | e24 CPG analytics pack (price elasticity and promotion lift estimated from sales history into assumptions) | 2.6 | implemented (2026-12-05), merged into `v2`; released in draft `4.0.0-rc.1` |
-| 4 | e25 reports for managers (scenario comparison, PDF, results workbook) | 2.2 | proposed — **rc.2 after e24 + e25** |
-| 5 | e26 forecasting follow-ups (non-negative reconciliation, opt-in fast auto-ARIMA, O(n log n) Kendall) | 1.6 | proposed |
-| 6 | e27 Excel import follow-ups (text approximate lookups, opt-in #REF!-as-missing, second workbook sample) | 1.4 | proposed — **rc.3 after e26 + e27** |
+| 4 | e25 reports for managers (scenario comparison, PDF, results workbook) | 2.2 | implemented (2026-12-06), merged into `v2`; released in draft `4.0.0-rc.2` |
+| 5 | e26 forecasting follow-ups (non-negative reconciliation, opt-in fast auto-ARIMA, O(n log n) Kendall) | 1.6 | implemented (2026-12-06), merged into `v2`; released in draft `4.0.0-rc.2` |
+| 6 | e27 Excel import follow-ups (text approximate lookups, opt-in #REF!-as-missing, second workbook sample) | 1.4 | implemented (2026-12-06), merged into `v2`; released in draft `4.0.0-rc.2` |

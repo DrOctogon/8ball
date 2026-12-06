@@ -36,9 +36,15 @@
 //! cells, and exact match gives the workbook's cached value: then it is imported as exact match
 //! and reported approximated. A constant text key (a literal or a constant text cell) on a table
 //! whose first column/row is text folds to a reference to the cell it finds, so a constant found
-//! cell is an input holding the found value (reported folded); a key the table lacks, a non-literal
-//! column index and every other text key are refused (text lookup key). A constant number or
-//! blank key on a text-keyed table is Excel's `#N/A` (NaN, approximated).
+//! cell is an input holding the found value (reported folded). With approximate match, a key the
+//! table lacks folds to the last key below it in Excel's case-insensitive text order, and below
+//! the first key it is `#N/A` (NaN, approximated); the order is only used where Excel's
+//! documented sort order and LibreOffice's collation agree (letters, digits, space, ASCII
+//! punctuation against letters), so a key whose place depends on a hyphen, an apostrophe,
+//! punctuation or space against a digit, two punctuation marks or a non-ASCII character is
+//! refused (text lookup key order not certain). An exact-match key the table lacks, a
+//! non-literal column index and every other text key are refused (text lookup key). A constant
+//! number or blank key on a text-keyed table is Excel's `#N/A` (NaN, approximated).
 //!
 //! Text: a constant cell compared with a literal by `=` or `<>`, where the cell or the literal is
 //! text (`B5="Yes"`, `"yes"<>B5`, `B5=0`), folds into a boolean input
@@ -250,8 +256,15 @@ pub enum Reason {
         key: String,
         cell: String,
     },
-    /// A lookup whose key is text but not a constant (a formula, or a key the table lacks).
+    /// A lookup whose key is text but not a constant (a formula), a constant text key with a
+    /// non-literal column index, a key exact match does not find, or a key the table lacks on a
+    /// table with non-text keys.
     TextLookupKey,
+    /// Approximate match of a constant text key the table lacks, where its place among the
+    /// table's keys depends on characters Excel and LibreOffice may order differently (hyphen,
+    /// apostrophe, punctuation or space against digits, punctuation against punctuation,
+    /// non-ASCII).
+    TextLookupOrder,
     /// Approximate match on a table whose key column/row is not sorted ascending.
     LookupNotSorted,
     /// Approximate match on an unsorted table imported as exact match because the workbook's
@@ -303,6 +316,7 @@ impl fmt::Display for Reason {
                 write!(f, "lookup of constant text key {key:?} folded to {cell}")
             }
             Reason::TextLookupKey => write!(f, "text lookup key"),
+            Reason::TextLookupOrder => write!(f, "text lookup key order not certain"),
             Reason::LookupNotSorted => write!(f, "lookup table not sorted for approximate match"),
             Reason::UnsortedLookupAsExact => write!(
                 f,

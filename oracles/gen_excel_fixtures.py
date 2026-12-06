@@ -20,7 +20,8 @@ workbook per feature:
                     (presentation), a text-valued cell a number reads, other text use
 - lookups.xlsx      VLOOKUP approximate and exact (empty 4th argument), HLOOKUP, one table used by
                     several lookups (defined name, row label and address names), a text column no
-                    imported lookup returns, constant text keys (folded), a blank key on a text
+                    imported lookup returns, constant text keys (folded, also approximate keys the
+                    table lacks: the last key below, by Excel's text order), a blank key on a text
                     table, an unsorted table (agreeing and not), tables with formula cells (in the
                     returned column, in the key column, a text formula column no lookup returns)
 - refused.xlsx      unsupported function, INDIRECT/OFFSET, text, a cycle, an array formula,
@@ -231,6 +232,16 @@ def lookups():
         [("Brazil", 0.08, 0.34), ("France", 0.06, 0.25), ("Japan", 0.055, 0.31), ("Peru", 0.07, 0.295)], 2
     ):
         t[f"Q{r}"], t[f"R{r}"], t[f"S{r}"] = country, erp, tax
+    # Text keys for approximate misses (sorted the same by Excel's documented order and
+    # LibreOffice's collation): space and punctuation before letters, a hyphen in a shared
+    # prefix, digits before letters; and a horizontal text table.
+    for r, name in enumerate(
+        ["Bank (Money Center)", "Banks (Regional)", "Guinea", "Guinea-Bissau", "New Zealand", "Newark",
+         "Oil/Gas (Production)", "Oil/Gas Distribution", "United States", "Uruguay", "Zone 9"], 2
+    ):
+        t[f"U{r}"], t[f"V{r}"] = name, r / 100
+    for i, (c, name) in enumerate(zip("HIJK", ["Alpha", "Delta", "Kilo", "Tango"])):
+        t[f"{c}24"], t[f"{c}25"] = name, i + 1
     # A small table on the model sheet, labelled to its left.
     ws["D2"], ws["E2"], ws["F2"] = "Discount by size", 0, 0.0
     ws["E3"], ws["F3"], ws["E4"], ws["F4"] = 100, 0.05, 1000, 0.1
@@ -260,6 +271,20 @@ def lookups():
         ("Formula keys", "=VLOOKUP(B1+2,Tables!$H$30:$J$32,2)"),
         ("Formula keys exact", "=VLOOKUP(B2+4,Tables!$H$30:$J$32,2,FALSE)"),
         ("Formula column across", "=HLOOKUP(10,Tables!$N$2:$O$4,3,FALSE)"),
+        # Approximate match of text keys the table lacks: the last key below, else #N/A.
+        ("Text miss between", '=VLOOKUP("Germany",Tables!$Q$2:$S$5,2)'),
+        ("Text miss below", '=VLOOKUP("Aruba",Tables!$Q$2:$S$5,2)'),
+        ("Text miss above", '=VLOOKUP("zambia",Tables!$Q$2:$S$5,3)'),
+        ("Text miss prefix", '=VLOOKUP("United States of America",Tables!$U$2:$V$12,2)'),
+        ("Text miss space", '=VLOOKUP("NEWCASTLE",Tables!$U$2:$V$12,2)'),
+        ("Text miss punctuation", '=VLOOKUP("Oil/Gas (Refining)",Tables!$U$2:$V$12,2)'),
+        ("Text miss hyphen", '=VLOOKUP("Guinea-Conakry",Tables!$U$2:$V$12,2)'),
+        ("Text miss digit", '=VLOOKUP("Zone B",Tables!$U$2:$V$12,2)'),
+        ("Industry", "Banks"),
+        ("Industry spread", "=VLOOKUP(B34,Tables!$U$2:$V$12,2)"),
+        ("Text miss across", '=HLOOKUP("Echo",Tables!$H$24:$K$25,2)'),
+        # Not certain: a space against a hyphen (Excel ignores hyphens); refused.
+        ("Text miss uncertain", '=VLOOKUP("Guinea Bissau",Tables!$U$2:$V$12,2)'),
     ])
     return wb
 

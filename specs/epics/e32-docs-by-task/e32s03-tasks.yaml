@@ -1,7 +1,7 @@
 story_id: e32s03
 title: Tested doc examples
 spec: e32s03-tested-examples.md
-status: todo
+status: passing
 bcps: 3
 risk: P2
 tasks:
@@ -9,11 +9,11 @@ tasks:
     description: "Checker test with block conventions and unit tests on broken examples"
     verify: "cargo test -p eightball-cli --test doc_examples"
     risk: P2
-    status: todo
+    status: passing
     allure: { severity: normal, categories: ["tests", "docs"] }
   - id: 2
     description: "Mark every guide and reference block; CI step"
     verify: "cargo test -p eightball-cli --test doc_examples"
     risk: P3
-    status: todo
+    status: passing
     allure: { severity: minor, categories: ["ci"] }

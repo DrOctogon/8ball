@@ -276,7 +276,9 @@ fn assumption_rows(model: &Model) -> Vec<[String; 3]> {
             let dist = match (&a.dist, &a.process, &a.from_estimate) {
                 (Some(d), _, _) => describe(d),
                 (None, Some(p), _) => describe_process(p),
-                (None, None, Some(fe)) => format!("from estimate {} ({})", fe.estimate, fe.parameter),
+                (None, None, Some(fe)) => {
+                    format!("from estimate {} ({})", fe.estimate, fe.parameter)
+                }
                 _ => "from forecast".into(),
             };
             let trunc = a.truncate.as_ref().map(|t| {

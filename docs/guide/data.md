@@ -6,7 +6,7 @@ Fetch, prepare and resample data. The admitted public sources, data preparation 
 
 See [data sources](../data-sources.md): every admitted source with its terms, keys and licence, fetch-backed data entries, [preparing data](../data-sources.md#preparing-data) and [aligning frequencies](../data-sources.md#aligning-frequencies).
 
-Fetched-data templates (unreleased; snapshots included, see [data sources](../data-sources.md#templates)): `fx-exposed-cash-flow`, `weather-driven-demand`, `holiday-aware-sales`, `cpi-indexed-contract`, `beauty-ingredient-cost-risk`.
+Fetched-data templates (snapshots included, see [data sources](../data-sources.md#templates)): `fx-exposed-cash-flow`, `weather-driven-demand`, `holiday-aware-sales`, `cpi-indexed-contract`, `beauty-ingredient-cost-risk`.
 
 ## Import monitoring metrics
 

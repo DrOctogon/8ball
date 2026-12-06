@@ -141,7 +141,7 @@ New templates: `reorder-point`, `sq-policy`, `spare-parts`, `segment-pricing`, `
 
 ### Beauty & cosmetics templates
 
-Eight unreleased templates model decisions of a beauty brand (skincare, makeup, fragrance, body care). Each header states the business question, the mechanics and which numbers are illustrative industry-typical assumptions (all of them, except the fetched data in `beauty-ingredient-cost-risk`).
+Eight templates model decisions of a beauty brand (skincare, makeup, fragrance, body care). Each header states the business question, the mechanics and which numbers are illustrative industry-typical assumptions (all of them, except the fetched data in `beauty-ingredient-cost-risk`).
 
 | Template | Question | Features |
 |---|---|---|

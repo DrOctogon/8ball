@@ -2,7 +2,7 @@
 
 Open-source, local-first software for **Monte Carlo simulation**, **time-series forecasting**, and **optimization under uncertainty**. 8ball provides a Tauri desktop app, one CLI, a Python package, and an MCP server for AI agents.
 
-> **Release status: draft v4.** `4.0.0-rc.2` is published as a [testing prerelease](https://github.com/DrOctogon/8ball/releases/tag/v4.0.0-rc.2) with unsigned installers; features and file formats may still change. Earlier drafts: v4 [`4.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v4.0.0-rc.1), v3 [`3.0.0-rc.3`](https://github.com/DrOctogon/8ball/releases/tag/v3.0.0-rc.3), [`3.0.0-rc.2`](https://github.com/DrOctogon/8ball/releases/tag/v3.0.0-rc.2), [`3.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v3.0.0-rc.1), v2 [`2.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v2.0.0-rc.1), v1 [`1.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1).
+> **Release status: draft v5.** `5.0.0-rc.1` is published as a [testing prerelease](https://github.com/DrOctogon/8ball/releases/tag/v5.0.0-rc.1) with unsigned installers; features and file formats may still change. Earlier drafts: v4 [`4.0.0-rc.2`](https://github.com/DrOctogon/8ball/releases/tag/v4.0.0-rc.2), [`4.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v4.0.0-rc.1), v3 [`3.0.0-rc.3`](https://github.com/DrOctogon/8ball/releases/tag/v3.0.0-rc.3), [`3.0.0-rc.2`](https://github.com/DrOctogon/8ball/releases/tag/v3.0.0-rc.2), [`3.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v3.0.0-rc.1), v2 [`2.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v2.0.0-rc.1), v1 [`1.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1).
 
 - MIT licensed
 - Models are readable `.8ball.yaml` files
@@ -13,7 +13,7 @@ Open-source, local-first software for **Monte Carlo simulation**, **time-series 
 
 ## Install
 
-Download the CLI, desktop installers or Python wheels from the [4.0.0-rc.2 prerelease](https://github.com/DrOctogon/8ball/releases/tag/v4.0.0-rc.2) (unsigned; your OS may warn), or build from source. Public data sources (statistics agencies, central banks, FX, holidays, weather, energy) are listed in [docs/data-sources.md](docs/data-sources.md). See [INSTALL.md](INSTALL.md) for CLI/desktop builds, Python, MCP and optional model setup.
+Download the CLI, desktop installers or Python wheels from the [5.0.0-rc.1 prerelease](https://github.com/DrOctogon/8ball/releases/tag/v5.0.0-rc.1) (unsigned; your OS may warn), or build from source. Public data sources (statistics agencies, central banks, FX, holidays, weather, energy) are listed in [docs/data-sources.md](docs/data-sources.md). See [INSTALL.md](INSTALL.md) for CLI/desktop builds, Python, MCP and optional model setup.
 
 ## First model
 
@@ -150,7 +150,7 @@ for series in panel["series"]:
 
 The equivalent MCP call is `forecast_data` with the same arguments (`file` instead of the first Python argument). Panel results omit full histories and simulated paths; each series has its own date labels and forecast or error. Panel regressors and events are not supported yet.
 
-### Expanding-window backtests (unreleased v2)
+### Expanding-window backtests
 
 ```sh
 8ball forecast stores.csv --id store --time month --value sales \
@@ -161,7 +161,7 @@ Python: `forecast("stores.csv", id="store", horizon=3, backtest_length=12, strid
 
 This mode is mutually exclusive with holdout, and currently rejects regressors, events, Chronos and the explicit `ensemble` method (learned ensembles are built from these folds). The older `--validation rolling:N` remains fixed-parameter one-step validation; it is not the new refitting mode. Panel calendar/numeric grids must be regular; resample gaps first. Undefined percentage metrics (such as WAPE for all-zero actuals) cannot select a winner—use RMSE or MAD instead.
 
-### Hierarchy reconciliation (unreleased v2)
+### Hierarchy reconciliation
 
 ```sh
 8ball --json reconcile templates/reconcile-shops.json
@@ -191,7 +191,7 @@ Optional `paths[scenario][period]` must represent **aligned joint scenarios** ac
 
 With a base forecast for every node (leaves and parents), set `method` to `top_down`, `middle_out` (with `level`), `ols`, `wls_struct`, `wls_var` or `mint_shrink` (the last two need in-sample `residuals`); see the [forecast guide](docs/guide/forecast.md#other-reconciliation-methods). Grouped totals (a leaf under several aggregates) use `aggregates` instead of edges. `8ball forecast-hierarchy` (MCP `forecast_hierarchy`, Python `forecast_hierarchy()`) builds every level from leaf data, simulates joint paths that share historical dates across series, and reconciles them; a model forecast can use one node through `hierarchy:`. The desktop **Forecasting → Many series (panel)** view does both.
 
-## R (unreleased v2)
+## R
 
 The `eightball` R package in [integrations/r/eightball](integrations/r/eightball) drives the `8ball` CLI's JSON output and returns lists and data frames. It finds the binary through `options(eightball.bin)`, `EIGHTBALL_BIN` or the `PATH`:
 
@@ -204,15 +204,15 @@ eb_forecast("templates/data/store-sales.csv", horizon = 6, id = "store")
 
 `eb_report`, `eb_optimize`, `eb_validate` and `eb_template` cover reports, optimization, validation and the example models.
 
-## Excel (unreleased v2)
+## Excel
 
 A task-pane add-in in [integrations/excel](integrations/excel) runs a model on workbook cells and writes the statistics back. `8ball serve` provides the engine on `https://localhost:4888` (loopback only, per-session token) and serves the task pane; see its README for the certificate, sideloading on Mac and Windows, and security notes.
 
-## LAN sharing (unreleased v2)
+## LAN sharing
 
 `8ball share MODEL` shares a saved model read-only with colleagues on the same network (URL plus a 6-digit pairing code; plain HTTP); `8ball follow URL --code CODE` or the desktop's **File → Open shared model…** follows it. See [LAN model sharing](docs/guide/share-and-report.md#lan-model-sharing) for hand-over and security limits.
 
-## Monitoring metrics (unreleased v2)
+## Monitoring metrics
 
 8ball can read Prometheus-compatible range queries, including VictoriaMetrics endpoints. It does not embed or start a database:
 

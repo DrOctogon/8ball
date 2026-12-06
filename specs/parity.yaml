@@ -32,7 +32,7 @@ capabilities:
     cli: schema
     mcp: model_schema
     python: schema
-    r: "gap: R wrapper (e31s02)"
+    r: eb_schema
     desktop: "n/a: the sheet and forms build valid models; the schema is for tools that write model files"
   - id: hash
     title: Content hash of a model
@@ -64,7 +64,7 @@ capabilities:
     cli: import-excel
     mcp: import_excel
     python: import_excel
-    r: "gap: R wrapper (e31s02)"
+    r: eb_import_excel
     desktop: command:import-excel
   - id: diff
     title: What changed between two models
@@ -106,7 +106,7 @@ capabilities:
     cli: report --pdf
     mcp: write_report(pdf)
     python: Model.report(pdf)
-    r: "gap: eb_report writes HTML only (e31s02)"
+    r: eb_report(file)
     desktop: command:report-pdf
   - id: report_xlsx
     title: Results workbook (Excel)
@@ -114,7 +114,7 @@ capabilities:
     cli: report --xlsx
     mcp: write_report(xlsx)
     python: Model.report(xlsx)
-    r: "gap: eb_report writes HTML only (e31s02)"
+    r: eb_report(file)
     desktop: command:report-xlsx
   - id: scenario_report
     title: Scenario comparison report (PDF, workbook)
@@ -130,7 +130,7 @@ capabilities:
     cli: compare
     mcp: compare_runs
     python: compare
-    r: "gap: R wrapper (e31s02)"
+    r: eb_compare
     desktop: tauri:history_compare
   - id: replay
     title: Replay a run from its receipt
@@ -138,7 +138,7 @@ capabilities:
     cli: replay
     mcp: "n/a: receipt files are written by `8ball run --out`; MCP runs reproduce with the receipt's seed"
     python: "n/a: receipt files are written by `8ball run --out`; Python runs reproduce with the receipt's seed"
-    r: "gap: R wrapper (e31s02)"
+    r: eb_replay
     desktop: "n/a: receipt files are written by `8ball run --out`; the desktop records runs in History"
 
   # Sensitivity and analysis
@@ -148,7 +148,7 @@ capabilities:
     cli: tornado
     mcp: sensitivity(method)
     python: Model.tornado
-    r: "gap: R wrapper (e31s02)"
+    r: eb_tornado
     desktop: view:tornado
   - id: sobol
     title: Variance-based (Sobol) sensitivity
@@ -156,7 +156,7 @@ capabilities:
     cli: sensitivity
     mcp: sensitivity(method, samples)
     python: Model.sobol
-    r: "gap: R wrapper (e31s02)"
+    r: eb_sensitivity
     desktop: tauri:sensitivity
   - id: discover
     title: Scenario discovery (PRIM)
@@ -164,7 +164,7 @@ capabilities:
     cli: discover
     mcp: scenario_discovery
     python: Model.discover
-    r: "gap: R wrapper (e31s02)"
+    r: eb_discover
     desktop: "gap: no desktop view yet (follow-up after e31)"
   - id: bootstrap
     title: Bootstrap precision of output statistics
@@ -172,7 +172,7 @@ capabilities:
     cli: bootstrap
     mcp: bootstrap
     python: Model.bootstrap
-    r: "gap: R wrapper (e31s02)"
+    r: eb_bootstrap
     desktop: "gap: no desktop view yet (follow-up after e31)"
   - id: sim2d
     title: Two-dimensional simulation
@@ -180,7 +180,7 @@ capabilities:
     cli: sim2d
     mcp: two_dimensional_simulation
     python: Model.simulate_2d
-    r: "gap: R wrapper (e31s02)"
+    r: eb_sim2d
     desktop: engine:two_dimensional_simulation
 
   # Decisions
@@ -198,7 +198,7 @@ capabilities:
     cli: frontier
     mcp: efficient_frontier
     python: Model.frontier
-    r: "gap: R wrapper (e31s02)"
+    r: eb_frontier
     desktop: tauri:frontier
   - id: decision_table
     title: Decision table
@@ -206,7 +206,7 @@ capabilities:
     cli: decision-table
     mcp: decision_table
     python: Model.decision_table
-    r: "gap: R wrapper (e31s02)"
+    r: eb_decision_table
     desktop: engine:decision_table
   - id: voi
     title: Value of information (EVPI, EVPPI)
@@ -214,7 +214,7 @@ capabilities:
     cli: voi
     mcp: value_of_information
     python: Model.value_of_information
-    r: "gap: R wrapper (e31s02)"
+    r: eb_voi
     desktop: "gap: no desktop view yet; Decisions → Tree shows the EVPI of decision trees (follow-up after e31)"
   - id: tree
     title: Decision tree rollback
@@ -222,7 +222,7 @@ capabilities:
     cli: tree
     mcp: decision_tree
     python: Model.decision_tree
-    r: "gap: R wrapper (e31s02)"
+    r: eb_tree
     desktop: view:tree
 
   # Forecasting
@@ -240,7 +240,7 @@ capabilities:
     cli: forecast-hierarchy
     mcp: forecast_hierarchy
     python: forecast_hierarchy
-    r: "gap: R wrapper (e31s02)"
+    r: eb_forecast_hierarchy
     desktop: engine:forecast_hierarchy
   - id: reconcile
     title: Forecast reconciliation
@@ -248,7 +248,7 @@ capabilities:
     cli: reconcile
     mcp: reconcile_forecasts
     python: reconcile
-    r: "gap: R wrapper (e31s02)"
+    r: eb_reconcile
     desktop: engine:reconcile_forecasts
   - id: classify
     title: ABC/XYZ classification and demand patterns
@@ -256,7 +256,7 @@ capabilities:
     cli: classify
     mcp: classify_items
     python: classify
-    r: "gap: R wrapper (e31s02)"
+    r: eb_classify
     desktop: view:classify
 
   # Statistics
@@ -266,7 +266,7 @@ capabilities:
     cli: fit
     mcp: fit_distribution
     python: fit
-    r: "gap: R wrapper (e31s02)"
+    r: eb_fit
     desktop: "gap: no fit-from-data in the distribution editor yet (follow-up after e31)"
   - id: test
     title: Hypothesis tests
@@ -274,7 +274,7 @@ capabilities:
     cli: test
     mcp: statistical_test
     python: test
-    r: "gap: R wrapper (e31s02)"
+    r: eb_test
     desktop: engine:statistical_test
   - id: regress
     title: Linear and logistic regression
@@ -282,7 +282,7 @@ capabilities:
     cli: regress
     mcp: regression
     python: regress
-    r: "gap: R wrapper (e31s02)"
+    r: eb_regress
     desktop: view:regression
   - id: estimate_elasticity
     title: Price elasticity
@@ -290,7 +290,7 @@ capabilities:
     cli: estimate elasticity
     mcp: estimate_elasticity
     python: estimate_elasticity
-    r: "gap: R wrapper (e31s02)"
+    r: eb_estimate_elasticity
     desktop: view:estimate
   - id: estimate_lift
     title: Promotion lift
@@ -298,7 +298,7 @@ capabilities:
     cli: estimate lift
     mcp: estimate_lift
     python: estimate_lift
-    r: "gap: R wrapper (e31s02)"
+    r: eb_estimate_lift
     desktop: view:estimate
 
   # Data
@@ -308,7 +308,7 @@ capabilities:
     cli: fetch
     mcp: fetch_data
     python: fetch
-    r: "gap: R wrapper (e31s02)"
+    r: eb_fetch
     desktop: tauri:fetch_save
   - id: data_refresh
     title: Refresh fetched data snapshots
@@ -316,7 +316,7 @@ capabilities:
     cli: data refresh
     mcp: refresh_data
     python: Model.refresh_data
-    r: "gap: R wrapper (e31s02)"
+    r: eb_data_refresh
     desktop: tauri:refresh_data
   - id: data_sources
     title: Admitted public data sources
@@ -324,15 +324,15 @@ capabilities:
     cli: data sources
     mcp: list_data_sources
     python: data_sources
-    r: "gap: R wrapper (e31s02)"
+    r: eb_data_sources
     desktop: view:sources
   - id: data_resample
     title: Resample a dated series to calendar periods
     model_file: data.resample
     cli: data resample
-    mcp: "gap: no MCP tool (e31s02)"
-    python: "gap: needs the MCP tool (e31s02)"
-    r: "gap: R wrapper (e31s02)"
+    mcp: resample_data
+    python: resample
+    r: eb_data_resample
     desktop: "gap: no resampling view yet; a data entry's `resample:` is edited in YAML (follow-up after e31)"
   - id: data_prepare
     title: Prepare data (clean and reshape)
@@ -340,15 +340,15 @@ capabilities:
     cli: data prepare
     mcp: prepare_data(file, steps)
     python: prepare
-    r: "gap: R wrapper (e31s02)"
+    r: eb_data_prepare
     desktop: view:prepare
   - id: data_preview
     title: Preview a model's prepared data entry
     model_file: data.prepare
     cli: data preview
     mcp: prepare_data(entry)
-    python: "gap: eightball.prepare takes a file only (e31s02)"
-    r: "gap: R wrapper (e31s02)"
+    python: Model.preview_data
+    r: eb_data_preview
     desktop: view:prepare
 
   # History

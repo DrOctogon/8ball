@@ -665,6 +665,21 @@ pub fn tools() -> Vec<Value> {
             "annotations": ro(),
         }),
         json!({
+            "name": "resample_data",
+            "title": "Resample a dated series",
+            "description": "Downsample a dated series of a data file to calendar periods, as `8ball data resample` and a data entry's `resample:` do: weeks are labelled by their last day (`week_end`, default sun), months, quarters and years by their first day, and periods without values are null. Nothing is written. Returns `name` (the value column), `time` (the time column), `labels`, `values` and `frequency`.",
+            "inputSchema": { "type": "object", "properties": {
+                "file": { "type": "string", "description": "Data file (CSV, TSV, Excel/ODS, JSON, Parquet, SQLite)." },
+                "sheet": { "type": "string", "description": "Sheet or table of `file`." },
+                "time": { "type": "string", "description": "Time column (default: the first column of dates)." },
+                "value": { "type": "string", "description": "Value column (default: the first numeric column)." },
+                "to": { "type": "string", "enum": ["daily", "weekly", "monthly", "quarterly", "yearly"] },
+                "how": { "type": "string", "enum": ["sum", "mean", "last", "first", "max", "min"] },
+                "week_end": { "type": "string", "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "description": "Last day of a week (with `to: weekly`)." }
+            }, "required": ["file", "to", "how"] },
+            "annotations": ro(),
+        }),
+        json!({
             "name": "import_excel",
             "title": "Import an Excel model",
             "description": "Turn a spreadsheet model (.xlsx, .xlsm, .xls, .ods) into an 8ball model, as `8ball import-excel`: formula cells become formulas, the constants they read become inputs, the output cells become outputs. Returns the model (YAML) and a report listing every cell that is not converted exactly (cell, formula, status, reason) plus the cell → node map; refused cells are not an error. `uncertain` turns imported inputs into assumptions under your names (sampling streams are keyed by name). With `output_model`, also writes the model and `<model>.import.json` next to it.",
@@ -1312,6 +1327,7 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
         }
         "import_excel" => import_excel(a),
         "prepare_data" => prepare_data(a),
+        "resample_data" => resample_data(a),
         other => Err(format!("unknown tool '{other}'")),
     }
 }
@@ -1412,6 +1428,22 @@ fn compare_runs(a: &Value) -> Result<Value, String> {
         }
     }
     serde_json::to_value(eightball_store::compare(&runs)).map_err(|e| e.to_string())
+}
+
+fn resample_data(a: &Value) -> Result<Value, String> {
+    let file = s(a, "file").ok_or("give a data `file`")?;
+    let r: eightball_model::Resample = serde_json::from_value(
+        json!({ "to": a.get("to"), "how": a.get("how"), "week_end": a.get("week_end") }),
+    )
+    .map_err(|e| format!("resample: {e}"))?;
+    if r.week_end.is_some() && r.to != eightball_model::ResampleFrequency::Weekly {
+        return Err("week_end only applies to to: weekly".into());
+    }
+    let table = eightball_data::load(Path::new(file), s(a, "sheet")).map_err(|e| e.to_string())?;
+    let series =
+        eightball_data::series(&table, s(a, "time"), s(a, "value")).map_err(|e| e.to_string())?;
+    let series = eightball_sim::forecasting::resample(&series, &r)?;
+    serde_json::to_value(series).map_err(|e| e.to_string())
 }
 
 fn prepare_data(a: &Value) -> Result<Value, String> {

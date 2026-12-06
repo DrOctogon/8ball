@@ -3,9 +3,10 @@ Type: Package
 Title: Monte Carlo Simulation, Forecasting and Optimization with 8ball
 Version: 0.1.0
 Authors@R: person("Tyler", "Krebs", role = c("aut", "cre"), email = "DrOctogon@users.noreply.github.com")
-Description: Runs 8ball models (Monte Carlo simulation, optimization under
-    uncertainty, HTML reports) and time-series forecasts from R by driving the
-    local '8ball' command line program's JSON output. Results come back as lists
+Description: Runs 8ball models (Monte Carlo simulation, sensitivity, optimization
+    under uncertainty, decision analysis, reports), time-series forecasts, statistics
+    and data preparation from R by driving the local '8ball' command line program's
+    JSON output. Results come back as lists
     and data frames. Requires the '8ball' binary.
 License: MIT + file LICENSE
 URL: https://github.com/DrOctogon/8ball

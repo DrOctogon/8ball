@@ -327,6 +327,20 @@ def test_posthoc_and_regression(tmp_path):
 
 
 
+def test_resample_and_preview_data():
+    templates = Path(__file__).resolve().parents[2] / "templates"
+    r = eb.resample(templates / "data" / "daily-shop-sales.csv", "monthly", "sum")
+    assert r["frequency"] == "monthly" and r["name"] == "units"
+    assert (r["labels"][0], r["values"][0]) == ("2024-01-01", 11955.0)
+    with pytest.raises(eb.ModelError, match="week_end only applies"):
+        eb.resample(templates / "data" / "daily-shop-sales.csv", "monthly", "sum", week_end="wed")
+    m = eb.Model.load(templates / "toledo-gas.8ball.yaml")
+    p = m.preview_data("usage", rows=2)
+    assert p["total_rows"] == 72 and len(p["rows"]) == 2 and p["columns"][0] == "month"
+    f = m.preview_data("usage", steps=[{"filter": {"expr": "permits > 40"}}])
+    assert f["steps"][0]["kind"] == "filter" and 0 < f["total_rows"] == len(f["rows"]) < 72
+
+
 def test_estimate_elasticity_and_lift(tmp_path):
     data = Path(__file__).resolve().parents[2] / "templates" / "data"
     e = eb.estimate_elasticity(data / "beauty-mascara-weekly-sales.csv", "units", "price", promotion="promotion",
@@ -370,7 +384,8 @@ def test_interface_parity_with_mcp():
         "decision_tree": eb.Model.decision_tree,
         "bootstrap": eb.Model.bootstrap, "statistical_test": eb.test,
         "refresh_data": eb.Model.refresh_data, "list_data_sources": eb.data_sources,
-        "import_excel": eb.import_excel, "prepare_data": eb.prepare, "regression": eb.regress,
+        "import_excel": eb.import_excel, "prepare_data": eb.prepare, "resample_data": eb.resample,
+        "regression": eb.regress,
         "estimate_elasticity": eb.estimate_elasticity, "estimate_lift": eb.estimate_lift,
         "compare_runs": eb.compare,
         "run_scenarios": eb.Model.scenarios, "diff_models": eb.diff,

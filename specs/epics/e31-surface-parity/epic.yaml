@@ -22,7 +22,7 @@ stories:
     title: Close the gaps the registry reveals (R wrappers, small Python/MCP gaps)
     bcps: 5
     delta: ADDED
-    status: proposed
+    status: done
     depends_on: [e31s01]
   - id: e31s03
     title: Generated parity table in the docs, checked up to date in CI
@@ -38,3 +38,6 @@ acceptance:
   - R wraps every analysis command of the CLI; every new wrapper has an Rd page and a testthat test.
   - docs/parity.md is generated from the registry and CI fails when it is stale.
   - Existing commands are unchanged and every template gives bit-identical results.
+follow_ups:
+  - Desktop views for fit from data, scenario discovery, bootstrap, value of information and resampling (registry `gap:` entries).
+  - Elicitation (`8ball elicit`) on MCP, Python and the desktop (the app registers ai_elicit but no view calls it); `elicit --json` prints YAML, not JSON.

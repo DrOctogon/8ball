@@ -197,16 +197,6 @@ fn short(v: serde_json::Value) -> String {
     }
 }
 
-fn sampling_text(a: &Assumption) -> String {
-    match (&a.dist, &a.process, &a.from_forecast, &a.from_estimate) {
-        (Some(d), ..) => d.describe(),
-        (None, Some(p), ..) => p.describe(),
-        (None, None, Some(f), _) => format!("forecast {}", f.forecast),
-        (None, None, None, Some(e)) => format!("estimate {}.{}", e.estimate, e.parameter),
-        _ => "?".into(),
-    }
-}
-
 /// A scenario's overrides in words, one line each: `input price: 500 → 480`,
 /// `assumption cost (normal): mean 15000 → 16000`,
 /// `assumption units: uniform discrete(min 30, max 40) → uniform discrete(min 25, max 35)`.
@@ -257,8 +247,8 @@ pub fn describe(model: &Model, s: &Scenario) -> Vec<String> {
             let applied = apply_checked(model, &single);
             out.push(format!(
                 "assumption {k}: {} → {}",
-                sampling_text(a),
-                sampling_text(&applied.assumptions[k])
+                a.describe(),
+                applied.assumptions[k].describe()
             ));
         }
     }

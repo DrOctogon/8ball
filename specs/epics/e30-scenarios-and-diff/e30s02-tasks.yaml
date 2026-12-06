@@ -1,7 +1,7 @@
 story_id: e30s02
 title: Semantic model diff
 spec: e30s02-model-diff.md
-status: planned
+status: passing
 bcps: 3
 risk: P2
 tasks:
@@ -9,11 +9,11 @@ tasks:
     description: "model_diff: section/name/summary fields, per-element list recursion, settings/scenarios/estimates per entry"
     verify: "cargo test -p eightball-store --test store diff"
     risk: P2
-    status: planned
+    status: passing
     allure: { severity: normal, categories: ["diff"] }
   - id: 2
     description: "CLI `8ball diff OLD NEW [--json]` on fixture pairs. depends-on: 1"
     verify: "cargo test -p eightball-cli --test cli diff"
     risk: P2
-    status: planned
+    status: passing
     allure: { severity: normal, categories: ["cli", "diff"] }

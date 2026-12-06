@@ -1,0 +1,41 @@
+# Older version of a fixture pair for `8ball diff` (crates/eightball-store/tests/store.rs).
+schema: 8ball/v0
+name: Shop plan
+description: Monthly profit of one shop.
+settings:
+  trials: 1000
+  sampling: monte_carlo
+inputs:
+  price: 10
+  fee: 20
+  rents: [100, 110]
+assumptions:
+  units:
+    dist: { type: normal, mean: 1000, sd: 100 }
+  cost:
+    dist: { type: triangular, min: 4, mode: 5, max: 7 }
+  churn:
+    dist: { type: beta_pert, min: 0.05, mode: 0.08, max: 0.15 }
+  legacy:
+    dist: { type: uniform, min: 0, max: 1 }
+correlations:
+  pairs:
+    - [units, cost, -0.3]
+formulas:
+  revenue: price * units
+  profit: revenue - cost * units - fee
+outputs:
+  profit:
+    certainty: { min: 0 }
+data:
+  sales:
+    source: data/sales.csv
+    fetch: { source: fred, series: RSXFS }
+    prepare:
+      - filter: { column: region, equals: north }
+      - sort: { by: [month] }
+scenarios:
+  downturn:
+    inputs: { price: 9 }
+  cheap_rent:
+    inputs: { fee: 10 }

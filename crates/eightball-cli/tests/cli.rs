@@ -1606,3 +1606,63 @@ fn scenario_runs_replays_and_compares_with_common_random_numbers() {
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("no `scenarios` section"));
 }
+
+#[test]
+fn diff_prints_model_changes_in_sentences() {
+    let fx = root().join("crates/eightball-store/tests/fixtures");
+    let (old, new) = (
+        fx.join("diff-old.8ball.yaml"),
+        fx.join("diff-new.8ball.yaml"),
+    );
+    let out = bin().arg("diff").arg(&old).arg(&new).output().unwrap();
+    assert!(out.status.success());
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains(": 5 added, 3 removed, 13 changed"), "{text}");
+    for line in [
+        "~ Assumption units (normal): sd 100 → 150",
+        "− Removed input fee (was 20)",
+        "+ New scenario boom (1 override)",
+        "~ Setting trials: 1000 → 5000",
+    ] {
+        assert!(text.lines().any(|l| l == line), "{line} in {text}");
+    }
+    let out = bin()
+        .args(["--json", "diff"])
+        .arg(&old)
+        .arg(&new)
+        .output()
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        v["counts"],
+        serde_json::json!({ "added": 5, "removed": 3, "changed": 13 })
+    );
+    let c = v["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["path"] == "data.sales")
+        .unwrap();
+    assert_eq!(
+        (&c["section"], &c["name"], &c["kind"]),
+        (
+            &serde_json::json!("data"),
+            &serde_json::json!("sales"),
+            &serde_json::json!("changed")
+        )
+    );
+    assert!(c["detail"].as_str().unwrap().contains("prepare.2: (added)"));
+    // The same file: no changes; a missing file: exit 2.
+    let out = bin().arg("diff").arg(&old).arg(&old).output().unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout).trim(),
+        "no model changes"
+    );
+    let out = bin()
+        .arg("diff")
+        .arg(&old)
+        .arg(fx.join("nope.yaml"))
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+}

@@ -144,3 +144,69 @@ fn encrypted_models_have_no_plaintext_history() {
     ));
     assert!(!dir.join(".8ball").exists());
 }
+
+fn fixture(name: &str) -> eightball_model::Model {
+    io::load(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(name),
+    )
+    .unwrap()
+}
+
+#[test]
+fn diff_lists_every_semantic_change_in_sentences() {
+    let (old, new) = (
+        fixture("diff-old.8ball.yaml"),
+        fixture("diff-new.8ball.yaml"),
+    );
+    let d = model_diff(&old, &new);
+    let lines: Vec<String> = d
+        .iter()
+        .map(|c| {
+            let sym = match c.kind {
+                ChangeKind::Added => "+",
+                ChangeKind::Removed => "-",
+                ChangeKind::Changed => "~",
+            };
+            format!("{sym} {}", c.summary)
+        })
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            "~ Model name: Shop plan → Shop plan v2",
+            "~ Setting trials: 1000 → 5000",
+            "+ New setting seed: 42",
+            "~ Input price: 10 → 12",
+            "- Removed input fee (was 20)",
+            "~ Input rents: 1: 110 → 120; 2: (added) 130",
+            "+ New input vacancy = 0.05",
+            "~ Assumption units (normal): sd 100 → 150",
+            "~ Assumption cost: triangular(min 4, mode 5, max 7) → uniform(min 4, max 7)",
+            "~ Assumption churn: truncate: (added) {\"max\":0.12}",
+            "- Removed assumption legacy (was uniform(min 0, max 1))",
+            "+ New assumption tax_rate: uniform(min 0.18, max 0.22)",
+            "~ Correlations: pairs.0.2: -0.3 → -0.5",
+            "~ Formula revenue: price * units → price * units * (1 - vacancy)",
+            "~ Formula profit: revenue - cost * units - fee → (revenue - cost * units) * (1 - tax_rate)",
+            "~ Output profit: certainty.min: 0 → 100",
+            "+ New output revenue: {}",
+            "~ Data entry sales: fetch.series: RSXFS → RSAFS; prepare.1.sort.descending: (added) true; prepare.2: (added) {\"drop_missing\":{}}",
+            "~ Scenario downturn: assumptions: (added) {\"units\":{\"params\":{\"mean\":800}}}",
+            "- Removed scenario cheap_rent (was 1 override)",
+            "+ New scenario boom (1 override)",
+        ]
+    );
+    let c = d.iter().find(|c| c.path == "assumptions.units").unwrap();
+    assert_eq!(
+        (c.section.as_str(), c.name.as_deref()),
+        ("assumptions", Some("units"))
+    );
+    assert_eq!(c.detail, "dist.sd: 100 → 150");
+    let t = d.iter().find(|c| c.path == "name").unwrap();
+    assert_eq!((t.section.as_str(), t.name.as_deref()), ("name", None));
+    // Formatting, comments and key order are not changes.
+    let again = io::from_yaml_str(&io::to_yaml_string(&new)).unwrap();
+    assert_eq!(model_diff(&new, &again), []);
+}

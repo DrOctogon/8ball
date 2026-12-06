@@ -1,0 +1,44 @@
+# Newer version of a fixture pair for `8ball diff`: formatting, comments and key order differ
+# from diff-old.8ball.yaml besides the listed changes.
+schema: 8ball/v0
+name: Shop plan v2
+description: Monthly profit of one shop.
+settings: { sampling: monte_carlo, trials: 5000, seed: 42 }
+inputs:
+  price: 12
+  rents: [100, 120, 130]
+  vacancy: 0.05
+assumptions:
+  units: { dist: { sd: 150, type: normal, mean: 1000 } }
+  cost:
+    dist: { type: uniform, min: 4, max: 7 }
+  churn:
+    dist: { type: beta_pert, min: 0.05, mode: 0.08, max: 0.15 }
+    truncate: { max: 0.12 }
+  tax_rate:
+    dist: { type: uniform, min: 0.18, max: 0.22 }
+correlations:
+  pairs:
+    - [units, cost, -0.5]
+formulas:
+  revenue: price * units * (1 - vacancy)
+  profit: (revenue - cost * units) * (1 - tax_rate)
+outputs:
+  profit:
+    certainty: { min: 100 }
+  revenue: {}
+data:
+  sales:
+    source: data/sales.csv
+    fetch: { source: fred, series: RSAFS }
+    prepare:
+      - filter: { column: region, equals: north }
+      - sort: { by: [month], descending: true }
+      - drop_missing: {}
+scenarios:
+  downturn:
+    inputs: { price: 9 }
+    assumptions:
+      units: { params: { mean: 800 } }
+  boom:
+    inputs: { price: 14 }

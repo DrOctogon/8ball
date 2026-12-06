@@ -21,6 +21,7 @@ mod comparecmd;
 mod credentialscmd;
 mod cryptcmd;
 mod datacmd;
+mod diffcmd;
 mod estimatecmd;
 mod excelcmd;
 mod fetchcmd;
@@ -255,6 +256,9 @@ enum Command {
     /// Compare saved runs side by side (result JSON files or history entries): statistics,
     /// certainty and differences from the first run, flagged when beyond Monte Carlo error.
     Compare(comparecmd::Args),
+    /// What changed between two model files, in sentences: inputs, assumptions (distributions and
+    /// parameters), formulas, outputs, settings, scenarios, data (fetch, prepare) and the rest.
+    Diff(diffcmd::Args),
     /// Model history: snapshots, branches, diffs and change attribution.
     History {
         #[command(subcommand)]
@@ -390,6 +394,7 @@ fn run() -> ExitCode {
             scenario.as_deref(),
         ),
         Command::History { action } => history::cmd(action, cli.json),
+        Command::Diff(args) => diffcmd::cmd(args, cli.json),
         Command::Compare(args) => comparecmd::cmd(args, cli.json),
         Command::Scenarios(args) => scenarioscmd::cmd(args, cli.json),
         Command::Forecast(args) => forecastcmd::cmd(args, cli.json),

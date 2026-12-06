@@ -9,8 +9,8 @@ use serde_json::Value;
 
 use crate::history::{OutputSummary, RunRecord};
 
-/// Sections whose entries are named model nodes; diffs are reported per entry.
-const NAMED: [&str; 7] = [
+/// Sections whose entries (named model nodes, settings fields) are diffed one by one.
+const NAMED: [&str; 10] = [
     "inputs",
     "assumptions",
     "formulas",
@@ -18,6 +18,9 @@ const NAMED: [&str; 7] = [
     "decisions",
     "data",
     "forecasts",
+    "estimates",
+    "scenarios",
+    "settings",
 ];
 /// Top-level fields that never change simulation results.
 const COSMETIC: [&str; 6] = ["schema", "name", "description", "units", "grid", "meta"];
@@ -32,10 +35,16 @@ pub enum ChangeKind {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Change {
-    /// `section.name` for named nodes (e.g. `assumptions.churn`), else the top-level field.
+    /// `section.name` for named entries (e.g. `assumptions.churn`), else the top-level field.
     pub path: String,
     pub kind: ChangeKind,
-    /// Human-readable detail, e.g. `dist.sd: 0.02 → 0.04`.
+    /// Top-level field of the model, e.g. `assumptions` or `timeline`.
+    pub section: String,
+    /// Entry within a named section (`churn`), `None` for other fields.
+    pub name: Option<String>,
+    /// The change in a sentence, e.g. `Assumption churn (normal): sd 0.02 → 0.04`.
+    pub summary: String,
+    /// Leaf-level detail, e.g. `dist.sd: 0.02 → 0.04`.
     pub detail: String,
     #[serde(skip)]
     old: Option<Value>,
@@ -81,6 +90,22 @@ fn leaf_diffs(prefix: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
                 }
             }
         }
+        // Lists (prepare steps, correlation pairs, vectors) element by element.
+        (Value::Array(x), Value::Array(y)) => {
+            for i in 0..x.len().max(y.len()) {
+                let p = if prefix.is_empty() {
+                    i.to_string()
+                } else {
+                    format!("{prefix}.{i}")
+                };
+                match (x.get(i), y.get(i)) {
+                    (Some(va), Some(vb)) => leaf_diffs(&p, va, vb, out),
+                    (Some(va), None) => out.push(format!("{p}: {} → (removed)", short(va))),
+                    (None, Some(vb)) => out.push(format!("{p}: (added) {}", short(vb))),
+                    (None, None) => {}
+                }
+            }
+        }
         _ if a != b => out.push(format!(
             "{}{} → {}",
             if prefix.is_empty() {
@@ -95,12 +120,134 @@ fn leaf_diffs(prefix: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
     }
 }
 
-/// Structural differences between two models, per named node and top-level field.
+/// What a section's entry or a top-level field is called in a sentence.
+fn noun(section: &str) -> &str {
+    match section {
+        "inputs" => "input",
+        "assumptions" => "assumption",
+        "formulas" => "formula",
+        "outputs" => "output",
+        "decisions" => "decision",
+        "data" => "data entry",
+        "forecasts" => "forecast",
+        "estimates" => "estimate",
+        "scenarios" => "scenario",
+        "settings" => "setting",
+        "name" => "model name",
+        "units" => "units",
+        "timeline" => "timeline",
+        "correlations" => "correlations",
+        "optimize" => "optimization",
+        "decision_tree" => "decision tree",
+        "grid" => "spreadsheet grid",
+        "meta" => "metadata",
+        other => other,
+    }
+}
+
+fn capitalized(s: &str) -> String {
+    let mut c = s.chars();
+    c.next()
+        .map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
+}
+
+fn dist_text(v: &Value) -> String {
+    serde_json::from_value::<eightball_model::Distribution>(v.clone())
+        .map_or_else(|_| short(v), |d| d.describe())
+}
+
+/// The change in a sentence: `New input vacancy = 0.05`, `Input price: 500 → 550`,
+/// `Assumption churn (beta pert): max 0.15 → 0.2`, `Setting trials: 1000 → 5000`.
+fn summary(section: &str, name: Option<&str>, old: Option<&Value>, new: Option<&Value>) -> String {
+    let what = noun(section);
+    let subject = match name {
+        Some(n) => format!("{what} {n}"),
+        None => what.to_string(),
+    };
+    let text = |v: &Value| match section {
+        "assumptions" => serde_json::from_value::<eightball_model::Assumption>(v.clone())
+            .map_or_else(|_| short(v), |a| a.describe()),
+        "scenarios" => {
+            let count = |k: &str| v.get(k).and_then(Value::as_object).map_or(0, |o| o.len());
+            let n = count("inputs") + count("assumptions");
+            format!("{n} override{}", if n == 1 { "" } else { "s" })
+        }
+        _ => short(v),
+    };
+    match (old, new) {
+        (None, Some(y)) if section == "scenarios" => format!("New {subject} ({})", text(y)),
+        (None, Some(y)) if name.is_some() => {
+            let sep = if matches!(section, "inputs" | "formulas") {
+                " ="
+            } else {
+                ":"
+            };
+            format!("New {subject}{sep} {}", text(y))
+        }
+        (None, Some(y)) => format!("{} added: {}", capitalized(&subject), text(y)),
+        (Some(x), None) => format!("Removed {subject} (was {})", text(x)),
+        (Some(x), Some(y)) => {
+            let mut parts = Vec::new();
+            let mut subject = capitalized(&subject);
+            match (section, x, y) {
+                ("assumptions", Value::Object(a), Value::Object(b)) => {
+                    match (a.get("dist"), b.get("dist")) {
+                        (Some(da), Some(db)) if da.get("type") == db.get("type") => {
+                            if da != db {
+                                subject = format!(
+                                    "{subject} ({})",
+                                    dist_text(da).split('(').next().unwrap_or_default()
+                                );
+                                let mut d = Vec::new();
+                                leaf_diffs("", da, db, &mut d);
+                                parts.push(d.join(", ").replace(": ", " "));
+                            }
+                        }
+                        (da, db) if da.is_some() || db.is_some() => parts.push(format!(
+                            "{} → {}",
+                            da.map_or_else(|| "no distribution".into(), dist_text),
+                            db.map_or_else(|| "no distribution".into(), dist_text)
+                        )),
+                        _ => {}
+                    }
+                    let rest = |o: &serde_json::Map<String, Value>| {
+                        let mut o = o.clone();
+                        o.remove("dist");
+                        Value::Object(o)
+                    };
+                    let mut d = Vec::new();
+                    leaf_diffs("", &rest(a), &rest(b), &mut d);
+                    parts.extend(d);
+                }
+                _ => {
+                    let mut d = Vec::new();
+                    leaf_diffs("", x, y, &mut d);
+                    parts.extend(d);
+                }
+            }
+            format!("{subject}: {}", parts.join("; "))
+        }
+        (None, None) => String::new(),
+    }
+}
+
+/// Keys of both maps in model order: the old map's, then those only the new one has.
+fn in_order<'a>(
+    a: &'a serde_json::Map<String, Value>,
+    b: &'a serde_json::Map<String, Value>,
+) -> Vec<&'a String> {
+    a.keys()
+        .chain(b.keys().filter(|k| !a.contains_key(*k)))
+        .collect()
+}
+
+/// Semantic differences between two models, per entry of the named sections (inputs,
+/// assumptions, formulas, outputs, decisions, data, forecasts, estimates, scenarios, settings) and
+/// per other top-level field. Formatting, comments and key order do not count.
 pub fn model_diff(old: &Model, new: &Model) -> Vec<Change> {
     let (a, b) = (to_json(old), to_json(new));
     let mut out = Vec::new();
-    let keys: std::collections::BTreeSet<&String> = a.keys().chain(b.keys()).collect();
-    let mut push = |path: String, va: Option<&Value>, vb: Option<&Value>| {
+    let mut push = |section: &str, name: Option<&str>, va: Option<&Value>, vb: Option<&Value>| {
         let (kind, detail) = match (va, vb) {
             (Some(x), Some(y)) if x == y => return,
             (Some(x), Some(y)) => {
@@ -113,25 +260,27 @@ pub fn model_diff(old: &Model, new: &Model) -> Vec<Change> {
             (None, None) => return,
         };
         out.push(Change {
-            path,
+            path: name.map_or_else(|| section.to_string(), |n| format!("{section}.{n}")),
             kind,
+            section: section.to_string(),
+            name: name.map(String::from),
+            summary: summary(section, name, va, vb),
             detail,
             old: va.cloned(),
             new: vb.cloned(),
         });
     };
-    for k in keys {
+    for k in in_order(&a, &b) {
         let (va, vb) = (a.get(k), b.get(k));
         if NAMED.contains(&k.as_str()) {
             let empty = serde_json::Map::new();
             let ma = va.and_then(Value::as_object).unwrap_or(&empty);
             let mb = vb.and_then(Value::as_object).unwrap_or(&empty);
-            let names: std::collections::BTreeSet<&String> = ma.keys().chain(mb.keys()).collect();
-            for n in names {
-                push(format!("{k}.{n}"), ma.get(n), mb.get(n));
+            for n in in_order(ma, mb) {
+                push(k, Some(n), ma.get(n), mb.get(n));
             }
         } else {
-            push(k.clone(), va, vb);
+            push(k, None, va, vb);
         }
     }
     out

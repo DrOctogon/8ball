@@ -330,6 +330,22 @@ pub struct Assumption {
 }
 
 impl Assumption {
+    /// How it is drawn, e.g. `normal(mean 15000, sd 1000)` or `forecast sales_fc`.
+    pub fn describe(&self) -> String {
+        match (
+            &self.dist,
+            &self.process,
+            &self.from_forecast,
+            &self.from_estimate,
+        ) {
+            (Some(d), ..) => d.describe(),
+            (None, Some(p), ..) => p.describe(),
+            (None, None, Some(f), _) => format!("forecast {}", f.forecast),
+            (None, None, None, Some(e)) => format!("estimate {}.{}", e.estimate, e.parameter),
+            _ => "no distribution".into(),
+        }
+    }
+
     /// Takes a new value every period: `per_period` draws and processes.
     pub fn is_per_period(&self) -> bool {
         self.per_period || self.process.is_some()

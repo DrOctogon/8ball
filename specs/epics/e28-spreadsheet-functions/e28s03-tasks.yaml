@@ -1,0 +1,17 @@
+story_id: e28s03
+title: Date serials
+spec: e28s03-dates.md
+status: planned
+bcps: 3
+risk: P2
+tasks:
+  - id: 1
+    description: "eightball-formula: date functions; unit and oracle tests (LibreOffice from 1900-03-01, Excel's documented values before)"
+    verify: "cargo test -p eightball-formula"
+    risk: P2
+    status: planned
+  - id: 2
+    description: "eightball-excel: 1904 detection and refusal; fixture recalculated by LibreOffice. depends-on: 1"
+    verify: "cargo test -p eightball-excel"
+    risk: P2
+    status: planned

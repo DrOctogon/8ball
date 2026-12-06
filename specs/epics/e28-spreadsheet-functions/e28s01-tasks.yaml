@@ -1,0 +1,27 @@
+story_id: e28s01
+title: Conditional aggregates
+spec: e28s01-conditional-aggregates.md
+status: planned
+bcps: 5
+risk: P1
+tasks:
+  - id: 1
+    description: "eightball-formula: Func SUMIF/SUMIFS/COUNTIF/COUNTIFS/AVERAGEIFS/MINIFS/MAXIFS, criterion lowering (number, \"op number\", \"op\" & expr), range arguments (list, table, per-period), evaluation; unit tests"
+    verify: "cargo test -p eightball-formula"
+    risk: P1
+    status: planned
+  - id: 2
+    description: "oracles/gen_excel_functions.py: conditional aggregate cases cross-checked with LibreOffice; engine oracle test. depends-on: 1"
+    verify: "cargo test -p eightball-formula --test excel_functions"
+    risk: P1
+    status: planned
+  - id: 3
+    description: "eightball-excel: translate the calls (static criteria folded, dynamic ones to the engine with table inputs, masks, missing cells), new reasons; conditional.xlsx fixture recalculated by LibreOffice; value test. depends-on: 1"
+    verify: "cargo test -p eightball-excel"
+    risk: P1
+    status: planned
+  - id: 4
+    description: "Docs (docs/v2.md formula reference, model-format, AI guide, crate docs), CHANGELOG; templates bit-identical. depends-on: 3"
+    verify: "scripts in the story's verification; diff of template runs"
+    risk: P2
+    status: planned

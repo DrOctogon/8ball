@@ -1,0 +1,12 @@
+story_id: e28s04
+title: Re-measure both samples
+spec: e28s04-remeasure.md
+status: planned
+bcps: 1
+risk: P2
+tasks:
+  - id: 1
+    description: "Measure both samples, update the spike notes and the changelog"
+    verify: "zero value mismatches in the measure output"
+    risk: P2
+    status: planned

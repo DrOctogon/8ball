@@ -1,0 +1,40 @@
+epic_id: e31
+slug: surface-parity
+title: Surface parity sweep — a CI-checked capability registry, R for v3-v4 features, a generated parity table
+status: proposed
+scope_ref: specs/product/SCOPE_LATEST.yaml#e31
+wsjf: 2.0
+goal: >
+  Every capability is reachable from the model file, CLI, MCP, Python, R and desktop, or says why not. A
+  machine-readable registry lists each capability's entry point per surface; a test fails the build when a
+  CLI subcommand or MCP tool is missing from it, when it names an entry point that does not exist, or when a
+  surface has neither an entry point nor a reason. The R package catches up with the v3-v4 commands, and the
+  docs carry a parity table generated from the registry.
+depends_on: [e30]
+stories:
+  - id: e31s01
+    title: Capability registry (specs/parity.yaml) and its checker test
+    bcps: 3
+    delta: ADDED
+    status: proposed
+    depends_on: []
+  - id: e31s02
+    title: Close the gaps the registry reveals (R wrappers, small Python/MCP gaps)
+    bcps: 5
+    delta: ADDED
+    status: proposed
+    depends_on: [e31s01]
+  - id: e31s03
+    title: Generated parity table in the docs, checked up to date in CI
+    bcps: 1
+    delta: ADDED
+    status: proposed
+    depends_on: [e31s01]
+acceptance:
+  - The parity check runs in CI (`cargo test --workspace`, job `rust`) and passes.
+  - It fails, in unit tests on a synthetic registry, when a CLI subcommand or MCP tool is not in the registry,
+    when an entry names a missing entry point on any surface, and when a surface has neither an entry point
+    nor a reason.
+  - R wraps every analysis command of the CLI; every new wrapper has an Rd page and a testthat test.
+  - docs/parity.md is generated from the registry and CI fails when it is stale.
+  - Existing commands are unchanged and every template gives bit-identical results.

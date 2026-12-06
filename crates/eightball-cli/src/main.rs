@@ -134,11 +134,16 @@ enum Command {
         #[arg(long, value_delimiter = ',', default_value = "0.1,0.9")]
         percentiles: Vec<f64>,
     },
-    /// Run the model and write a self-contained HTML report.
+    /// Run the model and write a self-contained HTML report, a PDF report or both.
+    #[command(group(clap::ArgGroup::new("dest").required(true).multiple(true).args(["output", "pdf"])))]
     Report {
         file: PathBuf,
+        /// HTML report to write.
         #[arg(long, short)]
-        output: PathBuf,
+        output: Option<PathBuf>,
+        /// PDF report to write (same content, vector charts, embedded font).
+        #[arg(long)]
+        pdf: Option<PathBuf>,
         #[arg(long)]
         trials: Option<u64>,
         #[arg(long)]
@@ -351,9 +356,10 @@ fn run() -> ExitCode {
         Command::Report {
             file,
             output,
+            pdf,
             trials,
             seed,
-        } => run::cmd_report(&file, &output, trials, seed),
+        } => run::cmd_report(&file, run::ReportFiles { html: output, pdf }, trials, seed),
         Command::History { action } => history::cmd(action, cli.json),
         Command::Compare(args) => comparecmd::cmd(args, cli.json),
         Command::Forecast(args) => forecastcmd::cmd(args, cli.json),

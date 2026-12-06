@@ -1101,12 +1101,14 @@ pub fn ai_elicit(
 }
 
 /// Run the model and render the self-contained HTML report.
+/// Simulate and render a report: `kind` is `html` (default) or `pdf`.
 pub fn report_for(
     text: &str,
     trials: Option<u64>,
     seed: Option<u64>,
     path: Option<&str>,
-) -> Result<String, UiError> {
+    kind: Option<&str>,
+) -> Result<Vec<u8>, UiError> {
     let model = parse(text)?;
     let result = eightball_sim::run(
         &model,
@@ -1117,11 +1119,11 @@ pub fn report_for(
             ..Default::default()
         },
     )?;
-    Ok(eightball_report::render(
-        &model,
-        &result,
-        &eightball_report::today_utc(),
-    ))
+    let today = eightball_report::today_utc();
+    Ok(match kind {
+        Some("pdf") => eightball_report::render_pdf(&model, &result, &today),
+        _ => eightball_report::render(&model, &result, &today).into_bytes(),
+    })
 }
 
 #[derive(Serialize)]
@@ -1522,13 +1524,14 @@ mod commands {
         trials: Option<u64>,
         seed: Option<u64>,
         model_path: Option<String>,
+        kind: Option<String>,
     ) -> Result<(), UiError> {
-        let html = tauri::async_runtime::spawn_blocking(move || {
-            super::report_for(&text, trials, seed, model_path.as_deref())
+        let bytes = tauri::async_runtime::spawn_blocking(move || {
+            super::report_for(&text, trials, seed, model_path.as_deref(), kind.as_deref())
         })
         .await
         .map_err(err)??;
-        std::fs::write(&path, html).map_err(|e| err(format!("cannot write {path}: {e}")))
+        std::fs::write(&path, bytes).map_err(|e| err(format!("cannot write {path}: {e}")))
     }
     #[tauri::command]
     pub fn overlay(

@@ -230,3 +230,122 @@ fn fetched_data_sources_are_attributed() {
         "{html}"
     );
 }
+
+fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
+    hay.windows(needle.len()).position(|w| w == needle)
+}
+
+/// Objects of a PDF in object-number order, located through the cross-reference table (each
+/// offset must point at its object), as text with stream data cut off.
+fn pdf_objects(pdf: &[u8]) -> Vec<String> {
+    let tail = &pdf[pdf.len() - 64..];
+    let at = find(tail, b"startxref").expect("startxref") + 9;
+    let start: usize = String::from_utf8_lossy(&tail[at..])
+        .split_whitespace()
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(
+        pdf[start..].starts_with(b"xref"),
+        "startxref points at the table"
+    );
+    let table = String::from_utf8_lossy(&pdf[start..]).into_owned();
+    let mut lines = table.lines().skip(1);
+    let count: usize = lines
+        .next()
+        .unwrap()
+        .split_whitespace()
+        .nth(1)
+        .unwrap()
+        .parse()
+        .unwrap();
+    lines
+        .take(count)
+        .enumerate()
+        .filter(|(_, l)| l.trim_end().ends_with('n'))
+        .map(|(i, l)| {
+            let off: usize = l[..10].parse().unwrap();
+            let obj = &pdf[off..];
+            assert!(
+                obj.starts_with(format!("{i} 0 obj").as_bytes()),
+                "object {i} at offset {off}"
+            );
+            let end = find(obj, b"stream")
+                .into_iter()
+                .chain(find(obj, b"endobj"))
+                .min()
+                .unwrap();
+            String::from_utf8_lossy(&obj[..end]).into_owned()
+        })
+        .collect()
+}
+
+#[test]
+fn futura_pdf_is_well_formed_with_an_embedded_font_and_vector_charts() {
+    let m = io::load(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../templates/futura-apartments.8ball.yaml"
+    )))
+    .unwrap();
+    let r = run(
+        &m,
+        &RunOptions {
+            trials: Some(5_000),
+            seed: Some(1),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let pdf = eightball_report::render_pdf(&m, &r, "2026-12-05");
+    assert!(pdf.starts_with(b"%PDF-1."));
+    assert!(pdf.trim_ascii_end().ends_with(b"%%EOF"));
+    let objects = pdf_objects(&pdf);
+    let with = |key: &str| objects.iter().filter(|o| o.contains(key)).count();
+    assert_eq!(with("/Type /Catalog"), 1);
+    let pages = with("/Type /Page\n") + with("/Type /Page ") + with("/Type /Page/");
+    assert!(pages >= 1, "pages");
+    // A subset TrueType font embedded as a CID font, with a ToUnicode map for text extraction.
+    assert_eq!(with("/Subtype /Type0"), 1);
+    assert_eq!(with("/Subtype /CIDFontType2"), 1);
+    assert_eq!(with("/FontFile2"), 1);
+    assert_eq!(with("/ToUnicode"), 1);
+    assert!(with("/BaseFont /EIGHTB+LiberationSans") >= 2);
+    assert!(with("/Length1") == 1);
+    // Small enough to email: the font is subset.
+    assert!(pdf.len() < 150_000, "{} bytes", pdf.len());
+    // Content streams draw rectangles (histogram bars, tornado) and text; decompress one.
+    let page = objects
+        .iter()
+        .position(|o| o.contains("/Contents"))
+        .unwrap();
+    let contents: usize = objects[page]
+        .split("/Contents ")
+        .nth(1)
+        .unwrap()
+        .split_whitespace()
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    let raw = pdf_stream(&pdf, contents);
+    let ops = String::from_utf8_lossy(&raw);
+    assert!(ops.contains(" re") && ops.contains(" Tj") && ops.contains("/F1"));
+    assert!(
+        ops.matches(" re").count() >= 20,
+        "histogram bars as rectangles"
+    );
+}
+
+/// Decompressed data of stream object `id`.
+fn pdf_stream(pdf: &[u8], id: usize) -> Vec<u8> {
+    let head = format!("\n{id} 0 obj");
+    let at = pdf
+        .windows(head.len())
+        .position(|w| w == head.as_bytes())
+        .unwrap();
+    let rest = &pdf[at..];
+    let s = rest.windows(6).position(|w| w == b"stream").unwrap() + 7;
+    let e = rest.windows(9).position(|w| w == b"endstream").unwrap();
+    miniz_oxide::inflate::decompress_to_vec_zlib(rest[s..e].trim_ascii_end()).unwrap()
+}

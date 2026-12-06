@@ -369,13 +369,14 @@ export default function App() {
     }
   };
 
-  const exportReport = async () => {
+  const exportReport = async (kind: "html" | "pdf" = "html") => {
     if (!isTauri) return;
     const base = (model?.name ?? "model").replace(/[^\w-]+/g, "-").toLowerCase();
-    const p = await save({ defaultPath: `${base}-report.html`, filters: [{ name: "HTML report", extensions: ["html"] }] });
+    const filter = kind === "pdf" ? { name: "PDF report", extensions: ["pdf"] } : { name: "HTML report", extensions: ["html"] };
+    const p = await save({ defaultPath: `${base}-report.${kind}`, filters: [filter] });
     if (!p) return;
     try {
-      await api.exportReport(text, p, trials ? Number(trials) : undefined, seed ? Number(seed) : undefined, path);
+      await api.exportReport(text, p, trials ? Number(trials) : undefined, seed ? Number(seed) : undefined, path, kind);
     } catch (e) {
       setError(errorText(e));
     }
@@ -490,7 +491,8 @@ export default function App() {
     { id: "share", label: "Share on LAN", action: shareLan },
     { id: "follow", label: "Open shared model…", action: () => setFollowAsk({ error: null }) },
     { id: "new", label: "New model", action: () => loadText(BLANK, null) },
-    { id: "report", label: "Export HTML report…", action: exportReport },
+    { id: "report", label: "Export HTML report…", action: () => exportReport("html") },
+    { id: "report-pdf", label: "Export PDF…", action: () => exportReport("pdf") },
     { id: "templates", label: "Browse templates…", action: () => setGallery({}) },
     { id: "welcome", label: "Show welcome screen (how 8ball works)", action: () => setWelcome(true) },
     { id: "v-distribution", label: "Results: distribution and certainty", action: () => showView("distribution") },
@@ -573,7 +575,8 @@ export default function App() {
             { label: "Share on LAN", action: shareLan },
             { label: "Open shared model…", action: () => setFollowAsk({ error: null }) },
             "separator",
-            { label: "Export HTML report…", action: exportReport, disabled: !isTauri || errors > 0 },
+            { label: "Export HTML report…", action: () => exportReport("html"), disabled: !isTauri || errors > 0 },
+            { label: "Export PDF…", action: () => exportReport("pdf"), disabled: !isTauri || errors > 0 },
             "separator",
             { label: "Welcome & how it works", action: () => setWelcome(true) },
           ]}

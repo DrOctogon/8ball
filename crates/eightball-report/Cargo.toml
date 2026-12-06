@@ -1,6 +1,6 @@
 [package]
 name = "eightball-report"
-description = "8ball self-contained HTML reports (inline SVG, no external assets)"
+description = "8ball reports: self-contained HTML (inline SVG), PDF (vector charts, embedded font) and Excel workbooks"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,7 +11,11 @@ publish = false
 [dependencies]
 eightball-model.workspace = true
 eightball-sim = { path = "../eightball-sim" }
+eightball-stats = { path = "../eightball-stats" }
 serde_json.workspace = true
+miniz_oxide = "0.8"
+pdf-writer = "0.15"
+subsetter = { version = "0.2", default-features = false }
 
 [lints]
 workspace = true

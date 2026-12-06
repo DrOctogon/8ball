@@ -34,12 +34,18 @@ workbook per feature:
 - refused_raw.xlsx  not recalculated (LibreOffice drops data tables and breaks #REF!): a data
                     table, a link to another workbook, a reference to a missing sheet, #REF! (a
                     literal and a lookup table) and a cell depending on it
+- shared.xlsx       written by hand (openpyxl cannot write shared formulas, LibreOffice rewrites
+                    them as plain formulas): shared formulas whose master cell is not the top-left
+                    of their `ref` range (calamine expands those from the wrong cell) and one
+                    whose master is; relative, mixed and absolute references, a range, another
+                    sheet. Cached values computed here (LibreOffice recalculates the same values).
 """
 
 import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 import openpyxl
@@ -368,6 +374,90 @@ def refused_raw():
     return wb
 
 
+def shared():
+    """Model!D1 holds `ref="C1:D4"` (C1 has its own formula), Model!F6 holds `ref="E6:G7"` (E6 has
+    its own formula), Model!H1 holds `ref="H1:H4"` (master at the corner)."""
+    model = {(r, c): v for r in range(1, 5) for c, v in (("A", r), ("B", 10 * r))}
+    data = {(r, c): v for r in range(1, 5) for c, v in (("A", 100 * r), ("B", 1000 * r))}
+    cols = "ABCDEFGH"
+
+    def shift(c, d):
+        return cols[cols.index(c) + d]
+
+    # cell → (formula XML, value); values evaluated in Python with the child's offset from the master.
+    cells = {}
+    cells[(1, "C")] = ("<f>A1*2</f>", model[(1, "A")] * 2)
+    for r in range(1, 5):
+        for c in "CD":
+            if (r, c) == (1, "C"):
+                continue
+            k = shift("B", cols.index(c) - cols.index("D"))  # B1 seen from (r, c)
+            v = model[(r, k)] * 2 + 1 + model[(1, k)] + data[(r, k)] + sum(
+                model[(r, x)] for x in cols[: cols.index(k) + 1])
+            f = ('<f t="shared" ref="C1:D4" si="0">B1*2+$A$1+B$1+\'Data sheet\'!B1+SUM($A1:B1)</f>'
+                 if (r, c) == (1, "D") else '<f t="shared" si="0"/>')
+            cells[(r, c)] = (f, v)
+    for r in range(1, 5):
+        cells[(r, "H")] = ('<f t="shared" ref="H1:H4" si="1">D1+1</f>' if r == 1 else '<f t="shared" si="1"/>',
+                           cells[(r, "D")][1] + 1)
+    cells[(6, "E")] = ("<f>A1</f>", model[(1, "A")])
+    for r in (6, 7):
+        for c in "EFG":
+            if (r, c) == (6, "E"):
+                continue
+            k = shift("C", cols.index(c) - cols.index("F"))  # C1 seen from (r, c)
+            v = (cells[(r - 5, k)][1] if (r - 5, k) in cells else model[(r - 5, k)]) * 10 + model[(r - 5, "B")]
+            f = ('<f t="shared" ref="E6:G7" si="2">C1*10+$B1</f>'
+                 if (r, c) == (6, "F") else '<f t="shared" si="2"/>')
+            cells[(r, c)] = (f, v)
+    model_cells = {**{k: ("", v) for k, v in model.items()}, **cells}
+
+    def sheet(cs):
+        out = []
+        for r in sorted({r for r, _ in cs}):
+            row = "".join(f'<c r="{c}{r}">{f}<v>{v!r}</v></c>'
+                          for (rr, c), (f, v) in sorted(cs.items(), key=lambda kv: cols.index(kv[0][1]))
+                          if rr == r)
+            out.append(f'<row r="{r}">{row}</row>')
+        return ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns='
+                f'"{MAIN}"><sheetData>{"".join(out)}</sheetData></worksheet>')
+
+    rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    ct = "application/vnd.openxmlformats-officedocument.spreadsheetml"
+    parts = {
+        "[Content_Types].xml": (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            f'<Override PartName="/xl/workbook.xml" ContentType="{ct}.sheet.main+xml"/>'
+            f'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="{ct}.worksheet+xml"/>'
+            f'<Override PartName="/xl/worksheets/sheet2.xml" ContentType="{ct}.worksheet+xml"/></Types>'),
+        "_rels/.rels": (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            f'<Relationship Id="rId1" Type="{rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
+        "xl/workbook.xml": (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+            f'<workbook xmlns="{MAIN}" xmlns:r="{rel}"><sheets>'
+            '<sheet name="Model" sheetId="1" r:id="rId1"/><sheet name="Data sheet" sheetId="2" r:id="rId2"/>'
+            '</sheets></workbook>'),
+        "xl/_rels/workbook.xml.rels": (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            f'<Relationship Id="rId1" Type="{rel}/worksheet" Target="worksheets/sheet1.xml"/>'
+            f'<Relationship Id="rId2" Type="{rel}/worksheet" Target="worksheets/sheet2.xml"/></Relationships>'),
+        "xl/worksheets/sheet1.xml": sheet(model_cells),
+        "xl/worksheets/sheet2.xml": sheet({k: ("", v) for k, v in data.items()}),
+    }
+    with zipfile.ZipFile(OUT / "shared.xlsx", "w", zipfile.ZIP_DEFLATED) as z:
+        for name, xml in parts.items():
+            z.writestr(zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0)), xml)
+
+
+MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+
+
 def recalc(wb, name, tmp, also=()):
     raw = tmp / name
     wb.save(raw)
@@ -390,6 +480,7 @@ def main():
         recalc(lookups(), "lookups.xlsx", tmp)
         recalc(cycles(), "cycles.xlsx", tmp)
     refused_raw().save(OUT / "refused_raw.xlsx")
+    shared()
     print(f"wrote fixtures to {OUT}", file=sys.stderr)
 
 

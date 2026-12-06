@@ -18,5 +18,6 @@ notes:
   a #REF! literal or lookup table argument becomes NaN (approximated); constant or table cells holding
   #REF! stay refused. apv: 749 of 800 cells imported with --iterate (412 without the option).'
 - 'e27s03 as built: second sample = 10 Ofgem price cap workbooks (OGL), recorded in the e15 spike
-  ("Second sample"); no function added (none needed is in the engine). Open: calamine shared-formula
-  expansion from the ref corner instead of the master cell (wrong values in 238 Ofgem cells).'
+  ("Second sample"); no function added (none needed is in the engine). Found: calamine shared-formula
+  expansion from the ref corner instead of the master cell (wrong values in 238 Ofgem cells); fixed
+  in the importer (children translated from their master cell), every imported Ofgem cell matches.'

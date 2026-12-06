@@ -1,6 +1,14 @@
 //! Reading a workbook with calamine: cell values (constants and cached results), formula text in
-//! Excel syntax, defined names, and the formula kinds calamine does not expose (array formulas and
-//! data tables, read from the .xlsx sheet XML).
+//! Excel syntax, defined names, and what calamine does not expose or gets wrong, read from the
+//! .xlsx sheet XML: array formulas, data tables, and the master cell of each shared formula.
+//!
+//! Shared formulas: calamine 0.39.0 expands an .xlsx shared-formula child relative to the top-left
+//! of the master's `ref` range instead of the master cell (`cells_reader.rs:458`,
+//! `expand_shared_formula(&template.formula, template.range.start, pos)`), so when the master is
+//! not that corner every child reads shifted references. The import therefore takes a child's
+//! formula from its master cell (see [`Sheet::shared`]). .xls is not affected: calamine decodes the
+//! `PtgRefN`/`PtgAreaN` tokens of a shared formula separately for each cell, anchored at that cell
+//! (`xls.rs:834-856`). .ods has no shared formulas: every cell carries its own formula.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
@@ -9,6 +17,9 @@ use std::path::Path;
 
 use calamine::{Data, Reader, SheetType, open_workbook_auto};
 use eightball_model::Iteration;
+use ironcalc_base::expressions::parser::new_parser_english;
+use ironcalc_base::expressions::parser::stringify::to_excel_string;
+use ironcalc_base::expressions::types::CellReferenceRC;
 
 use crate::ImportError;
 
@@ -30,6 +41,9 @@ pub(crate) struct Sheet {
     /// Formula text in Excel syntax without the leading `=` (shared formulas expanded).
     pub formulas: BTreeMap<Pos, String>,
     pub special: HashMap<Pos, Special>,
+    /// .xlsx shared-formula children → the master cell whose formula they share. A child's
+    /// formula is the master's, written at the master cell: translate it from there.
+    pub shared: HashMap<Pos, Pos>,
     /// Last used (row, column), inclusive.
     pub max: Pos,
 }
@@ -63,8 +77,8 @@ pub(crate) fn read(path: &Path) -> Result<Book, ImportError> {
         return Err(ImportError::Unsupported(ext));
     }
     let ods = ext == "ods";
-    let (mut special, iteration) = if matches!(ext.as_str(), "xlsx" | "xlsm") {
-        xlsx_special(path).map_err(|e| open_err(&e))?
+    let (mut from_xml, iteration) = if matches!(ext.as_str(), "xlsx" | "xlsm") {
+        xlsx_sheets(path).map_err(|e| open_err(&e))?
     } else {
         (HashMap::new(), Iteration::default())
     };
@@ -87,12 +101,15 @@ pub(crate) fn read(path: &Path) -> Result<Book, ImportError> {
         .filter(|s| s.typ == SheetType::WorkSheet)
         .map(|s| s.name.clone())
         .collect();
+    let mut parser = new_parser_english(sheet_names.clone(), vec![], HashMap::new());
     let mut sheets = Vec::new();
     for name in sheet_names {
         let range = wb.worksheet_range(&name).map_err(|e| open_err(&e))?;
         let formula_range = wb.worksheet_formula(&name).map_err(|e| open_err(&e))?;
+        let xml = from_xml.remove(&name).unwrap_or_default();
         let mut sheet = Sheet {
-            special: special.remove(&name).unwrap_or_default(),
+            special: xml.special,
+            shared: xml.shared,
             name,
             values: HashMap::new(),
             formulas: BTreeMap::new(),
@@ -116,6 +133,26 @@ pub(crate) fn read(path: &Path) -> Result<Book, ImportError> {
                 sheet.formulas.insert((r0 + r as u32, c0 + c as u32), f);
             }
         }
+        // Re-expand the children's text from the master cell, for the report (translation reads
+        // the master's formula itself, see `Sheet::shared`).
+        let Sheet {
+            name,
+            formulas,
+            shared,
+            ..
+        } = &mut sheet;
+        shared.retain(|_, m| formulas.contains_key(m));
+        let ctx = |(row, col): Pos| CellReferenceRC {
+            sheet: name.clone(),
+            column: col as i32 + 1,
+            row: row as i32 + 1,
+        };
+        for (&p, &m) in shared.iter() {
+            if formulas.contains_key(&p) {
+                let tree = parser.parse(&formulas[&m], &ctx(m));
+                formulas.insert(p, to_excel_string(&tree, &ctx(p)));
+            }
+        }
         // Data table cells carry no formula text; list them as formula cells so they are reported.
         for (&p, &s) in &sheet.special {
             if s == Special::DataTable {
@@ -136,11 +173,17 @@ pub(crate) fn read(path: &Path) -> Result<Book, ImportError> {
     })
 }
 
-type SpecialCells = HashMap<String, HashMap<Pos, Special>>;
+/// What one .xlsx sheet's XML tells that calamine does not.
+#[derive(Default)]
+struct SheetXml {
+    special: HashMap<Pos, Special>,
+    /// Shared-formula children → master cell.
+    shared: HashMap<Pos, Pos>,
+}
 
-/// Cells of array formulas and data tables per sheet name, and the iteration settings, from the
-/// .xlsx package.
-fn xlsx_special(path: &Path) -> Result<(SpecialCells, Iteration), String> {
+/// Cells of array formulas and data tables and shared-formula masters per sheet name, and the
+/// iteration settings, from the .xlsx package.
+fn xlsx_sheets(path: &Path) -> Result<(HashMap<String, SheetXml>, Iteration), String> {
     use quick_xml::XmlVersion::Implicit1_0;
     use quick_xml::events::Event;
 
@@ -225,6 +268,8 @@ fn xlsx_special(path: &Path) -> Result<(SpecialCells, Iteration), String> {
     for (name, target) in sheets {
         let Some(xml) = part(&target)? else { continue };
         let mut cells = HashMap::new();
+        // Shared index → master cell; (child cell, shared index).
+        let (mut masters, mut children) = (HashMap::new(), Vec::new());
         let mut current = None;
         scan(&xml, |tag, a| match tag {
             "c" => current = attr(a, "r").and_then(|r| parse_a1(&r)),
@@ -232,6 +277,16 @@ fn xlsx_special(path: &Path) -> Result<(SpecialCells, Iteration), String> {
                 let kind = match attr(a, "t").as_deref() {
                     Some("array") => Special::Array,
                     Some("dataTable") => Special::DataTable,
+                    Some("shared") => {
+                        if let (Some(p), Some(si)) = (current, attr(a, "si")) {
+                            if attr(a, "ref").is_some() {
+                                masters.insert(si, p);
+                            } else {
+                                children.push((p, si));
+                            }
+                        }
+                        return;
+                    }
                     _ => return,
                 };
                 let range = attr(a, "ref").and_then(|r| parse_range(&r));
@@ -245,8 +300,18 @@ fn xlsx_special(path: &Path) -> Result<(SpecialCells, Iteration), String> {
             }
             _ => {}
         })?;
-        if !cells.is_empty() {
-            out.insert(name, cells);
+        let shared: HashMap<Pos, Pos> = children
+            .into_iter()
+            .filter_map(|(p, si)| Some((p, *masters.get(&si)?)))
+            .collect();
+        if !cells.is_empty() || !shared.is_empty() {
+            out.insert(
+                name,
+                SheetXml {
+                    special: cells,
+                    shared,
+                },
+            );
         }
     }
     Ok((out, iteration))

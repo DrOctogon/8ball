@@ -19,7 +19,7 @@ JSON in `fixtures/`; Python is only needed to regenerate them.
 | `gen_excel_functions.py` | SciPy (`norm.cdf`, `norm.pdf`), numpy (`std`); lookup cases written from Excel's semantics and recalculated in LibreOffice (openpyxl + `soffice --headless --convert-to xlsx`) | `fixtures/excel_functions.json` | `eightball-formula` NORMSDIST, NORM.S.DIST, STDEV, VLOOKUP, HLOOKUP (`uv run --with scipy --with numpy --with openpyxl python oracles/gen_excel_functions.py`) |
 | `gen_reconcile.py` | numpy (dense formulas; shrinkage as R `hts::shrink.estim`) | `fixtures/reconcile.json` | `eightball-forecast` reconciliation methods |
 | `check_reports.py` | pypdf (PDF text extraction), openpyxl (workbook) | none: checks `8ball report --pdf --xlsx` output against `8ball run --json` on three templates | `eightball-report` PDF and workbook exports (`uv run --with pypdf --with openpyxl python oracles/check_reports.py target/debug/8ball`) |
-| `gen_excel_fixtures.py` | openpyxl writes the workbooks, LibreOffice (`soffice --headless --convert-to xlsx`) recalculates them so cached values exist | `crates/eightball-excel/tests/fixtures/*.xlsx` (+ `cross_sheet.ods`, `.xls`) | `eightball-excel` import tests (`uv run --with openpyxl python oracles/gen_excel_fixtures.py`) |
+| `gen_excel_fixtures.py` | openpyxl writes the workbooks, LibreOffice (`soffice --headless --convert-to xlsx`) recalculates them so cached values exist; `shared.xlsx` is written by hand (shared formulas) with cached values computed in the script | `crates/eightball-excel/tests/fixtures/*.xlsx` (+ `cross_sheet.ods`, `.xls`) | `eightball-excel` import tests (`uv run --with openpyxl python oracles/gen_excel_fixtures.py`) |
 
 Regenerate:
 

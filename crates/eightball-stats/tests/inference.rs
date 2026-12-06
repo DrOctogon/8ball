@@ -312,3 +312,76 @@ fn edge_cases_found_in_review() {
     let r = kendall(&x, &x, TWO).unwrap();
     assert!((r.statistic - 1.0).abs() < 1e-12, "{}", r.statistic);
 }
+
+/// Must match `case` in oracles/gen_kendall_large.py (64-bit LCG integers).
+fn kendall_large_case(kind: &str, n: usize, seed: u64) -> (Vec<f64>, Vec<f64>) {
+    let mut state = seed;
+    let mut next = || {
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        state >> 33
+    };
+    (0..n as u64)
+        .map(|i| {
+            let (a, b) = match kind {
+                "ties" => {
+                    let a = next() % 50;
+                    (a, (a * 3 + next() % 40) % 60)
+                }
+                "continuous" => {
+                    let a = next();
+                    (a, a / 128 + next())
+                }
+                "independent" => (next(), next()),
+                _ => (
+                    i,
+                    match i {
+                        1000 => 1001,
+                        1001 => 1000,
+                        _ => i,
+                    },
+                ),
+            };
+            (a as f64, b as f64)
+        })
+        .unzip()
+}
+
+/// Above the pair-by-pair limit Kendall counts pairs with Knight's O(n log n) algorithm; tau-b
+/// and every alternative's p-value match scipy (oracles/gen_kendall_large.py).
+#[test]
+fn kendall_large_samples_match_scipy() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../oracles/fixtures/kendall_large.json"
+    );
+    let f: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    for c in f["cases"].as_array().unwrap() {
+        let kind = c["kind"].as_str().unwrap();
+        let (x, y) = kendall_large_case(
+            kind,
+            c["n"].as_u64().unwrap() as usize,
+            c["seed"].as_u64().unwrap(),
+        );
+        for (alt, key) in [
+            (TWO, "two-sided"),
+            (Alternative::Less, "less"),
+            (Alternative::Greater, "greater"),
+        ] {
+            let r = inference::kendall(&x, &y, alt).unwrap();
+            let tau = c["tau"].as_f64().unwrap();
+            assert!(
+                close(r.statistic, tau),
+                "{kind}: tau {} vs {tau}",
+                r.statistic
+            );
+            let p = c[key].as_f64().unwrap();
+            assert!(
+                (r.p_value - p).abs() <= 1e-8 * p.abs() || (r.p_value - p).abs() <= 1e-12,
+                "{kind} {key}: p {} vs {p}",
+                r.p_value
+            );
+        }
+    }
+}

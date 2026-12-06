@@ -1,0 +1,37 @@
+epic_id: e28
+slug: spreadsheet-functions
+title: Spreadsheet function coverage
+status: in_progress
+scope_ref: specs/product/SCOPE_LATEST.yaml#e28
+wsjf: { score: 3.4 }
+depends_on: [e15, e21, e27]
+stories:
+  - id: e28s01
+    title: Conditional aggregates (SUMIFS, SUMIF, COUNTIFS, COUNTIF, AVERAGEIFS, MINIFS, MAXIFS)
+    bcps: 5
+    delta: ADDED
+    status: planned
+    depends_on: []
+  - id: e28s02
+    title: MATCH, 2-D INDEX, IFNA/NA and display-text fallbacks of IFERROR/IFNA
+    bcps: 5
+    delta: ADDED
+    status: planned
+    depends_on: [e28s01]
+  - id: e28s03
+    title: Date serials (YEAR, MONTH, DAY, DATE, EDATE, EOMONTH, DAYS, WEEKDAY, NETWORKDAYS)
+    bcps: 3
+    delta: ADDED
+    status: planned
+    depends_on: []
+  - id: e28s04
+    title: Re-measure both workbook samples
+    bcps: 1
+    delta: MODIFIED
+    status: planned
+    depends_on: [e28s01, e28s02, e28s03]
+acceptance:
+  - Every new function matches LibreOffice-recalculated fixtures to 1e-12 (Excel's documented values where LibreOffice differs, stated per case).
+  - First sample unchanged or better with zero value mismatches; Ofgem imported share reported (target above 60%, converted exactly and approximated stated separately) with zero value mismatches.
+  - Existing models bit-identical (every template, `run --seed 7 --json`).
+  - The engine stays numeric; text criteria and text keys fold at import or are refused with a reason.

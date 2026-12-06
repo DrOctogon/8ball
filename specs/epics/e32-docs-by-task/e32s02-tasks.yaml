@@ -1,0 +1,19 @@
+story_id: e32s02
+title: Reference page per model section
+spec: e32s02-model-reference.md
+status: todo
+bcps: 3
+risk: P3
+tasks:
+  - id: 1
+    description: "docs/reference/model/*.md: fields, types, defaults, codes, minimal example per section"
+    verify: "cargo test -p eightball-cli --test doc_examples"
+    risk: P3
+    status: todo
+    allure: { severity: minor, categories: ["docs"] }
+  - id: 2
+    description: "Test: every schema top-level property has a reference page"
+    verify: "cargo test -p eightball-cli --test doc_examples reference"
+    risk: P3
+    status: todo
+    allure: { severity: minor, categories: ["docs", "tests"] }

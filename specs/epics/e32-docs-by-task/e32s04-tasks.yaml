@@ -1,0 +1,13 @@
+story_id: e32s04
+title: What's new per release
+spec: e32s04-whats-new.md
+status: todo
+bcps: 1
+risk: P3
+tasks:
+  - id: 1
+    description: "docs/whats-new.md from CHANGELOG.md, linked from the guide index and README"
+    verify: "links in docs/whats-new.md resolve"
+    risk: P3
+    status: todo
+    allure: { severity: minor, categories: ["docs"] }

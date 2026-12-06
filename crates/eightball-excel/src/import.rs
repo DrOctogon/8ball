@@ -23,7 +23,8 @@ use crate::{
     Summary,
 };
 
-type Formulas = HashMap<Key, (String, Result<Translation, Reason>)>;
+/// Formula cells: their text (the book's) and translation.
+type Formulas<'b> = HashMap<Key, (&'b str, Result<Translation, Reason>)>;
 
 /// Import a workbook as an 8ball model plus a report of every cell that does not convert
 /// exactly. The model passes `eightball_model::validate` and compiles. See the crate docs.
@@ -136,7 +137,7 @@ fn read(path: &Path) -> Result<Book, ImportError> {
 }
 
 /// Defined names and every formula cell with its translation.
-fn translate_all(book: &Book, ref_as_missing: bool) -> (Names, Formulas) {
+fn translate_all(book: &Book, ref_as_missing: bool) -> (Names, Formulas<'_>) {
     let mut parser = new_parser_english(
         book.sheets.iter().map(|s| s.name.clone()).collect(),
         vec![],
@@ -151,14 +152,14 @@ fn translate_all(book: &Book, ref_as_missing: bool) -> (Names, Formulas) {
                 Some(Special::DataTable) => Err(Reason::DataTable),
                 None => translate::translate(book, &defined, &mut parser, i, p, f, ref_as_missing),
             };
-            formulas.insert((i, p), (f.clone(), t));
+            formulas.insert((i, p), (f.as_str(), t));
         }
     }
     (defined, formulas)
 }
 
 /// Formula cells on `sheet` that no other formula reads, in row, column order.
-fn unread(formulas: &Formulas, sheet: usize) -> Vec<Key> {
+fn unread(formulas: &Formulas<'_>, sheet: usize) -> Vec<Key> {
     let read: HashSet<Key> = formulas
         .iter()
         .filter_map(|(k, (_, t))| Some((k, t.as_ref().ok()?)))
@@ -194,7 +195,7 @@ fn build(
     path: &Path,
     book: &Book,
     defined: &Names,
-    formulas: &Formulas,
+    formulas: &Formulas<'_>,
     outputs: &[Key],
     main: usize,
     forced: &HashMap<Key, Reason>,
@@ -381,6 +382,7 @@ fn build(
                         Piece::Cell(c) => {
                             needed.insert(*c);
                         }
+                        Piece::Cells(refs) => needed.extend(refs),
                         Piece::Table(r, refs) => {
                             needed.extend(refs);
                             tables.entry(*r).or_default().extend(refs);
@@ -453,18 +455,25 @@ fn build(
             }
             _ => {
                 let t = ok(&k).expect("converted cells translate");
-                let text: String = t
-                    .pieces
-                    .iter()
-                    .map(|p| match p {
-                        Piece::Text(s) => s.as_str(),
-                        Piece::Cell(c) => node_of[c].as_str(),
-                        Piece::Table(r, _) => table_of[r].as_str(),
-                        Piece::Switch(w) => switch_of[w].as_str(),
-                        Piece::Keys(r, _) => keys_of[r].as_str(),
-                        Piece::Mask(_, bits) => mask_of[bits.as_slice()].as_str(),
-                    })
-                    .collect();
+                let mut text = String::new();
+                for p in &t.pieces {
+                    match p {
+                        Piece::Text(s) => text.push_str(s),
+                        Piece::Cell(c) => text.push_str(&node_of[c]),
+                        Piece::Cells(cells) => {
+                            for (i, c) in cells.iter().enumerate() {
+                                if i > 0 {
+                                    text.push_str(", ");
+                                }
+                                text.push_str(&node_of[c]);
+                            }
+                        }
+                        Piece::Table(r, _) => text.push_str(&table_of[r]),
+                        Piece::Switch(w) => text.push_str(&switch_of[w]),
+                        Piece::Keys(r, _) => text.push_str(&keys_of[r]),
+                        Piece::Mask(_, bits) => text.push_str(&mask_of[bits.as_slice()]),
+                    }
+                }
                 exprs.insert(name.clone(), text);
             }
         }

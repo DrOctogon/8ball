@@ -722,7 +722,7 @@ test("frontier sweeps the mean-CVaR trade-off of the allocation template", async
 test("frontier shows progress and Cancel keeps the finished points as a partial frontier", async ({ page }) => {
   await open(page, "cvar-allocation");
   await show(page, "Decisions", "Optimize");
-  // Large enough that the sweep is still running when Cancel is pressed.
+  // The bridge spaces progress events 10 ms apart (playwright.config.ts), so each point takes ≥ 4 s here.
   await page.getByLabel("Max candidates").fill("400");
   await page.getByLabel("Trials per candidate").fill("4000");
   await page.getByRole("button", { name: "Frontier", exact: true }).click();

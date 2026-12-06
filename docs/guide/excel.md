@@ -20,7 +20,7 @@ Every cell that does not convert exactly is in the report with its address, form
 
 The Crystal Ball Futura Apartments tutorial, rebuilt as a workbook (`specs/epics/e15-excel-model-import/spike/fixtures/futura-apartments.xlsx`; labels in column B, values in C):
 
-```sh
+```sh norun needs futura.xlsx (specs/epics/e15-excel-model-import/spike/fixtures/futura-apartments.xlsx under that name)
 8ball import-excel futura.xlsx
 # Imported futura.xlsx → futura.8ball.yaml
 #   2 formula cells: 2 converted, 0 approximated, 0 folded, 0 presentation, 0 refused, 0 not imported
@@ -31,14 +31,14 @@ The Crystal Ball Futura Apartments tutorial, rebuilt as a workbook (`specs/epics
 
 All three constants come in as inputs (`rent_per_unit`, `units_rented_per_month`, `operating_costs_per_month`). Mark the uncertain ones: each `--uncertain SHEET!A1=name:DIST` (repeatable; DIST in YAML, as in a model's `dist:`) turns an imported input into an assumption called `name`, renamed everywhere it is read and kept in the grid:
 
-```sh
+```sh norun needs futura.xlsx (as above)
 8ball import-excel futura.xlsx --force \
   --uncertain 'Model!C5=units_rented:{type: uniform_discrete, min: 30, max: 40}' \
   --uncertain 'Model!C7=operating_costs:{type: normal, mean: 15000, sd: 1000}'
 8ball run futura.8ball.yaml --seed 1
 ```
 
-```yaml
+```yaml snippet
 inputs:
   rent_per_unit: 500
 assumptions:
@@ -56,7 +56,7 @@ With the template's names and distributions this run gives the same `outputs_sha
 - **A parameter may name a cell**: `trials: Model!C9`, or `trials: C9` on the marked cell's sheet. That cell is imported as an input (named as usual) even if no formula reads it, and the parameter refers to its node.
 - **`--mark FILE`** reads a YAML or JSON list of `{cell, name, dist, truncate}`; only this form can set `truncate`. For the Vision Research tutorial:
 
-  ```yaml
+  ```yaml skip a --mark list of cells, not a model
   - { cell: Model!C10, name: patients_cured, dist: { type: binomial, p: 0.25, trials: C9 } }
   - cell: Model!C19
     name: market_penetration
@@ -84,7 +84,7 @@ With the template's names and distributions this run gives the same `outputs_sha
 
 ## Excel add-in
 
-```sh
+```sh norun needs Node and a trusted localhost certificate; serves until stopped
 npx office-addin-dev-certs install     # once: a localhost certificate the OS trusts
 8ball serve                            # prints https://localhost:4888/taskpane.html and a session token
 ```

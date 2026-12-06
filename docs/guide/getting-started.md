@@ -6,7 +6,7 @@ Run 8ball from a source checkout. For installers, Python wheels and MCP setup, s
 
 Run these commands at the repository root:
 
-```sh
+```sh norun builds from source; CI builds the binary itself
 export PATH="$HOME/.cargo/bin:$PATH" CARGO_INCREMENTAL=0
 cargo build --locked -p eightball-cli
 export PATH="$PWD/target/debug:$PATH"

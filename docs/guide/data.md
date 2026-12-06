@@ -12,7 +12,7 @@ Fetched-data templates (unreleased; snapshots included, see [data sources](../da
 
 This command explicitly contacts your server; it is not required for the offline examples above:
 
-```sh
+```sh norun contacts a metrics server
 8ball fetch prometheus --endpoint http://127.0.0.1:8428 --query 'up' \
   --start 1704067200 --end 1704070800 --step 60 --out metrics.csv
 8ball forecast metrics.csv --id id --time timestamp --value value --horizon 12

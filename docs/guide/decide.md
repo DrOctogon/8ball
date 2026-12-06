@@ -4,7 +4,7 @@ Optimize decisions, sweep them, roll back decision trees and compare scenarios.
 
 ## Decision table and 2D simulation
 
-```sh
+```sh run
 8ball decision-table templates/inventory-order.8ball.yaml --vars order_qty,express_option --output profit --points 5
 8ball sim2d templates/futura-apartments.8ball.yaml --uncertain units_rented --outer 50 --inner 1000
 ```
@@ -17,7 +17,7 @@ Desktop: **Decisions → Decision table · 2D** sweeps one or two of the model's
 
 Add `risk` to any output:
 
-```yaml
+```yaml snippet
 outputs:
   profit: { format: currency, risk: { confidence: 0.95 } }        # low values are bad
   cost:   { format: currency, risk: { confidence: 0.99, tail: upper } }  # high values are bad
@@ -27,7 +27,7 @@ outputs:
 
 CVaR can also drive optimization. With `risk` on the output, use `stat: cvar` as an objective, a requirement, or both:
 
-```yaml
+```yaml snippet
 optimize:
   objectives:
     - { maximize: { output: ret, stat: mean } }
@@ -44,7 +44,7 @@ For an output that varies over the timeline (a cash balance, a price), `risk` al
 
 `8ball frontier` shows the trade-off between two objectives as feasible, non-dominated points:
 
-```sh
+```sh run
 8ball frontier templates/cvar-allocation.8ball.yaml --points 10 --html frontier.html
 ```
 
@@ -54,7 +54,7 @@ It optimizes each objective alone to find the range of the second, then optimize
 
 Single-objective CMA-ES evaluates one small generation at a time (4 + 3 ln n candidates), which leaves most cores idle. `islands: N` runs N independent CMA-ES populations in lockstep:
 
-```yaml
+```yaml snippet
 optimize:
   objectives: [{ maximize: { output: profit, stat: mean } }]
   islands: 4
@@ -68,7 +68,7 @@ On a heavily loaded 10-core M4 (load average ≈ 90), at 300 candidates, four is
 
 A model's `decision_tree` section describes staged choices: decision nodes choose an option, chance nodes branch with probabilities, end nodes pay off. `8ball tree` rolls it back to the best option at every decision, with each node's value and probability on the optimal path, the probabilities at which the policy changes, and the expected value of perfect information. Full syntax and rules: [model format](../../specs/tech-architecture/model-format.md#decision-tree-decision_tree).
 
-```yaml
+```yaml skip nodes elided (…); the whole tree is templates/product-launch-decision-tree.8ball.yaml
 decision_tree:
   root: plan
   criterion: expected_value   # { certainty_equivalent: { risk_tolerance: 1000 } } | { cvar: { alpha: 0.1 } }
@@ -86,9 +86,9 @@ decision_tree:
     …
 ```
 
-```sh
+```sh run
 8ball tree templates/product-launch-decision-tree.8ball.yaml
-# decision tree · expected value · value 352.5000 · expected value 352.5000
+# => decision tree · expected value · value 352.5000 · expected value 352.5000
 # policy:
 #   plan: test market first
 #   after_positive: launch
@@ -112,7 +112,7 @@ decision_tree:
 
 A model's `scenarios` section keeps variants of the model (a downturn, a price rise) in the same file instead of copies of it. Each scenario names the inputs and assumptions it changes; everything else is the base model's. Full rules: [model format](../../specs/tech-architecture/model-format.md#scenarios-scenarios).
 
-```yaml
+```yaml snippet
 scenarios:
   bear:
     description: New business grows more slowly and more customers churn.
@@ -126,9 +126,9 @@ scenarios:
       discount_rate: 0.12
 ```
 
-```sh
+```sh run
 8ball scenarios templates/saas-dcf-scenarios.8ball.yaml --seed 1
-# SaaS DCF scenarios · 4 runs with common random numbers: seed 1, 10000 trials each
+# => SaaS DCF scenarios · 4 runs with common random numbers: seed 1, 10000 trials each
 #
 # bear — New business grows more slowly and more customers churn.
 #   assumption new_business_growth (normal): mean 0.3 → 0.2

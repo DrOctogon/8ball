@@ -4,7 +4,7 @@ Statistical tests, regression, classification and estimates from sales data.
 
 ## Hypothesis tests on data columns
 
-```sh
+```sh norun illustrative file names (trial.csv, survey.csv, plants.csv): use your own data
 8ball test trial.csv --kind t --value score --group arm          # Welch t-test, two groups
 8ball test trial.csv --kind paired_t --value before --value2 after
 8ball test survey.csv --kind chi_square --value region --group answer
@@ -22,7 +22,7 @@ Post-hoc comparisons, for after a significant ANOVA or Kruskal-Wallis test (the 
 
 ## Regression on data columns
 
-```sh
+```sh norun illustrative file names (sales.csv, churn.csv): use your own data
 8ball regress sales.csv --y revenue --x price,advertising,region             # least squares
 8ball regress sales.csv --y revenue --x price,region --reference region=north
 8ball regress churn.csv --y churned --x tenure,plan --logistic                 # binary logistic
@@ -34,7 +34,7 @@ Least squares reports each coefficient's estimate, standard error, t, p-value an
 
 ## ABC/XYZ classification
 
-```sh
+```sh norun illustrative file name (items.csv): use your own data
 8ball classify items.csv --id sku --value units      # ABC by value share, XYZ by variability
 ```
 
@@ -42,7 +42,7 @@ Desktop: **Data → Classify (ABC/XYZ)** takes a long-format file (sheet, item, 
 
 ## Price elasticity and promotion lift
 
-```sh
+```sh norun illustrative file names (sales.csv, holidays.csv): use your own data
 8ball estimate elasticity sales.csv --units units --price price --promotion promo --seasonality month --holidays holidays.csv
 8ball estimate lift sales.csv --units units --promotion promo --seasonality month --dip-periods 2
 ```
@@ -57,7 +57,7 @@ Both match statsmodels `OLS` (and pandas for the lift arithmetic) to 1e-8 (`orac
 
 **In a model.** An `estimates:` entry names a data entry and the same options; an assumption with `from_estimate: {estimate, parameter, dist: normal | t}` draws `parameter` from Normal(estimate, standard error) or Student t with the regression's residual (elasticity) or promotions − 1 (lift) degrees of freedom. Parameters: `elasticity` or any coefficient term (`promotion`, `holiday`, `month[T.12]`, …) of an elasticity estimate; `average_lift` or `average_dip` of a lift estimate.
 
-```yaml
+```yaml snippet
 data:
   sales:    { source: data/beauty-mascara-weekly-sales.csv, time: week }
   holidays: { source: data/us-retail-holidays.csv, time: date }

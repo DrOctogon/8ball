@@ -6,7 +6,7 @@ Distributions, price paths, spreadsheet functions, encrypted files and the shipp
 
 With a timeline, an assumption can be a path instead of a single draw:
 
-```yaml
+```yaml snippet
 timeline: { periods: 12 }
 assumptions:
   price: { process: { type: gbm, start: 100, drift: 0.01, volatility: 0.05 } }
@@ -22,7 +22,7 @@ To make paths move together, correlate them like any assumptions: `correlations:
 
 Three distributions for shapes the classic gallery does not reach. All three are sampled through their quantile function like every other distribution, so Latin hypercube, Sobol, truncation and correlations work unchanged, and existing models give the same results.
 
-```yaml
+```yaml snippet
 data:
   delays: { source: data/delays.csv, time: day, value: minutes }
 inputs:
@@ -79,7 +79,7 @@ Unreleased (e28). Formulas use Excel syntax over the model's names. The function
 - Numbers compare as LibreOffice compares them: equal within a relative 2⁻⁴⁸, so `0.1 + 0.2` equals `0.3`; `<`, `>` exclude, `<=`, `>=` include equal values. A missing value (NaN: an error, a blank or text cell of an imported range) equals nothing, so only `<>` selects it; a NaN criterion gives NaN; a selected NaN value gives NaN.
 - Nothing selected: `SUMIFS` and `COUNTIFS` give 0, `MINIFS`/`MAXIFS` 0 (as Excel), `AVERAGEIFS` NaN (Excel's #DIV/0!).
 
-```yaml
+```yaml snippet
 timeline: { periods: 5, start: 2027 }
 inputs:
   regions: [1, 2, 1, 3]
@@ -94,7 +94,7 @@ formulas:
 
 **MATCH and INDEX.** `MATCH(key, range, [type])` searches a list or a one-row or one-column table: type `0` finds the first value equal to the key, `1` (the default) the last value ≤ the key on a range sorted ascending, `-1` the last value ≥ the key on a range sorted descending (binary search, as Excel; a constant range must be sorted, else `E024`). It returns the 1-based position, or NaN (#N/A). `INDEX(table, row, column)` returns a cell of a table (row and column truncated), `INDEX(list, k)` or `INDEX(one-line table, k)` the k-th value; an index outside the range, or `INDEX(table, k)` on a 2-D table, gives NaN (`E024` when known). Keys, indexes and table cells (tables naming nodes) may vary per trial:
 
-```yaml
+```yaml snippet
 inputs:
   years: [[2026, 2027, 2028]]
   regions: [10, 20, 30]
@@ -109,7 +109,7 @@ formulas:
 
 ## Encrypted model and data files
 
-```sh
+```sh norun needs a passphrase from the keychain or a terminal prompt
 8ball credentials set passphrase               # or: export EIGHTBALL_PASSPHRASE=...
 8ball encrypt model.8ball.yaml                 # writes model.8ball.yaml.age
 8ball encrypt data/sales.csv                   # writes data/sales.csv.age
@@ -154,7 +154,7 @@ Eight unreleased templates model decisions of a beauty brand (skincare, makeup, 
 | `beauty-influencer-marketing-mix` | How to split $2M across creators, retail media, search and sampling? | saturating response curves, correlated channel effectiveness (Gaussian copula), CMA-ES over budget shares with a sum constraint and a CVaR floor, efficient frontier (`8ball frontier`) |
 | `beauty-ingredient-cost-risk` | How much gross margin is at risk from fragrance-material prices and the euro, and what should be hedged? | fetched BLS PPI and ECB EUR/USD forecast 12 months, correlated with an illustrative cost driver; VaR/CVaR; 5 × 5 hedge grid under a CVaR floor |
 
-```sh
+```sh run
 8ball run templates/beauty-product-launch.8ball.yaml
 8ball optimize templates/beauty-holiday-gift-sets.8ball.yaml
 8ball decision-table templates/beauty-trade-promotion-roi.8ball.yaml --vars promo_depth,promo_weeks --output incremental_profit --stat cvar

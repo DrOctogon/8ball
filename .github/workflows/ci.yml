@@ -60,6 +60,9 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      - name: Doc examples (docs/guide, docs/reference; also part of the workspace tests)
+        if: runner.os == 'Linux'
+        run: cargo test -p eightball-cli --test doc_examples
       - name: Templates validate
         shell: bash
         run: cargo run -q -p eightball-cli -- validate --strict templates/*.8ball.yaml

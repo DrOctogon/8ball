@@ -10,7 +10,7 @@ runs in CI.
 #### ADDED: `crates/eightball-cli/tests/doc_examples.rs`
 
 - Reads every Markdown file under docs/guide and docs/reference and checks its fenced blocks by info string:
-  - ```` ```yaml ````: a full model; must pass `8ball validate` (written next to a copy of `templates/`).
+  - ```` ```yaml ````: a full model; must pass `8ball validate --strict` (written next to a copy of `templates/`).
   - ```` ```yaml snippet ````: part of a model; its keys are merged into `schema: 8ball/v0, name: snippet` and
     the result must deserialize as a model (unknown or misspelt fields fail).
   - ```` ```yaml skip <reason> ```` and ```` ```sh norun <reason> ````: not run; the reason is required.

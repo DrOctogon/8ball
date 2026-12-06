@@ -56,6 +56,21 @@ pub enum Func {
     StdevS,
     /// STDEV.P (population standard deviation)
     StdevP,
+    // conditional aggregates: ranges and criteria, evaluated by [`conditional`]
+    /// SUMIF(range, criterion, [sum_range])
+    Sumif,
+    /// SUMIFS(sum_range, range1, criterion1, …)
+    Sumifs,
+    /// COUNTIF(range, criterion)
+    Countif,
+    /// COUNTIFS(range1, criterion1, …)
+    Countifs,
+    /// AVERAGEIFS(average_range, range1, criterion1, …)
+    Averageifs,
+    /// MINIFS(min_range, range1, criterion1, …)
+    Minifs,
+    /// MAXIFS(max_range, range1, criterion1, …)
+    Maxifs,
     // statistical
     /// NORMSDIST(z): standard normal CDF.
     Normsdist,
@@ -79,6 +94,8 @@ pub enum Func {
     Pv,
     Fv,
     Nper,
+    /// NA(): Excel's #N/A, a missing value (NaN).
+    Na,
 }
 
 impl Func {
@@ -131,6 +148,13 @@ impl Func {
         Func::Stdev,
         Func::StdevS,
         Func::StdevP,
+        Func::Sumif,
+        Func::Sumifs,
+        Func::Countif,
+        Func::Countifs,
+        Func::Averageifs,
+        Func::Minifs,
+        Func::Maxifs,
         Func::Normsdist,
         Func::NormSDist,
         Func::Index,
@@ -143,6 +167,7 @@ impl Func {
         Func::Pv,
         Func::Fv,
         Func::Nper,
+        Func::Na,
     ];
 
     /// The Excel name, e.g. `SUM` or `NORM.S.DIST`.
@@ -163,7 +188,7 @@ impl Func {
     pub fn arity(self) -> (usize, Option<usize>) {
         use Func::*;
         match self {
-            True | False | Pi => (0, Some(0)),
+            True | False | Pi | Na => (0, Some(0)),
             Not | Abs | Sqrt | Exp | Ln | Log10 | Int | Sign | Sin | Cos | Tan | Asin | Acos
             | Atan | Sinh | Cosh | Tanh | Normsdist => (1, Some(1)),
             Atan2 | NormSDist => (2, Some(2)),
@@ -180,6 +205,10 @@ impl Func {
             | Stdev | StdevS | StdevP | Irr => (1, None),
             Choose | Npv => (2, None),
             Pmt | Pv | Fv | Nper => (3, Some(5)),
+            Sumif => (2, Some(3)),
+            Countif => (2, Some(2)),
+            Countifs => (2, None),
+            Sumifs | Averageifs | Minifs | Maxifs => (3, None),
         }
     }
 
@@ -199,7 +228,43 @@ impl Func {
         if self == Func::Ifs && !n.is_multiple_of(2) {
             return Err("IFS takes condition/value pairs".into());
         }
+        if self == Func::Countifs && !n.is_multiple_of(2) {
+            return Err("COUNTIFS takes range/criterion pairs".into());
+        }
+        if matches!(
+            self,
+            Func::Sumifs | Func::Averageifs | Func::Minifs | Func::Maxifs
+        ) && n.is_multiple_of(2)
+        {
+            return Err(format!(
+                "{} takes a range, then range/criterion pairs",
+                self.name()
+            ));
+        }
         Ok(())
+    }
+
+    /// Whether source argument `i` (as written) is a criterion of a conditional aggregate.
+    pub fn is_criterion(self, i: usize) -> bool {
+        use Func::*;
+        match self {
+            Sumif | Countif => i == 1,
+            Countifs => i % 2 == 1,
+            Sumifs | Averageifs | Minifs | Maxifs => i >= 2 && i.is_multiple_of(2),
+            _ => false,
+        }
+    }
+
+    /// Whether argument `i` of the compiled call is a range of a conditional aggregate (a list,
+    /// table or per-period value). Compiled, each criterion is two arguments (see [`Criterion`]).
+    pub fn is_range(self, i: usize) -> bool {
+        use Func::*;
+        match self {
+            Sumif => i == 0 || i == 3,
+            Countif | Countifs => i.is_multiple_of(3),
+            Sumifs | Averageifs | Minifs | Maxifs => i == 0 || i % 3 == 1,
+            _ => false,
+        }
     }
 
     /// Whether argument `i` may be a constant list (vector input).
@@ -210,6 +275,7 @@ impl Func {
             | StdevP | Irr => true,
             Npv => i >= 1,
             Index => i == 0,
+            Sumif | Sumifs | Countif | Countifs | Averageifs | Minifs | Maxifs => self.is_range(i),
             _ => false,
         }
     }
@@ -338,7 +404,8 @@ impl Func {
                     (-0.5 * z * z).exp() / (2.0 * std::f64::consts::PI).sqrt()
                 }
             }
-            Vlookup | Hlookup | Table => f64::NAN,
+            Vlookup | Hlookup | Table | Na => f64::NAN,
+            Sumif | Sumifs | Countif | Countifs | Averageifs | Minifs | Maxifs => f64::NAN,
             Index => {
                 let k = x(1);
                 if k >= 1.0 && k.fract() == 0.0 {
@@ -479,6 +546,177 @@ pub fn lookup_cells(
         (0..keys).find(|&i| at(i, 0) == key)
     };
     found.map_or(f64::NAN, |i| at(i, index as usize - 1))
+}
+
+/// The comparison of a conditional aggregate's criterion (`SUMIFS(…, range, ">=5")`). Compiled,
+/// a criterion is two arguments: [`Criterion::code`], then the value it compares with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Criterion {
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+
+impl Criterion {
+    const ALL: [Criterion; 6] = [
+        Criterion::Eq,
+        Criterion::Ne,
+        Criterion::Lt,
+        Criterion::Le,
+        Criterion::Gt,
+        Criterion::Ge,
+    ];
+    /// Added to the code when the value reaches the criterion through text (`">=" & x`):
+    /// Excel writes the number with 15 significant digits, see [`round15`].
+    const ROUNDED: u8 = 8;
+
+    /// Splits a leading `<=`, `>=`, `<>`, `<`, `>` or `=` off a criterion text (none: `Eq`).
+    pub fn split(text: &str) -> (Criterion, &str) {
+        for (op, c) in [
+            ("<=", Criterion::Le),
+            (">=", Criterion::Ge),
+            ("<>", Criterion::Ne),
+            ("<", Criterion::Lt),
+            (">", Criterion::Gt),
+            ("=", Criterion::Eq),
+        ] {
+            if let Some(rest) = text.strip_prefix(op) {
+                return (c, rest);
+            }
+        }
+        (Criterion::Eq, text)
+    }
+
+    pub fn symbol(self) -> &'static str {
+        match self {
+            Criterion::Eq => "=",
+            Criterion::Ne => "<>",
+            Criterion::Lt => "<",
+            Criterion::Le => "<=",
+            Criterion::Gt => ">",
+            Criterion::Ge => ">=",
+        }
+    }
+
+    pub fn code(self, rounded: bool) -> f64 {
+        let op = Criterion::ALL.iter().position(|&c| c == self).unwrap_or(0) as u8;
+        f64::from(op + if rounded { Criterion::ROUNDED } else { 0 })
+    }
+
+    /// (comparison, rounded) of a [`Criterion::code`].
+    pub fn from_code(code: f64) -> (Criterion, bool) {
+        let c = code as u8;
+        (
+            Criterion::ALL[usize::from(c % Criterion::ROUNDED).min(5)],
+            c >= Criterion::ROUNDED,
+        )
+    }
+
+    /// Whether a range value `v` satisfies `<self> x`, comparing numbers as LibreOffice does
+    /// ([`approx_eq`]). A NaN `v` (a blank, text or error cell) equals nothing, so it satisfies
+    /// only `<>`.
+    pub fn matches(self, v: f64, x: f64) -> bool {
+        if v.is_nan() {
+            return self == Criterion::Ne;
+        }
+        let eq = approx_eq(v, x);
+        match self {
+            Criterion::Eq => eq,
+            Criterion::Ne => !eq,
+            Criterion::Lt => v < x && !eq,
+            Criterion::Le => v < x || eq,
+            Criterion::Gt => v > x && !eq,
+            Criterion::Ge => v > x || eq,
+        }
+    }
+}
+
+/// A criterion text's number: digits with an optional sign, decimal point and exponent, spaces
+/// around (`"5"`, `"-0.25"`, `"1e3"`). Text Excel would also read as a number (`"5%"`, `"$5"`,
+/// dates) is not accepted.
+pub fn plain_number(text: &str) -> Option<f64> {
+    let t = text.trim_matches(' ');
+    let body = t.strip_prefix(['+', '-']).unwrap_or(t);
+    let (mantissa, exponent) = match body.find(['e', 'E']) {
+        Some(i) => (&body[..i], Some(&body[i + 1..])),
+        None => (body, None),
+    };
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let mantissa_ok = match mantissa.split_once('.') {
+        Some((a, b)) => {
+            (digits(a) || a.is_empty())
+                && (digits(b) || b.is_empty())
+                && !(a.is_empty() && b.is_empty())
+        }
+        None => digits(mantissa),
+    };
+    let exponent_ok = exponent.is_none_or(|e| digits(e.strip_prefix(['+', '-']).unwrap_or(e)));
+    if mantissa_ok && exponent_ok {
+        t.parse().ok()
+    } else {
+        None
+    }
+}
+
+/// LibreOffice's `rtl::math::approxEqual`: equal, or within a relative 2⁻⁴⁸ of each other
+/// (but two different integers below 2⁵³ are never equal).
+pub fn approx_eq(a: f64, b: f64) -> bool {
+    const E48: f64 = 1.0 / (16_777_216.0 * 16_777_216.0);
+    if a == b {
+        return true;
+    }
+    if a == 0.0 || b == 0.0 {
+        return false;
+    }
+    let d = (a - b).abs();
+    if !d.is_finite() {
+        return false;
+    }
+    let (a, b) = (a.abs(), b.abs());
+    if d > a * E48 || d > b * E48 {
+        return false;
+    }
+    let integer = |x: f64| x.fract() == 0.0 && x < 9_007_199_254_740_992.0;
+    !(integer(d) && integer(a) && integer(b))
+}
+
+/// `x` written with 15 significant digits and read back, as Excel turns a number into text
+/// (`">=" & x`).
+pub fn round15(x: f64) -> f64 {
+    if x.is_finite() {
+        format!("{x:.14e}").parse().unwrap_or(x)
+    } else {
+        x
+    }
+}
+
+/// The result of a conditional aggregate from its selected values: SUMIF(S), COUNTIF(S),
+/// AVERAGEIFS (NaN when nothing is selected, Excel's #DIV/0!), MINIFS/MAXIFS (0 when nothing is
+/// selected, as Excel). A NaN value propagates.
+pub fn conditional(f: Func, selected: impl Iterator<Item = f64>) -> f64 {
+    let (mut sum, mut n, mut lo, mut hi) = (0.0, 0usize, f64::INFINITY, f64::NEG_INFINITY);
+    for v in selected {
+        if v.is_nan() && f != Func::Countif && f != Func::Countifs {
+            return f64::NAN;
+        }
+        sum += v;
+        n += 1;
+        lo = lo.min(v);
+        hi = hi.max(v);
+    }
+    match f {
+        Func::Countif | Func::Countifs => n as f64,
+        Func::Averageifs if n == 0 => f64::NAN,
+        Func::Averageifs => sum / n as f64,
+        Func::Minifs if n == 0 => 0.0,
+        Func::Minifs => lo,
+        Func::Maxifs if n == 0 => 0.0,
+        Func::Maxifs => hi,
+        _ => sum,
+    }
 }
 
 /// Standard normal CDF by Cody's rational approximations (ACM TOMS 715, as in R's `pnorm`),

@@ -531,5 +531,270 @@
    "approximate": false,
    "expected": null
   }
- ]
+ ],
+ "groups": {
+  "conditional": {
+   "inputs": {
+    "region": [
+     [
+      1
+     ],
+     [
+      2
+     ],
+     [
+      1
+     ],
+     [
+      3
+     ],
+     [
+      2
+     ],
+     [
+      1
+     ],
+     [
+      "missing"
+     ],
+     [
+      2
+     ]
+    ],
+    "amount": [
+     10,
+     20.5,
+     30,
+     40,
+     0,
+     60,
+     70,
+     0.25
+    ],
+    "year": [
+     2024,
+     2025,
+     2025,
+     2026,
+     2027,
+     2025,
+     2024,
+     2026
+    ],
+    "fracs": [
+     0.1,
+     0.30000000000000004,
+     0.3,
+     0.3333333333333333,
+     0.2,
+     0.3333333333333433
+    ],
+    "fracs_value": [
+     1,
+     2,
+     4,
+     8,
+     16,
+     32
+    ],
+    "grid": [
+     [
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6
+     ]
+    ],
+    "grid_key": [
+     [
+      1,
+      0,
+      1
+     ],
+     [
+      0,
+      1,
+      1
+     ]
+    ],
+    "threshold": 2025,
+    "third": 0.3333333333333333,
+    "near": 0.30000000000000004
+   },
+   "formulas": {
+    "missing": "NA()"
+   },
+   "cases": [
+    {
+     "expr": "SUMIFS(amount, region, 1)",
+     "expected": 100,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "SUMIFS(amount, region, \"<>1\")",
+     "expected": 130.75,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "SUMIFS(amount, region, \">=2\", year, \"<2026\")",
+     "expected": 20.5,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "SUMIFS(amount, year, \">=\" & threshold)",
+     "expected": 150.75,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "SUMIFS(amount, year, \">\" & threshold, region, 2)",
+     "expected": 0.25,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "SUMIFS(amount, year, threshold)",
+     "expected": 110.5,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "SUMIFS(amount, region, 4)",
+     "expected": 0,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "SUMIF(region, 2, amount)",
+     "expected": 20.75,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "SUMIF(amount, \">20\")",
+     "expected": 220.5,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "SUMIF(amount, \"<=0.25\")",
+     "expected": 0.25,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "SUMIF(region, \"=1\", amount)",
+     "expected": 100,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "COUNTIF(region, \"<>2\")",
+     "expected": 5,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "COUNTIF(region, 0)",
+     "expected": 0,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "COUNTIF(region, \">0\")",
+     "expected": 7,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "COUNTIFS(region, 1, year, 2025)",
+     "expected": 2,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "COUNTIFS(region, \"<3\", year, \"<>2025\", amount, \">=10\")",
+     "expected": 1,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "COUNTIF(fracs, 0.3)",
+     "expected": 2,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "COUNTIF(fracs, near)",
+     "expected": 2,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "COUNTIF(fracs, \"<0.3\")",
+     "expected": 2,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "COUNTIF(fracs, \"<=\" & third)",
+     "expected": 5,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "COUNTIF(fracs, third)",
+     "expected": 1,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "SUMIFS(fracs_value, fracs, \">\" & near)",
+     "expected": 40,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "SUMIFS(fracs_value, fracs, \">=\" & third)",
+     "expected": 40,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "AVERAGEIFS(amount, region, 1)",
+     "expected": 33.3333333333333,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "AVERAGEIFS(amount, year, \">=2026\")",
+     "expected": 13.4166666666667,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "AVERAGEIFS(amount, region, 9)",
+     "expected": null,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MINIFS(amount, region, 2)",
+     "expected": 0,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MAXIFS(amount, region, 2)",
+     "expected": 20.5,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MAXIFS(amount, region, \"<>2\", year, 2025)",
+     "expected": 60,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MINIFS(amount, region, 9)",
+     "expected": 0,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MAXIFS(amount, region, 9)",
+     "expected": 0,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "SUMIFS(grid, grid_key, 1)",
+     "expected": 15,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "COUNTIFS(grid, \">2\", grid_key, 1)",
+     "expected": 3,
+     "source": "libreoffice"
+    }
+   ]
+  }
+ }
 }

@@ -7,7 +7,7 @@ use ironcalc_base::expressions::token::{OpCompare, OpProduct, OpSum, OpUnary};
 use ironcalc_base::expressions::types::CellReferenceRC;
 use ironcalc_base::language::get_default_language;
 
-use crate::func::Func;
+use crate::func::{Criterion, Func, plain_number};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnOp {
@@ -196,12 +196,18 @@ fn lower(n: &IcNode, r: &Resolver) -> Result<Expr, LowerError> {
             let name = kind.to_localized_name(get_default_language());
             let f = Func::from_name(&name)
                 .ok_or_else(|| err("E023", format!("function {name} is not supported yet")))?;
-            let args = args
-                .iter()
-                .map(|a| lower(a, r))
-                .collect::<Result<Vec<_>, _>>()?;
             f.check_arity(args.len()).map_err(|m| err("E023", m))?;
-            Expr::Call(f, args)
+            let mut out = Vec::with_capacity(args.len());
+            for (i, a) in args.iter().enumerate() {
+                if f.is_criterion(i) {
+                    let (op, rounded, value) = criterion(a, r)?;
+                    out.push(Expr::Num(op.code(rounded)));
+                    out.push(value);
+                } else {
+                    out.push(lower(a, r)?);
+                }
+            }
+            Expr::Call(f, out)
         }
         N::NamedFunctionKind { name, args, .. } => match name.to_ascii_uppercase().as_str() {
             "PERIOD" if args.is_empty() => Expr::Period,
@@ -237,6 +243,35 @@ fn lower(n: &IcNode, r: &Resolver) -> Result<Expr, LowerError> {
             ));
         }
     })
+}
+
+/// A conditional aggregate's criterion: a text literal `"<op><number>"` (`">=5"`, `"7"`), a
+/// text operator joined to an expression (`">=" & x`, the value rounded as Excel writes it as
+/// text), or any other expression (equals).
+fn criterion(n: &IcNode, r: &Resolver) -> Result<(Criterion, bool, Expr), LowerError> {
+    let text_err = |t: &str| {
+        err(
+            "E024",
+            format!(
+                "criterion \"{t}\": formulas compare numbers only; write it as \">=5\", \"<>0\" or \">=\" & name"
+            ),
+        )
+    };
+    match n {
+        IcNode::StringKind(t) => {
+            let (op, rest) = Criterion::split(t);
+            let x = plain_number(rest).ok_or_else(|| text_err(t))?;
+            Ok((op, false, Expr::Num(x)))
+        }
+        IcNode::OpConcatenateKind { left, right } => match left.as_ref() {
+            IcNode::StringKind(t) if Criterion::split(t).1.is_empty() => {
+                Ok((Criterion::split(t).0, true, lower(right, r)?))
+            }
+            IcNode::StringKind(t) => Err(text_err(t)),
+            _ => Err(text_err("&")),
+        },
+        other => Ok((Criterion::Eq, false, lower(other, r)?)),
+    }
 }
 
 fn construct_name(n: &IcNode) -> &'static str {

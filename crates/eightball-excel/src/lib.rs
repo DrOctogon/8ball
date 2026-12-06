@@ -46,6 +46,16 @@
 //! non-literal column index and every other text key are refused (text lookup key). A constant
 //! number or blank key on a text-keyed table is Excel's `#N/A` (NaN, approximated).
 //!
+//! Conditional aggregates (`SUMIF`, `SUMIFS`, `COUNTIF`, `COUNTIFS`, `AVERAGEIFS`, `MINIFS`,
+//! `MAXIFS`): ranges of one shape (`SUMIF`'s sum range resized as Excel does), clipped to the used
+//! area. A criterion whose outcome is known for every cell (constant criterion on constant cells)
+//! is evaluated at import with Excel's rules (numbers as LibreOffice compares them, text
+//! case-insensitively with wildcards, blanks); when all are known the cell is `SUM`/`AVERAGE`/
+//! `MIN`/`MAX` of the selected cells or a count (folded when a criterion is text). Otherwise it is
+//! the engine function over table inputs: criteria ranges with blank and text cells as missing
+//! values (`non_numeric_cell: NA()`), the value range, and a 0/1 mask of what is known. Matches
+//! Excel and LibreOffice may decide differently are refused ([`Reason::UncertainCriteria`]).
+//!
 //! Text: a constant cell compared with a literal by `=` or `<>`, where the cell or the literal is
 //! text (`B5="Yes"`, `"yes"<>B5`, `B5=0`), folds into a boolean input
 //! `<switch cell's name>_is_<literal>` holding Excel's case-insensitive result (`<>` reads it
@@ -80,6 +90,7 @@ use std::str::FromStr;
 use indexmap::IndexMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+mod criteria;
 mod import;
 mod mark;
 mod names;
@@ -263,6 +274,18 @@ pub enum Reason {
         key: String,
         cell: String,
     },
+    /// A conditional aggregate (SUMIFS, COUNTIF, …) whose text criterion was evaluated at import
+    /// over constant cells.
+    TextCriterion {
+        criterion: String,
+    },
+    /// A conditional aggregate whose ranges have different shapes.
+    CriteriaShapes,
+    /// A criterion whose match Excel and LibreOffice may decide differently or that 8ball cannot
+    /// decide: text Excel may read as a number or date (in a range with a numeric criterion, or
+    /// as the criterion), logical cells, a wildcard that could match a number, an ordered text
+    /// criterion (`">abc"`), a text criterion on formula cells that may show text.
+    UncertainCriteria,
     /// A lookup whose key is text but not a constant (a formula), a constant text key with a
     /// non-literal column index, a key exact match does not find, or a key the table lacks on a
     /// table with non-text keys.
@@ -325,6 +348,11 @@ impl fmt::Display for Reason {
             Reason::TextLookup { key, cell } => {
                 write!(f, "lookup of constant text key {key:?} folded to {cell}")
             }
+            Reason::TextCriterion { criterion } => {
+                write!(f, "text criterion {criterion:?} folded")
+            }
+            Reason::CriteriaShapes => write!(f, "criteria ranges of different sizes"),
+            Reason::UncertainCriteria => write!(f, "criteria match not certain"),
             Reason::TextLookupKey => write!(f, "text lookup key"),
             Reason::TextLookupOrder => write!(f, "text lookup key order not certain"),
             Reason::LookupNotSorted => write!(f, "lookup table not sorted for approximate match"),

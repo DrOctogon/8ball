@@ -349,6 +349,10 @@ fn build(
     // Lookup tables with the formula cells they hold as node references.
     let mut tables: std::collections::BTreeMap<Rect, BTreeSet<Key>> = Default::default();
     let mut switches: BTreeSet<Switch> = BTreeSet::new();
+    // Ranges with missing values for blank and text cells, with their formula cells.
+    let mut keys_tables: std::collections::BTreeMap<Rect, BTreeSet<Key>> = Default::default();
+    // 0/1 lists → the range that names them.
+    let mut masks: std::collections::BTreeMap<&[bool], Rect> = Default::default();
     for (&k, s) in &state {
         match s {
             State::Ok => {
@@ -364,6 +368,13 @@ fn build(
                         }
                         Piece::Switch(w) => {
                             switches.insert(w.clone());
+                        }
+                        Piece::Keys(r, refs) => {
+                            needed.extend(refs);
+                            keys_tables.entry(*r).or_default().extend(refs);
+                        }
+                        Piece::Mask(r, bits) => {
+                            masks.entry(bits.as_slice()).or_insert(*r);
                         }
                         Piece::Text(_) => {}
                     }
@@ -389,6 +400,15 @@ fn build(
         .keys()
         .map(|&r| (r, names::extra(&namer.table(r), "", &mut used)))
         .collect();
+    let keys_of: HashMap<Rect, String> = keys_tables
+        .keys()
+        .map(|&r| (r, names::extra(&namer.table(r), "_keys", &mut used)))
+        .collect();
+    let mask_of: HashMap<&[bool], String> = masks
+        .iter()
+        .map(|(&bits, &r)| (bits, names::extra(&namer.table(r), "_mask", &mut used)))
+        .collect();
+    let non_numeric = names::extra("non_numeric_cell", "", &mut used);
     let switch_of: HashMap<&Switch, String> = switches
         .iter()
         .map(|w| {
@@ -422,6 +442,8 @@ fn build(
                         Piece::Cell(c) => node_of[c].as_str(),
                         Piece::Table(r, _) => table_of[r].as_str(),
                         Piece::Switch(w) => switch_of[w].as_str(),
+                        Piece::Keys(r, _) => keys_of[r].as_str(),
+                        Piece::Mask(_, bits) => mask_of[bits.as_slice()].as_str(),
                     })
                     .collect();
                 exprs.insert(name.clone(), text);
@@ -466,6 +488,38 @@ fn build(
             workbook::a1(r.to)
         );
         names.insert(range, name);
+    }
+    let mut missing = false;
+    for (r, refs) in &keys_tables {
+        let rows = (r.from.0..=r.to.0)
+            .map(|row| {
+                (r.from.1..=r.to.1)
+                    .map(|col| {
+                        let k = (r.sheet, (row, col));
+                        if refs.contains(&k) {
+                            return TableCell::Node(node_of[&k].clone());
+                        }
+                        match book.sheets[r.sheet].value(k.1) {
+                            v @ (Data::Int(_) | Data::Float(_) | Data::DateTime(_)) => {
+                                TableCell::Number(translate::number_of(v).unwrap_or(0.0))
+                            }
+                            _ => {
+                                missing = true;
+                                TableCell::Node(non_numeric.clone())
+                            }
+                        }
+                    })
+                    .collect()
+            })
+            .collect();
+        inputs.insert(keys_of[r].clone(), InputValue::RefTable(rows));
+    }
+    if missing {
+        exprs.insert(non_numeric.clone(), "NA()".to_string());
+    }
+    for (bits, name) in &mask_of {
+        let list = bits.iter().map(|&b| f64::from(u8::from(b))).collect();
+        inputs.insert(name.clone(), InputValue::Vector(list));
     }
     for w in &switches {
         inputs.insert(switch_of[w].clone(), InputValue::Bool(w.on));
@@ -527,6 +581,9 @@ fn build(
                             Note::TextLookup { key, found } => Reason::TextLookup {
                                 key: key.clone(),
                                 cell: display(book, *found),
+                            },
+                            Note::TextCriterion(c) => Reason::TextCriterion {
+                                criterion: c.clone(),
                             },
                         };
                         if status == Status::Approximated {
@@ -611,7 +668,7 @@ fn note_status(n: &Note) -> Status {
         Note::NotAvailable | Note::RefAsMissing | Note::DisplayText | Note::UnsortedAsExact => {
             Status::Approximated
         }
-        Note::Switch(..) | Note::TextLookup { .. } => Status::Folded,
+        Note::Switch(..) | Note::TextLookup { .. } | Note::TextCriterion(_) => Status::Folded,
     }
 }
 

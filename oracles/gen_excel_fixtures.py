@@ -2,7 +2,9 @@
 
 Run from the repo root (needs LibreOffice for recalculation):
 
-    uv run --with openpyxl python oracles/gen_excel_fixtures.py
+    uv run --with openpyxl python oracles/gen_excel_fixtures.py [NAME ...]
+
+With names (e.g. `conditional`), only those workbooks are written.
 
 openpyxl writes formulas but no cached values, so each workbook is recalculated by LibreOffice
 (`soffice --headless --calc --convert-to xlsx`), which stores the values Excel would show; the
@@ -34,6 +36,11 @@ workbook per feature:
 - refused_raw.xlsx  not recalculated (LibreOffice drops data tables and breaks #REF!): a data
                     table, a link to another workbook, a reference to a missing sheet, #REF! (a
                     literal and a lookup table) and a cell depending on it
+- conditional.xlsx  SUMIF(S), COUNTIF(S), AVERAGEIFS, MINIFS, MAXIFS (e28s01): text criteria on
+                    constant cells (wildcards, blanks, case), whole columns, a sum range resized
+                    by SUMIF, criteria compared per trial (formula criteria and formula cells in
+                    the ranges, blank and text cells in criteria ranges, an #N/A cell), value
+                    ranges with blank, text and logical cells, and refused criteria
 - shared.xlsx       written by hand (openpyxl cannot write shared formulas, LibreOffice rewrites
                     them as plain formulas): shared formulas whose master cell is not the top-left
                     of their `ref` range (calamine expands those from the wrong cell) and one
@@ -295,6 +302,67 @@ def lookups():
     return wb
 
 
+def conditional():
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Model"
+    d = wb.create_sheet("Data")
+    d.append(["Region", "Year", "Amount", "Flag", "Code", "Label", "Status", "Paid"])
+    data = [
+        ("North", 2024, 10, "=B2*2", 1, "a5", "=1", 1),
+        ("South", 2025, 20.5, "=B3*2", 2, "x", "=NA()", 2),
+        ("north", 2025, None, "=B4*2", None, "5", "=3", 3),
+        ("East", None, 40, "=C2+1", 3, "y", "=4", 4),
+        (None, 2026, "n/a", "=B6*2", 2, "z", "=5", 5),
+        ("North", 2027, 15, "=B7*2", 1, "q", "=6", True),
+        ("South", 2026, 70, "=B8*2", 5, "r", "=7", 7),
+        ("Northeast", 2025, 0.25, "=B9*2", 4, "s", "=8", 8),
+        ("west", 2024, -3, "=B10*2", 1, "t", "=9", 9),
+    ]
+    for row in data:
+        d.append(list(row))
+    rows(ws, 1, [
+        ("Cut year", "=2024+1"),
+        ("Code cut", "=1+1"),
+        ("Blank criterion", None),
+        ("North text sum", '=SUMIFS(Data!C:C,Data!A:A,"North")'),
+        ("North lower", '=SUMIF(Data!A2:A10,"north",Data!C2:C10)'),
+        ("Not North resized", '=SUMIF(Data!A2:A10,"<>North",Data!C2)'),
+        ("Blanks in column", '=COUNTIF(Data!A:A,"")'),
+        ("Wildcard th", '=COUNTIF(Data!A:A,"*th")'),
+        ("Wildcard one", '=COUNTIF(Data!A2:A10,"?ast")'),
+        ("Wildcard escaped", '=COUNTIF(Data!F2:F10,"~*")'),
+        ("North from 2025", '=COUNTIFS(Data!A2:A10,"North",Data!B2:B10,">=2025")'),
+        ("Average not South", '=AVERAGEIFS(Data!C2:C10,Data!A2:A10,"<>South")'),
+        ("Min North", '=_xlfn.MINIFS(Data!C2:C10,Data!A2:A10,"North*")'),
+        ("Max not blank", '=_xlfn.MAXIFS(Data!C2:C10,Data!A2:A10,"<>")'),
+        ("Code over 2", '=SUMIF(Data!E2:E10,">2")'),
+        ("Blank criterion count", "=COUNTIF(Data!E2:E10,B3)"),
+        ("Equal criterion cell", '=SUMIFS(Data!C2:C10,Data!E2:E10,"="&5)'),
+        ("From cut year", '=SUMIFS(Data!C2:C10,Data!B2:B10,">="&B1)'),
+        ("Cut year equal", "=SUMIFS(Data!C2:C10,Data!B2:B10,B1)"),
+        ("Flag over", '=SUMIFS(Data!C2:C10,Data!D2:D10,">"&B1*2)'),
+        ("North not cut", '=SUMIFS(Data!C2:C10,Data!A2:A10,"North*",Data!B2:B10,"<>"&B1)'),
+        ("Codes not cut", '=COUNTIFS(Data!E:E,"<>"&B2)'),
+        ("Average at cut", "=AVERAGEIFS(Data!C2:C10,Data!B2:B10,B1)"),
+        ("Max flag", '=_xlfn.MAXIFS(Data!C2:C10,Data!D2:D10,"<"&B1*2)'),
+        ("Min flag", '=_xlfn.MINIFS(Data!C2:C10,Data!D2:D10,">"&B1*2,Data!A2:A10,"<>East")'),
+        ("Status not cut", '=COUNTIF(Data!G2:G10,"<>"&B2)'),
+        ("Status sum", '=SUMIFS(Data!E2:E10,Data!G2:G10,">"&B2)'),
+        ("Count of years", '=COUNTIFS(Data!B2:B10,">0",Data!B2:B10,"<"&B1+2)'),
+        ("Total", "=B4+B5+B6+B11+B18+B20"),
+        # Refused: ordered text, shapes, numeric text, wildcard on numbers, text on formulas.
+        ("Ordered text", '=COUNTIF(Data!A2:A10,">M")'),
+        ("Shapes", '=SUMIFS(Data!C2:C5,Data!A2:A6,"North")'),
+        ("Numeric text", "=COUNTIF(Data!F2:F10,5)"),
+        ("Wildcard numbers", '=COUNTIF(Data!B2:B10,"*5")'),
+        ("Date criterion", '=COUNTIF(Data!B2:B10,">1/1/2020")'),
+        ("Logical values", '=SUMIF(Data!A2:A10,"North",Data!H2:H10)'),
+        ("Logical criteria", "=COUNTIF(Data!H2:H10,1)"),
+    ])
+    return wb
+
+
 def refused():
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -468,21 +536,32 @@ def recalc(wb, name, tmp, also=()):
         shutil.copy(out / f"{raw.stem}.{ext}", OUT / f"{raw.stem}.{ext}")
 
 
-def main():
+def main(only):
     OUT.mkdir(parents=True, exist_ok=True)
+
+    def want(name):
+        return not only or name in only
+
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
-        recalc(arithmetic(), "arithmetic.xlsx", tmp)
-        recalc(cross_sheet(), "cross_sheet.xlsx", tmp, also=("ods", "xls"))
-        recalc(names(), "names.xlsx", tmp)
-        recalc(refused(), "refused.xlsx", tmp)
-        recalc(text(), "text.xlsx", tmp)
-        recalc(lookups(), "lookups.xlsx", tmp)
-        recalc(cycles(), "cycles.xlsx", tmp)
-    refused_raw().save(OUT / "refused_raw.xlsx")
-    shared()
+        for name, build, also in [
+            ("arithmetic", arithmetic, ()),
+            ("cross_sheet", cross_sheet, ("ods", "xls")),
+            ("names", names, ()),
+            ("refused", refused, ()),
+            ("text", text, ()),
+            ("lookups", lookups, ()),
+            ("cycles", cycles, ()),
+            ("conditional", conditional, ()),
+        ]:
+            if want(name):
+                recalc(build(), f"{name}.xlsx", tmp, also=also)
+    if want("refused_raw"):
+        refused_raw().save(OUT / "refused_raw.xlsx")
+    if want("shared"):
+        shared()
     print(f"wrote fixtures to {OUT}", file=sys.stderr)
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

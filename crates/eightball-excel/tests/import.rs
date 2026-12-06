@@ -32,6 +32,7 @@ const SYNTHETIC: &[&str] = &[
     "text.xlsx",
     "lookups.xlsx",
     "shared.xlsx",
+    "conditional.xlsx",
 ];
 
 fn options(outputs: &[CellRef]) -> ImportOptions {
@@ -119,7 +120,7 @@ fn synthetic_workbooks_reproduce_their_cached_values() {
                 }
             };
             let got = values[node];
-            let tolerance = 1e-9 * expected.abs().max(1e-300);
+            let tolerance = 1e-12 * expected.abs().max(1e-300);
             assert!(
                 (got - expected).abs() <= tolerance,
                 "{name} {cell} ({node}): 8ball {got}, workbook {expected}"
@@ -794,4 +795,57 @@ fn iterated_cycles_import_and_reach_the_fixed_point() {
     assert!(model.settings.iteration.is_none());
     let b4 = report.cells.iter().find(|e| e.cell == "Model!B4").unwrap();
     assert_eq!(b4.reason.to_string(), "circular reference");
+}
+
+#[test]
+fn conditional_aggregates_fold_or_compare_per_trial() {
+    let (model, _, r) = report_of("conditional.xlsx");
+    let cell = |c: &str| r.get(&format!("Model!{c}")).cloned();
+    // Text criteria on constant cells fold, reported folded.
+    assert_eq!(
+        cell("B4"),
+        Some((Status::Folded, "text criterion \"North\" folded".into()))
+    );
+    for c in [
+        "B5", "B6", "B7", "B8", "B9", "B10", "B11", "B12", "B13", "B14", "B21", "B25",
+    ] {
+        assert_eq!(cell(c).map(|x| x.0), Some(Status::Folded), "{c}");
+    }
+    // Numeric criteria are exact: folded at import or compared per trial.
+    for c in [
+        "B15", "B16", "B17", "B18", "B19", "B20", "B22", "B23", "B24", "B26", "B27", "B28",
+    ] {
+        assert_eq!(cell(c), None, "{c} is converted");
+    }
+    for (c, reason) in [
+        ("B30", "criteria match not certain"),
+        ("B31", "criteria ranges of different sizes"),
+        ("B32", "criteria match not certain"),
+        ("B33", "criteria match not certain"),
+        ("B34", "criteria match not certain"),
+        ("B35", "criteria match not certain"),
+        ("B36", "criteria match not certain"),
+    ] {
+        assert_eq!(cell(c), Some((Status::Refused, reason.into())), "{c}");
+    }
+    let f = |name: &str| model.formulas[name].as_str();
+    // All criteria known: a sum of the selected cells, or a count (blank cells past the used
+    // range included).
+    assert_eq!(f("north_text_sum"), "SUM(data_north_c2, data_north_c7)");
+    assert_eq!(f("blanks_in_column"), "1048567");
+    // Per trial: table inputs, blank and text criteria cells missing, a mask for known criteria.
+    assert_eq!(
+        f("north_not_cut"),
+        "SUMIFS(data_north, data_north_keys, \"<>\" & cut_year, data_a2_a10_mask, 1)"
+    );
+    let InputValue::RefTable(rows) = &model.inputs["data_north_keys"] else {
+        panic!("{:?}", model.inputs["data_north_keys"])
+    };
+    assert_eq!(rows[3][0], TableCell::Node("non_numeric_cell".into()));
+    assert_eq!(model.formulas["non_numeric_cell"], "NA()");
+    assert!(
+        f("codes_not_cut").ends_with(" + 1048566)"),
+        "{}",
+        f("codes_not_cut")
+    );
 }

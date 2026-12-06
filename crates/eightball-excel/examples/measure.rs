@@ -1,5 +1,6 @@
 //! Imported share over a folder of workbooks (by hand on the e15 spike sample):
 //! `cargo run -p eightball-excel --example measure -- DIR [--iterate] [--ref-as-missing]`
+//! `cargo run -p eightball-excel --example measure -- DIR --functions`
 //!
 //! `--iterate` imports circular references for iteration and also runs each imported model
 //! deterministically, counting imported cells whose value matches the workbook's cached number
@@ -9,6 +10,8 @@
 //! or folded, and as handled when imported or presentation (the spike's "convertible", e15s00).
 //! Report entries are grouped by their root reason (a cell that depends on a refused cell counts
 //! under that cell's reason); `SHOW=phrase` also lists the entries whose reason contains it.
+//! `--functions` imports nothing and prints, per function name in the formulas, the number of
+//! formula cells that call it and whether 8ball has it (the spike's function histogram).
 use std::collections::HashMap;
 
 use calamine::{Data, Reader, open_workbook_auto};
@@ -38,6 +41,62 @@ fn all_formula_cells(p: &std::path::Path) -> Vec<CellRef> {
         }
     }
     out
+}
+
+/// Function names a formula calls (uppercase, without `_xlfn.`), outside text and quoted sheet
+/// names.
+fn functions(formula: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let (mut quote, mut name) = (None, String::new());
+    for c in formula.chars() {
+        match quote {
+            Some(q) if c == q => quote = None,
+            Some(_) => {}
+            None if c == '"' || c == '\'' => quote = Some(c),
+            None if c.is_ascii_alphanumeric() || c == '.' || c == '_' => name.push(c),
+            None => {
+                let n = name.to_ascii_uppercase();
+                let n = n.trim_start_matches("_XLFN.").trim_start_matches("_XLWS.");
+                if c == '(' && n.starts_with(|c: char| c.is_ascii_alphabetic()) {
+                    out.push(n.to_string());
+                }
+                name.clear();
+            }
+        }
+        if quote.is_some() {
+            name.clear();
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// `--functions`: formula cells per function over every workbook of `paths`.
+fn function_histogram(paths: &[std::path::PathBuf]) {
+    let mut cells: HashMap<String, usize> = HashMap::new();
+    for p in paths {
+        let Ok(mut wb) = open_workbook_auto(p) else {
+            continue;
+        };
+        for sheet in wb.sheet_names().to_vec() {
+            let Ok(r) = wb.worksheet_formula(&sheet) else {
+                continue;
+            };
+            for f in r.used_cells().map(|(_, _, f)| f).filter(|f| !f.is_empty()) {
+                for name in functions(f) {
+                    *cells.entry(name).or_default() += 1;
+                }
+            }
+        }
+    }
+    let mut cells: Vec<_> = cells.into_iter().collect();
+    cells.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    println!("{:<20} {:>9}  in 8ball", "function", "cells");
+    for (name, n) in cells {
+        let yes = eightball_formula::Func::from_name(&name).is_some();
+        println!("{name:<20} {n:>9}  {}", if yes { "yes" } else { "no" });
+    }
 }
 
 /// Reason phrase without the cell-specific parts, so reports group.
@@ -131,6 +190,13 @@ fn main() {
         .map(|e| e.path())
         .collect();
     paths.sort();
+    if std::env::args().any(|a| a == "--functions") {
+        assert_eq!(
+            functions("=IF(SUM('A (b)'!B1:B2)>0,_xlfn.IFNA(\"x(\",1),N2(3))"),
+            ["IF", "IFNA", "N2", "SUM"]
+        );
+        return function_histogram(&paths);
+    }
     println!(
         "{:<32} {:>9} {:>9} {:>8} {:>7}",
         "", "converted", "imported", "handled", "cells"

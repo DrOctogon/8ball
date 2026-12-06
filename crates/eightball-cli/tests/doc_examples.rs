@@ -8,8 +8,9 @@
 //! - ```sh run — every `8ball ...` command runs in the page's temp directory (a copy of
 //!   `templates/` under `templates/`) and must exit 0; a following `# => text` line requires
 //!   `text` in its output. Supports quotes, `\` continuations, `> FILE` and trailing `#` comments;
-//!   arguments naming files under `crates/` (test fixtures) are read from the repository.
-//! - ```csv file=NAME — written as NAME into the page's temp directory before its commands run.
+//!   arguments naming files under `crates/` or `specs/` (test fixtures) are read from the repository.
+//! - ```csv file=NAME, ```json file=NAME — written as NAME into the page's temp directory before
+//!   its commands run.
 //!
 //! Every page also gets the model-reference coverage check: each top-level property of the model
 //! JSON schema has a page in docs/reference/model/.
@@ -137,9 +138,11 @@ fn run_8ball(dir: &Path, args: &[String]) -> Result<String, String> {
         Some(_) => return Err("only `> FILE` at the end is supported".into()),
         None => (args, None),
     };
-    // Test fixtures under crates/ are read from the repository.
+    // Test fixtures under crates/ and specs/ are read from the repository.
     let args = args.iter().map(|a| match root().join(a) {
-        p if a.starts_with("crates/") && p.exists() => p.display().to_string(),
+        p if (a.starts_with("crates/") || a.starts_with("specs/")) && p.exists() => {
+            p.display().to_string()
+        }
         _ => a.clone(),
     });
     let out = Command::new(env!("CARGO_BIN_EXE_8ball"))
@@ -210,7 +213,7 @@ fn check_page(markdown: &str, dir: &Path) -> Vec<String> {
             }
             ("yaml", "skip") | ("sh", "norun") => Ok(()),
             ("sh", "run") => check_commands(dir, &body),
-            ("csv", m) if m.starts_with("file=") => {
+            ("csv" | "json", m) if m.starts_with("file=") => {
                 std::fs::write(dir.join(&m[5..]), &body).map_err(|e| e.to_string())
             }
             ("yaml" | "sh", _) => Err(format!(
@@ -320,6 +323,16 @@ fn checker_fails_on_broken_examples() {
             "```yaml\nschema: 8ball/v0\nname: ok\nassumptions: { a: { dist: { type: uniform, min: 1, max: 2 } } }\nformulas: { b: a * 2 }\noutputs: { b: {} }\n```\n\
              ```yaml snippet\noutputs:\n  profit: { risk: { confidence: 0.95 } }\n```\n\
              ```sh run\n8ball validate templates/futura-apartments.8ball.yaml   # comment\n# => futura\n```\n"
+        ),
+        Vec::<String>::new()
+    );
+    // A JSON file block is written before the commands; a specs/ fixture is read from the repo.
+    assert_eq!(
+        page(
+            "```json file=r.json\n{\"hierarchy\": [{\"parent\": \"t\", \"child\": \"a\"}, {\"parent\": \"t\", \"child\": \"b\"}],\n\
+             \"series\": [{\"id\": \"a\", \"labels\": [\"p1\"], \"forecast\": [1]}, {\"id\": \"b\", \"labels\": [\"p1\"], \"forecast\": [2]}]}\n```\n\
+             ```sh run\n8ball reconcile r.json\n# => \"t\": [3.0]\n\
+             8ball import-excel specs/epics/e15-excel-model-import/spike/fixtures/futura-apartments.xlsx -o f.8ball.yaml\n# => 2 converted\n```\n"
         ),
         Vec::<String>::new()
     );

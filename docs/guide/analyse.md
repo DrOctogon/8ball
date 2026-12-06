@@ -4,12 +4,89 @@ Statistical tests, regression, classification and estimates from sales data.
 
 ## Hypothesis tests on data columns
 
-```sh norun illustrative file names (trial.csv, survey.csv, plants.csv): use your own data
+With these sample files (a small trial, a yes/no survey by region, yields of three plants):
+
+```csv file=trial.csv
+patient,arm,before,after,score
+1,control,142,140,61
+2,control,138,137,58
+3,control,150,147,64
+4,control,145,146,55
+5,control,133,131,60
+6,control,147,144,57
+7,control,139,138,63
+8,control,151,149,59
+9,treatment,144,135,68
+10,treatment,149,138,72
+11,treatment,136,130,66
+12,treatment,152,141,70
+13,treatment,141,134,65
+14,treatment,146,137,75
+15,treatment,140,133,69
+16,treatment,148,139,71
+```
+
+```csv file=survey.csv
+region,answer
+north,yes
+north,yes
+north,yes
+north,no
+north,yes
+north,yes
+north,no
+north,yes
+north,yes
+north,yes
+north,yes
+north,no
+south,no
+south,no
+south,yes
+south,no
+south,no
+south,yes
+south,no
+south,no
+south,no
+south,yes
+south,no
+south,no
+```
+
+```csv file=plants.csv
+plant,yield
+lyon,48.2
+lyon,50.1
+lyon,47.6
+lyon,49.3
+lyon,51.0
+lyon,48.8
+porto,52.4
+porto,53.9
+porto,51.7
+porto,54.2
+porto,52.8
+porto,53.1
+turin,47.9
+turin,49.0
+turin,48.4
+turin,46.8
+turin,49.6
+turin,48.1
+```
+
+```sh run
 8ball test trial.csv --kind t --value score --group arm          # Welch t-test, two groups
+# => is statistically significant
 8ball test trial.csv --kind paired_t --value before --value2 after
+# => paired t-test
 8ball test survey.csv --kind chi_square --value region --group answer
+# => Cramér's V
 8ball test plants.csv --kind tukey --value yield --group plant      # ANOVA + Tukey HSD pairs
-8ball test trial.csv --kind t --value score --group arm --alternative greater
+# => 2 of 3 pairs differ
+8ball test trial.csv --kind t --value score --group arm --alternative less   # control below treatment
+# => one-sided: less
 ```
 
 Kinds: `t` (Welch; `--equal-var` for Student), `paired_t`, `one_sample_t` (`--mu`), `mann_whitney`, `wilcoxon` (paired with `--value2`, else against `--mu`), `anova`, `kruskal`, `tukey` (ANOVA with Tukey HSD pairs), `dunn` (Kruskal-Wallis with Dunn's pairs), `chi_square` (two categorical columns), `pearson`, `spearman`, `kendall`. Tests are two-sided unless `--alternative less|greater` (t-tests, Mann-Whitney, Wilcoxon and correlations, as SciPy's `alternative`: `less` means the first group, the paired difference `value − value2` or the correlation is smaller). The result gives the statistic, degrees of freedom, p-value, an effect size with a conventional magnitude, n per group, the number of rows dropped for missing or non-numeric values, and a one-sentence reading at the 5% level (`--json` for everything). Too-small groups are an error that names the group.
@@ -22,10 +99,77 @@ Post-hoc comparisons, for after a significant ANOVA or Kruskal-Wallis test (the 
 
 ## Regression on data columns
 
-```sh norun illustrative file names (sales.csv, churn.csv): use your own data
+With these sample files (weekly revenue by region, customers who churned or stayed):
+
+```csv file=sales.csv
+week,region,price,advertising,revenue
+1,east,10.5,1,2868
+1,north,11.5,0,2227
+1,south,10.5,4,2980
+2,east,9.5,0,3008
+2,north,10.9,3,2942
+2,south,10.9,0,2073
+3,east,11.5,0,2570
+3,north,11.5,0,2169
+3,south,11.5,4,2424
+4,east,9.5,4,3839
+4,north,9.9,2,2888
+4,south,11.5,2,2315
+5,east,11.5,1,2723
+5,north,9.9,2,3057
+5,south,9.5,4,3113
+6,east,11.5,1,2517
+6,north,10.9,4,3016
+6,south,11.5,3,2474
+7,east,10.5,2,3071
+7,north,9.9,0,2683
+7,south,11.5,2,2079
+8,east,10.9,2,2937
+8,north,11.5,0,2279
+8,south,10.5,1,2403
+```
+
+```csv file=churn.csv
+customer,tenure,plan,churned
+c01,29,pro,0
+c02,13,basic,0
+c03,31,basic,1
+c04,20,basic,1
+c05,3,pro,0
+c06,11,basic,0
+c07,5,basic,1
+c08,16,basic,0
+c09,21,pro,0
+c10,13,basic,1
+c11,32,basic,0
+c12,30,pro,0
+c13,36,basic,0
+c14,21,basic,0
+c15,2,basic,1
+c16,7,pro,1
+c17,19,pro,1
+c18,2,basic,1
+c19,4,pro,1
+c20,26,pro,1
+c21,13,pro,1
+c22,20,pro,1
+c23,27,basic,1
+c24,7,basic,1
+c25,32,basic,0
+c26,13,pro,1
+c27,9,pro,1
+c28,8,pro,1
+c29,14,basic,1
+c30,20,basic,1
+```
+
+```sh run
 8ball regress sales.csv --y revenue --x price,advertising,region             # least squares
+# => region[T.south]
 8ball regress sales.csv --y revenue --x price,region --reference region=north
+# => reference level of region: north
 8ball regress churn.csv --y churned --x tenure,plan --logistic                 # binary logistic
+# => odds ratio
 ```
 
 Every model has an intercept. Numeric columns enter as they are; text columns are categorical, coded as 0/1 dummies named `col[T.level]` for every level but the reference (the first in sorted order unless `--reference col=level`; naming a numeric column there makes it categorical). Rows with a missing value in any used column are dropped and counted.
@@ -34,17 +178,60 @@ Least squares reports each coefficient's estimate, standard error, t, p-value an
 
 ## ABC/XYZ classification
 
-```sh norun illustrative file name (items.csv): use your own data
+With this sample file (monthly units per SKU):
+
+```csv file=items.csv
+sku,month,units
+bolt-m6,2025-01,1180
+bolt-m6,2025-02,1225
+bolt-m6,2025-03,1160
+bolt-m6,2025-04,1240
+bolt-m6,2025-05,1205
+bolt-m6,2025-06,1190
+nut-m6,2025-01,300
+nut-m6,2025-02,1300
+nut-m6,2025-03,200
+nut-m6,2025-04,900
+nut-m6,2025-05,1250
+nut-m6,2025-06,250
+washer-6,2025-01,300
+washer-6,2025-02,310
+washer-6,2025-03,295
+washer-6,2025-04,305
+washer-6,2025-05,290
+washer-6,2025-06,300
+hinge-40,2025-01,10
+hinge-40,2025-02,180
+hinge-40,2025-03,20
+hinge-40,2025-04,150
+hinge-40,2025-05,10
+hinge-40,2025-06,110
+gasket-xl,2025-01,0
+gasket-xl,2025-02,0
+gasket-xl,2025-03,48
+gasket-xl,2025-04,0
+gasket-xl,2025-05,0
+gasket-xl,2025-06,52
+```
+
+```sh run
 8ball classify items.csv --id sku --value units      # ABC by value share, XYZ by variability
+# => intermittent
 ```
 
 Desktop: **Data → Classify (ABC/XYZ)** takes a long-format file (sheet, item, value and period columns, the four cut-offs with the CLI defaults), shows the 3×3 ABC/XYZ matrix with counts and a sortable per-item table, and **Export CSV…** writes the same file as `8ball classify --out`.
 
 ## Price elasticity and promotion lift
 
-```sh norun illustrative file names (sales.csv, holidays.csv): use your own data
-8ball estimate elasticity sales.csv --units units --price price --promotion promo --seasonality month --holidays holidays.csv
-8ball estimate lift sales.csv --units units --promotion promo --seasonality month --dip-periods 2
+With the shipped weekly mascara sales (`week`, `price`, `promotion`, `depth`, `units`) and US retail holidays:
+
+```sh run
+8ball estimate elasticity templates/data/beauty-mascara-weekly-sales.csv --units units --price price \
+  --promotion promotion --seasonality month --holidays templates/data/us-retail-holidays.csv
+# => demand is elastic
+8ball estimate lift templates/data/beauty-mascara-weekly-sales.csv --units units --promotion promotion \
+  --seasonality month --dip-periods 2
+# => Average lift
 ```
 
 Both read a sales history with one row per period (week, month, …) in time order; rows with a missing value in a used column are dropped and counted. Seasonality (`month`: calendar month; `week`: ISO week of the year) and holidays need a date column (`--time`, default: the first column of dates). `--holidays FILE` reads its first column of dates and adds a `holiday` term that is 1 in each period containing one, as `events_from` places events. Seasonal levels are dummy coded against the first in sorted order (`month[T.02]`, …).

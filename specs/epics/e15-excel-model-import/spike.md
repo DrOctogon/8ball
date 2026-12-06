@@ -241,6 +241,120 @@ Caveat: one author's models. They are function-light and structure-heavy; FP&A o
 workbooks will likely need more functions (MATCH, INDEX, SUMIF, dates). The conversion report keeps
 that visible; re-measure on a second sample before adding functions beyond the four.
 
+## Second sample
+
+Measured for e27s03 (after e27s01/s02) with the importer itself rather than the spike script:
+`cargo run --release -p eightball-excel --example measure -- DIR [--iterate]`, every formula cell
+of every sheet an output; *converted* = exact, *imported* = converted + approximated + folded,
+*handled* = imported + presentation (the spike's "convertible"). `--functions` prints the function
+histogram (it reproduces the spike's table above on the first sample).
+
+- **Source.** Ofgem (the GB energy regulator), [energy price cap (default tariff) levels page](https://www.ofgem.gov.uk/energy-regulation/domestic-and-non-domestic/energy-pricing-rules/energy-price-cap/energy-price-cap-default-tariff-levels):
+  the workbooks that compute the domestic price cap — cost allowances (wholesale, network
+  electricity and gas, policy, smart metering, adjustment), levelisation, demand and losses, and
+  the cap level models. Regulatory cost and tariff models: operations/finance, built by a team,
+  heavy on lookups, conditional sums and dates — the opposite of Damodaran's small valuation
+  models. Latest version of each of the 10 distinct models, downloaded 2026-12 (not committed;
+  scratch copies only).
+- **Terms.** [Ofgem copyright and disclaimer](https://www.ofgem.gov.uk/c-ofgem-2026): material on
+  the site is Crown copyright unless otherwise indicated and may be used free of charge in any
+  format or medium under the Open Government Licence (logos and third-party material excluded).
+  Analysis and recording aggregate measurements is within that licence.
+
+| Workbook | Formula cells | Converted | Imported | Handled |
+|---|---:|---:|---:|---:|
+| Annex 2 wholesale cost allowance | 541,893 | 7.6% | 7.9% | 28.3% |
+| Annex 3 network cost allowance, electricity (v1.25) | 466,914 | 32.2% | 33.0% | 98.4% |
+| Annex 3 network cost allowance, gas (v1.21) | 46,583 | 0.0% | 13.9% | 48.0% |
+| Annex 4 policy cost allowance (v1.25) | 10,582 | 6.9% | 10.3% | 50.2% |
+| Annex 5 smart metering and industry charges (v1.22) | 3,334 | 15.7% | 22.3% | 37.7% |
+| Annex 8 adjustment allowance (v1.14) | 4,868 | 20.1% | 20.1% | 20.7% |
+| Annex 9 levelisation and levelised cap levels | 33,680 | 30.5% | 37.5% | 64.6% |
+| Default tariff cap level | 166,569 | 6.1% | 21.5% | 42.6% |
+| Pre-levelised rates model (v1.30) | 164,079 | 5.7% | 20.2% | 43.7% |
+| Supplementary workbook: demand and losses (v1.19) | 1,717,444 | 14.3% | 14.3% | 14.3% |
+| **Total (3,155,946 cells)** | | **14.9%** | **16.9%** | **33.4%** |
+| Mean of the 10 workbooks | | 13.9% | 20.1% | 44.9% |
+
+With `--iterate` the numbers are identical: the sample has no circular references. The first
+sample, measured the same way on the same code: 61.5% / 69.0% / 72.1% (converted / imported /
+handled); with `--iterate` 74.7% / 88.2% / 91.2%; with `--iterate --ref-as-missing` 78.8% / 92.9%
+/ 96.0%. The total is dominated by the three largest workbooks (data plumbing over half-hourly
+and regional tables), hence the per-workbook mean.
+
+Values (`--iterate` compares every imported cell with a numeric cached value): all match to
+1e-6 except 22 of 979 cells in Annex 8, 108 of 33,083 in the pre-levelised model and 108 of
+35,849 in the cap level model. Those checked are an importer input bug, not a conversion
+difference: calamine 0.39 expands a shared formula relative to the top-left of its `ref` range
+instead of the cell that holds it, and these workbooks have shared formulas whose master is not
+that corner (`<f t="shared" ref="F121:G131">` on G121; `ref="I131:AC132"` on O131), so derived
+cells read a shifted column. Not fixed here (follow-up: re-expand derived cells from the master
+cell, from the sheet XML the importer already reads, or fix calamine).
+
+Root reasons (cells; "via" = depends on such a cell):
+
+| Reason | Own | Via precedents |
+|---|---:|---:|
+| SUMIFS not supported | 495,306 | 982,662 |
+| text not read by an imported cell (presentation) | 519,340 | — |
+| text value | 186,588 | 61,745 |
+| INDEX with row and column | 91,911 | — |
+| MATCH not supported | 73,872 | 12,312 |
+| display text treated as 0 (approximated) | 64,366 | — |
+| array formula | 42,026 | 25,961 |
+| MONTH not supported | 16,416 | 45,144 |
+| VALUE not supported | 12,312 | 53,352 |
+| SUMIF / AVERAGEIFS / COUNTIF / COUNTIFS not supported | 1,895 / 192 / 96 / 48 | 0 / 0 / 96 / 0 |
+| LEFT / ISBLANK / IFNA / XLOOKUP / NA / COUNTA not supported | 326 / 179 / 109 / 32 / 6 / 1 | 116 / 0 / 17 / 64 / 6 / 0 |
+| range outside an aggregate | 420 | — |
+| formula rejected by the 8ball engine | 40 | — |
+| text switch folded / constant text key lookup folded | 277 / 3 | — |
+
+Functions (formula cells calling each; a cell is listed once per reason above, so these counts
+are larger):
+
+| Function | Cells | In 8ball |
+|---|---:|---|
+| IF | 789,741 | yes |
+| SUMIFS | 498,826 | **no** |
+| MONTH | 333,311 | **no** |
+| YEAR | 316,896 | **no** |
+| INDEX | 258,534 | yes (1-D only in the importer) |
+| MATCH | 258,534 | **no** |
+| INDIRECT | 245,784 | **no** (refused by design) |
+| TIME | 245,280 | **no** |
+| SUM | 141,917 | yes |
+| LEFT | 89,478 | **no** |
+| IFERROR | 79,464 | yes |
+| RIGHT | 45,945 | **no** |
+| MID | 32,832 | **no** |
+| VALUE | 30,780 | **no** |
+| AND | 25,743 | yes |
+| IFS | 25,730 | yes |
+| AVERAGE | 22,160 | yes |
+| ROUNDUP | 16,416 | yes |
+| XLOOKUP | 8,240 | **no** |
+| SUMIF | 5,787 | **no** |
+| SUMPRODUCT | 1,074 | yes |
+| ABS, ROUND, VLOOKUP, OR, INT, MIN | 990, 872, 194, 164, 125, 36 | yes |
+| AVERAGEIFS, ISBLANK, WEEKDAY, IFNA, CONCATENATE, TEXT | 372, 289, 239, 191, 159, 144 | **no** |
+| COUNTIF, TRANSPOSE, COUNTIFS, WORKDAY.INTL, NA, COUNTA | 96, 49, 48, 48, 6, 1 | **no** |
+
+**Function list.** No function was added: every function this sample needs is missing from the
+engine too (the importer already passes through everything the engine has). Candidates for a
+later epic, by cells they gate: conditional aggregates over constant ranges (SUMIFS, SUMIF,
+AVERAGEIFS, COUNTIF(S) — about 1.48 million cells with their dependents), MATCH with 2-D INDEX and XLOOKUP
+(lookups on constant tables, as VLOOKUP now is), date parts (YEAR, MONTH, TIME, WEEKDAY,
+WORKDAY.INTL — dates are serial numbers, so these are numeric), and IFNA/NA (cheap: `#N/A` is
+already NaN). Text functions (LEFT, RIGHT, MID, VALUE, TEXT, CONCATENATE) and INDIRECT build keys
+and references from text and need text values the engine does not have.
+
+**Reading.** The two samples bracket the importer: Damodaran's hand-built valuation models import
+at 88–93% with iteration; Ofgem's team-built regulatory workbooks at 17% (20% per workbook),
+blocked by conditional sums and lookups over large data tables rather than by structure. The
+second gap is in the engine's function set, and the first candidates are importer folds of
+constant-table lookups and sums, as e15s04 did for VLOOKUP.
+
 ## Proposed slicing
 
 See `epic.yaml`: import core and report (same-sheet, today's functions) → cross-sheet and naming →

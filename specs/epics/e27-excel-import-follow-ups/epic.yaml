@@ -1,6 +1,6 @@
 id: e27
 title: Excel import follow-ups
-status: sliced
+status: implemented
 wsjf: 1.4
 stories:
 - {id: e27s01, title: Text approximate lookups, what: 'approximate VLOOKUP/HLOOKUP on text keys with Excel text collation (case-insensitive, Excel ordering rules) for keys the table lacks; fixtures cross-checked with LibreOffice and documented differences'}
@@ -8,3 +8,15 @@ stories:
 - {id: e27s03, title: Second workbook sample, what: 'measure a second public sample from a different author (licence-checked, not committed), record shares next to the first, extend the function list only where measured'}
 acceptance:
 - Defaults unchanged; options documented; second-sample shares recorded in spike notes
+notes:
+- 'e27s01 as built: approximate text misses fold to the last key below (Excel case-insensitive
+  order restricted to where Excel''s documented sort order and LibreOffice''s ICU collation agree;
+  otherwise refused "text lookup key order not certain"); below the first key is #N/A (NaN).
+  Fixture cases match LibreOffice; fcffsimpleginzuCorona I5 matches Excel''s cached value. Exact-match
+  misses and non-literal column indexes stay refused.'
+- 'e27s02 as built: ImportOptions::ref_as_missing / --ref-as-missing / MCP and Python ref_as_missing;
+  a #REF! literal or lookup table argument becomes NaN (approximated); constant or table cells holding
+  #REF! stay refused. apv: 749 of 800 cells imported with --iterate (412 without the option).'
+- 'e27s03 as built: second sample = 10 Ofgem price cap workbooks (OGL), recorded in the e15 spike
+  ("Second sample"); no function added (none needed is in the engine). Open: calamine shared-formula
+  expansion from the ref corner instead of the master cell (wrong values in 238 Ofgem cells).'

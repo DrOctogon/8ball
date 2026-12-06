@@ -228,6 +228,29 @@ fn refused_cells_carry_their_reason() {
     assert_eq!(reason("B7"), "depends on refused cell Model!B5");
 }
 
+#[test]
+fn ref_as_missing_imports_ref_as_nan() {
+    let mut o = ImportOptions::default();
+    o.ref_as_missing = true;
+    let (model, report) = import(&fixture("refused_raw.xlsx"), &o).unwrap();
+    let r: HashMap<&str, (Status, String)> = report
+        .cells
+        .iter()
+        .map(|e| (e.cell.as_str(), (e.status, e.reason.to_string())))
+        .collect();
+    let missing = (Status::Approximated, "#REF! treated as missing".to_string());
+    assert_eq!(r["Model!B5"], missing); // =#REF!
+    assert_eq!(r["Model!B6"], missing); // =VLOOKUP(B1,#REF!,2)
+    assert!(!r.contains_key("Model!B7")); // =B5+1 converts
+    assert_eq!(model.formulas[&report.names["Model!B6"]], "(0/0)");
+    let values = evaluate(&model);
+    for c in ["Model!B6", "Model!B7"] {
+        assert!(values[&report.names[c]].is_nan(), "{c}");
+    }
+    // Other refusals are unchanged.
+    assert_eq!(r["Model!B2"].1, "reference to another workbook");
+}
+
 /// Status and reason of every reported cell, importing every formula cell of `name`.
 fn report_of(name: &str) -> (Model, ImportReport, HashMap<String, (Status, String)>) {
     let path = fixture(name);

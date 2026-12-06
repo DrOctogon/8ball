@@ -44,6 +44,8 @@ pub(crate) struct Switch {
 pub(crate) enum Note {
     /// `#N/A` imported as NaN.
     NotAvailable,
+    /// `#REF!` imported as NaN ([`crate::ImportOptions::ref_as_missing`]).
+    RefAsMissing,
     /// A text literal IF branch imported as 0.
     DisplayText,
     /// Approximate match on an unsorted table imported as exact match.
@@ -209,6 +211,7 @@ pub(crate) fn translate(
     sheet: usize,
     at: Pos,
     formula: &str,
+    ref_as_missing: bool,
 ) -> Result<Translation, Reason> {
     if external_link(formula) {
         return Err(Reason::ExternalLink);
@@ -227,6 +230,7 @@ pub(crate) fn translate(
         out: Vec::new(),
         notes: Vec::new(),
         top: true,
+        ref_as_missing,
     };
     e.expr(&tree)?;
     Ok(Translation {
@@ -244,6 +248,8 @@ struct Emitter<'a> {
     notes: Vec<Note>,
     /// The node being emitted is the whole formula.
     top: bool,
+    /// `#REF!` imports as NaN instead of refusing the cell.
+    ref_as_missing: bool,
 }
 
 pub(crate) fn is_text(v: &Data) -> bool {
@@ -401,6 +407,10 @@ impl Emitter<'_> {
             }
             Node::ErrorKind(IcError::NA) => {
                 self.notes.push(Note::NotAvailable);
+                self.text("(0/0)");
+            }
+            Node::ErrorKind(IcError::REF) if self.ref_as_missing => {
+                self.notes.push(Note::RefAsMissing);
                 self.text("(0/0)");
             }
             Node::ErrorKind(IcError::REF) => return Err(Reason::BrokenReference),
@@ -609,6 +619,10 @@ impl Emitter<'_> {
         }
         let horizontal = f == Func::Hlookup;
         let Some(r) = self.rect(&args[1]) else {
+            // A lookup in a deleted table is #REF! itself.
+            if matches!(args[1], Node::ErrorKind(IcError::REF)) && self.ref_as_missing {
+                return self.expr(&args[1]);
+            }
             return Err(match &args[1] {
                 Node::ErrorKind(IcError::REF) => Reason::BrokenReference,
                 Node::ErrorKind(_) => Reason::ErrorValue,

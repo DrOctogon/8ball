@@ -1,10 +1,10 @@
 //! Imported share over a folder of workbooks (by hand on the e15 spike sample):
-//! `cargo run -p eightball-excel --example measure -- DIR [--iterate]`
+//! `cargo run -p eightball-excel --example measure -- DIR [--iterate] [--ref-as-missing]`
 //!
 //! `--iterate` imports circular references for iteration and also runs each imported model
 //! deterministically, counting imported cells whose value matches the workbook's cached number
 //! (relative 1e-6, and 1e-3 for cells on iterated cycles) and listing the cycle cells that do not
-//! (`SHOW=cells` lists every non-matching cell).
+//! (`SHOW=cells` lists every non-matching cell). `--ref-as-missing` imports `#REF!` as NaN.
 //! Every formula cell is an output. A cell counts as imported when it is converted, approximated
 //! or folded, and as handled when imported or presentation (the spike's "convertible", e15s00).
 //! Report entries are grouped by their root reason (a cell that depends on a refused cell counts
@@ -122,6 +122,7 @@ fn compare(p: &std::path::Path, model: &Model, r: &ImportReport) -> (usize, usiz
 fn main() {
     let dir = std::env::args().nth(1).expect("DIR");
     let iterate = std::env::args().any(|a| a == "--iterate");
+    let ref_as_missing = std::env::args().any(|a| a == "--ref-as-missing");
     let (mut cells, mut converted, mut imported, mut handled) = (0usize, 0usize, 0usize, 0usize);
     let mut reasons: HashMap<String, usize> = HashMap::new();
     let mut paths: Vec<_> = std::fs::read_dir(&dir)
@@ -139,6 +140,7 @@ fn main() {
         let mut o = ImportOptions::default();
         o.outputs = all_formula_cells(&p);
         o.iterate = iterate;
+        o.ref_as_missing = ref_as_missing;
         let (model, r) = match import(&p, &o) {
             Ok(x) => x,
             Err(e) => {

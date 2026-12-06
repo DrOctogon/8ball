@@ -645,6 +645,13 @@ def test_import_excel_reproduces_the_template():
     assert shas(m.run(seed=1)) == shas(eb.Model.from_template("futura-apartments").run(seed=1))
 
 
+def test_import_excel_ref_as_missing():
+    book = Path(__file__).resolve().parents[2] / "crates/eightball-excel/tests/fixtures/refused_raw.xlsx"
+    reason = lambda report: next(c for c in report["cells"] if c["cell"] == "Model!B5")["reason"]
+    assert reason(eb.import_excel(book)[1]) == "#REF! (reference to deleted cells)"
+    assert reason(eb.import_excel(book, ref_as_missing=True)[1]) == "#REF! treated as missing"
+
+
 def test_import_excel_writes_files_and_reports_errors(tmp_path):
     out = tmp_path / "futura.8ball.yaml"
     m, report = eb.import_excel(FUTURA_XLSX, outputs=["Model!C9"], output_model=out)

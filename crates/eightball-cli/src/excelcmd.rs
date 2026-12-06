@@ -19,7 +19,9 @@ that is not converted exactly, with its formula and reason, plus the cell → no
 cells are not an error: the exit status is non-zero only for unreadable files or bad options.
 Circular references are refused unless --iterate is given; then they are solved per trial by
 iteration (the workbook's iteration count and max change, Excel's 100 and 0.001 by default)
-and reported as approximated.
+and reported as approximated. `#REF!` (a reference to deleted cells) is refused unless
+--ref-as-missing is given; then it is a missing value (NaN), reported approximated, which
+matters only where it is read (often an IF branch the workbook never takes).
 
 A distribution parameter may name another cell (`mean: Model!B4`, or `mean: B4` on the
 marked cell's sheet); that cell is imported as an input. The name you give is the
@@ -64,6 +66,10 @@ pub struct Args {
     /// iteration settings (`settings.iteration`); without it, cycles are refused.
     #[arg(long)]
     iterate: bool,
+    /// Import `#REF!` (a deleted reference, as a literal or a lookup table) as a missing value
+    /// (NaN), reported approximated, instead of refusing the cell and its dependents.
+    #[arg(long)]
+    ref_as_missing: bool,
     /// Overwrite the model and report files if they exist.
     #[arg(long)]
     force: bool,
@@ -85,6 +91,7 @@ fn run(a: Args, as_json: bool) -> Result<(), String> {
     options.sheet = a.sheet;
     options.uncertain = a.uncertain;
     options.iterate = a.iterate;
+    options.ref_as_missing = a.ref_as_missing;
     if let Some(f) = &a.mark {
         let text =
             std::fs::read_to_string(f).map_err(|e| format!("cannot read {}: {e}", f.display()))?;

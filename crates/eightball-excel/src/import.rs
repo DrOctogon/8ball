@@ -35,7 +35,7 @@ pub fn import(path: &Path, options: &ImportOptions) -> Result<(Model, ImportRepo
             .position(|s| s.name == name)
             .ok_or_else(|| ImportError::UnknownSheet(name.to_string()))
     };
-    let (defined, formulas) = translate_all(&book);
+    let (defined, formulas) = translate_all(&book, options.ref_as_missing);
 
     let default_sheet = match &options.sheet {
         Some(s) => sheet_index(s)?,
@@ -108,7 +108,7 @@ pub fn import(path: &Path, options: &ImportOptions) -> Result<(Model, ImportRepo
 /// (the unread formula cells of the first sheet), for choosing the outputs of an [`import`].
 pub fn formula_cells(path: &Path) -> Result<Vec<FormulaCell>, ImportError> {
     let book = read(path)?;
-    let (_, formulas) = translate_all(&book);
+    let (_, formulas) = translate_all(&book, false);
     let defaults: HashSet<Key> = unread(&formulas, 0).into_iter().collect();
     let mut keys: Vec<&Key> = formulas.keys().collect();
     keys.sort_unstable();
@@ -135,7 +135,7 @@ fn read(path: &Path) -> Result<Book, ImportError> {
 }
 
 /// Defined names and every formula cell with its translation.
-fn translate_all(book: &Book) -> (Names, Formulas) {
+fn translate_all(book: &Book, ref_as_missing: bool) -> (Names, Formulas) {
     let mut parser = new_parser_english(
         book.sheets.iter().map(|s| s.name.clone()).collect(),
         vec![],
@@ -148,7 +148,7 @@ fn translate_all(book: &Book) -> (Names, Formulas) {
             let t = match sheet.special.get(&p) {
                 Some(Special::Array) => Err(Reason::ArrayFormula),
                 Some(Special::DataTable) => Err(Reason::DataTable),
-                None => translate::translate(book, &defined, &mut parser, i, p, f),
+                None => translate::translate(book, &defined, &mut parser, i, p, f, ref_as_missing),
             };
             formulas.insert((i, p), (f.clone(), t));
         }
@@ -513,6 +513,7 @@ fn build(
                         let status = note_status(n);
                         let reason = match n {
                             Note::NotAvailable => Reason::NotAvailableAsNan,
+                            Note::RefAsMissing => Reason::RefAsMissing,
                             Note::DisplayText => Reason::DisplayTextAsZero,
                             Note::UnsortedAsExact => Reason::UnsortedLookupAsExact,
                             Note::Switch(w) => Reason::TextSwitch {
@@ -606,7 +607,9 @@ fn build(
 
 fn note_status(n: &Note) -> Status {
     match n {
-        Note::NotAvailable | Note::DisplayText | Note::UnsortedAsExact => Status::Approximated,
+        Note::NotAvailable | Note::RefAsMissing | Note::DisplayText | Note::UnsortedAsExact => {
+            Status::Approximated
+        }
         Note::Switch(..) | Note::TextLookup { .. } => Status::Folded,
     }
 }

@@ -14,7 +14,7 @@ use ironcalc_base::language::get_default_language;
 
 use crate::Reason;
 use crate::criteria::{self, Cell, Crit, general_text};
-use crate::workbook::{Book, Pos};
+use crate::workbook::{Book, Classes, Pos, Selection};
 use eightball_formula::func::{Criterion, round15};
 
 /// A cell anywhere in the workbook: (sheet index, position).
@@ -1165,28 +1165,26 @@ impl Emitter<'_> {
         let mut per_trial = Vec::new();
         let mut blank_selected = true;
         let mut text = None;
+        let area = |r: &Rect| (r.sheet, r.from, clip_rows, clip_cols);
         for (r, node) in &crits {
             let c = self.criterion(node)?;
-            let mut varies = false;
-            let mut mask = vec![true; cells];
-            for (i, m) in mask.iter_mut().enumerate() {
-                let cell = self.range_cell(at(r, i))?;
+            let key = (
+                area(r),
                 match &c {
-                    Condition::Known(k) => match criteria::selects(k, &cell)? {
-                        Some(s) => *m = s,
-                        None => varies = true,
-                    },
-                    // Blank and text cells are missing values to the engine, which matches them
-                    // as Excel does (`<>` only); text Excel may read as a number is not certain.
-                    Condition::PerTrial { .. } => match cell {
-                        Cell::Text(t) if criteria::may_be_number(t) => {
-                            return Err(Reason::UncertainCriteria);
-                        }
-                        Cell::Logical => return Err(Reason::UncertainCriteria),
-                        _ => {}
-                    },
+                    Condition::Known(k) => Some(format!("{k:?}")),
+                    Condition::PerTrial { .. } => None,
+                },
+            );
+            let cached = self.book.selected.borrow().get(&key).cloned();
+            let selection = match cached {
+                Some(s) => s,
+                None => {
+                    let s = self.select(&c, cells, |i| at(r, i));
+                    self.book.selected.borrow_mut().insert(key, s.clone());
+                    s
                 }
-            }
+            };
+            let (mask, varies) = selection?;
             blank_selected &= match &c {
                 Condition::Known(k) => criteria::selects(k, &Cell::Blank)? == Some(true),
                 Condition::PerTrial { op, .. } => *op == Criterion::Ne,
@@ -1201,7 +1199,7 @@ impl Emitter<'_> {
                 Condition::Known(Crit::Num(op, x)) if varies => {
                     per_trial.push((*r, Err((op, x))));
                 }
-                Condition::Known(_) => known.iter_mut().zip(&mask).for_each(|(k, m)| *k &= m),
+                Condition::Known(_) => known.iter_mut().zip(mask.iter()).for_each(|(k, m)| *k &= m),
                 Condition::PerTrial { op, rounded, value } => {
                     per_trial.push((*r, Ok((op, rounded, value))));
                 }
@@ -1210,13 +1208,27 @@ impl Emitter<'_> {
         // Value cells that are not numbers are skipped (SUM: as 0).
         let mut numeric = vec![true; cells];
         if let Some(v) = value {
-            for (i, n) in numeric.iter_mut().enumerate() {
-                *n = match self.range_cell(at(&v, i))? {
-                    Cell::Number(_) | Cell::Formula { .. } => true,
-                    // LibreOffice adds TRUE as 1; Excel's handling is not documented.
-                    Cell::Logical if known[i] => return Err(Reason::UncertainCriteria),
-                    _ => false,
-                };
+            let cached = self.book.numeric_in.borrow().get(&area(&v)).cloned();
+            let (classes, refused) = match cached {
+                Some(c) => c,
+                None => {
+                    let c = self.classify(cells, |i| at(&v, i));
+                    self.book
+                        .numeric_in
+                        .borrow_mut()
+                        .insert(area(&v), c.clone());
+                    c
+                }
+            };
+            for (i, &class) in classes.iter().enumerate() {
+                // LibreOffice adds TRUE as 1; Excel's handling is not documented.
+                if class == 2 && known[i] {
+                    return Err(Reason::UncertainCriteria);
+                }
+                numeric[i] = class == 1;
+            }
+            if let Some(r) = refused {
+                return Err(r);
             }
         }
         if let Some(t) = text {
@@ -1306,6 +1318,46 @@ impl Emitter<'_> {
             self.text(format!(" + {past})"));
         }
         Ok(())
+    }
+
+    /// Which of `cells` cells (`at(i)`) criterion `c` selects (all for a per-trial criterion) and
+    /// whether some depend on the trial.
+    fn select(&self, c: &Condition, cells: usize, at: impl Fn(usize) -> Key) -> Selection {
+        let mut varies = false;
+        let mut mask = vec![true; cells];
+        for (i, m) in mask.iter_mut().enumerate() {
+            let cell = self.range_cell(at(i))?;
+            match c {
+                Condition::Known(k) => match criteria::selects(k, &cell)? {
+                    Some(s) => *m = s,
+                    None => varies = true,
+                },
+                // Blank and text cells are missing values to the engine, which matches them
+                // as Excel does (`<>` only); text Excel may read as a number is not certain.
+                Condition::PerTrial { .. } => match cell {
+                    Cell::Text(t) if criteria::may_be_number(t) => {
+                        return Err(Reason::UncertainCriteria);
+                    }
+                    Cell::Logical => return Err(Reason::UncertainCriteria),
+                    _ => {}
+                },
+            }
+        }
+        Ok((mask.into(), varies))
+    }
+
+    /// A value range's [`Classes`].
+    fn classify(&self, cells: usize, at: impl Fn(usize) -> Key) -> Classes {
+        let mut classes = Vec::with_capacity(cells);
+        for i in 0..cells {
+            classes.push(match self.range_cell(at(i)) {
+                Ok(Cell::Number(_) | Cell::Formula { .. }) => 1,
+                Ok(Cell::Logical) => 2,
+                Ok(_) => 0,
+                Err(r) => return (classes.into(), Some(r)),
+            });
+        }
+        (classes.into(), None)
     }
 
     /// A range argument's cells.

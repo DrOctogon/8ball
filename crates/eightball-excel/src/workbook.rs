@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::Path;
+use std::rc::Rc;
 
 use calamine::{Data, Reader, SheetType, Sheets, open_workbook_auto};
 use eightball_model::Iteration;
@@ -23,8 +24,8 @@ use ironcalc_base::expressions::parser::stringify::to_excel_string;
 use ironcalc_base::expressions::types::CellReferenceRC;
 use rustc_hash::FxHashMap;
 
-use crate::ImportError;
 use crate::translate::Rect;
+use crate::{ImportError, Reason};
 
 /// 0-based (row, column).
 pub(crate) type Pos = (u32, u32);
@@ -70,7 +71,23 @@ pub(crate) struct Book {
     /// Whether a range holds a text cell, memoized: INDEX and NETWORKDAYS ask it of the same
     /// ranges in many formulas.
     pub text_in: RefCell<HashMap<Rect, bool>>,
+    /// Conditional aggregates' scans, memoized: many formulas apply the same criteria to the
+    /// same ranges. See [`Area`].
+    pub selected: RefCell<FxHashMap<(Area, Option<String>), Selection>>,
+    pub numeric_in: RefCell<FxHashMap<Area, Classes>>,
 }
+
+/// A range's first cell (sheet, position) and its clipped size (rows, columns), either 0 when
+/// the range lies past the used area.
+pub(crate) type Area = (usize, Pos, u32, u32);
+
+/// Which cells of an [`Area`] a criterion (its `Debug` text; `None`: compared per trial) selects,
+/// and whether some depend on the trial; or the reason the criterion's range is refused.
+pub(crate) type Selection = Result<(Rc<[bool]>, bool), Reason>;
+
+/// A conditional aggregate's value range: per cell 0 (skipped), 1 (number), 2 (logical), up to
+/// the first refused cell, with its reason.
+pub(crate) type Classes = (Rc<[u8]>, Option<Reason>);
 
 pub(crate) fn read(path: &Path) -> Result<Book, ImportError> {
     let open_err = |e: &dyn std::fmt::Display| ImportError::Read {
@@ -187,6 +204,8 @@ pub(crate) fn read(path: &Path) -> Result<Book, ImportError> {
         iteration,
         date1904,
         text_in: RefCell::default(),
+        selected: RefCell::default(),
+        numeric_in: RefCell::default(),
     })
 }
 

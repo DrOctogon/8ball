@@ -18,6 +18,8 @@ ironcalc_base = "=0.9.1"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 quick-xml = "0.42"
 indexmap.workspace = true
+# Already in the graph (same version); fast hashing of cell positions.
+rustc-hash = "2"
 serde.workspace = true
 serde_json.workspace = true
 serde-saphyr.workspace = true

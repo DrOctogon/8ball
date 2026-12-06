@@ -432,6 +432,15 @@ impl Emitter<'_> {
         v
     }
 
+    fn has_text(&self, r: Rect) -> bool {
+        if let Some(&t) = self.book.text_in.borrow().get(&r) {
+            return t;
+        }
+        let t = self.members(r).iter().any(|m| matches!(m, Member::Text));
+        self.book.text_in.borrow_mut().insert(r, t);
+        t
+    }
+
     /// An aggregate argument: a range expands to its numeric cells (blank, text and logical
     /// cells are skipped, as Excel skips them); anything else is one argument.
     fn list(&mut self, n: &Node, first: &mut bool) -> Result<(), Reason> {
@@ -596,7 +605,7 @@ impl Emitter<'_> {
         if f == Func::Networkdays {
             for a in &args[2.min(args.len())..] {
                 if let Some(r) = self.rect(a)
-                    && self.members(r?).iter().any(|m| matches!(m, Member::Text))
+                    && self.has_text(r?)
                 {
                     return Err(Reason::TextValue);
                 }
@@ -1683,7 +1692,7 @@ impl Emitter<'_> {
         }
         // A line holding text: as INDEX(line, k, 1) (or (1, k) across), where a MATCH index may
         // show that its text cells cannot be picked.
-        if self.members(r).iter().any(|m| matches!(m, Member::Text)) {
+        if self.has_text(r) {
             let one = Node::NumberKind(1.0);
             let args = if r.cols() == 1 {
                 [args[0].clone(), args[1].clone(), one]

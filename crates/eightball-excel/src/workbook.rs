@@ -10,6 +10,7 @@
 //! `PtgRefN`/`PtgAreaN` tokens of a shared formula separately for each cell, anchored at that cell
 //! (`xls.rs:834-856`). .ods has no shared formulas: every cell carries its own formula.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::{BufReader, Read};
@@ -20,8 +21,10 @@ use eightball_model::Iteration;
 use ironcalc_base::expressions::parser::new_parser_english;
 use ironcalc_base::expressions::parser::stringify::to_excel_string;
 use ironcalc_base::expressions::types::CellReferenceRC;
+use rustc_hash::FxHashMap;
 
 use crate::ImportError;
+use crate::translate::Rect;
 
 /// 0-based (row, column).
 pub(crate) type Pos = (u32, u32);
@@ -37,7 +40,8 @@ pub(crate) enum Special {
 
 pub(crate) struct Sheet {
     pub name: String,
-    pub values: HashMap<Pos, Data>,
+    /// Fx hashing: translation looks up every cell of the ranges it reads.
+    pub values: FxHashMap<Pos, Data>,
     /// Formula text in Excel syntax without the leading `=` (shared formulas expanded).
     pub formulas: BTreeMap<Pos, String>,
     pub special: HashMap<Pos, Special>,
@@ -63,6 +67,9 @@ pub(crate) struct Book {
     pub iteration: Iteration,
     /// The workbook counts dates from 1904-01-01 (Excel for Mac's old date system), not 1900.
     pub date1904: bool,
+    /// Whether a range holds a text cell, memoized: INDEX and NETWORKDAYS ask it of the same
+    /// ranges in many formulas.
+    pub text_in: RefCell<HashMap<Rect, bool>>,
 }
 
 pub(crate) fn read(path: &Path) -> Result<Book, ImportError> {
@@ -119,7 +126,7 @@ pub(crate) fn read(path: &Path) -> Result<Book, ImportError> {
             special: xml.special,
             shared: xml.shared,
             name,
-            values: HashMap::new(),
+            values: FxHashMap::default(),
             formulas: BTreeMap::new(),
             max: (0, 0),
         };
@@ -179,6 +186,7 @@ pub(crate) fn read(path: &Path) -> Result<Book, ImportError> {
         names,
         iteration,
         date1904,
+        text_in: RefCell::default(),
     })
 }
 

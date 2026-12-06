@@ -1,7 +1,7 @@
 story_id: e31s03
 title: Generated parity table
 spec: e31s03-parity-docs.md
-status: proposed
+status: passing
 bcps: 1
 risk: P3
 tasks:
@@ -9,5 +9,5 @@ tasks:
     description: "Markdown generator in the parity test, docs/parity.md committed, staleness check, links, CHANGELOG"
     verify: "cargo test -p eightball-cli --bin 8ball parity"
     risk: P3
-    status: proposed
+    status: passing
     allure: { severity: minor, categories: ["docs"] }

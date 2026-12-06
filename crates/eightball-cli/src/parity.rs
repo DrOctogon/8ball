@@ -415,6 +415,70 @@ fn real_surfaces() -> Surfaces {
     }
 }
 
+const SURFACE_NAMES: [&str; 6] = ["Model file", "CLI", "MCP", "Python", "R", "Desktop"];
+
+/// docs/parity.md: the table of entry points, then the reasons of every `n/a` and `gap`.
+fn markdown(registry: &Value) -> String {
+    let mut out = String::from(
+        "# Surface parity\n\n\
+         <!-- Generated from specs/parity.yaml by `EIGHTBALL_WRITE_PARITY=1 cargo test -p eightball-cli --bin 8ball parity`; do not edit. -->\n\n\
+         Every capability of 8ball and its entry point on each surface: the model file (a section or field), the \
+         `8ball` command line, the MCP server (`8ball mcp`; `8ball serve` offers the same tools to the Excel add-in), \
+         the Python package, the R package and the desktop app (a view, a command palette entry, or the app command \
+         or engine tool the UI calls). *n/a* marks a surface where the capability does not apply and **gap** one \
+         where it should exist and does not yet; the reasons follow the table. The registry is \
+         [specs/parity.yaml](../specs/parity.yaml); CI checks that every entry point exists and that every CLI \
+         command and MCP tool is listed.\n\n",
+    );
+    out.push_str(&format!("| Capability | {} |\n", SURFACE_NAMES.join(" | ")));
+    out.push_str(&format!("|---|{}\n", "---|".repeat(SURFACES.len())));
+    let caps = registry["capabilities"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let values = |cap: &Value, surface: &str| -> Vec<String> {
+        match &cap[surface] {
+            Value::Array(a) => a
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect(),
+            Value::String(v) => vec![v.clone()],
+            _ => vec![],
+        }
+    };
+    let mut reasons = vec![];
+    for cap in &caps {
+        let title = cap["title"].as_str().unwrap_or("?");
+        let mut cells = vec![];
+        let mut why = vec![];
+        for (surface, name) in SURFACES.iter().zip(SURFACE_NAMES) {
+            let v = values(cap, surface);
+            if let Some(r) = v.first().and_then(|e| e.strip_prefix("n/a:")) {
+                cells.push("*n/a*".to_string());
+                why.push(format!("{name} n/a: {}", r.trim()));
+            } else if let Some(r) = v.first().and_then(|e| e.strip_prefix("gap:")) {
+                cells.push("**gap**".to_string());
+                why.push(format!("{name} **gap**: {}", r.trim()));
+            } else {
+                cells.push(
+                    v.iter()
+                        .map(|e| format!("`{e}`"))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                );
+            }
+        }
+        out.push_str(&format!("| {title} | {} |\n", cells.join(" | ")));
+        if !why.is_empty() {
+            reasons.push(format!("- **{title}**\n  - {}\n", why.join("\n  - ")));
+        }
+    }
+    out.push_str("\n## Not applicable and gaps\n\n");
+    out.push_str(&reasons.concat());
+    out
+}
+
 fn registry(text: &str) -> Value {
     serde_saphyr::from_str(text).expect("registry YAML")
 }
@@ -429,6 +493,22 @@ fn parity_registry_matches_every_surface() {
         errors.is_empty(),
         "specs/parity.yaml disagrees with the surfaces:\n{}",
         errors.join("\n")
+    );
+}
+
+#[test]
+fn parity_docs_table_is_current() {
+    let path = repo().join("docs/parity.md");
+    let generated = markdown(&registry(&read(&repo().join("specs/parity.yaml"))));
+    if std::env::var_os("EIGHTBALL_WRITE_PARITY").is_some() {
+        std::fs::write(&path, &generated).expect("write docs/parity.md");
+    }
+    let committed = std::fs::read_to_string(&path)
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
+    assert!(
+        committed == generated,
+        "docs/parity.md is stale: run `EIGHTBALL_WRITE_PARITY=1 cargo test -p eightball-cli --bin 8ball parity`"
     );
 }
 
@@ -500,6 +580,18 @@ capabilities:
         let mut r = registry(REGISTRY);
         edit(&mut r);
         check(&r, &surfaces())
+    }
+
+    #[test]
+    fn parity_markdown_lists_entries_and_reasons() {
+        let md = markdown(&registry(REGISTRY));
+        assert!(md.contains("| Run | `settings.seed` | `run --seed` | `run_simulation(seed)` | `Model.run(seed)` | `eb_run(seed)` | `command:run`, `view:distribution`, `engine:run_simulation` |\n"), "{md}");
+        assert!(md.contains("| Refresh | `data.fetch` | `data refresh` | **gap** | `fetch(source)` | *n/a* | `tauri:refresh_data` |\n"), "{md}");
+        assert!(
+            md.contains("- **Refresh**\n  - MCP **gap**: no tool yet\n  - R n/a: not for R\n"),
+            "{md}"
+        );
+        assert!(!md.contains("- **Run**"), "{md}");
     }
 
     #[test]

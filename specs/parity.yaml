@@ -1,0 +1,432 @@
+# Capability registry: every 8ball capability and its entry point on each surface (e31, v5 constraint
+# "every capability reachable from the model file, CLI, MCP, Python, R and desktop").
+#
+# Checked by `cargo test -p eightball-cli --bin 8ball parity` (crates/eightball-cli/src/parity.rs), which
+# fails when a CLI subcommand or MCP tool is missing here, when an entry point below does not exist, or when a
+# surface has neither an entry point nor a reason. docs/parity.md is generated from this file.
+#
+# Each surface holds an entry point, a list of them, "n/a: <reason>" (the surface does not apply) or
+# "gap: <reason>" (it should exist and does not yet; the reason names the follow-up).
+#
+#   model_file  dotted path in the model JSON Schema: scenarios, data.fetch, optimize.objectives
+#   cli         subcommand words, then flags: "data refresh", "report --pdf" ("fetch" covers "fetch fred")
+#   mcp         tool, optionally with input properties: write_report(pdf)
+#   python      name in eightball.__all__, or Class.method, optionally with parameters: Model.report(pdf)
+#   r           function exported in NAMESPACE, optionally with parameters: eb_report(file)
+#   desktop     view:<id> (App.tsx View), command:<id> (command palette), tauri:<command> (registered in
+#               src-tauri and invoked from the UI) or engine:<tool> (an engine tool the UI calls)
+
+capabilities:
+  # Models
+  - id: validate
+    title: Validate a model
+    model_file: "n/a: checks the model file itself"
+    cli: validate
+    mcp: validate_model
+    python: Model.validate
+    r: eb_validate
+    desktop: tauri:validate_model
+  - id: schema
+    title: Model format (JSON Schema)
+    model_file: schema
+    cli: schema
+    mcp: model_schema
+    python: schema
+    r: "gap: R wrapper (e31s02)"
+    desktop: "n/a: the sheet and forms build valid models; the schema is for tools that write model files"
+  - id: hash
+    title: Content hash of a model
+    model_file: "n/a: hashes the model file itself"
+    cli: hash
+    mcp: validate_model
+    python: "n/a: a model's hash is in every run receipt (Result.receipt)"
+    r: eb_validate
+    desktop: "n/a: the hash is in every run receipt"
+  - id: fmt
+    title: Canonical formatting of model files
+    model_file: "n/a: rewrites the model file itself"
+    cli: fmt
+    mcp: "n/a: formatting files in place is a command-line tool for editors and CI"
+    python: "n/a: formatting files in place is a command-line tool for editors and CI"
+    r: "n/a: formatting files in place is a command-line tool for editors and CI"
+    desktop: "n/a: the desktop saves canonical YAML"
+  - id: templates
+    title: Example models (templates)
+    model_file: "n/a: templates are model files"
+    cli: "n/a: the templates are model files in templates/ of the repository and release archives"
+    mcp: [list_templates, get_template]
+    python: [templates, Model.from_template]
+    r: eb_template
+    desktop: command:templates
+  - id: import_excel
+    title: Import a spreadsheet model
+    model_file: "n/a: creates a model file"
+    cli: import-excel
+    mcp: import_excel
+    python: import_excel
+    r: "gap: R wrapper (e31s02)"
+    desktop: command:import-excel
+  - id: diff
+    title: What changed between two models
+    model_file: "n/a: compares two model files"
+    cli: diff
+    mcp: diff_models
+    python: diff
+    r: eb_diff
+    desktop: engine:diff_models
+
+  # Simulation
+  - id: run
+    title: Monte Carlo simulation
+    model_file: settings
+    cli: run
+    mcp: run_simulation
+    python: Model.run
+    r: eb_run
+    desktop: command:run
+  - id: scenarios
+    title: Named scenarios with common random numbers
+    model_file: scenarios
+    cli: [scenarios, run --scenario]
+    mcp: [run_scenarios, run_simulation(scenario)]
+    python: [Model.scenarios, Model.run(scenario)]
+    r: [eb_scenarios, eb_run(scenario)]
+    desktop: view:scenarios
+  - id: report_html
+    title: HTML report
+    model_file: "n/a: a report is written from a run of the model"
+    cli: report --output
+    mcp: write_report(output)
+    python: Model.report(output)
+    r: eb_report(file)
+    desktop: command:report
+  - id: report_pdf
+    title: PDF report
+    model_file: "n/a: a report is written from a run of the model"
+    cli: report --pdf
+    mcp: write_report(pdf)
+    python: Model.report(pdf)
+    r: "gap: eb_report writes HTML only (e31s02)"
+    desktop: command:report-pdf
+  - id: report_xlsx
+    title: Results workbook (Excel)
+    model_file: "n/a: a report is written from a run of the model"
+    cli: report --xlsx
+    mcp: write_report(xlsx)
+    python: Model.report(xlsx)
+    r: "gap: eb_report writes HTML only (e31s02)"
+    desktop: command:report-xlsx
+  - id: scenario_report
+    title: Scenario comparison report (PDF, workbook)
+    model_file: scenarios
+    cli: [scenarios --pdf, scenarios --xlsx]
+    mcp: write_report(scenarios)
+    python: Model.report(scenarios)
+    r: eb_scenarios(pdf, xlsx)
+    desktop: view:scenarios
+  - id: compare
+    title: Compare saved runs
+    model_file: "n/a: compares saved runs"
+    cli: compare
+    mcp: compare_runs
+    python: compare
+    r: "gap: R wrapper (e31s02)"
+    desktop: tauri:history_compare
+  - id: replay
+    title: Replay a run from its receipt
+    model_file: "n/a: re-runs a receipt against its model file"
+    cli: replay
+    mcp: "n/a: receipt files are written by `8ball run --out`; MCP runs reproduce with the receipt's seed"
+    python: "n/a: receipt files are written by `8ball run --out`; Python runs reproduce with the receipt's seed"
+    r: "gap: R wrapper (e31s02)"
+    desktop: "n/a: receipt files are written by `8ball run --out`; the desktop records runs in History"
+
+  # Sensitivity and analysis
+  - id: tornado
+    title: Tornado and spider sensitivity
+    model_file: "n/a: an analysis of the model"
+    cli: tornado
+    mcp: sensitivity(method)
+    python: Model.tornado
+    r: "gap: R wrapper (e31s02)"
+    desktop: view:tornado
+  - id: sobol
+    title: Variance-based (Sobol) sensitivity
+    model_file: "n/a: an analysis of the model"
+    cli: sensitivity
+    mcp: sensitivity(method, samples)
+    python: Model.sobol
+    r: "gap: R wrapper (e31s02)"
+    desktop: tauri:sensitivity
+  - id: discover
+    title: Scenario discovery (PRIM)
+    model_file: "n/a: an analysis of the model"
+    cli: discover
+    mcp: scenario_discovery
+    python: Model.discover
+    r: "gap: R wrapper (e31s02)"
+    desktop: "gap: no desktop view yet (follow-up after e31)"
+  - id: bootstrap
+    title: Bootstrap precision of output statistics
+    model_file: "n/a: an analysis of the model"
+    cli: bootstrap
+    mcp: bootstrap
+    python: Model.bootstrap
+    r: "gap: R wrapper (e31s02)"
+    desktop: "gap: no desktop view yet (follow-up after e31)"
+  - id: sim2d
+    title: Two-dimensional simulation
+    model_file: "n/a: an analysis of the model"
+    cli: sim2d
+    mcp: two_dimensional_simulation
+    python: Model.simulate_2d
+    r: "gap: R wrapper (e31s02)"
+    desktop: engine:two_dimensional_simulation
+
+  # Decisions
+  - id: optimize
+    title: Optimization under uncertainty
+    model_file: optimize
+    cli: optimize
+    mcp: optimize
+    python: Model.optimize
+    r: eb_optimize
+    desktop: view:optimize
+  - id: frontier
+    title: Efficient frontier
+    model_file: optimize.objectives
+    cli: frontier
+    mcp: efficient_frontier
+    python: Model.frontier
+    r: "gap: R wrapper (e31s02)"
+    desktop: tauri:frontier
+  - id: decision_table
+    title: Decision table
+    model_file: decisions
+    cli: decision-table
+    mcp: decision_table
+    python: Model.decision_table
+    r: "gap: R wrapper (e31s02)"
+    desktop: engine:decision_table
+  - id: voi
+    title: Value of information (EVPI, EVPPI)
+    model_file: decisions
+    cli: voi
+    mcp: value_of_information
+    python: Model.value_of_information
+    r: "gap: R wrapper (e31s02)"
+    desktop: "gap: no desktop view yet; Decisions → Tree shows the EVPI of decision trees (follow-up after e31)"
+  - id: tree
+    title: Decision tree rollback
+    model_file: decision_tree
+    cli: tree
+    mcp: decision_tree
+    python: Model.decision_tree
+    r: "gap: R wrapper (e31s02)"
+    desktop: view:tree
+
+  # Forecasting
+  - id: forecast
+    title: Time-series forecast
+    model_file: forecasts
+    cli: forecast
+    mcp: forecast_data
+    python: forecast
+    r: eb_forecast
+    desktop: view:timeseries
+  - id: forecast_hierarchy
+    title: Hierarchical forecast
+    model_file: forecasts.hierarchy
+    cli: forecast-hierarchy
+    mcp: forecast_hierarchy
+    python: forecast_hierarchy
+    r: "gap: R wrapper (e31s02)"
+    desktop: engine:forecast_hierarchy
+  - id: reconcile
+    title: Forecast reconciliation
+    model_file: forecasts.hierarchy
+    cli: reconcile
+    mcp: reconcile_forecasts
+    python: reconcile
+    r: "gap: R wrapper (e31s02)"
+    desktop: engine:reconcile_forecasts
+  - id: classify
+    title: ABC/XYZ classification and demand patterns
+    model_file: "n/a: an analysis of a data file"
+    cli: classify
+    mcp: classify_items
+    python: classify
+    r: "gap: R wrapper (e31s02)"
+    desktop: view:classify
+
+  # Statistics
+  - id: fit
+    title: Fit distributions to data
+    model_file: "n/a: an analysis of a data file; the fitted `dist` goes into an assumption"
+    cli: fit
+    mcp: fit_distribution
+    python: fit
+    r: "gap: R wrapper (e31s02)"
+    desktop: "gap: no fit-from-data in the distribution editor yet (follow-up after e31)"
+  - id: test
+    title: Hypothesis tests
+    model_file: "n/a: an analysis of a data file"
+    cli: test
+    mcp: statistical_test
+    python: test
+    r: "gap: R wrapper (e31s02)"
+    desktop: engine:statistical_test
+  - id: regress
+    title: Linear and logistic regression
+    model_file: "n/a: an analysis of a data file"
+    cli: regress
+    mcp: regression
+    python: regress
+    r: "gap: R wrapper (e31s02)"
+    desktop: view:regression
+  - id: estimate_elasticity
+    title: Price elasticity
+    model_file: estimates.kind
+    cli: estimate elasticity
+    mcp: estimate_elasticity
+    python: estimate_elasticity
+    r: "gap: R wrapper (e31s02)"
+    desktop: view:estimate
+  - id: estimate_lift
+    title: Promotion lift
+    model_file: estimates.kind
+    cli: estimate lift
+    mcp: estimate_lift
+    python: estimate_lift
+    r: "gap: R wrapper (e31s02)"
+    desktop: view:estimate
+
+  # Data
+  - id: fetch
+    title: Download a public series
+    model_file: data.fetch
+    cli: fetch
+    mcp: fetch_data
+    python: fetch
+    r: "gap: R wrapper (e31s02)"
+    desktop: tauri:fetch_save
+  - id: data_refresh
+    title: Refresh fetched data snapshots
+    model_file: data.fetch
+    cli: data refresh
+    mcp: refresh_data
+    python: Model.refresh_data
+    r: "gap: R wrapper (e31s02)"
+    desktop: tauri:refresh_data
+  - id: data_sources
+    title: Admitted public data sources
+    model_file: "n/a: the catalog of sources a data entry's `fetch` can use"
+    cli: data sources
+    mcp: list_data_sources
+    python: data_sources
+    r: "gap: R wrapper (e31s02)"
+    desktop: view:sources
+  - id: data_resample
+    title: Resample a dated series to calendar periods
+    model_file: data.resample
+    cli: data resample
+    mcp: "gap: no MCP tool (e31s02)"
+    python: "gap: needs the MCP tool (e31s02)"
+    r: "gap: R wrapper (e31s02)"
+    desktop: "gap: no resampling view yet; a data entry's `resample:` is edited in YAML (follow-up after e31)"
+  - id: data_prepare
+    title: Prepare data (clean and reshape)
+    model_file: data.prepare
+    cli: data prepare
+    mcp: prepare_data(file, steps)
+    python: prepare
+    r: "gap: R wrapper (e31s02)"
+    desktop: view:prepare
+  - id: data_preview
+    title: Preview a model's prepared data entry
+    model_file: data.prepare
+    cli: data preview
+    mcp: prepare_data(entry)
+    python: "gap: eightball.prepare takes a file only (e31s02)"
+    r: "gap: R wrapper (e31s02)"
+    desktop: view:prepare
+
+  # History
+  - id: history
+    title: Model history (snapshots, branches, diffs)
+    model_file: "n/a: history is stored next to the model file"
+    cli: [history snapshot, history log, history branch, history switch, history show, history restore, history diff]
+    mcp: "n/a: versioning of model files for people at the CLI and desktop; scripts and agents use their own version control"
+    python: "n/a: versioning of model files for people at the CLI and desktop; scripts use their own version control"
+    r: "n/a: versioning of model files for people at the CLI and desktop; scripts use their own version control"
+    desktop: view:history
+  - id: history_explain
+    title: Attribute result changes to model changes
+    model_file: "n/a: compares versions of the model file"
+    cli: history explain
+    mcp: "n/a: works on the model history, which is CLI and desktop only"
+    python: "n/a: works on the model history, which is CLI and desktop only"
+    r: "n/a: works on the model history, which is CLI and desktop only"
+    desktop: tauri:history_explain
+
+  # Assistants
+  - id: assistant
+    title: Build, explain and review models with an LLM
+    model_file: "n/a: a conversation about the model"
+    cli: [ask, explain, review]
+    mcp: "n/a: the MCP client is itself the assistant"
+    python: "n/a: LLM conversation for people at the CLI and desktop; scripts call the analyses directly"
+    r: "n/a: LLM conversation for people at the CLI and desktop; scripts call the analyses directly"
+    desktop: command:assistant
+  - id: elicit
+    title: Expert judgement to a distribution
+    model_file: "n/a: the elicited `dist` goes into an assumption"
+    cli: elicit
+    mcp: "gap: no MCP tool for numeric elicitation (follow-up after e31)"
+    python: "gap: needs the MCP tool (follow-up after e31)"
+    r: "n/a: `8ball elicit` prints the distribution as YAML, not JSON; R scripts write the metalog `dist` directly"
+    desktop: "gap: the app registers ai_elicit but no view calls it (follow-up after e31)"
+
+  # Files, keys and machine setup
+  - id: encryption
+    title: Encrypted model and data files (.age)
+    model_file: "n/a: applies to the file, not its content"
+    cli: [encrypt, decrypt]
+    mcp: "n/a: reads .age files with the passphrase from EIGHTBALL_PASSPHRASE or the keychain; encrypting is a CLI step"
+    python: Model.load(passphrase)
+    r: "n/a: the CLI reads .age files with EIGHTBALL_PASSPHRASE or the keychain; encrypting is a CLI step"
+    desktop: tauri:set_passphrase
+  - id: credentials
+    title: API keys and passphrase in the OS keychain
+    model_file: "n/a: secrets never go into model files"
+    cli: credentials
+    mcp: "n/a: keychain set-up is interactive, at the command line"
+    python: "n/a: keychain set-up is interactive, at the command line"
+    r: "n/a: keychain set-up is interactive, at the command line"
+    desktop: "n/a: keychain set-up is interactive, at the command line"
+  - id: foundation_models
+    title: Foundation-model weights (Chronos)
+    model_file: forecasts.chronos_model
+    cli: models
+    mcp: "n/a: weights are installed once per machine with `8ball models install`; forecast_data uses them"
+    python: "n/a: weights are installed once per machine with `8ball models install`; forecast() uses them"
+    r: "n/a: weights are installed once per machine with `8ball models install`; eb_forecast uses them"
+    desktop: "n/a: weights are installed once per machine with `8ball models install`"
+
+  # Servers and sharing
+  - id: servers
+    title: MCP server (stdio) and HTTP server for the Excel add-in
+    model_file: "n/a: serves every capability"
+    cli: [mcp, serve]
+    mcp: "n/a: this is the MCP server"
+    python: "n/a: Python calls the same tools in-process (eightball.call)"
+    r: "n/a: R drives the CLI directly"
+    desktop: "n/a: the desktop calls the engine in-process"
+  - id: share
+    title: Share a model read-only on the local network
+    model_file: "n/a: shares the model file"
+    cli: [share, follow]
+    mcp: "n/a: pairing on the local network is for people, with a code read aloud"
+    python: "n/a: pairing on the local network is for people, with a code read aloud"
+    r: "n/a: pairing on the local network is for people, with a code read aloud"
+    desktop: [command:share, command:follow]

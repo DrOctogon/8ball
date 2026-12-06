@@ -31,6 +31,8 @@ mod frontiercmd;
 mod history;
 mod modelscmd;
 mod optcmd;
+#[cfg(test)]
+mod parity;
 mod reconcilecmd;
 mod regresscmd;
 mod run;

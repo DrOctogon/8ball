@@ -1,7 +1,7 @@
 story_id: e31s01
 title: Capability registry and its checker
 spec: e31s01-capability-registry.md
-status: proposed
+status: passing
 bcps: 3
 risk: P2
 tasks:
@@ -9,11 +9,11 @@ tasks:
     description: "specs/parity.yaml: every CLI leaf and MCP tool as a capability with all six surfaces (entry, n/a: or gap:)"
     verify: "test -f specs/parity.yaml"
     risk: P2
-    status: proposed
+    status: passing
     allure: { severity: normal, categories: ["parity"] }
   - id: 2
     description: "Checker module (clap introspection, MCP tools, JSON Schema, Python/R/desktop text) with unit tests on a synthetic registry for (a), (b), (c). depends-on: 1"
     verify: "cargo test -p eightball-cli --bin 8ball parity"
     risk: P2
-    status: proposed
+    status: passing
     allure: { severity: critical, categories: ["parity", "ci"] }

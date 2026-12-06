@@ -244,10 +244,41 @@ pub(crate) struct Plan<'m> {
     pub(crate) outputs: Vec<(String, usize)>,
     pub(crate) seed: u64,
     by_node: BTreeMap<usize, usize>,
+    /// Per position in `program.order`, the nodes no later node reads, dropped from a block's
+    /// values there so a large model's memory stays bounded (see [`free_after`]).
+    free_after: Vec<Vec<usize>>,
     notes: Vec<String>,
     forecasts: Vec<crate::forecasting::ForecastSummary>,
     /// Stale or edited data snapshots; regressors that may not line up with their series.
     snapshot_warnings: Vec<String>,
+}
+
+/// Per position in `program.order`, the nodes whose last reader is there (or, read by none,
+/// themselves), except `keep` (outputs and sampled assumptions, read after evaluation). Empty, so
+/// nothing is dropped, when a node is evaluated outside the single pass over `order`: multi-period
+/// models (the loop and post-loop nodes read earlier values) and iterated cycles.
+fn free_after(program: &Program, keep: &[usize]) -> Vec<Vec<usize>> {
+    if !program.cycles.is_empty() || program.nodes.iter().any(|n| n.phase != Phase::Pre) {
+        return Vec::new();
+    }
+    let mut kept = vec![false; program.nodes.len()];
+    for &k in keep {
+        kept[k] = true;
+    }
+    let mut last = vec![0; program.nodes.len()];
+    for (pos, &i) in program.order.iter().enumerate() {
+        last[i] = last[i].max(pos);
+        for &d in &program.deps[i] {
+            last[d] = last[d].max(pos);
+        }
+    }
+    let mut out = vec![Vec::new(); program.order.len()];
+    for &i in &program.order {
+        if !kept[i] {
+            out[last[i]].push(i);
+        }
+    }
+    out
 }
 
 pub(crate) struct BlockOut {
@@ -455,7 +486,7 @@ impl<'m> Plan<'m> {
                 )));
             }
         }
-        let outputs = model
+        let outputs: Vec<(String, usize)> = model
             .outputs
             .keys()
             .map(|n| (n.clone(), program.index_of(n).expect("output node")))
@@ -465,8 +496,14 @@ impl<'m> Plan<'m> {
             .enumerate()
             .map(|(i, s)| (s.node, i))
             .collect();
+        let keep: Vec<usize> = outputs
+            .iter()
+            .map(|(_, i)| *i)
+            .chain(sampled.iter().map(|s| s.node))
+            .collect();
         Ok(Plan {
             model,
+            free_after: free_after(&program, &keep),
             program,
             sampled,
             correlator,
@@ -511,7 +548,7 @@ impl<'m> Plan<'m> {
         let p = &self.program;
         let mut env: Vec<Val> = vec![Val::Const(f64::NAN); p.nodes.len()];
         let mut unconverged = vec![0; p.cycles.len()];
-        for &i in &p.order {
+        for (pos, &i) in p.order.iter().enumerate() {
             if p.nodes[i].phase == Phase::Pre {
                 match p.cycle_of[i] {
                     // Compile keeps cycles in the Pre phase, members contiguous in `order`.
@@ -521,6 +558,9 @@ impl<'m> Plan<'m> {
                     Some(_) => {}
                     None => env[i] = self.eval_node(i, &env, u, start, len, Ctx::default()),
                 }
+            }
+            for &j in self.free_after.get(pos).into_iter().flatten() {
+                env[j] = Val::Const(f64::NAN);
             }
         }
         let mut period_outputs: Vec<Option<Vec<f64>>> = vec![None; self.outputs.len()];

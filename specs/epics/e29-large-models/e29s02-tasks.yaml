@@ -1,7 +1,7 @@
 story_id: e29s02
 title: Engine evaluation of a 100k-formula model over 10k trials
 spec: e29s02-engine-large-models.md
-status: planned
+status: passing
 bcps: 3
 risk: P1
 tasks:
@@ -9,9 +9,9 @@ tasks:
     description: "Generator for a 100k-formula model; measure 10k trials (time, peak RSS)"
     verify: "generator runs; numbers recorded"
     risk: P2
-    status: planned
+    status: passing
   - id: 2
     description: "Profile and optimise the hotspot; templates bit-identical; document the timing. depends-on: 1"
     verify: "template run diff; cargo test --workspace"
     risk: P1
-    status: planned
+    status: passing

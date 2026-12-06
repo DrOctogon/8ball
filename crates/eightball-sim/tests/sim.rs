@@ -367,3 +367,24 @@ fn iterated_cycles_solve_per_trial_and_warn_when_they_do_not_converge() {
         "{n} {diverging} {slow}"
     );
 }
+
+#[test]
+fn values_dropped_after_their_last_reader_do_not_change_results() {
+    // `b` is read by `c`, `d` and `e` (dropped after `e`), `unused` by nothing (dropped at once).
+    let m = model(
+        "schema: 8ball/v0\nname: t\nassumptions:\n  a: { dist: { type: normal, mean: 1, sd: 1 } }\n\
+         formulas:\n  b: a * 2\n  c: b + 1\n  unused: a * 100\n  d: b * c\n  e: d - b + c\n  a_out: a\n\
+         outputs:\n  a_out: {}\n  e: {}\n  b: {}\n",
+    );
+    let r = run(&m, &opts(5000, 3)).unwrap();
+    let (a, e, b) = (
+        &r.output("a_out").unwrap().values,
+        &r.output("e").unwrap().values,
+        &r.output("b").unwrap().values,
+    );
+    for t in 0..a.len() {
+        let (bb, c) = (a[t] * 2.0, a[t] * 2.0 + 1.0);
+        assert_eq!(b[t].to_bits(), bb.to_bits());
+        assert_eq!(e[t].to_bits(), (bb * c - bb + c).to_bits());
+    }
+}

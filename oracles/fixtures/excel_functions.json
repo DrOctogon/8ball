@@ -1003,6 +1003,437 @@
      "source": "libreoffice"
     }
    ]
+  },
+  "dates": {
+   "inputs": {
+    "hols": [
+     45001,
+     45006,
+     45001,
+     45005,
+     44999
+    ],
+    "pi_day": 45000,
+    "evening": 45000.75
+   },
+   "formulas": {},
+   "cases": [
+    {
+     "expr": "YEAR(pi_day)",
+     "expected": 2023,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MONTH(pi_day)",
+     "expected": 3,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DAY(pi_day)",
+     "expected": 15,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "YEAR(evening)",
+     "expected": 2023,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DAY(evening)",
+     "expected": 15,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DAY(43890)",
+     "expected": 29,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MONTH(43890)",
+     "expected": 2,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "YEAR(61)",
+     "expected": 1900,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MONTH(61)",
+     "expected": 3,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DAY(61)",
+     "expected": 1,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "YEAR(2958465)",
+     "expected": 9999,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MONTH(2958465)",
+     "expected": 12,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DAY(2958465)",
+     "expected": 31,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DATE(2023, 3, 14)",
+     "expected": 44999,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DATE(2020, 2, 29)",
+     "expected": 43890,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DATE(2021, 2, 29)",
+     "expected": 44256,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DATE(2020, 13, 1)",
+     "expected": 44197,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DATE(2020, 1, 0)",
+     "expected": 43830,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DATE(2020, -1, 15)",
+     "expected": 43784,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DATE(2020, 1, 1.9)",
+     "expected": 43831,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DATE(99, 12, 31)",
+     "expected": 36525,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DATE(1900, 3, 1)",
+     "expected": 61,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DATE(2000, 2, 30)",
+     "expected": 36586,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DATE(10000, 1, 1)",
+     "expected": null,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DATE(-1, 1, 1)",
+     "expected": null,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "EDATE(43861, 1)",
+     "expected": 43890,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "EDATE(43890, 12)",
+     "expected": 44255,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "EDATE(43861, -2)",
+     "expected": 43799,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "EDATE(43861.7, 1)",
+     "expected": 43890,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "EDATE(pi_day, 0)",
+     "expected": 45000,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "EDATE(44196, 2)",
+     "expected": 44255,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "EOMONTH(43861, 1)",
+     "expected": 43890,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "EOMONTH(pi_day, -1)",
+     "expected": 44985,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "EOMONTH(pi_day, 0)",
+     "expected": 45016,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "EOMONTH(pi_day, 13)",
+     "expected": 45412,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "EOMONTH(evening, -14)",
+     "expected": 44592,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DAYS(pi_day, 44000)",
+     "expected": 1000,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DAYS(44000, pi_day)",
+     "expected": -1000,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "DAYS(evening, 44000.25)",
+     "expected": 1000.5,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "WEEKDAY(pi_day)",
+     "expected": 4,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "WEEKDAY(pi_day, 2)",
+     "expected": 3,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "WEEKDAY(pi_day, 3)",
+     "expected": 2,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "WEEKDAY(pi_day, 11)",
+     "expected": 3,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "WEEKDAY(pi_day, 12)",
+     "expected": 2,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "WEEKDAY(pi_day, 13)",
+     "expected": 1,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "WEEKDAY(pi_day, 14)",
+     "expected": 7,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "WEEKDAY(pi_day, 15)",
+     "expected": 6,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "WEEKDAY(pi_day, 16)",
+     "expected": 5,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "WEEKDAY(pi_day, 17)",
+     "expected": 4,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "WEEKDAY(evening, 2)",
+     "expected": 3,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "WEEKDAY(pi_day, 4)",
+     "expected": null,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "WEEKDAY(1)",
+     "expected": 1,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "WEEKDAY(60)",
+     "expected": 4,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "WEEKDAY(61)",
+     "expected": 5,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "WEEKDAY(0)",
+     "expected": 7,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "NETWORKDAYS(pi_day, 45030)",
+     "expected": 23,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "NETWORKDAYS(45030, pi_day)",
+     "expected": -23,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "NETWORKDAYS(pi_day, pi_day)",
+     "expected": 1,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "NETWORKDAYS(44996, 44997)",
+     "expected": 0,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "NETWORKDAYS(pi_day, 45030, hols)",
+     "expected": 20,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "NETWORKDAYS(evening, 45001.9)",
+     "expected": 2,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "NETWORKDAYS(1, 100)",
+     "expected": 71,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "YEAR(0)",
+     "expected": 1900,
+     "source": "excel",
+     "libreoffice": 1899,
+     "why": "Excel's serial 0 is 1900-01-00"
+    },
+    {
+     "expr": "MONTH(0)",
+     "expected": 1,
+     "source": "excel",
+     "libreoffice": 12,
+     "why": "Excel's serial 0 is 1900-01-00"
+    },
+    {
+     "expr": "DAY(0)",
+     "expected": 0,
+     "source": "excel",
+     "libreoffice": 30,
+     "why": "Excel's serial 0 is 1900-01-00"
+    },
+    {
+     "expr": "DAY(60)",
+     "expected": 29,
+     "source": "excel",
+     "libreoffice": 28,
+     "why": "Excel's serial 60 is 1900-02-29"
+    },
+    {
+     "expr": "MONTH(60)",
+     "expected": 2,
+     "source": "excel",
+     "libreoffice": 2,
+     "why": "Excel's serial 60 is 1900-02-29"
+    },
+    {
+     "expr": "DAY(59)",
+     "expected": 28,
+     "source": "excel",
+     "libreoffice": 27,
+     "why": "Excel's serial 59 is 1900-02-28"
+    },
+    {
+     "expr": "DAY(1)",
+     "expected": 1,
+     "source": "excel",
+     "libreoffice": 31,
+     "why": "Excel's serial 1 is 1900-01-01"
+    },
+    {
+     "expr": "DATE(1900, 2, 29)",
+     "expected": 60,
+     "source": "excel",
+     "libreoffice": 61,
+     "why": "Excel's 1900-02-29"
+    },
+    {
+     "expr": "DATE(1900, 3, 0)",
+     "expected": 60,
+     "source": "excel",
+     "libreoffice": 60,
+     "why": "the day before 1900-03-01 is Excel's 1900-02-29"
+    },
+    {
+     "expr": "DATE(1900, 1, 1)",
+     "expected": 1,
+     "source": "excel",
+     "libreoffice": 3,
+     "why": "Excel's serial 1 is 1900-01-01"
+    },
+    {
+     "expr": "EOMONTH(1, 1)",
+     "expected": 60,
+     "source": "excel",
+     "libreoffice": 32,
+     "why": "February 1900 ends on Excel's 1900-02-29"
+    },
+    {
+     "expr": "EDATE(59, 1)",
+     "expected": 88,
+     "source": "excel",
+     "libreoffice": 87,
+     "why": "Excel's serial 59 is 1900-02-28, a month later 1900-03-28"
+    },
+    {
+     "expr": "EDATE(60, 12)",
+     "expected": 425,
+     "source": "excel",
+     "libreoffice": 425,
+     "why": "1900-02-29 a year later is 1901-02-28"
+    },
+    {
+     "expr": "YEAR(2958466)",
+     "expected": null,
+     "source": "excel",
+     "libreoffice": 10000,
+     "why": "Excel's last date is 9999-12-31 (serial 2958465): #NUM!"
+    },
+    {
+     "expr": "YEAR(-1)",
+     "expected": null,
+     "source": "excel",
+     "libreoffice": 1899,
+     "why": "Excel has no serial below 0: #NUM!"
+    }
+   ]
   }
  }
 }

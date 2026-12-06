@@ -34,6 +34,8 @@ const SYNTHETIC: &[&str] = &[
     "shared.xlsx",
     "conditional.xlsx",
     "match_index.xlsx",
+    "dates.xlsx",
+    "dates1904.xlsx",
 ];
 
 fn options(outputs: &[CellRef]) -> ImportOptions {
@@ -113,6 +115,7 @@ fn synthetic_workbooks_reproduce_their_cached_values() {
                 Data::Float(v) => *v,
                 Data::Int(v) => *v as f64,
                 Data::Bool(b) => f64::from(u8::from(*b)),
+                Data::DateTime(d) => d.as_f64(),
                 // Imported cells showing text show display text, imported as 0.
                 Data::String(_) => 0.0,
                 other => {
@@ -909,4 +912,22 @@ fn match_and_index_fold_or_look_up_per_trial() {
         "{}",
         f("approximate")
     );
+}
+
+#[test]
+fn date_functions_import_and_refuse_the_1904_date_system() {
+    let (model, _, r) = report_of("dates.xlsx");
+    assert!(r.is_empty(), "{r:?}");
+    assert_eq!(model.formulas["quarter"], "ROUNDUP(MONTH(end) / 3, 0)");
+    let (model, _, r) = report_of("dates1904.xlsx");
+    for c in [
+        "B4", "B5", "B6", "B7", "B8", "B9", "B10", "B11", "B12", "B13", "B14", "B15", "B16",
+    ] {
+        assert_eq!(
+            r.get(&format!("Model!{c}")),
+            Some(&(Status::Refused, "1904 date system".into())),
+            "{c}"
+        );
+    }
+    assert_eq!(model.formulas["plain"], "months * 10");
 }

@@ -92,6 +92,22 @@ pub enum Func {
     /// nodes (`InputValue::RefTable`). Built by the compiler, not callable from formulas (not in
     /// [`Func::ALL`]).
     Table,
+    // dates: Excel serial numbers in the 1900 date system, see [`ymd`]
+    Year,
+    Month,
+    Day,
+    /// DATE(year, month, day)
+    Date,
+    /// EDATE(start, months)
+    Edate,
+    /// EOMONTH(start, months)
+    Eomonth,
+    /// DAYS(end, start)
+    Days,
+    /// WEEKDAY(serial, [type])
+    Weekday,
+    /// NETWORKDAYS(start, end, [holidays…])
+    Networkdays,
     // finance
     Npv,
     Irr,
@@ -168,6 +184,15 @@ impl Func {
         Func::Choose,
         Func::Vlookup,
         Func::Hlookup,
+        Func::Year,
+        Func::Month,
+        Func::Day,
+        Func::Date,
+        Func::Edate,
+        Func::Eomonth,
+        Func::Days,
+        Func::Weekday,
+        Func::Networkdays,
         Func::Npv,
         Func::Irr,
         Func::Pmt,
@@ -197,7 +222,11 @@ impl Func {
         match self {
             True | False | Pi | Na => (0, Some(0)),
             Not | Abs | Sqrt | Exp | Ln | Log10 | Int | Sign | Sin | Cos | Tan | Asin | Acos
-            | Atan | Sinh | Cosh | Tanh | Normsdist => (1, Some(1)),
+            | Atan | Sinh | Cosh | Tanh | Normsdist | Year | Month | Day => (1, Some(1)),
+            Date => (3, Some(3)),
+            Edate | Eomonth | Days => (2, Some(2)),
+            Weekday => (1, Some(2)),
+            Networkdays => (2, None),
             Atan2 | NormSDist => (2, Some(2)),
             Vlookup | Hlookup => (3, Some(4)),
             Table => (1, None),
@@ -280,6 +309,7 @@ impl Func {
             Sum | Product | Average | Min | Max | Count | Median | Sumproduct | Stdev | StdevS
             | StdevP | Irr => true,
             Npv => i >= 1,
+            Networkdays => i >= 2,
             Index => i == 0,
             Match => i == 1,
             Sumif | Sumifs | Countif | Countifs | Averageifs | Minifs | Maxifs => self.is_range(i),
@@ -419,6 +449,15 @@ impl Func {
                 }
             }
             Vlookup | Hlookup | Table | Na | Match => f64::NAN,
+            Year => ymd(x(0)).map_or(f64::NAN, |(y, _, _)| y as f64),
+            Month => ymd(x(0)).map_or(f64::NAN, |(_, m, _)| m as f64),
+            Day => ymd(x(0)).map_or(f64::NAN, |(_, _, d)| d as f64),
+            Date => date(x(0), x(1), x(2)),
+            Edate => edate(x(0), x(1), false),
+            Eomonth => edate(x(0), x(1), true),
+            Days => x(0) - x(1),
+            Weekday => weekday(x(0), opt(1, 1.0)),
+            Networkdays => networkdays(x(0), x(1), a[2..].iter().flat_map(|v| v.iter().copied())),
             Sumif | Sumifs | Countif | Countifs | Averageifs | Minifs | Maxifs => f64::NAN,
             Index => {
                 let k = x(1);
@@ -613,6 +652,148 @@ pub fn index(
     } else {
         f64::NAN
     }
+}
+
+/// The last serial number Excel has: 9999-12-31.
+const MAX_SERIAL: i64 = 2_958_465;
+
+/// Days since 1970-01-01 of a proleptic Gregorian date (H. Hinnant's `days_from_civil`).
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * ((m + 9) % 12) + 2) / 5 + d - 1;
+    era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
+}
+
+/// The date of a day count since 1970-01-01 (H. Hinnant's `civil_from_days`).
+fn civil_from_days(z: i64) -> (i64, i64, i64) {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(m <= 2), m, d)
+}
+
+/// Excel's 1900 date system: serial 1 is 1900-01-01 and, as in Lotus 1-2-3, 1900 is a leap year,
+/// so serial 60 is 1900-02-29 and serials from 61 (1900-03-01) count real days from 1899-12-30.
+/// Serial 0 is "1900-01-00". The (year, month, day) of a serial (time of day dropped); `None`
+/// below 0 or past 9999-12-31.
+pub fn ymd(serial: f64) -> Option<(i64, i64, i64)> {
+    if !(serial >= 0.0 && serial < (MAX_SERIAL + 1) as f64) {
+        return None;
+    }
+    Some(match serial.trunc() as i64 {
+        0 => (1900, 1, 0),
+        60 => (1900, 2, 29),
+        s if s < 60 => civil_from_days(days_from_civil(1899, 12, 31) + s),
+        s => civil_from_days(days_from_civil(1899, 12, 30) + s),
+    })
+}
+
+/// The serial of the first day of month `m` of year `y` (`m` may be outside 1–12).
+fn month_start(y: i64, m: i64) -> i64 {
+    let t = y * 12 + m - 1;
+    let (y, m) = (t.div_euclid(12), t.rem_euclid(12) + 1);
+    let epoch = if (y, m) < (1900, 3) {
+        days_from_civil(1899, 12, 31)
+    } else {
+        days_from_civil(1899, 12, 30)
+    };
+    days_from_civil(y, m, 1) - epoch
+}
+
+fn serial(s: i64) -> f64 {
+    if (0..=MAX_SERIAL).contains(&s) {
+        s as f64
+    } else {
+        f64::NAN
+    }
+}
+
+/// A whole number of months or days small enough for date arithmetic.
+fn whole(v: f64) -> Option<i64> {
+    (v.abs() < 1e9).then(|| v.trunc() as i64)
+}
+
+/// DATE(year, month, day): years 0–1899 are 1900–3799; months and days carry over.
+fn date(y: f64, m: f64, d: f64) -> f64 {
+    let (Some(y), Some(m), Some(d)) = (whole(y), whole(m), whole(d)) else {
+        return f64::NAN;
+    };
+    if !(0..10_000).contains(&y) {
+        return f64::NAN;
+    }
+    let y = if y < 1900 { y + 1900 } else { y };
+    serial(month_start(y, m) + d - 1)
+}
+
+/// EDATE(start, months): the same day `months` later, at most the month's last day; with
+/// `end`, EOMONTH: that month's last day.
+fn edate(start: f64, months: f64, end: bool) -> f64 {
+    let (Some((y, m, d)), Some(k)) = (ymd(start), whole(months)) else {
+        return f64::NAN;
+    };
+    let (first, next) = (month_start(y, m + k), month_start(y, m + k + 1));
+    serial(if end {
+        next - 1
+    } else {
+        first + d.min(next - first) - 1
+    })
+}
+
+/// Day of the week of a serial, 0 = Sunday (serial 1, 1900-01-01, is a Sunday to Excel).
+fn day_of_week(s: i64) -> i64 {
+    (s + 6) % 7
+}
+
+/// WEEKDAY(serial, type): type 1 Sunday = 1 … Saturday = 7, 2 Monday = 1 … Sunday = 7,
+/// 3 Monday = 0 … Sunday = 6, 11–17 Monday … Sunday = 1 (17 the same as 1); others NaN.
+fn weekday(s: f64, kind: f64) -> f64 {
+    let Some((_, _, _)) = ymd(s) else {
+        return f64::NAN;
+    };
+    let d = day_of_week(s.trunc() as i64);
+    let first = match kind.trunc() as i64 {
+        1 | 17 => 0,
+        2 | 11 => 1,
+        3 => return ((d + 6) % 7) as f64,
+        k @ 12..=16 => k - 10,
+        _ => return f64::NAN,
+    };
+    ((d - first).rem_euclid(7) + 1) as f64
+}
+
+/// NETWORKDAYS(start, end, holidays): Monday–Friday days from start to end inclusive, less the
+/// holidays among them (each once); negative when end is before start.
+fn networkdays(a: f64, b: f64, holidays: impl Iterator<Item = f64>) -> f64 {
+    if ymd(a).is_none() || ymd(b).is_none() {
+        return f64::NAN;
+    }
+    let (a, b) = (a.trunc() as i64, b.trunc() as i64);
+    let (lo, hi) = (a.min(b), a.max(b));
+    let working = |s: i64| (1..=5).contains(&day_of_week(s));
+    // Working days among serials 0..=s.
+    let upto = |s: i64| {
+        let n = s + 1;
+        n / 7 * 5 + (0..n % 7).filter(|&i| working(i)).count() as i64
+    };
+    let mut off = Vec::new();
+    for h in holidays {
+        if h.is_nan() {
+            return f64::NAN;
+        }
+        let h = h.trunc() as i64;
+        if (lo..=hi).contains(&h) && working(h) && !off.contains(&h) {
+            off.push(h);
+        }
+    }
+    let n = upto(hi) - if lo > 0 { upto(lo - 1) } else { 0 } - off.len() as i64;
+    (if a > b { -n } else { n }) as f64
 }
 
 /// The comparison of a conditional aggregate's criterion (`SUMIFS(…, range, ">=5")`). Compiled,
@@ -947,4 +1128,36 @@ fn irr(flows: &[f64], guess: f64) -> f64 {
         }
     }
     0.5 * (lo + hi)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_serial_round_trips_through_its_date() {
+        let mut days_in_month = 0;
+        for s in 0..=MAX_SERIAL {
+            let (y, m, d) = ymd(s as f64).unwrap();
+            assert_eq!(
+                date(y as f64, m as f64, d as f64),
+                s as f64,
+                "{s}: {y}-{m}-{d}"
+            );
+            // Consecutive serials are consecutive days of Excel's calendar.
+            if s > 1 {
+                let (_, pm, pd) = ymd((s - 1) as f64).unwrap();
+                assert!(d == pd + 1 || (d == 1 && m != pm), "{s}");
+            }
+            if d == 1 {
+                days_in_month = 0;
+            }
+            days_in_month += 1;
+            assert!(days_in_month <= 31);
+        }
+        assert_eq!(ymd(60.0), Some((1900, 2, 29)));
+        assert_eq!(ymd(MAX_SERIAL as f64 + 0.5), Some((9999, 12, 31)));
+        assert_eq!(ymd(MAX_SERIAL as f64 + 1.0), None);
+        assert_eq!(ymd(-0.5), None);
+    }
 }

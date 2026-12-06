@@ -199,6 +199,57 @@ GROUPS = {
             "IFERROR(MATCH(21, asc, 0), -2)",
         ],
     },
+    "dates": {
+        "inputs": {
+            "hols": [45001, 45006, 45001, 45005, 44999],
+            "pi_day": 45000,
+            "evening": 45000.75,
+        },
+        "cases": [
+            "YEAR(pi_day)", "MONTH(pi_day)", "DAY(pi_day)",
+            "YEAR(evening)", "DAY(evening)",                # the time of day is dropped
+            "DAY(43890)", "MONTH(43890)",                   # 2020-02-29
+            "YEAR(61)", "MONTH(61)", "DAY(61)",             # 1900-03-01
+            "YEAR(2958465)", "MONTH(2958465)", "DAY(2958465)",
+            "DATE(2023, 3, 14)", "DATE(2020, 2, 29)", "DATE(2021, 2, 29)",
+            "DATE(2020, 13, 1)", "DATE(2020, 1, 0)", "DATE(2020, -1, 15)", "DATE(2020, 1, 1.9)",
+            "DATE(99, 12, 31)", "DATE(1900, 3, 1)", "DATE(2000, 2, 30)",
+            "DATE(10000, 1, 1)", "DATE(-1, 1, 1)",
+            "EDATE(43861, 1)",                              # 2020-01-31 → 2020-02-29
+            "EDATE(43890, 12)",                             # 2020-02-29 → 2021-02-28
+            "EDATE(43861, -2)", "EDATE(43861.7, 1)", "EDATE(pi_day, 0)", "EDATE(44196, 2)",
+            "EOMONTH(43861, 1)", "EOMONTH(pi_day, -1)", "EOMONTH(pi_day, 0)", "EOMONTH(pi_day, 13)",
+            "EOMONTH(evening, -14)",
+            "DAYS(pi_day, 44000)", "DAYS(44000, pi_day)", "DAYS(evening, 44000.25)",
+            "WEEKDAY(pi_day)", "WEEKDAY(pi_day, 2)", "WEEKDAY(pi_day, 3)", "WEEKDAY(pi_day, 11)",
+            "WEEKDAY(pi_day, 12)", "WEEKDAY(pi_day, 13)", "WEEKDAY(pi_day, 14)",
+            "WEEKDAY(pi_day, 15)", "WEEKDAY(pi_day, 16)", "WEEKDAY(pi_day, 17)",
+            "WEEKDAY(evening, 2)", "WEEKDAY(pi_day, 4)",
+            "WEEKDAY(1)", "WEEKDAY(60)", "WEEKDAY(61)", "WEEKDAY(0)",
+            "NETWORKDAYS(pi_day, 45030)", "NETWORKDAYS(45030, pi_day)", "NETWORKDAYS(pi_day, pi_day)",
+            "NETWORKDAYS(44996, 44997)",                    # a weekend
+            "NETWORKDAYS(pi_day, 45030, hols)",             # a duplicate, a Sunday, one outside
+            "NETWORKDAYS(evening, 45001.9)", "NETWORKDAYS(1, 100)",
+            # Before 1900-03-01 LibreOffice counts from 1899-12-30 without 1900-02-29; Excel's
+            # documented 1900 system (serial 60 = 1900-02-29, serial 1 = 1900-01-01) is used.
+            ("YEAR(0)", 1900, "Excel's serial 0 is 1900-01-00"),
+            ("MONTH(0)", 1, "Excel's serial 0 is 1900-01-00"),
+            ("DAY(0)", 0, "Excel's serial 0 is 1900-01-00"),
+            ("DAY(60)", 29, "Excel's serial 60 is 1900-02-29"),
+            ("MONTH(60)", 2, "Excel's serial 60 is 1900-02-29"),
+            ("DAY(59)", 28, "Excel's serial 59 is 1900-02-28"),
+            ("DAY(1)", 1, "Excel's serial 1 is 1900-01-01"),
+            ("DATE(1900, 2, 29)", 60, "Excel's 1900-02-29"),
+            ("DATE(1900, 3, 0)", 60, "the day before 1900-03-01 is Excel's 1900-02-29"),
+            ("DATE(1900, 1, 1)", 1, "Excel's serial 1 is 1900-01-01"),
+            ("EOMONTH(1, 1)", 60, "February 1900 ends on Excel's 1900-02-29"),
+            ("EDATE(59, 1)", 88, "Excel's serial 59 is 1900-02-28, a month later 1900-03-28"),
+            ("EDATE(60, 12)", 425, "1900-02-29 a year later is 1901-02-28"),
+            # LibreOffice has dates past 9999-12-31 and before its 1899-12-30; Excel does not.
+            ("YEAR(2958466)", None, "Excel's last date is 9999-12-31 (serial 2958465): #NUM!"),
+            ("YEAR(-1)", None, "Excel has no serial below 0: #NUM!"),
+        ],
+    },
 }
 
 XLFN = ("MINIFS", "MAXIFS", "IFNA", "DAYS")

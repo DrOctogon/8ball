@@ -1,0 +1,19 @@
+story_id: e32s01
+title: User guide by task
+spec: e32s01-guide-by-task.md
+status: todo
+bcps: 3
+risk: P3
+tasks:
+  - id: 1
+    description: "Move docs/v2.md sections into docs/guide/ pages, fix headings and cross-references, index page"
+    verify: "every docs/v2.md paragraph is on a guide page"
+    risk: P3
+    status: todo
+    allure: { severity: minor, categories: ["docs"] }
+  - id: 2
+    description: "docs/v2.md as an old-section → new-page map; update links in README, INSTALL, CONTRIBUTING, index.html, R README"
+    verify: "grep -rn 'docs/v2.md#' README.md INSTALL.md is empty"
+    risk: P3
+    status: todo
+    allure: { severity: minor, categories: ["docs"] }

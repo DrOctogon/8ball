@@ -94,3 +94,99 @@ fn panel_rejects_single_series_regressors() {
             .contains("regressors")
     );
 }
+
+/// Deterministic ARMA(1,1) series with different coefficients (xorshift + Box–Muller noise).
+fn arma(phi: f64, theta: f64, n: usize, mut state: u64) -> Vec<Option<f64>> {
+    let mut u = || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state >> 11) as f64 / (1u64 << 53) as f64
+    };
+    let (mut y, mut e_prev) = (0.0, 0.0);
+    (0..n)
+        .map(|_| {
+            let (a, b) = (u().max(1e-300), u());
+            let e = (-2.0 * a.ln()).sqrt() * (2.0 * std::f64::consts::PI * b).cos();
+            y = phi * y + e + theta * e_prev;
+            e_prev = e;
+            Some(50.0 + y)
+        })
+        .collect()
+}
+
+/// `arima_search: fast` reports, on a sample, how often the exact search picks another order.
+/// The sample re-runs ARIMA alone in-sample; this checks that gives the same orders as the
+/// exact all-methods holdout panel.
+#[test]
+fn fast_arima_search_reports_the_share_of_orders_that_differ_from_exact() {
+    use eightball_forecast::Method;
+    use eightball_forecast::arima::Search;
+    let data: Vec<Vec<Option<f64>>> = (0..12)
+        .map(|s| {
+            let phi = -0.6 + 0.11 * s as f64;
+            arma(phi, 0.4 - 0.07 * s as f64, 60, 1000 + s as u64)
+        })
+        .collect();
+    let ids: Vec<String> = (0..12).map(|s| format!("s{s}")).collect();
+    let inputs: Vec<PanelInput> = data
+        .iter()
+        .zip(&ids)
+        .map(|(v, id)| PanelInput {
+            id,
+            values: v,
+            period_hint: None,
+        })
+        .collect();
+    let opts = Options {
+        horizon: 6,
+        validation: Validation::Holdout(6),
+        paths: 0,
+        ..Options::default()
+    };
+    let exact = forecast_panel(&inputs, &opts).unwrap();
+    assert!(exact.summary.arima_search_check.is_none());
+    let fast = forecast_panel(
+        &inputs,
+        &Options {
+            arima_search: Search::Fast,
+            ..opts.clone()
+        },
+    )
+    .unwrap();
+    let order = |e: &eightball_forecast::panel::PanelEntry| {
+        let f = e.forecast.as_ref().unwrap();
+        let r = f
+            .ranking
+            .iter()
+            .find(|r| r.method == Method::Arima)
+            .unwrap();
+        r.spec.params.arima.as_ref().unwrap().order
+    };
+    let differing = exact
+        .entries
+        .iter()
+        .zip(&fast.entries)
+        .filter(|(a, b)| order(a) != order(b))
+        .count();
+    let check = fast.summary.arima_search_check.unwrap();
+    assert_eq!((check.sampled, check.differing), (12, differing));
+    assert!(differing > 0, "the fixture should exercise a disagreement");
+    assert!((check.share - differing as f64 / 12.0).abs() < 1e-12);
+    // Fixed orders have no search to check.
+    let fixed = forecast_panel(
+        &inputs[..2],
+        &Options {
+            arima_search: Search::Fast,
+            arima: Some(eightball_forecast::arima::Order {
+                p: 1,
+                q: 1,
+                ..Default::default()
+            }),
+            ..opts
+        },
+    )
+    .unwrap();
+    assert!(fixed.summary.arima_search_check.is_none());
+    println!("fast vs exact: {differing} of 12 orders differ");
+}

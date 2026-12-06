@@ -567,13 +567,22 @@ fn snapshot_path(base_dir: Option<&Path>, source: &str) -> std::path::PathBuf {
     }
 }
 
+fn arima_search(spec: &eightball_model::ForecastSpec) -> eightball_forecast::arima::Search {
+    match spec.arima.as_ref().map(|a| a.search) {
+        Some(eightball_model::ArimaSearch::Fast) => eightball_forecast::arima::Search::Fast,
+        _ => eightball_forecast::arima::Search::Exact,
+    }
+}
+
 /// Methods, ranking measure and validation of a forecast definition.
 fn selection(
     spec: &eightball_model::ForecastSpec,
 ) -> Result<(Option<Vec<Method>>, ErrorMeasure, Validation), String> {
     let methods = match &spec.methods {
         // Fixed ARIMA orders imply the ARIMA method.
-        MethodSelection::Auto(_) if spec.arima.is_some() => Some(vec![Method::Arima]),
+        MethodSelection::Auto(_) if spec.arima.as_ref().is_some_and(|a| a.order.is_some()) => {
+            Some(vec![Method::Arima])
+        }
         MethodSelection::Auto(_) => None,
         MethodSelection::List(l) => Some(
             l.iter()
@@ -700,6 +709,7 @@ fn hierarchy_run(
             validation,
             interval: spec.interval.unwrap_or(0.95),
             seed: mix64(seed ^ stream_id(&format!("forecast/{name}"))),
+            arima_search: arima_search(spec),
             ..Options::default()
         },
         paths: PATHS,
@@ -870,19 +880,19 @@ pub fn run_forecasts(
                     eightball_forecast::ChronosModel::ChronosBoltTiny
                 }
             },
-            arima: spec
-                .arima
-                .as_ref()
-                .map(|a| eightball_forecast::arima::Order {
-                    p: a.order[0] as usize,
-                    d: a.order[1] as usize,
-                    q: a.order[2] as usize,
+            arima: spec.arima.as_ref().and_then(|a| {
+                a.order.map(|order| eightball_forecast::arima::Order {
+                    p: order[0] as usize,
+                    d: order[1] as usize,
+                    q: order[2] as usize,
                     sp: a.seasonal[0] as usize,
                     sd: a.seasonal[1] as usize,
                     sq: a.seasonal[2] as usize,
                     m: series.frequency.season().unwrap_or(0),
                     constant: a.constant,
-                }),
+                })
+            }),
+            arima_search: arima_search(spec),
             ..Options::default()
         };
         let f = eightball_forecast::forecast(&series.values, &opts)

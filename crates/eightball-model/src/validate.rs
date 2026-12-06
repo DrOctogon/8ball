@@ -1011,6 +1011,21 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
                 );
             }
         }
+        if let Some(a) = &f.arima {
+            match a.order {
+                Some(_) if a.search != crate::ArimaSearch::Exact => c.err(
+                    "E012",
+                    format!("{path}.arima.search"),
+                    "`search` applies to automatic orders; remove `order` or `search`",
+                ),
+                None if a.seasonal != [0; 3] || a.constant => c.err(
+                    "E012",
+                    format!("{path}.arima.order"),
+                    "`seasonal` and `constant` need fixed `order`",
+                ),
+                _ => {}
+            }
+        }
         if let MethodSelection::List(l) = &f.methods
             && l.contains(&crate::ForecastMethod::MultipleLinearRegression)
             && f.regressors.is_empty()
@@ -1059,7 +1074,7 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
             if !f.regressors.is_empty()
                 || !f.events.is_empty()
                 || f.events_from.is_some()
-                || f.arima.is_some()
+                || f.arima.as_ref().is_some_and(|a| a.order.is_some())
             {
                 c.err(
                     "E012",

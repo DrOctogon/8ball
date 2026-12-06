@@ -365,6 +365,7 @@ pub fn tools() -> Vec<Value> {
                 "measure": { "type": "string", "enum": ["rmse", "mad", "mape", "mase", "crps", "wape", "smape"] },
                 "methods": { "type": "array", "items": { "type": "string" }, "description": "Methods to compare; include `chronos_bolt` to run the local ONNX model and automatically test an ensemble with requested classical methods. `garch` (returns only, never automatic) forecasts volatility: rows gain `volatility`." },
                 "chronos_model": { "type": "string", "enum": ["chronos-bolt-tiny", "chronos-bolt-small", "chronos-2-small"], "description": "Foundation model for `chronos_bolt` (default chronos-bolt-tiny, ~35 MB; chronos-bolt-small downloads ~191 MB; chronos-2-small ~114 MB, horizon at most 672, takes `regressors` as known-future covariates)." },
+                "arima_search": { "type": "string", "enum": ["exact", "fast"], "default": "exact", "description": "Automatic ARIMA selection: `exact` refits the two CSS-best candidates by exact maximum likelihood; `fast` refits only the best (about half the exact-likelihood work; the chosen order can differ). Panels with `fast` report `summary.arima_search_check`: the share of up to 20 sampled series whose exact search picks a different order." },
                 "holdout": { "type": "integer", "minimum": 1, "description": "Rank methods on forecasts of the last N points; mutually exclusive with backtest_length." },
                 "backtest_length": { "type": "integer", "minimum": 1, "description": "Tail periods for expanding-window refits; uses horizon and optional stride. Results include fold metadata and pooled/per-horizon errors, not each fold's predictions. Not supported with events, regressors, Chronos or ensembles." },
                 "stride": { "type": "integer", "minimum": 1, "default": 1, "description": "Periods between expanding-window origins; requires backtest_length." },
@@ -1612,12 +1613,18 @@ fn forecast_options(a: &Value, horizon: usize) -> Result<eightball_forecast::Opt
         None if stride.is_some() => return Err("stride requires backtest_length".into()),
         None => u(a, "holdout").map_or(Validation::InSample, |n| Validation::Holdout(n as usize)),
     };
+    let arima_search = match s(a, "arima_search") {
+        None => eightball_forecast::arima::Search::Exact,
+        Some(m) => serde_json::from_value(json!(m))
+            .map_err(|_| format!("unknown arima_search '{m}' (exact or fast)"))?,
+    };
     Ok(Options {
         horizon,
         methods,
         measure,
         validation,
         chronos_model,
+        arima_search,
         ..Options::default()
     })
 }

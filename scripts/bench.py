@@ -80,6 +80,10 @@ def main():
     open(path, "w").write(data)
     r, _ = timed([bin_, "forecast", path, "--id", "id", "--horizon", "12"], allow_partial=True)
     results[f"panel_{n}x120_in_sample_all_methods"] = r
+    r, stdout = timed([bin_, "forecast", path, "--id", "id", "--horizon", "12", "--arima-search", "fast"], allow_partial=True)
+    m = re.search(r"fast ARIMA search: (\d+) of (\d+) sampled", stdout)
+    r["arima_orders_differing_from_exact"] = f"{m.group(1)} of {m.group(2)} sampled" if m else None
+    results[f"panel_{n}x120_in_sample_all_methods_fast_arima"] = r
 
     data, edges = panel(n, 60)
     path = os.path.join(work, "panel60.csv")

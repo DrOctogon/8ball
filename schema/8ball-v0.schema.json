@@ -2750,7 +2750,7 @@
           "format": "double"
         },
         "arima": {
-          "description": "Fixed ARIMA orders (default: chosen automatically).",
+          "description": "Fixed ARIMA orders, or how automatic order selection searches (default: automatic,\nexact search).",
           "anyOf": [
             {
               "$ref": "#/$defs/ArimaOrder"
@@ -2938,12 +2938,15 @@
       ]
     },
     "ArimaOrder": {
-      "description": "ARIMA(p,d,q)(P,D,Q) orders; the seasonal period comes from the data.",
+      "description": "ARIMA(p,d,q)(P,D,Q) orders (the seasonal period comes from the data), or without `order`\nthe automatic search mode.",
       "type": "object",
       "properties": {
         "order": {
-          "description": "`[p, d, q]`.",
-          "type": "array",
+          "description": "`[p, d, q]`; omit to choose orders automatically.",
+          "type": [
+            "array",
+            "null"
+          ],
           "items": {
             "type": "integer",
             "format": "uint32",
@@ -2972,11 +2975,27 @@
           "description": "Mean (no differencing) or drift (one difference) term.",
           "type": "boolean",
           "default": false
+        },
+        "search": {
+          "description": "Automatic selection only (without `order`).",
+          "$ref": "#/$defs/ArimaSearch"
         }
       },
-      "additionalProperties": false,
-      "required": [
-        "order"
+      "additionalProperties": false
+    },
+    "ArimaSearch": {
+      "description": "How automatic ARIMA order selection confirms its approximate (CSS) search.",
+      "oneOf": [
+        {
+          "description": "Refit the two best candidates by exact maximum likelihood.",
+          "type": "string",
+          "const": "exact"
+        },
+        {
+          "description": "Refit only the best candidate: faster, but the chosen order can differ from `exact`.",
+          "type": "string",
+          "const": "fast"
+        }
       ]
     },
     "RegressorSpec": {

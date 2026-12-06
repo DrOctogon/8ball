@@ -1,0 +1,30 @@
+epic_id: e29
+slug: large-models
+title: Large models — importer and engine performance
+status: in-progress
+scope_ref: specs/product/SCOPE_LATEST.yaml#e29
+wsjf: { score: 2.8 }
+depends_on: [e15, e27, e28]
+stories:
+  - id: e29s01
+    title: Profile and fix the importer's hot paths
+    bcps: 5
+    delta: MODIFIED
+    status: planned
+    depends_on: []
+  - id: e29s02
+    title: Engine evaluation of a 100k-formula model over 10k trials
+    bcps: 3
+    delta: MODIFIED
+    status: planned
+    depends_on: []
+  - id: e29s03
+    title: Re-measure the Ofgem sample and the first sample
+    bcps: 1
+    delta: MODIFIED
+    status: planned
+    depends_on: [e29s01, e29s02]
+acceptance:
+  - Full Ofgem measure (10 workbooks) under 2 minutes and 1 GB peak memory per workbook, or an honest statement of what remains.
+  - A generated 100k-formula model simulates 10k trials within a documented time.
+  - Importer results (shares, values, reasons) identical before/after on both samples; engine results bit-identical (every template, `run --seed 7 --json`).

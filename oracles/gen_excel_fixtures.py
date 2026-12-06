@@ -378,13 +378,13 @@ def match_index():
     ws = wb.active
     ws.title = "Model"
     d = wb.create_sheet("Data")
-    d.append(["Region", 2024, 2025, 2026, None, "Code", "Rate", "Key"])
+    d.append(["Region", 2024, 2025, 2026, None, "Code", "Rate", "Key", "Month"])
     for row in [
-        ("North", 1.5, 2.5, 3.5, None, 10, 0.1, "North 1"),
-        ("South", 4, None, 6, None, 20, 0.2, "South 2"),
-        ("East", 7, 8, 9, None, 30, 0.3, "East 3"),
-        ("Southwest", 10, 11, "=C5*2", None, 40, 0.4, None),
-        ("West", 13, 14, 15, None, 50, 0.5, None),
+        ("North", 1.5, 2.5, 3.5, None, 10, 0.1, "North 1", "Dec 2019"),
+        ("South", 4, None, 6, None, 20, 0.2, "South 2", "Jan 2020"),
+        ("East", 7, 8, 9, None, 30, 0.3, "East 3", "<5"),
+        ("Southwest", 10, 11, "=C5*2", None, 40, 0.4, None, None),
+        ("West", 13, 14, 15, None, 50, 0.5, None, None),
     ]:
         d.append(list(row))
     rows(ws, 1, [
@@ -424,6 +424,10 @@ def match_index():
         ("Display source", '=IF(B5=0,"-",B5+1)'),
         ("Guarded", '=IF(B32="-",0,B32)*2+1'),
         ("Guarded not", '=IF(B32<>"-",B32,0)+5'),
+        # Lookup keys are text as written, never dates or operators; a sum of blank cells is 0.
+        ("Date-like key", '=MATCH("jan 2020",Data!I2:I4,0)'),
+        ("Operator key", '=MATCH("<5",Data!I2:I4,0)'),
+        ("Empty sum", '=IFERROR(SUM(Data!E2:E6),"")'),
     ])
     return wb
 

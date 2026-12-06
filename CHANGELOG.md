@@ -4,6 +4,10 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ## [Unreleased]
 
+### Fixed
+
+- Excel import: `SUM`, `COUNT`, `MIN` and `MAX` over ranges with no numbers (every cell blank, text or logical) import as 0, as Excel computes them, instead of an empty call the engine rejects ("formula rejected by the 8ball engine"; reachable once `IFERROR(SUM(…), "")` imports). A `MATCH` key is text as written: `"Jan 2020"` or `"<5"` are no longer read as a date or an operator (they were refused as "criteria match not certain").
+
 ### Added
 
 - Named scenarios (e30s01): a model's `scenarios:` section holds named variants as overrides of input values (`inputs`) and assumptions (`assumptions.<name>.dist` replaces how it is drawn, `params` sets some parameters of its distribution or process). `8ball run MODEL --scenario NAME` and `8ball report MODEL --scenario NAME` run one (the receipt records `scenario`; `8ball replay` re-applies it); `8ball scenarios MODEL [--seed S] [--trials N] [--sampling M] [--json] [--pdf OUT] [--xlsx OUT]` runs the base and every scenario with common random numbers (one seed; streams are keyed by assumption name) and compares them with the e25 comparison, the base first, plus a scenario PDF (overrides, comparison tables, each run's output sections) and workbook (Scenarios, Comparison, a statistics sheet per run, Run). A scenario is bit-identical to the model edited by hand and the base to the model without the section (Monte Carlo, Latin hypercube, Sobol; correlated, per-period and process assumptions). New validation codes `E026` (scenario names, unknown inputs/assumptions/scenarios) and `E027` (overrides that do not fit). Template `saas-dcf-scenarios`. Library: `eightball_model::scenario::{apply, describe}`, `eightball_sim::run_scenario`, `eightball_store::run_scenarios`, `eightball_report::{render_scenarios_pdf, render_scenarios_xlsx}`; `Distribution::describe` and `Process::describe` moved from the report crate to the model crate. Existing models give bit-identical results.

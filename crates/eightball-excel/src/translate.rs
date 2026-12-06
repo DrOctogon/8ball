@@ -1,6 +1,7 @@
 //! One formula (IronCalc parse tree) → an 8ball expression template whose cell references are
 //! filled in with node names once every node is named.
 
+use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use calamine::Data;
@@ -689,15 +690,25 @@ impl Emitter<'_> {
                 texts.iter().position(|t| t.as_ref() == Some(&want))
             } else {
                 let sorted: Vec<&String> = texts.iter().flatten().collect();
-                if sorted.windows(2).any(|w| w[1] < w[0]) {
+                if sorted
+                    .windows(2)
+                    .any(|w| collate(w[0], w[1]) == Some(Ordering::Greater))
+                {
                     return Err(Reason::LookupNotSorted);
                 }
-                texts.iter().rposition(|t| t.as_ref() == Some(&want))
+                match texts.iter().rposition(|t| t.as_ref() == Some(&want)) {
+                    Some(i) => Some(i),
+                    None => last_at_most(&texts, &want)?,
+                }
             };
-            // shortcut: a key the table lacks is refused, not matched to the nearest lower key
-            // (Excel's text collation); fold it once a workbook needs that.
             let Some(i) = found else {
-                return Err(Reason::TextLookupKey);
+                // Approximate match below the first key: Excel's #N/A.
+                if exact {
+                    return Err(Reason::TextLookupKey);
+                }
+                self.notes.push(Note::NotAvailable);
+                self.text("(0/0)");
+                return Ok(());
             };
             let found = (r.sheet, at(i, index as usize - 1));
             self.notes.push(Note::TextLookup { key, found });
@@ -874,6 +885,70 @@ impl Emitter<'_> {
     }
 }
 
+/// Approximate match of a text key the table lacks: Excel's binary search on keys sorted
+/// ascending finds the last key below it (`None` when every key is above it, Excel's `#N/A`).
+/// Every key must be text and compare with the lookup key by [`collate`].
+fn last_at_most(texts: &[Option<String>], want: &str) -> Result<Option<usize>, Reason> {
+    let mut last = None;
+    let mut above = false;
+    for (i, t) in texts.iter().enumerate() {
+        let t = t.as_ref().ok_or(Reason::TextLookupKey)?;
+        match collate(t, want).ok_or(Reason::TextLookupOrder)? {
+            Ordering::Greater => above = true,
+            _ if above => return Err(Reason::LookupNotSorted),
+            _ => last = Some(i),
+        }
+    }
+    Ok(last)
+}
+
+/// Excel's case-insensitive text order, where Excel's documented sort order and LibreOffice's
+/// (ICU) collation agree: the first differing character decides when both are letters or
+/// both digits (A–Z, 0–9), and digits, space and ASCII punctuation sort before letters, space
+/// before punctuation; a text sorts after its prefix. `None` where they differ or cannot be
+/// verified: hyphen and apostrophe (Excel ignores them), space or punctuation against a digit,
+/// punctuation against punctuation, non-ASCII characters.
+fn collate(a: &str, b: &str) -> Option<Ordering> {
+    #[derive(PartialEq, PartialOrd)]
+    enum Class {
+        Space,
+        Punct,
+        Digit,
+        Letter,
+    }
+    let class = |c: char| match c {
+        ' ' => Some(Class::Space),
+        '-' | '\'' => None,
+        c if c.is_ascii_punctuation() => Some(Class::Punct),
+        c if c.is_ascii_digit() => Some(Class::Digit),
+        c if c.is_ascii_lowercase() => Some(Class::Letter),
+        _ => None,
+    };
+    let (a, b) = (a.to_lowercase(), b.to_lowercase());
+    let at = a.chars().zip(b.chars()).position(|(x, y)| x != y);
+    let Some(i) = at else {
+        // One is a prefix of the other; Excel ignores a rest of only hyphens and apostrophes.
+        let (short, long) = if a.len() <= b.len() {
+            (&a, &b)
+        } else {
+            (&b, &a)
+        };
+        let rest = &long[short.len()..];
+        if rest.chars().all(|c| c == '-' || c == '\'') && !rest.is_empty() {
+            return None;
+        }
+        return Some(a.len().cmp(&b.len()));
+    };
+    let (x, y) = (a.chars().nth(i)?, b.chars().nth(i)?);
+    let (cx, cy) = (class(x)?, class(y)?);
+    match (&cx, &cy) {
+        (Class::Letter, Class::Letter) | (Class::Digit, Class::Digit) => Some(x.cmp(&y)),
+        (Class::Letter, _) | (_, Class::Letter) => cx.partial_cmp(&cy),
+        (Class::Space, Class::Punct) | (Class::Punct, Class::Space) => cx.partial_cmp(&cy),
+        _ => None,
+    }
+}
+
 /// A literal logical: `TRUE`, `FALSE`, or `TRUE()`/`FALSE()` as LibreOffice writes them.
 fn logical(n: &Node) -> Option<bool> {
     match n {
@@ -895,5 +970,36 @@ fn number(v: f64) -> String {
         format!("{v}")
     } else {
         format!("{v:?}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn collate_orders_only_where_excel_and_libreoffice_agree() {
+        use Ordering::{Equal, Less};
+        let cases = [
+            ("France", "germany", Some(Less)),
+            ("PERU", "peru", Some(Equal)),
+            ("United States", "United States of America", Some(Less)),
+            ("New Zealand", "Newark", Some(Less)), // space before letters
+            ("Oil/Gas (X)", "Oil/Gas Distribution", Some(Less)), // punctuation before letters
+            ("Zone 9", "Zone a", Some(Less)),      // digits before letters
+            ("Zone 10", "Zone 9", Some(Less)),     // character by character
+            ("a b", "a!", Some(Less)),             // space before punctuation
+            ("Guinea", "Guinea-Bissau", Some(Less)),
+            ("Guinea-Bissau", "Guinea-Conakry", Some(Less)),
+            ("Guinea Bissau", "Guinea-Bissau", None), // Excel ignores hyphens
+            ("ab", "ab-", None),
+            ("a 1", "a1", None),               // space against a digit
+            ("Telecom(x)", "Telecom.x", None), // punctuation against punctuation
+            ("Côte", "Cote", None),
+        ];
+        for (a, b, want) in cases {
+            assert_eq!(collate(a, b), want, "{a} vs {b}");
+            assert_eq!(collate(b, a), want.map(Ordering::reverse), "{b} vs {a}");
+        }
     }
 }

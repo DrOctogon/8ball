@@ -386,6 +386,28 @@ fn lookup_tables_become_table_inputs() {
     assert_eq!(f("equity_risk_premium"), "tables_france");
     assert_eq!(model.inputs["tables_france"], InputValue::Number(0.06));
     is("B19", Status::Refused, "text lookup key"); // the key is a formula's text
+    // Approximate match of a text key the table lacks folds to the last key below it (the
+    // values are checked against LibreOffice's above); below the first key it is #N/A.
+    for (c, key, found) in [
+        ("B26", "Germany", "Tables!R3"),
+        ("B28", "zambia", "Tables!S5"),
+        ("B29", "United States of America", "Tables!V10"),
+        ("B30", "NEWCASTLE", "Tables!V7"),
+        ("B31", "Oil/Gas (Refining)", "Tables!V8"),
+        ("B32", "Guinea-Conakry", "Tables!V5"),
+        ("B33", "Zone B", "Tables!V12"),
+        ("B35", "Banks", "Tables!V2"),
+        ("B36", "Echo", "Tables!I25"),
+    ] {
+        is(
+            c,
+            Status::Folded,
+            &format!("lookup of constant text key {key:?} folded to {found}"),
+        );
+    }
+    is("B27", Status::Approximated, "#N/A imported as NaN");
+    // A space against a hyphen: LibreOffice finds Guinea, Excel ignores the hyphen.
+    is("B37", Status::Refused, "text lookup key order not certain");
     is("B21", Status::Approximated, "#N/A imported as NaN"); // blank key on a text table
 
     is(

@@ -4,6 +4,10 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ## [Unreleased]
 
+### Added
+
+- Excel import: approximate text lookups (e27s01). `VLOOKUP`/`HLOOKUP` with approximate match and a constant text key the table lacks now folds to the last key below it in Excel's case-insensitive text order (reported folded, as a found key is), and to `#N/A` (NaN, approximated) below the first key, instead of being refused. Only the part of the order on which Excel's documented sort order and LibreOffice's (ICU) collation agree is used — letters and digits alphabetically; digits, space and ASCII punctuation before letters; space before punctuation; a text after its prefix — and the table's text keys are checked for that order instead of byte order; a key placed by a hyphen, an apostrophe, space or punctuation against a digit, two punctuation marks or a non-ASCII character is refused with the new reason "text lookup key order not certain". Fixture cases (`lookups.xlsx`) match LibreOffice's recalculated values; in the spike sample the one Excel-saved case (`fcffsimpleginzuCorona`, "United States of America" → *United States*) matches Excel's cached value. Spike sample: 69.0% of formula cells import and 72.1% are handled (68.9% / 72.0% before); with `--iterate` 88.2% / 91.2% (86.5% / 89.6%), and every imported cell still matches the workbook.
+
 ## [4.0.0-rc.1] - 2026-12-05
 
 First draft of v4, published as an unsigned testing prerelease: native-app proof in CI (e22), decision trees (e23) and the CPG analytics pack (e24). Known limits: the keyed-source CI lane runs only once repository secrets are added (all skipped today); macOS native end-to-end is not covered (tauri-driver does not support macOS); the Excel add-in is still checked by a mock and a manual checklist, not real Excel; earlier limits of 3.0.0-rc.3 apply.

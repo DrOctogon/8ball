@@ -68,7 +68,10 @@
 //! Refused, each with its own [`Reason`]: other functions, references to other workbooks or
 //! missing sheets, data tables, array formulas, `INDIRECT`/`OFFSET`, circular references (without
 //! `iterate`), `#REF!` (a literal, an error constant or a table argument: "#REF! (reference to
-//! deleted cells)") and other error values, and every cell that depends on a refused cell.
+//! deleted cells)") and other error values, and every cell that depends on a refused cell. With
+//! [`ImportOptions::ref_as_missing`], a `#REF!` literal or lookup table argument imports as NaN
+//! instead, reported approximated ("#REF! treated as missing"); a constant cell or lookup table
+//! cell holding `#REF!` stays refused.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -181,6 +184,10 @@ pub struct ImportOptions {
     /// Import circular references as formulas solved by iteration (`settings.iteration` with
     /// the workbook's iteration count and max change). Default: refuse them.
     pub iterate: bool,
+    /// Import `#REF!` (a literal, or a lookup table argument) as NaN, reported approximated
+    /// ("#REF! treated as missing"), so cells beside it on an untaken branch import. Default:
+    /// refuse it. A constant cell or a lookup table cell holding `#REF!` stays refused.
+    pub ref_as_missing: bool,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -276,6 +283,9 @@ pub enum Reason {
     ErrorValue,
     /// `#REF!`: a reference whose cells were deleted (literal, constant or table argument).
     BrokenReference,
+    /// `#REF!` (a literal or a table argument) imported as NaN with
+    /// [`ImportOptions::ref_as_missing`].
+    RefAsMissing,
     /// A multi-cell range where one value is expected (implicit intersection).
     RangeOutsideAggregate,
     /// `INDEX` with a row and a column, or on a 2-D range.
@@ -325,6 +335,7 @@ impl fmt::Display for Reason {
             Reason::PresentationText => write!(f, "text not read by an imported cell"),
             Reason::ErrorValue => write!(f, "error value"),
             Reason::BrokenReference => write!(f, "#REF! (reference to deleted cells)"),
+            Reason::RefAsMissing => write!(f, "#REF! treated as missing"),
             Reason::RangeOutsideAggregate => write!(f, "range outside an aggregate"),
             Reason::Index2D => write!(f, "INDEX with row and column"),
             Reason::SumproductShapes => write!(f, "SUMPRODUCT ranges of different sizes"),

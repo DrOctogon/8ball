@@ -244,6 +244,31 @@ fn json_prints_the_paths_and_the_report_and_refused_cells_are_no_error() {
 }
 
 #[test]
+fn ref_as_missing_flag_imports_ref_as_nan() {
+    let book = workbook("ref-as-missing", "refused_raw.xlsx");
+    let book = book.to_str().unwrap();
+    let reason = |extra: &[&str]| -> String {
+        let out: Value = serde_json::from_str(&ok(&bin()
+            .args(["--json", "import-excel", book, "--force"])
+            .args(extra)
+            .output()
+            .unwrap()))
+        .unwrap();
+        let cells = out["report"]["cells"].as_array().unwrap();
+        let b5 = cells.iter().find(|c| c["cell"] == "Model!B5").unwrap();
+        format!("{} {}", b5["status"], b5["reason"])
+    };
+    assert_eq!(
+        reason(&[]),
+        r##""refused" "#REF! (reference to deleted cells)""##
+    );
+    assert_eq!(
+        reason(&["--ref-as-missing"]),
+        r##""approximated" "#REF! treated as missing""##
+    );
+}
+
+#[test]
 fn iterate_flag_imports_circular_references() {
     let book = workbook("iterate", "cycles.xlsx");
     let book = book.to_str().unwrap();

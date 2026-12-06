@@ -651,6 +651,7 @@ pub fn tools() -> Vec<Value> {
                     "cell": { "type": "string" }, "name": { "type": "string" }, "dist": { "type": "object" }, "truncate": { "type": "object" }
                 }, "required": ["cell", "name", "dist"] } },
                 "iterate": { "type": "boolean", "description": "Import circular references as formulas solved by iteration with the workbook's iteration settings (default false: cycles are refused)." },
+                "ref_as_missing": { "type": "boolean", "description": "Import #REF! (a literal or a lookup table argument) as a missing value (NaN), reported approximated (default false: refused with its dependents)." },
                 "output_model": { "type": "string", "description": "Model file to write (optional); the report goes next to it as <model stem>.import.json." },
                 "overwrite": { "type": "boolean", "default": false, "description": "Replace existing model and report files." }
             }, "required": ["path"] },
@@ -1348,6 +1349,10 @@ fn import_excel(a: &Value) -> Result<Value, String> {
     }
     options.sheet = s(a, "sheet").map(String::from);
     options.iterate = a.get("iterate").and_then(Value::as_bool).unwrap_or(false);
+    options.ref_as_missing = a
+        .get("ref_as_missing")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     if let Some(u) = a.get("uncertain").filter(|u| !u.is_null()) {
         options.uncertain = serde_json::from_value(u.clone())
             .map_err(|e| format!("invalid list of uncertain cells: {e}"))?;
@@ -2311,6 +2316,29 @@ mod import_excel_tests {
             let e = call("import_excel", &args).unwrap_err();
             assert!(e.contains(message), "{args}: {e}");
         }
+    }
+
+    #[test]
+    fn ref_as_missing_imports_ref_as_nan() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../eightball-excel/tests/fixtures/refused_raw.xlsx");
+        let path = path.to_str().unwrap();
+        let b5 = |r: &Value| {
+            let c = r["report"]["cells"].as_array().unwrap().iter();
+            let b5 = c.clone().find(|c| c["cell"] == "Model!B5").unwrap();
+            (b5["status"].clone(), b5["reason"].clone())
+        };
+        let r = call("import_excel", &json!({ "path": path })).unwrap();
+        assert_eq!(b5(&r).0, "refused");
+        let r = call(
+            "import_excel",
+            &json!({ "path": path, "ref_as_missing": true }),
+        )
+        .unwrap();
+        assert_eq!(
+            b5(&r),
+            (json!("approximated"), json!("#REF! treated as missing"))
+        );
     }
 
     #[test]

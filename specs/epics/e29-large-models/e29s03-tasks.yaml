@@ -1,0 +1,12 @@
+story_id: e29s03
+title: Re-measure both samples
+spec: e29s03-remeasure.md
+status: planned
+bcps: 1
+risk: P2
+tasks:
+  - id: 1
+    description: "Measure both samples, write the After e29 section and the changelog"
+    verify: "measure outputs identical in shares and values; zero value mismatches"
+    risk: P2
+    status: planned

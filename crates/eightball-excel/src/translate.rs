@@ -1,6 +1,7 @@
 //! One formula (IronCalc parse tree) → an 8ball expression template whose cell references are
 //! filled in with node names once every node is named.
 
+use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
@@ -251,13 +252,16 @@ pub(crate) fn translate(
         at,
         out: Vec::new(),
         notes: Vec::new(),
+        folded: RefCell::new(Vec::new()),
         top: true,
         ref_as_missing,
     };
     e.expr(&tree)?;
+    let mut notes = e.notes;
+    notes.extend(e.folded.into_inner());
     Ok(Translation {
         pieces: e.out,
-        notes: e.notes,
+        notes,
     })
 }
 
@@ -268,6 +272,8 @@ struct Emitter<'a> {
     at: Pos,
     out: Vec<Piece>,
     notes: Vec<Note>,
+    /// Notes of constants folded while looking at arguments ([`Emitter::konst`]).
+    folded: RefCell<Vec<Note>>,
     /// The node being emitted is the whole formula.
     top: bool,
     /// `#REF!` imports as NaN instead of refusing the cell.
@@ -315,11 +321,25 @@ pub(crate) fn table_input(book: &Book, r: Rect) -> Vec<Vec<f64>> {
 }
 
 /// A constant value of a formula's argument.
+#[derive(Clone)]
 enum Konst {
     Num(f64),
     Text(String),
     Bool(bool),
     Blank,
+    /// `#N/A` (a MATCH that finds nothing).
+    Na,
+}
+
+/// A constant as text, as `&` writes it.
+fn text_of(k: Konst) -> Result<String, Reason> {
+    match k {
+        Konst::Num(v) => general_text(v).ok_or(Reason::UncertainCriteria),
+        Konst::Text(t) => Ok(t),
+        Konst::Bool(b) => Ok(if b { "TRUE" } else { "FALSE" }.to_string()),
+        Konst::Blank => Ok(String::new()),
+        Konst::Na => Err(Reason::ErrorValue),
+    }
 }
 
 /// A conditional aggregate's criterion as the import sees it.
@@ -567,6 +587,7 @@ impl Emitter<'_> {
             | Func::Maxifs => return self.conditional(f, args),
             Func::Sumproduct => return self.sumproduct(args),
             Func::Index => return self.index(args),
+            Func::Match => return self.matching(args),
             Func::Vlookup | Func::Hlookup => return self.lookup(f, args, top),
             _ => {}
         }
@@ -576,12 +597,27 @@ impl Emitter<'_> {
         } else {
             args
         };
+        if f == Func::If
+            && let Some(k) = self.display_guard(args)
+        {
+            self.notes.push(Note::DisplayText);
+            self.out.push(Piece::Cell(k));
+            return Ok(());
+        }
+        if f == Func::Na {
+            self.notes.push(Note::NotAvailable);
+        }
         self.text(format!("{}(", f.name()));
         let mut first = true;
         for (i, a) in args.iter().enumerate() {
-            if f == Func::If && i > 0 && matches!(a, Node::StringKind(_)) {
+            let display = match f {
+                Func::If => i > 0,
+                Func::Iferror | Func::Ifna => i == 1,
+                _ => false,
+            };
+            if display && matches!(a, Node::StringKind(_)) {
                 // A text branch is display text (" ", "", "NA"); both branches text is a text value.
-                if args[1..].iter().all(|b| matches!(b, Node::StringKind(_))) {
+                if f == Func::If && args[1..].iter().all(|b| matches!(b, Node::StringKind(_))) {
                     return Err(Reason::TextValue);
                 }
                 self.notes.push(Note::DisplayText);
@@ -597,6 +633,35 @@ impl Emitter<'_> {
         }
         self.text(")");
         Ok(())
+    }
+
+    /// `IF(c="-", 0, c)` or `IF(c<>"-", c, 0)` with `c` one formula cell: the cell itself. A
+    /// formula cell that imports shows text only as display text, which 8ball reads as 0, so
+    /// both branches give 8ball's value of `c`; the result differs from Excel's only where `c`
+    /// shows another text (approximated, as display text).
+    fn display_guard(&self, args: &[Node]) -> Option<Key> {
+        let [Node::CompareKind { kind, left, right }, yes, no] = args else {
+            return None;
+        };
+        let (cell, value) = match (kind, yes, no) {
+            (OpCompare::Equal, Node::NumberKind(z), v)
+            | (OpCompare::NonEqual, v, Node::NumberKind(z))
+                if *z == 0.0 =>
+            {
+                let c = match (left.as_ref(), right.as_ref()) {
+                    (c, Node::StringKind(_)) | (Node::StringKind(_), c) => c,
+                    _ => return None,
+                };
+                (c, v)
+            }
+            _ => return None,
+        };
+        let single = |n: &Node| match self.rect(n) {
+            Some(Ok(r)) if r.from == r.to => Some((r.sheet, r.from)),
+            _ => None,
+        };
+        let k = single(cell)?;
+        (single(value) == Some(k) && self.book.sheets[k.0].formulas.contains_key(&k.1)).then_some(k)
     }
 
     /// `B5="Yes"`, `"Yes"=B5`, `B5<>"Yes"`, `B5=0` with B5 a constant cell and B5 or the literal
@@ -885,13 +950,14 @@ impl Emitter<'_> {
             },
             Node::OpConcatenateKind { left, right } => {
                 let (l, r) = (self.konst(left)?, self.konst(right)?);
-                let text = |k: Result<Konst, Reason>| match k? {
-                    Konst::Num(v) => general_text(v).ok_or(Reason::UncertainCriteria),
-                    Konst::Text(t) => Ok(t),
-                    Konst::Bool(b) => Ok(if b { "TRUE" } else { "FALSE" }.to_string()),
-                    Konst::Blank => Ok(String::new()),
+                return Some((|| Ok(Konst::Text(text_of(l?)? + &text_of(r?)?)))());
+            }
+            Node::FunctionKind { kind, args } => {
+                return match kind.to_localized_name(get_default_language()).as_str() {
+                    "MATCH" => self.match_known(args),
+                    f @ ("LEFT" | "RIGHT" | "MID") => self.substring(f, args),
+                    _ => None,
                 };
-                return Some((|| Ok(Konst::Text(text(l)? + &text(r)?)))());
             }
             n => {
                 let r = match self.rect(n)? {
@@ -947,6 +1013,7 @@ impl Emitter<'_> {
             Some(Ok(Konst::Blank)) => Ok(Condition::Known(Crit::Num(Criterion::Eq, 0.0))),
             Some(Ok(Konst::Text(t))) => Ok(Condition::Known(criteria::parse(&t)?)),
             Some(Ok(Konst::Bool(_))) => Err(Reason::UncertainCriteria),
+            Some(Ok(Konst::Na)) => Err(Reason::ErrorValue),
             Some(Err(e)) => Err(e),
             None if matches!(n, Node::OpConcatenateKind { .. }) => Err(Reason::TextValue),
             None => Ok(Condition::PerTrial {
@@ -1261,17 +1328,333 @@ impl Emitter<'_> {
         Ok(())
     }
 
-    /// INDEX(1-D range, k) → CHOOSE(k, cells…); blank cells read as 0.
-    fn index(&mut self, args: &[Node]) -> Result<(), Reason> {
-        if args.len() != 2 {
-            return Err(Reason::Index2D);
+    /// LEFT(text, [n]), RIGHT(text, [n]), MID(text, start, n) of constants.
+    fn substring(&self, f: &str, args: &[Node]) -> Option<Result<Konst, Reason>> {
+        let mut vals = Vec::new();
+        for a in args {
+            match self.konst(a)? {
+                Ok(k) => vals.push(k),
+                Err(e) => return Some(Err(e)),
+            }
         }
+        Some((|| {
+            let num = |i: usize, default: f64| match vals.get(i) {
+                None => Ok(default),
+                Some(Konst::Num(v)) if *v >= 0.0 => Ok(v.trunc()),
+                Some(_) => Err(Reason::ErrorValue),
+            };
+            let text = text_of(vals.first().cloned().ok_or(Reason::UnsupportedConstruct)?)?;
+            // Excel counts UTF-16 units: only certain where every character is one.
+            if text.chars().any(|c| c.len_utf16() != 1) {
+                return Err(Reason::UncertainCriteria);
+            }
+            let chars: Vec<char> = text.chars().collect();
+            let len = chars.len();
+            let (from, to) = match (f, args.len()) {
+                ("LEFT", 1..=2) => (0, (num(1, 1.0)? as usize).min(len)),
+                ("RIGHT", 1..=2) => (len.saturating_sub(num(1, 1.0)? as usize), len),
+                ("MID", 3) => {
+                    let start = num(1, 0.0)?;
+                    if start < 1.0 {
+                        return Err(Reason::ErrorValue);
+                    }
+                    let from = (start as usize - 1).min(len);
+                    (from, (from + num(2, 0.0)? as usize).min(len))
+                }
+                _ => return Err(Reason::UnsupportedConstruct),
+            };
+            Ok(Konst::Text(chars[from..to].iter().collect()))
+        })())
+    }
+
+    /// MATCH(key, range, [type]) whose key and compared cells are known at import: the position
+    /// or `#N/A` ([`Konst::Na`]); a text key is reported folded. `None` when it depends on the
+    /// trial (a key or a compared cell that is a formula).
+    fn match_known(&self, args: &[Node]) -> Option<Result<Konst, Reason>> {
+        let (r, kind) = match self.match_range(args) {
+            Ok(x) => x,
+            Err(e) => return Some(Err(e)),
+        };
+        let key = match self.konst(&args[0])? {
+            Ok(k) => k,
+            Err(e) => return Some(Err(e)),
+        };
+        let mut cells = Vec::new();
+        for k in self.line(r) {
+            match self.range_cell(k) {
+                Ok(Cell::Formula { .. }) if matches!(key, Konst::Num(_)) => return None,
+                Ok(c) => cells.push((k, c)),
+                Err(e) => return Some(Err(e)),
+            }
+        }
+        Some((|| {
+            let found = match &key {
+                Konst::Na => return Ok(Konst::Na),
+                Konst::Num(x) => {
+                    if kind != 0.0 && cells.iter().any(|(_, c)| !matches!(c, Cell::Number(_))) {
+                        return Err(Reason::UncertainCriteria);
+                    }
+                    let v = |i: usize| match cells[i].1 {
+                        Cell::Number(v) => v,
+                        _ => f64::NAN,
+                    };
+                    let p = eightball_formula::func::find(cells.len(), v, *x, kind);
+                    (!p.is_nan()).then(|| p as usize - 1)
+                }
+                Konst::Text(t) if kind == 0.0 && !t.is_empty() => {
+                    let want = criteria::parse(&format!("={t}"))?;
+                    let Crit::Text { .. } = want else {
+                        return Err(Reason::UncertainCriteria); // Excel may read the key as a number
+                    };
+                    let mut found = None;
+                    for (i, (_, c)) in cells.iter().enumerate() {
+                        if criteria::selects(&want, c)? == Some(true) && !matches!(c, Cell::Blank) {
+                            found = Some(i);
+                            break;
+                        }
+                    }
+                    if let Some(i) = found {
+                        self.folded.borrow_mut().push(Note::TextLookup {
+                            key: t.clone(),
+                            found: cells[i].0,
+                        });
+                    }
+                    found
+                }
+                Konst::Text(_) => return Err(Reason::TextLookupKey),
+                Konst::Blank | Konst::Bool(_) => return Err(Reason::UncertainCriteria),
+            };
+            Ok(found.map_or(Konst::Na, |i| Konst::Num((i + 1) as f64)))
+        })())
+    }
+
+    /// MATCH's range (one row or column) and type (a literal 1, 0 or -1; omitted 1).
+    fn match_range(&self, args: &[Node]) -> Result<(Rect, f64), Reason> {
+        if !(2..=3).contains(&args.len()) {
+            return Err(Reason::UnsupportedConstruct);
+        }
+        let kind = match args.get(2) {
+            None => 1.0,
+            Some(n) => match self.konst(n) {
+                Some(Ok(Konst::Num(t))) => {
+                    t.trunc().signum() * f64::from(u8::from(t.trunc() != 0.0))
+                }
+                _ => return Err(Reason::UnsupportedConstruct),
+            },
+        };
+        let r = self.range_rect(&args[1])?;
+        if r.rows() > 1 && r.cols() > 1 {
+            return Err(Reason::UnsupportedConstruct);
+        }
+        Ok((r, kind))
+    }
+
+    /// The cells of a one-row or one-column range, clipped to the sheet's used area.
+    fn line(&self, r: Rect) -> Vec<Key> {
+        self.clip(r)
+            .map(|c| {
+                (c.from.0..=c.to.0)
+                    .flat_map(|row| (c.from.1..=c.to.1).map(move |col| (r.sheet, (row, col))))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// A range clipped to its sheet's used area; `None` when it lies past it.
+    fn clip(&self, r: Rect) -> Option<Rect> {
+        let max = self.book.sheets[r.sheet].max;
+        let to = (r.to.0.min(max.0), r.to.1.min(max.1));
+        (to.0 >= r.from.0 && to.1 >= r.from.1).then_some(Rect { to, ..r })
+    }
+
+    /// MATCH: folded when known at import ([`Emitter::match_known`]), else the engine's MATCH on
+    /// the range as a [`Piece::Keys`] table (blank and text cells never equal a number).
+    fn matching(&mut self, args: &[Node]) -> Result<(), Reason> {
+        match self.match_known(args) {
+            Some(Ok(Konst::Num(p))) => {
+                self.text(number(p));
+                return Ok(());
+            }
+            Some(Ok(_)) => {
+                self.notes.push(Note::NotAvailable);
+                self.text("(0/0)");
+                return Ok(());
+            }
+            Some(Err(e)) => return Err(e),
+            None => {}
+        }
+        let (r, kind) = self.match_range(args)?;
+        let cells = self.line(r);
+        for &k in &cells {
+            match self.range_cell(k)? {
+                Cell::Number(_) | Cell::Formula { quotes: false } => {}
+                // Blank and text cells are missing values to the engine; with approximate match
+                // Excel's binary search over them is not certain. A formula that may show text
+                // (8ball's 0) could equal the key.
+                Cell::Blank | Cell::Text(_) if kind == 0.0 => {}
+                _ => return Err(Reason::UncertainCriteria),
+            }
+        }
+        let Some(c) = self.clip(r) else {
+            // Every cell blank: nothing to find.
+            self.notes.push(Note::NotAvailable);
+            self.text("(0/0)");
+            return Ok(());
+        };
+        self.text("MATCH(");
+        self.expr(&args[0])?;
+        self.text(", ");
+        let refs = self.formula_cells(c);
+        self.out.push(Piece::Keys(c, refs));
+        self.text(format!(", {})", number(kind)));
+        Ok(())
+    }
+
+    fn formula_cells(&self, r: Rect) -> Vec<Key> {
+        let s = &self.book.sheets[r.sheet];
+        s.formulas
+            .range((r.from.0, 0)..=(r.to.0, u32::MAX))
+            .map(|(p, _)| *p)
+            .filter(|p| p.1 >= r.from.1 && p.1 <= r.to.1)
+            .map(|p| (r.sheet, p))
+            .collect()
+    }
+
+    /// INDEX(range, row, column), or INDEX(2-D range, k) (refused). Constant indexes fold to
+    /// the cell; otherwise the engine's INDEX on the range (narrowed to the row or column a
+    /// constant index picks) as a table input, whose cells must be numbers or blank (0), and
+    /// whose clipped part an index cannot pass: a MATCH over a range starting on the same row
+    /// (column) and no longer.
+    fn index_2d(&mut self, r: Rect, args: &[Node]) -> Result<(), Reason> {
+        let index = |n: &Node| match self.konst(n) {
+            Some(Ok(Konst::Num(v))) => Ok(Some(v.trunc())),
+            Some(Ok(Konst::Na)) => Ok(Some(f64::NAN)),
+            Some(Ok(_)) => Err(Reason::TextValue),
+            Some(Err(e)) => Err(e),
+            None => Ok(None),
+        };
+        let (row, col) = (index(&args[1])?, index(&args[2])?);
+        if row.is_some_and(f64::is_nan) || col.is_some_and(f64::is_nan) {
+            self.notes.push(Note::NotAvailable);
+            self.text("(0/0)");
+            return Ok(());
+        }
+        let inside = |v: f64, n: u32| v >= 1.0 && v <= f64::from(n);
+        for (v, n) in [(row, r.rows()), (col, r.cols())] {
+            match v {
+                Some(0.0) => return Err(Reason::UnsupportedConstruct), // a whole row or column
+                Some(v) if !inside(v, n) => return Err(Reason::ErrorValue), // #REF!
+                _ => {}
+            }
+        }
+        if let (Some(row), Some(col)) = (row, col) {
+            let at = (r.from.0 + row as u32 - 1, r.from.1 + col as u32 - 1);
+            self.out.push(Piece::Cell((r.sheet, at)));
+            return Ok(());
+        }
+        let mut t = r;
+        if let Some(row) = row {
+            t.from.0 = r.from.0 + row as u32 - 1;
+            t.to.0 = t.from.0;
+        }
+        if let Some(col) = col {
+            t.from.1 = r.from.1 + col as u32 - 1;
+            t.to.1 = t.from.1;
+        }
+        let c = self.clip(t).ok_or(Reason::UnsupportedConstruct)?;
+        // An index along a clipped axis must stay inside the clipped table; along an axis indexed
+        // by an exact MATCH of a line starting where the table does, only the line's number and
+        // formula cells can be picked (blank and text cells never equal a number).
+        let mut reach: [Option<Vec<bool>>; 2] = [None, None];
+        for (axis, n, fixed) in [(0, &args[1], row.is_some()), (1, &args[2], col.is_some())] {
+            if fixed {
+                continue;
+            }
+            let (len, clipped) = if axis == 0 {
+                (t.rows(), c.rows())
+            } else {
+                (t.cols(), c.cols())
+            };
+            let line = self.match_line(n, axis, t);
+            match &line {
+                Some((cells, _)) if cells.len() as u32 <= clipped => {}
+                _ if clipped < len => return Err(Reason::UnsupportedConstruct),
+                _ => {}
+            }
+            if let Some((cells, 0.0)) = line {
+                let mut r = vec![false; clipped as usize];
+                for (i, k) in cells.into_iter().enumerate() {
+                    r[i] = matches!(self.range_cell(k)?, Cell::Number(_) | Cell::Formula { .. });
+                }
+                reach[axis] = Some(r);
+            }
+        }
+        let reachable = |axis: usize, i: u32| reach[axis].as_ref().is_none_or(|r| r[i as usize]);
+        for row in c.from.0..=c.to.0 {
+            for col in c.from.1..=c.to.1 {
+                match self.range_cell((r.sheet, (row, col)))? {
+                    Cell::Number(_) | Cell::Blank | Cell::Formula { quotes: false } => {}
+                    _ if !reachable(0, row - c.from.0) || !reachable(1, col - c.from.1) => {}
+                    Cell::Text(_) => return Err(Reason::TextValue),
+                    _ => return Err(Reason::UncertainCriteria),
+                }
+            }
+        }
+        self.text("INDEX(");
+        let refs = self.formula_cells(c);
+        self.out.push(Piece::Table(c, refs));
+        for (v, n) in [(row, &args[1]), (col, &args[2])] {
+            self.text(", ");
+            match v {
+                Some(_) => self.text("1"),
+                None => self.expr(n)?,
+            }
+        }
+        self.text(")");
+        Ok(())
+    }
+
+    /// When index `n` along `axis` (0 rows, 1 columns) of range `t` is a MATCH over a line
+    /// along that axis starting where `t` does: the line's cells (clipped) and the MATCH type.
+    fn match_line(&self, n: &Node, axis: usize, t: Rect) -> Option<(Vec<Key>, f64)> {
+        let Node::FunctionKind { kind, args } = n else {
+            return None;
+        };
+        if kind.to_localized_name(get_default_language()) != "MATCH" {
+            return None;
+        }
+        let (m, kind) = self.match_range(args).ok()?;
+        let (along, start, mstart) = if axis == 0 {
+            (m.cols() == 1, t.from.0, m.from.0)
+        } else {
+            (m.rows() == 1, t.from.1, m.from.1)
+        };
+        (along && start == mstart).then(|| (self.line(m), kind))
+    }
+
+    /// INDEX(1-D range, k) → CHOOSE(k, cells…); blank cells read as 0. With a row and a column,
+    /// see [`Emitter::index_2d`].
+    fn index(&mut self, args: &[Node]) -> Result<(), Reason> {
         let r = match self.rect(&args[0]) {
             Some(r) => r?,
             None => return Err(Reason::UnsupportedConstruct),
         };
-        if r.rows() > 1 && r.cols() > 1 {
+        if args.len() == 3 {
+            return self.index_2d(r, args);
+        }
+        if args.len() != 2 || (r.rows() > 1 && r.cols() > 1) {
             return Err(Reason::Index2D);
+        }
+        // A line holding text: as INDEX(line, k, 1) (or (1, k) across), where a MATCH index may
+        // show that its text cells cannot be picked.
+        if self.members(r).iter().any(|m| matches!(m, Member::Text)) {
+            let one = Node::NumberKind(1.0);
+            let args = if r.cols() == 1 {
+                [args[0].clone(), args[1].clone(), one]
+            } else {
+                [args[0].clone(), one, args[1].clone()]
+            };
+            return self.index_2d(r, &args);
         }
         self.text("CHOOSE(");
         self.expr(&args[1])?;

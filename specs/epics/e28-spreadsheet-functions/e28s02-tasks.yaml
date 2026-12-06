@@ -1,7 +1,7 @@
 story_id: e28s02
 title: MATCH, 2-D INDEX, IFNA/NA and display-text fallbacks
 spec: e28s02-lookups.md
-status: planned
+status: passing
 bcps: 5
 risk: P1
 tasks:
@@ -9,14 +9,14 @@ tasks:
     description: "eightball-formula: MATCH, INDEX(range,row,col), IFNA, NA; unit and oracle tests"
     verify: "cargo test -p eightball-formula"
     risk: P1
-    status: planned
+    status: passing
   - id: 2
     description: "eightball-excel: MATCH/INDEX folding and translation, constant text keys (&, LEFT, RIGHT, MID), IFERROR/IFNA display-text fallback; fixture recalculated by LibreOffice. depends-on: 1"
     verify: "cargo test -p eightball-excel"
     risk: P1
-    status: planned
+    status: passing
   - id: 3
     description: "Docs and CHANGELOG. depends-on: 2"
     verify: "review"
     risk: P2
-    status: planned
+    status: passing

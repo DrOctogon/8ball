@@ -41,6 +41,11 @@ workbook per feature:
                     by SUMIF, criteria compared per trial (formula criteria and formula cells in
                     the ranges, blank and text cells in criteria ranges, an #N/A cell), value
                     ranges with blank, text and logical cells, and refused criteria
+- match_index.xlsx  MATCH and INDEX (e28s02): constant text keys (case, wildcards, a miss, keys
+                    built with &, LEFT, MID, RIGHT), 2-D INDEX with MATCH folded at import, MATCH
+                    and INDEX on formula keys (a row picked by a constant, whole columns, an
+                    approximate MATCH), IFERROR/IFNA with display text fallbacks, NA(),
+                    IF(c="-",0,c) over a display text cell, and refused cases
 - shared.xlsx       written by hand (openpyxl cannot write shared formulas, LibreOffice rewrites
                     them as plain formulas): shared formulas whose master cell is not the top-left
                     of their `ref` range (calamine expands those from the wrong cell) and one
@@ -363,6 +368,61 @@ def conditional():
     return wb
 
 
+def match_index():
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Model"
+    d = wb.create_sheet("Data")
+    d.append(["Region", 2024, 2025, 2026, None, "Code", "Rate", "Key"])
+    for row in [
+        ("North", 1.5, 2.5, 3.5, None, 10, 0.1, "North 1"),
+        ("South", 4, None, 6, None, 20, 0.2, "South 2"),
+        ("East", 7, 8, 9, None, 30, 0.3, "East 3"),
+        ("Southwest", 10, 11, "=C5*2", None, 40, 0.4, None),
+        ("West", 13, 14, 15, None, 50, 0.5, None),
+    ]:
+        d.append(list(row))
+    rows(ws, 1, [
+        ("Region name", "East"),
+        ("Year", "=2024+1"),
+        ("Code", "=10*3"),
+        ("Approximate code", "=10*3+5"),
+        ("Amount", "=B2*0"),
+        ("Long name", "Easterly"),
+        ("Part a", "South"),
+        ("Part b", 2),
+        ("Text position", '=MATCH("north",Data!A:A,0)'),
+        ("Wildcard position", '=MATCH("Sou*",Data!A2:A6,0)'),
+        ("Missing position", '=MATCH("Nowhere",Data!A2:A6,0)'),
+        ("Two-way fold", '=INDEX(Data!B2:D6,MATCH("East",Data!A2:A6,0),MATCH(2026,Data!B1:D1,0))'),
+        ("Cell key fold", "=INDEX(Data!A1:D6,MATCH(B1,Data!A1:A6,0),3)"),
+        ("Year column", "=MATCH(B2,Data!B1:D1,0)"),
+        ("Row by constant", "=INDEX(Data!B2:D6,3,MATCH(B2,Data!B1:D1,0))"),
+        ("Both per trial", "=INDEX(Data!B2:D6,MATCH(B3,Data!F2:F6,0),MATCH(B2,Data!B1:D1,0))"),
+        ("Approximate", "=MATCH(B4,Data!F2:F6,1)"),
+        ("Whole column", "=INDEX(Data!G:G,MATCH(B3,Data!F:F,0))"),
+        ("Whole columns 2-D", "=INDEX(Data!B:D,MATCH(B3,Data!F:F,0),2)"),
+        ("Caught miss", '=IFERROR(MATCH("zzz",Data!A2:A6,0),"-")'),
+        ("Not available", '=_xlfn.IFNA(VLOOKUP(B2,Data!B1:D2,2,FALSE),"-")'),
+        ("Display error", '=IFERROR(1/B5,"-")'),
+        ("Left key", "=MATCH(LEFT(B6,4),Data!A2:A6,0)"),
+        ("Joined key", '=MATCH(B7&" "&B8,Data!H2:H4,0)'),
+        ("Mid key", '=MATCH(MID("xWestx",2,4)&RIGHT("ab",0),Data!A2:A6,0)'),
+        ("NA caught", "=_xlfn.IFNA(NA(),5)"),
+        ("Total", "=B9+B10+B12+B13+B14+B15+B16+B17+B18+B19+B23+B24+B25+B26"),
+        # Refused: text in a per-trial INDEX table, approximate MATCH over text, a 2-D MATCH.
+        ("Text table", "=INDEX(Data!A2:D6,MATCH(B3,Data!F2:F6,0),B5+2)"),
+        ("Approximate over text", "=MATCH(B4,Data!A2:A6,1)"),
+        ("Two-D match", "=MATCH(B2,Data!B1:D2,0)"),
+        ("Unreachable text", "=INDEX(Data!A2:D6,MATCH(B3,Data!F2:F6,0),MATCH(B2,Data!A1:D1,0))"),
+        # A display text cell read through IF(c="-", 0, c).
+        ("Display source", '=IF(B5=0,"-",B5+1)'),
+        ("Guarded", '=IF(B32="-",0,B32)*2+1'),
+        ("Guarded not", '=IF(B32<>"-",B32,0)+5'),
+    ])
+    return wb
+
+
 def refused():
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -553,6 +613,7 @@ def main(only):
             ("lookups", lookups, ()),
             ("cycles", cycles, ()),
             ("conditional", conditional, ()),
+            ("match_index", match_index, ()),
         ]:
             if want(name):
                 recalc(build(), f"{name}.xlsx", tmp, also=also)

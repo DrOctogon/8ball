@@ -343,6 +343,23 @@ fn build(
         }
     }
 
+    // A cell showing display text that is refused (it reads a refused cell) is presentation when
+    // no imported cell reads it, as other text-valued cells are.
+    let read_by_imported: HashSet<Key> = state
+        .iter()
+        .filter(|(_, s)| matches!(s, State::Ok))
+        .flat_map(|(k, _)| ok(k).into_iter().flat_map(Translation::cells))
+        .collect();
+    for (k, s) in state.iter_mut() {
+        if matches!(s, State::Refused { .. })
+            && translate::is_text(book.sheets[k.0].value(k.1))
+            && ok(k).is_some_and(|t| t.notes.contains(&Note::DisplayText))
+            && !read_by_imported.contains(k)
+        {
+            *s = State::Presentation;
+        }
+    }
+
     // Nodes: converted formulas, the constants they read, and constant outputs; plus a table
     // input per lookup table and a boolean input per text switch.
     let mut needed: BTreeSet<Key> = BTreeSet::new();

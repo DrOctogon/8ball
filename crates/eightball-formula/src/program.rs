@@ -641,7 +641,7 @@ impl Program {
                     Shape::Table => Err(LowerError {
                         code: "E024",
                         message: format!(
-                            "'{}' is a table; use it as the table of VLOOKUP or HLOOKUP",
+                            "'{}' is a table; use it as the table of VLOOKUP, HLOOKUP, INDEX or MATCH or as a range of SUMIFS, COUNTIFS, …",
                             n.name
                         ),
                     }),
@@ -669,6 +669,7 @@ impl Program {
                 Ok(())
             }
             Expr::Call(f, args) if f.is_range(0) => self.check_ranges(*f, args),
+            Expr::Call(f @ (Func::Index | Func::Match), args) => self.check_index(*f, args),
             Expr::Call(f, args) => {
                 for (i, a) in args.iter().enumerate() {
                     self.check_shapes(a, f.accepts_list(i) && matches!(a, Expr::Node(_)))?;
@@ -676,6 +677,76 @@ impl Program {
                 Ok(())
             }
         }
+    }
+
+    /// INDEX and MATCH: the range names a list or table (MATCH: one row or column; INDEX with one
+    /// index on a table: one row or column); a constant range searched by approximate MATCH is
+    /// sorted (ascending for type 1, descending for -1).
+    fn check_index(&self, f: Func, args: &[Expr]) -> Result<(), LowerError> {
+        let e = |message: String| LowerError {
+            code: "E024",
+            message,
+        };
+        let r = if f == Func::Index { 0 } else { 1 };
+        for (i, a) in args.iter().enumerate() {
+            if i != r {
+                self.check_shapes(a, false)?;
+            }
+        }
+        let Expr::Node(k) = &args[r] else {
+            return self.check_shapes(&args[r], false);
+        };
+        let node = &self.nodes[*k];
+        let (rows, cols, values): (usize, usize, Option<Vec<f64>>) = match (&node.shape, &node.def)
+        {
+            (Shape::Table, Def::Const(Val::Table(t))) => (
+                t.len(),
+                t.first().map_or(0, Vec::len),
+                Some(t.iter().flatten().copied().collect()),
+            ),
+            (Shape::Table, Def::Formula(Expr::Call(Func::Table, cells))) => {
+                let cols = cells[0].num().unwrap_or(1.0) as usize;
+                ((cells.len() - 1) / cols.max(1), cols, None)
+            }
+            (Shape::List, Def::Const(Val::List(l))) => (l.len(), 1, Some(l.to_vec())),
+            _ => return self.check_shapes(&args[r], f == Func::Index),
+        };
+        let name = &node.name;
+        let one_line = rows == 1 || cols == 1;
+        if f == Func::Match && !one_line {
+            return Err(e(format!(
+                "MATCH searches one row or column; '{name}' is {rows} × {cols}"
+            )));
+        }
+        if f == Func::Index && args.len() == 2 && !one_line {
+            return Err(e(format!(
+                "INDEX on table '{name}' ({rows} × {cols}) needs a row and a column"
+            )));
+        }
+        let kind = match args.get(2) {
+            None => Some(1.0),
+            Some(Expr::Num(t)) => Some(t.trunc()),
+            Some(Expr::Unary(UnOp::Neg, a)) => a.num().map(|t| -t.trunc()),
+            Some(_) => None,
+        };
+        if let (Func::Match, Some(kind), Some(v)) = (f, kind, values)
+            && kind != 0.0
+            && let Some(w) = v
+                .windows(2)
+                .position(|w| if kind > 0.0 { w[1] < w[0] } else { w[1] > w[0] })
+        {
+            let order = if kind > 0.0 {
+                "ascending"
+            } else {
+                "descending"
+            };
+            return Err(e(format!(
+                "MATCH type {kind} needs '{name}' sorted {order} ({} comes after {}); sort it or use type 0",
+                v[w + 1],
+                v[w]
+            )));
+        }
+        Ok(())
     }
 
     /// A conditional aggregate's ranges name a list, table or scalar (a per-period value is one
@@ -1001,6 +1072,56 @@ fn range_at(v: &Val, i: usize, t: usize) -> f64 {
     }
 }
 
+fn is_table(v: &Val) -> bool {
+    matches!(v, Val::Table(_) | Val::RefTable { .. })
+}
+
+/// (rows, columns) of a range: a list or per-period row is one column.
+fn range_dims(v: &Val) -> (usize, usize) {
+    match v {
+        Val::Table(rows) => (rows.len(), rows.first().map_or(0, Vec::len)),
+        Val::RefTable { cols, cells } => (cells.len() / (*cols).max(1), *cols),
+        v => (range_len(v), 1),
+    }
+}
+
+/// MATCH(key, range, [type]) and INDEX(range, row, [column]) on tables (INDEX of a list with one
+/// index is [`Func::apply`]'s).
+fn lookup_range(f: Func, vals: &[Val], n: usize, varying: bool) -> Val {
+    let varying = varying
+        || vals.iter().any(|v| match v {
+            Val::RefTable { cells, .. } => cells.iter().any(|c| matches!(c, Val::Trials(_))),
+            _ => false,
+        });
+    let at = |t: usize| {
+        if f == Func::Match {
+            let range = &vals[1];
+            let kind = vals.get(2).map_or(1.0, |v| v.at(t));
+            crate::func::find(
+                range_len(range),
+                |i| range_at(range, i, t),
+                vals[0].at(t),
+                kind,
+            )
+        } else {
+            let range = &vals[0];
+            let (rows, cols) = range_dims(range);
+            crate::func::index(
+                rows,
+                cols,
+                |r, c| range_at(range, r * cols + c, t),
+                vals[1].at(t),
+                vals.get(2).map(|v| v.at(t)),
+            )
+        }
+    };
+    if varying {
+        Val::Trials((0..n).map(at).collect())
+    } else {
+        Val::Const(at(0))
+    }
+}
+
 /// SUMIF(S), COUNTIF(S), AVERAGEIFS, MINIFS, MAXIFS over ranges of one size (else NaN).
 fn conditional(f: Func, vals: &[Val], n: usize, varying: bool) -> Val {
     use crate::func::{Criterion, round15};
@@ -1059,6 +1180,9 @@ fn call(f: Func, vals: &[Val], n: usize) -> Val {
     }
     if f.is_range(0) {
         return conditional(f, vals, n, varying);
+    }
+    if f == Func::Match || (f == Func::Index && (vals.len() == 3 || is_table(&vals[0]))) {
+        return lookup_range(f, vals, n, varying);
     }
     if let (Func::Vlookup | Func::Hlookup, Some(Val::RefTable { cols, cells })) = (f, vals.get(1)) {
         let rows = cells.len() / (*cols).max(1);

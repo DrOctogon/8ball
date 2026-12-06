@@ -159,6 +159,46 @@ GROUPS = {
             "COUNTIFS(grid, \">2\", grid_key, 1)",
         ],
     },
+    "lookup": {
+        "inputs": {
+            "asc": [10, 20, 20, 30, 50],
+            "desc": [50, 30, 20, 20, 10],
+            "codes": [3, 1, 4, 1, 5],
+            "gaps": [1, None, 3, None],
+            "grid": [[1, 2, 3], [4, 5, 6], [7, 8, 9]],
+            "across": [[10, 20, 30]],
+        },
+        "cases": [
+            "MATCH(20, asc)",                           # ties: binary search
+            "MATCH(25, asc, 1)",
+            "MATCH(5, asc, 1)",                         # below the first value
+            "MATCH(100, asc, 1)",
+            "MATCH(20, asc, 0)",                        # first equal value
+            "MATCH(21, asc, 0)",                        # not found
+            "MATCH(20, desc, -1)",
+            "MATCH(25, desc, -1)",
+            "MATCH(60, desc, -1)",
+            "MATCH(5, desc, -1)",
+            "MATCH(1, codes, 0)",
+            "MATCH(0, gaps, 0)",                        # a blank is not 0
+            "MATCH(3, gaps, 0)",
+            "MATCH(20, across, 0)",
+            "MATCH(31, across, 1)",
+            "INDEX(grid, 2, 3)",
+            "INDEX(grid, 3.9, 1.2)",                    # truncated
+            "INDEX(grid, 4, 1)",                        # #REF!
+            "INDEX(across, 2)",
+            "INDEX(asc, 4)",
+            "INDEX(asc, 6)",
+            "INDEX(asc, 2, 1)",
+            "INDEX(grid, MATCH(4, codes, 0), MATCH(30, across, 0))",
+            "IFNA(MATCH(21, asc, 0), -1)",
+            "IFNA(MATCH(20, asc, 0), -1)",
+            "IFNA(NA(), 3)",
+            "IFNA(1/0, 7)",                             # #DIV/0! is not #N/A
+            "IFERROR(MATCH(21, asc, 0), -2)",
+        ],
+    },
 }
 
 XLFN = ("MINIFS", "MAXIFS", "IFNA", "DAYS")

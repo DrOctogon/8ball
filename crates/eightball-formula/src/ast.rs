@@ -45,6 +45,14 @@ pub enum Expr {
 }
 
 impl Expr {
+    /// The number of a literal.
+    pub fn num(&self) -> Option<f64> {
+        match self {
+            Expr::Num(v) => Some(*v),
+            _ => None,
+        }
+    }
+
     /// Node indices this expression needs *in the same period*. `PREV(x)` does not depend on
     /// the current value of `x`, so it is excluded (its initial value is included).
     pub fn refs(&self, out: &mut Vec<usize>) {

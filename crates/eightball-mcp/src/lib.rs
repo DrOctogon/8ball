@@ -308,8 +308,33 @@ pub fn tools() -> Vec<Value> {
                 "seed": { "type": "integer", "minimum": 0 },
                 "sampling": { "type": "string", "enum": ["monte_carlo", "latin_hypercube", "sobol"] },
                 "decisions": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Decision values to use (default: their initial values)." },
-                "inputs": { "type": "object", "description": "Replace values of the model's existing `inputs` for this run (e.g. from spreadsheet cells)." }
+                "inputs": { "type": "object", "description": "Replace values of the model's existing `inputs` for this run (e.g. from spreadsheet cells)." },
+                "scenario": { "type": "string", "description": "Run this scenario of the model's `scenarios` section instead of the base model (the receipt names it)." }
             })),
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "run_scenarios",
+            "title": "Run and compare scenarios",
+            "description": "Run the base model and every scenario of its `scenarios` section with common random numbers (one seed, trials and sampling; each assumption's random stream is keyed by its name), as `8ball scenarios`. Returns the shared `seed`, `trials` and `sampling`, `scenarios` (base first: name, description, overrides in words) and `comparison` as compare_runs gives it, the base being the baseline: each output's mean, median, std, p5, p95 and certainty per run, differences from the base and `beyond_error` (|difference| > 1.96 standard errors, treating runs as independent, so conservative here; null where not tested).",
+            "inputSchema": with_model(json!({
+                "trials": { "type": "integer", "minimum": 1 },
+                "seed": { "type": "integer", "minimum": 0, "description": "Seed shared by every run (default: the model's, else one drawn for all runs)." },
+                "sampling": { "type": "string", "enum": ["monte_carlo", "latin_hypercube", "sobol"] },
+                "decisions": { "type": "object", "additionalProperties": { "type": "number" } }
+            })),
+            "annotations": ro(),
+        }),
+        json!({
+            "name": "diff_models",
+            "title": "What changed between two models",
+            "description": "Semantic diff of two models, as `8ball diff --json`: `counts` (added, removed, changed) and `changes`, each with `path` (e.g. assumptions.churn), `kind`, `section`, `name`, `summary` (the change in a sentence, e.g. `Assumption churn (beta pert): max 0.15 → 0.2`) and `detail`. Covers inputs, assumptions (distribution and parameters), formulas, outputs, decisions, data (fetch, prepare steps), forecasts, estimates, scenarios, settings and every other field; formatting, comments and key order do not count.",
+            "inputSchema": { "type": "object", "properties": {
+                "old_path": { "type": "string", "description": "Older model file. Give this or `old_model`." },
+                "old_model": { "type": "string", "description": "Older model text (YAML or JSON)." },
+                "new_path": { "type": "string", "description": "Newer model file. Give this or `new_model`." },
+                "new_model": { "type": "string", "description": "Newer model text (YAML or JSON)." }
+            } },
             "annotations": ro(),
         }),
         json!({
@@ -671,13 +696,15 @@ pub fn tools() -> Vec<Value> {
         json!({
             "name": "write_report",
             "title": "Write a report (HTML, PDF, Excel)",
-            "description": "Simulate the model once and write a self-contained HTML report (charts, statistics, sensitivity, assumptions, receipt) to `output`, the same report as a PDF (vector charts, embedded font) to `pdf`, and/or an Excel workbook (sheets Inputs, Assumptions, Outputs with statistics and percentiles 1-99, Sensitivity, Charts with native Excel charts, Run) to `xlsx`. Give at least one. Returns `written` (the first file), `bytes` and every file written in `files`.",
+            "description": "Simulate the model once and write a self-contained HTML report (charts, statistics, sensitivity, assumptions, receipt) to `output`, the same report as a PDF (vector charts, embedded font) to `pdf`, and/or an Excel workbook (sheets Inputs, Assumptions, Outputs with statistics and percentiles 1-99, Sensitivity, Charts with native Excel charts, Run) to `xlsx`. Give at least one. With `scenario`, the report is of that scenario. With `scenarios: true`, runs the base and every scenario as run_scenarios and writes the scenario report instead (`pdf` and/or `xlsx`: overrides, comparison, each run's statistics). Returns `written` (the first file), `bytes` and every file written in `files`.",
             "inputSchema": with_model(json!({
                 "output": { "type": "string", "description": "Path of the .html file to write." },
                 "pdf": { "type": "string", "description": "Path of the .pdf file to write." },
                 "xlsx": { "type": "string", "description": "Path of the .xlsx workbook to write." },
                 "trials": { "type": "integer", "minimum": 1 },
-                "seed": { "type": "integer", "minimum": 0 }
+                "seed": { "type": "integer", "minimum": 0 },
+                "scenario": { "type": "string", "description": "Report on this scenario of the model instead of the base model." },
+                "scenarios": { "type": "boolean", "default": false, "description": "Write the scenario comparison report (PDF and/or xlsx) of the base and every scenario." }
             })),
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false },
         }),
@@ -859,7 +886,11 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
                 base_dir: base,
                 ..Default::default()
             };
-            let r = eightball_sim::run(&m, &o).map_err(sim_err)?;
+            let r = match s(a, "scenario") {
+                Some(name) => eightball_sim::run_scenario(&m, name, &o).map(|(_, r)| r),
+                None => eightball_sim::run(&m, &o),
+            }
+            .map_err(sim_err)?;
             let mut v = serde_json::to_value(&r).map_err(|e| e.to_string())?;
             // Agents rarely need per-assumption summaries; keep the payload focused.
             if let Some(obj) = v.as_object_mut() {
@@ -1215,8 +1246,15 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
                 base_dir: base,
                 ..Default::default()
             };
-            let r = eightball_sim::run(&m, &o).map_err(sim_err)?;
             let today = eightball_report::today_utc();
+            if a.get("scenarios").and_then(Value::as_bool) == Some(true) {
+                return scenario_report(a, &m, &o, &today);
+            }
+            let (m, r) = match s(a, "scenario") {
+                Some(name) => eightball_sim::run_scenario(&m, name, &o),
+                None => eightball_sim::run(&m, &o).map(|r| (m, r)),
+            }
+            .map_err(sim_err)?;
             let mut files = Vec::new();
             if let Some(out) = s(a, "output") {
                 files.push((out, eightball_report::render(&m, &r, &today).into_bytes()));
@@ -1236,10 +1274,114 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
             }))
         }
         "compare_runs" => compare_runs(a),
+        "run_scenarios" => {
+            let (m, base) = load_model(a)?;
+            let o = run_options(a, base)?;
+            let sc = run_scenarios(&m, &o)?;
+            serde_json::to_value(sc).map_err(|e| e.to_string())
+        }
+        "diff_models" => {
+            let side = |which: &str| -> Result<Model, String> {
+                let mut args = serde_json::Map::new();
+                if let Some(p) = s(a, &format!("{which}_path")) {
+                    args.insert("path".into(), json!(p));
+                }
+                if let Some(t) = s(a, &format!("{which}_model")) {
+                    args.insert("model".into(), json!(t));
+                }
+                load_model(&Value::Object(args))
+                    .map(|(m, _)| m)
+                    .map_err(|e| match e.as_str() {
+                        "give the model as `model` (YAML text) or `path` (file)" => {
+                            format!("give `{which}_path` or `{which}_model`")
+                        }
+                        _ => format!("{which}: {e}"),
+                    })
+            };
+            let changes = eightball_store::model_diff(&side("old")?, &side("new")?);
+            let count =
+                |k: eightball_store::ChangeKind| changes.iter().filter(|c| c.kind == k).count();
+            Ok(json!({
+                "counts": {
+                    "added": count(eightball_store::ChangeKind::Added),
+                    "removed": count(eightball_store::ChangeKind::Removed),
+                    "changed": count(eightball_store::ChangeKind::Changed),
+                },
+                "changes": changes,
+            }))
+        }
         "import_excel" => import_excel(a),
         "prepare_data" => prepare_data(a),
         other => Err(format!("unknown tool '{other}'")),
     }
+}
+
+/// Run options shared by every scenario run: trials, seed, sampling and decisions.
+fn run_options(
+    a: &Value,
+    base: Option<PathBuf>,
+) -> Result<eightball_sim::RunOptions<'static>, String> {
+    let sampling = match s(a, "sampling") {
+        None => None,
+        Some(x) => {
+            Some(serde_json::from_value(json!(x)).map_err(|_| format!("unknown sampling '{x}'"))?)
+        }
+    };
+    Ok(eightball_sim::RunOptions {
+        trials: u(a, "trials"),
+        seed: u(a, "seed"),
+        sampling,
+        decisions: a
+            .get("decisions")
+            .and_then(Value::as_object)
+            .map(|o| {
+                o.iter()
+                    .filter_map(|(k, v)| v.as_f64().map(|x| (k.clone(), x)))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        base_dir: base,
+        ..Default::default()
+    })
+}
+
+fn run_scenarios(
+    m: &Model,
+    o: &eightball_sim::RunOptions,
+) -> Result<eightball_store::ScenarioComparison, String> {
+    if m.scenarios.is_empty() {
+        return Err("the model has no `scenarios` section to compare".into());
+    }
+    eightball_store::run_scenarios(m, o).map_err(sim_err)
+}
+
+/// `write_report` with `scenarios: true`: the scenario PDF and/or workbook.
+fn scenario_report(
+    a: &Value,
+    m: &Model,
+    o: &eightball_sim::RunOptions,
+    today: &str,
+) -> Result<Value, String> {
+    if s(a, "output").is_some() || (s(a, "pdf").is_none() && s(a, "xlsx").is_none()) {
+        return Err(
+            "the scenario report is a PDF (`pdf`) and/or workbook (`xlsx`), not HTML".into(),
+        );
+    }
+    let sc = run_scenarios(m, o)?;
+    let mut files = Vec::new();
+    if let Some(out) = s(a, "pdf") {
+        files.push((out, eightball_report::render_scenarios_pdf(&sc, today)));
+    }
+    if let Some(out) = s(a, "xlsx") {
+        files.push((out, eightball_report::render_scenarios_xlsx(&sc, today)?));
+    }
+    for (out, bytes) in &files {
+        std::fs::write(out, bytes).map_err(|e| format!("cannot write {out}: {e}"))?;
+    }
+    Ok(json!({
+        "written": files[0].0, "bytes": files[0].1.len(), "seed": sc.seed,
+        "files": files.iter().map(|(p, b)| json!({ "path": p, "bytes": b.len() })).collect::<Vec<_>>(),
+    }))
 }
 
 fn compare_runs(a: &Value) -> Result<Value, String> {
@@ -2421,5 +2563,118 @@ mod prepare_tests {
         );
         let e = call("prepare_data", &json!({ "model": model, "entry": "nope" })).unwrap_err();
         assert!(e.contains("unknown data entry 'nope'"), "{e}");
+    }
+}
+
+#[cfg(test)]
+mod scenario_tests {
+    use super::*;
+
+    fn template(id: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../templates/{id}.8ball.yaml"))
+    }
+
+    #[test]
+    fn run_scenarios_equals_separate_scenario_runs() {
+        let path = template("saas-dcf-scenarios");
+        let args = json!({ "path": path, "seed": 5, "trials": 1000 });
+        let sc = call("run_scenarios", &args).unwrap();
+        assert_eq!(sc["seed"], 5);
+        let names: Vec<&str> = sc["scenarios"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(names, ["base", "bear", "bull", "higher_discount_rate"]);
+        assert_eq!(sc["comparison"]["runs"][1]["label"], "bear");
+        let mean = |r: &Value| {
+            r["outputs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|o| o["name"] == "enterprise_value")
+                .unwrap()["summary"]["mean"]
+                .clone()
+        };
+        let compared = sc["comparison"]["outputs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|o| o["output"] == "enterprise_value")
+            .unwrap()["stats"][0]["values"]
+            .clone();
+        for (i, name) in names.iter().enumerate() {
+            let mut a = args.clone();
+            if i > 0 {
+                a["scenario"] = json!(name);
+            }
+            let r = call("run_simulation", &a).unwrap();
+            assert_eq!(compared[i], mean(&r), "{name}");
+            assert_eq!(
+                r["receipt"].get("scenario").map(|s| s == name),
+                (i > 0).then_some(true)
+            );
+        }
+        let err = call(
+            "run_simulation",
+            &json!({ "path": path, "scenario": "nope" }),
+        )
+        .unwrap_err();
+        assert!(err.contains("E026") && err.contains("bear"), "{err}");
+        assert!(
+            call("run_scenarios", &json!({ "path": template("saas-dcf") }))
+                .unwrap_err()
+                .contains("no `scenarios`")
+        );
+
+        let dir = std::env::temp_dir().join(format!("8ball-mcp-scenarios-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (pdf, xlsx) = (dir.join("s.pdf"), dir.join("s.xlsx"));
+        let w = call("write_report", &json!({ "path": path, "scenarios": true, "pdf": pdf, "xlsx": xlsx, "trials": 500, "seed": 1 })).unwrap();
+        assert_eq!(w["files"].as_array().unwrap().len(), 2);
+        assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF-"));
+        assert!(
+            call(
+                "write_report",
+                &json!({ "path": path, "scenarios": true, "output": dir.join("s.html") })
+            )
+            .is_err()
+        );
+        let w = call(
+            "write_report",
+            &json!({ "path": path, "scenario": "bear", "pdf": pdf, "trials": 500 }),
+        )
+        .unwrap();
+        assert!(w["bytes"].as_u64().unwrap() > 1000);
+    }
+
+    #[test]
+    fn diff_models_takes_paths_or_text() {
+        let old = template("saas-dcf");
+        let new_text = std::fs::read_to_string(template("saas-dcf-scenarios")).unwrap();
+        let d = call(
+            "diff_models",
+            &json!({ "old_path": old, "new_model": new_text }),
+        )
+        .unwrap();
+        assert_eq!(
+            d["counts"],
+            json!({ "added": 3, "removed": 0, "changed": 3 })
+        );
+        let summaries: Vec<&str> = d["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["summary"].as_str().unwrap())
+            .collect();
+        assert!(
+            summaries.contains(&"New scenario bear (2 overrides)"),
+            "{summaries:?}"
+        );
+        assert_eq!(
+            call("diff_models", &json!({ "old_path": old })).unwrap_err(),
+            "give `new_path` or `new_model`"
+        );
     }
 }

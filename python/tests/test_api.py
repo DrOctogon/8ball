@@ -373,6 +373,7 @@ def test_interface_parity_with_mcp():
         "import_excel": eb.import_excel, "prepare_data": eb.prepare, "regression": eb.regress,
         "estimate_elasticity": eb.estimate_elasticity, "estimate_lift": eb.estimate_lift,
         "compare_runs": eb.compare,
+        "run_scenarios": eb.Model.scenarios, "diff_models": eb.diff,
     }
     assert {t["name"] for t in eb.tools()} == set(covered)
 
@@ -695,3 +696,31 @@ def test_fast_arima_search_reports_a_selection_check():
     assert "arima_search_check" not in eb.forecast(path, 3, id="store", methods=["arima"])["summary"]
     with pytest.raises(eb.ModelError, match="arima_search"):
         eb.forecast(path, 3, id="store", arima_search="slow")
+
+
+def test_scenarios_run_with_common_random_numbers(tmp_path):
+    m = eb.Model.from_template("saas-dcf-scenarios")
+    sc = m.scenarios(trials=2000, seed=4)
+    assert [s["name"] for s in sc["scenarios"]] == ["base", "bear", "bull", "higher_discount_rate"]
+    assert sc["scenarios"][3]["overrides"] == ["input discount_rate: 0.1 → 0.12"]
+    ev = next(o for o in sc["comparison"]["outputs"] if o["output"] == "enterprise_value")
+    mean = ev["stats"][0]
+    assert mean["stat"] == "mean" and mean["beyond_error"] == [None, True, True, True]
+    # Each scenario equals its own run (same seed): common random numbers.
+    for i, name in enumerate(["bear", "bull", "higher_discount_rate"], start=1):
+        assert mean["values"][i] == m.run(trials=2000, seed=4, scenario=name)["enterprise_value"].mean
+    assert m.run(trials=2000, seed=4, scenario="bear").receipt["scenario"] == "bear"
+    with pytest.raises(eb.ModelError, match="E026"):
+        m.run(scenario="nope")
+    pdf, xlsx = tmp_path / "s.pdf", tmp_path / "s.xlsx"
+    assert m.report(pdf=pdf, xlsx=xlsx, trials=500, seed=1, scenarios=True) == str(pdf)
+    assert pdf.read_bytes().startswith(b"%PDF-") and xlsx.read_bytes().startswith(b"PK")
+
+
+def test_diff_lists_changes_in_sentences(tmp_path):
+    old = eb.Model.from_template("saas-dcf")
+    new = eb.Model.from_template("saas-dcf-scenarios", write_to=str(tmp_path))
+    d = eb.diff(old, new.path)
+    assert d["counts"] == {"added": 3, "removed": 0, "changed": 3}
+    assert "New scenario bull (2 overrides)" in [c["summary"] for c in d["changes"]]
+    assert eb.diff(new.text, new)["changes"] == []

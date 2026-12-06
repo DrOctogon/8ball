@@ -1,7 +1,7 @@
 story_id: e30s03
 title: Scenarios and diff on every surface
 spec: e30s03-surfaces.md
-status: planned
+status: passing
 bcps: 5
 risk: P2
 tasks:
@@ -9,29 +9,29 @@ tasks:
     description: "MCP run_scenarios, diff_models; scenario in run_simulation and write_report"
     verify: "cargo test -p eightball-mcp scenario && cargo test -p eightball-mcp diff"
     risk: P2
-    status: planned
+    status: passing
     allure: { severity: normal, categories: ["mcp"] }
   - id: 2
     description: "Python Model.scenarios, Model.run(scenario=), Model.report(scenarios=), eightball.diff; parity test. depends-on: 1"
     verify: "cd python && pytest -q tests -k 'scenario or diff or parity'"
     risk: P2
-    status: planned
+    status: passing
     allure: { severity: normal, categories: ["python"] }
   - id: 3
     description: "R eb_run(scenario=), eb_scenarios, eb_report(scenarios=), eb_diff with Rd and tests"
     verify: "cd integrations/r && R CMD INSTALL eightball && Rscript -e 'testthat::test_dir(\"eightball/tests/testthat\")'"
     risk: P3
-    status: planned
+    status: passing
     allure: { severity: minor, categories: ["r"] }
   - id: 4
     description: "Desktop Decisions → Scenarios (editor, comparison, exports) and History → Diff with…, Playwright + axe. depends-on: 1"
     verify: "cd apps/desktop && npm run build && CI=1 npx playwright test -g 'scenario|Diff with'"
     risk: P2
-    status: planned
+    status: passing
     allure: { severity: normal, categories: ["desktop", "a11y"] }
   - id: 5
-    description: "docs/v2.md section 23, model-format reference, CHANGELOG [Unreleased]"
+    description: "docs/v2.md section 23 (surfaces), R README, e2e README, CHANGELOG [Unreleased]; the format reference and s01/s02 docs land with their stories"
     verify: "grep -q '## 23. Scenarios and model diff' docs/v2.md"
     risk: P3
-    status: planned
+    status: passing
     allure: { severity: minor, categories: ["docs"] }

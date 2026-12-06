@@ -48,13 +48,14 @@ const kindOf = (n: TreeNode) => ("decision" in n ? "decision" : "chance" in n ? 
 const param = (s: string): Param => (s.trim() !== "" && Number.isFinite(Number(s)) ? Number(s) : s.trim());
 
 /** Text field that commits on blur or Enter, so half-typed numbers ("0.") do not round-trip. */
-function CommitInput({ value, onCommit, label, width }: { value: string; onCommit: (v: string) => void; label: string; width?: number }) {
+export function CommitInput({ value, onCommit, label, width, placeholder }: { value: string; onCommit: (v: string) => void; label: string; width?: number; placeholder?: string }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
   return (
     <input
       value={draft}
       aria-label={label}
+      placeholder={placeholder}
       style={{ width: width ?? 120 }}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => draft !== value && onCommit(draft)}

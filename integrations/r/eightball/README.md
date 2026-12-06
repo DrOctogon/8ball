@@ -36,8 +36,10 @@ eb_forecast(c(112, 118, 132, 129, 121, 135, 148, 148), horizon = 3)
 
 | Function | CLI | Returns |
 |---|---|---|
-| `eb_run(model, trials, seed, sampling, decisions, ...)` | `run` | `outputs` and `assumptions` data frames (summary, P0–P100, certainty, VaR/CVaR), `receipt`, `warnings`, `raw`, `json` |
-| `eb_report(model, file, trials, seed)` | `report` | path of the HTML report |
+| `eb_run(model, trials, seed, sampling, decisions, scenario, ...)` | `run` | `outputs` and `assumptions` data frames (summary, P0–P100, certainty, VaR/CVaR), `receipt`, `warnings`, `raw`, `json` |
+| `eb_report(model, file, trials, seed, scenario)` | `report` | path of the HTML report |
+| `eb_scenarios(model, trials, seed, sampling, decisions, pdf, xlsx)` | `scenarios` | `comparison` data frame (output, stat, scenario, value, delta from the base, std_error, beyond_error), `scenarios` (name, description, overrides), `seed`, `raw`, `json` |
+| `eb_diff(old, new)` | `diff` | data frame of changes (kind, path, section, name, summary, detail), `counts` attribute |
 | `eb_optimize(model, algorithm, max_candidates, trials, seed, ...)` | `optimize` | `candidates` data frame, `best` row or `pareto` rows, `raw`, `json` |
 | `eb_forecast(data, horizon, id, ...)` | `forecast` | data frame `series, label, method, forecast, lower, upper` |
 | `eb_validate(model, strict)` | `validate` | `ok`, `diagnostics` data frame |

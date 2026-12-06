@@ -1100,8 +1100,8 @@ pub fn ai_elicit(
     }
 }
 
-/// Run the model and render the self-contained HTML report.
-/// Simulate and render a report: `kind` is `html` (default), `pdf` or `xlsx` (a workbook).
+/// Simulate and render a report: `kind` is `html` (default), `pdf` or `xlsx` (a workbook), or
+/// `scenarios-pdf` / `scenarios-xlsx` for the scenario comparison report.
 pub fn report_for(
     text: &str,
     trials: Option<u64>,
@@ -1110,16 +1110,23 @@ pub fn report_for(
     kind: Option<&str>,
 ) -> Result<Vec<u8>, UiError> {
     let model = parse(text)?;
-    let result = eightball_sim::run(
-        &model,
-        &RunOptions {
-            base_dir: base_of(path),
-            trials,
-            seed,
-            ..Default::default()
-        },
-    )?;
+    let opts = RunOptions {
+        base_dir: base_of(path),
+        trials,
+        seed,
+        ..Default::default()
+    };
     let today = eightball_report::today_utc();
+    // The scenario report: the base and every scenario with common random numbers.
+    if let Some(k @ ("scenarios-pdf" | "scenarios-xlsx")) = kind {
+        let sc = eightball_store::run_scenarios(&model, &opts)?;
+        return if k == "scenarios-pdf" {
+            Ok(eightball_report::render_scenarios_pdf(&sc, &today))
+        } else {
+            eightball_report::render_scenarios_xlsx(&sc, &today).map_err(err)
+        };
+    }
+    let result = eightball_sim::run(&model, &opts)?;
     Ok(match kind {
         Some("pdf") => eightball_report::render_pdf(&model, &result, &today),
         Some("xlsx") => eightball_report::render_xlsx(&model, &result, &today).map_err(err)?,
@@ -1222,6 +1229,8 @@ pub const ENGINE_TOOLS: &[&str] = &[
     "estimate_lift",
     "efficient_frontier",
     "prepare_data",
+    "run_scenarios",
+    "diff_models",
 ];
 
 pub fn engine_call(tool: &str, args: &serde_json::Value) -> Result<serde_json::Value, UiError> {

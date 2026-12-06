@@ -40,7 +40,14 @@ export type Model = {
   formulas?: Record<string, string>;
   outputs?: Record<string, Output>;
   decisions?: Record<string, { type: string; [k: string]: unknown }>;
+  scenarios?: Record<string, Scenario>;
   [section: string]: unknown;
+};
+/** A named scenario (crates/eightball-model/src/types.rs `Scenario`). */
+export type Scenario = {
+  description?: string;
+  inputs?: Record<string, number | boolean | number[] | number[][] | string>;
+  assumptions?: Record<string, { dist?: Dist; params?: Record<string, Param> }>;
 };
 
 export type Validation = {
@@ -109,8 +116,10 @@ export type HistoryEntry = {
   run?: { run_id: string; seed: number; trials: number; sampling: string; outputs: Record<string, OutputSummary> };
 };
 export type HistoryView = { current: string; branches: Record<string, string>; entries: HistoryEntry[] };
-export type ReportKind = "html" | "pdf" | "xlsx";
-export type Change = { path: string; kind: "added" | "removed" | "changed"; detail: string };
+export type ReportKind = "html" | "pdf" | "xlsx" | "scenarios-pdf" | "scenarios-xlsx";
+export type Change = { path: string; kind: "added" | "removed" | "changed"; section: string; name: string | null; summary: string; detail: string };
+/** MCP `diff_models` (`8ball diff --json`). */
+export type ModelDiff = { counts: { added: number; removed: number; changed: number }; changes: Change[] };
 /** `eightball_store::Comparison`: per output and statistic, one entry per run (first = baseline). */
 export type Comparison = {
   runs: { label: string; run_id: string; trials: number; seed: number; sampling: string }[];
@@ -119,6 +128,12 @@ export type Comparison = {
     stats: { stat: string; values: (number | null)[]; deltas: (number | null)[]; delta_std_errors: (number | null)[]; beyond_error: (boolean | null)[] }[];
   }[];
   z: number;
+};
+/** MCP `run_scenarios` (`eightball_store::ScenarioComparison`): the base first. */
+export type ScenarioComparison = {
+  seed: number; trials: number; sampling: Sampling;
+  scenarios: { name: string; description?: string; overrides: string[] }[];
+  comparison: Comparison;
 };
 export type Contribution = { change: string; detail: string; delta_mean: number | null; delta_p5: number | null; delta_p95: number | null; note?: string };
 export type Explanation = {

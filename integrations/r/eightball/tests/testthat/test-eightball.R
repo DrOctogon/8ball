@@ -77,3 +77,33 @@ test_that("templates that read data are copied with their data folder", {
   expect_error(eb_template("nope", templates = templates_dir()), "unknown template 'nope'; available: .*futura-apartments")
   expect_error(eb_template("futura-apartments", templates = ""), "templates directory not found")
 })
+
+test_that("scenarios run with common random numbers and compare with the base", {
+  skip_if_no_8ball()
+  skip_if_no_templates()
+  model <- eb_template("saas-dcf-scenarios", templates = templates_dir())
+  pdf <- file.path(tempdir(), "scenarios.pdf")
+  s <- eb_scenarios(model, trials = 2000, seed = 4, pdf = pdf)
+  expect_true(file.size(pdf) > 1000)
+  expect_equal(s$seed, 4)
+  expect_equal(s$scenarios$name, c("base", "bear", "bull", "higher_discount_rate"))
+  expect_equal(s$scenarios$overrides[4], "input discount_rate: 0.1 → 0.12")
+  mean <- subset(s$comparison, output == "enterprise_value" & stat == "mean")
+  expect_equal(mean$scenario, s$scenarios$name)
+  expect_equal(mean$beyond_error, c(NA, TRUE, TRUE, TRUE))
+  # A scenario equals its own run with the same seed.
+  bear <- eb_run(model, trials = 2000, seed = 4, scenario = "bear")
+  expect_identical(bear$outputs$mean[bear$outputs$name == "enterprise_value"], mean$value[2])
+  expect_equal(bear$receipt$scenario, "bear")
+  expect_error(eb_run(model, scenario = "nope"), "unknown scenario 'nope'")
+})
+
+test_that("diff lists model changes in sentences", {
+  skip_if_no_8ball()
+  skip_if_no_templates()
+  d <- eb_diff(file.path(templates_dir(), "saas-dcf.8ball.yaml"),
+               file.path(templates_dir(), "saas-dcf-scenarios.8ball.yaml"))
+  expect_equal(unname(attr(d, "counts")[c("added", "removed", "changed")]), c(3, 0, 3))
+  expect_true("New scenario bear (2 overrides)" %in% d$summary)
+  expect_true(all(d$section[d$kind == "added"] == "scenarios"))
+})

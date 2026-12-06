@@ -6,6 +6,54 @@ const STAT_LABELS: Record<string, string> = {
   mean: "Mean", median: "Median", std: "Std. deviation", p5: "P5", p95: "P95", certainty: "Certainty",
 };
 
+/// One table per output: each statistic in every run, the difference from the first run and
+/// whether it is beyond Monte Carlo error. `headers` name the run columns (default "Run N").
+export function CompareTables({ comparison: c, model, headers }: { comparison: Comparison; model: Model | null; headers?: string[] }) {
+  return (
+    <div className="compare-tables">
+      {c.outputs.map((o) => {
+        const format = model?.outputs?.[o.output]?.format;
+        return (
+          <table key={o.output} className="sobol compare-table">
+            <caption>{model?.outputs?.[o.output]?.label ?? o.output}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Statistic</th>
+                {c.runs.map((_, i) => <th key={i} scope="col" className="num">{headers?.[i] ?? `Run ${i + 1}`}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {o.stats.filter((s) => s.values.some((v) => v != null)).map((s) => {
+                const f = s.stat === "certainty" ? "percent" : format;
+                return (
+                  <tr key={s.stat}>
+                    <th scope="row">{STAT_LABELS[s.stat] ?? s.stat}</th>
+                    {s.values.map((v, i) => {
+                      const d = s.deltas[i];
+                      const beyond = s.beyond_error[i];
+                      return (
+                        <td key={i} className="num">
+                          {fmt(v, { format: f })}
+                          {d != null && (
+                            <span className={beyond ? "delta beyond" : "delta"}>
+                              {" "}({d > 0 ? "+" : ""}{fmt(d, { format: f })})
+                              {beyond && <span className="flag" title="Beyond Monte Carlo error"> ●<span className="sr-only"> beyond Monte Carlo error</span></span>}
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        );
+      })}
+    </div>
+  );
+}
+
 /// Recorded runs side by side: each output's statistics, differences from the first run and
 /// whether each difference is beyond Monte Carlo error.
 export function CompareView({ comparison, model, onClose }: { comparison: Comparison; model: Model | null; onClose: () => void }) {
@@ -21,47 +69,7 @@ export function CompareView({ comparison, model, onClose }: { comparison: Compar
             </li>
           ))}
         </ol>
-        <div className="compare-tables">
-          {c.outputs.map((o) => {
-            const format = model?.outputs?.[o.output]?.format;
-            return (
-              <table key={o.output} className="sobol compare-table">
-                <caption>{model?.outputs?.[o.output]?.label ?? o.output}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Statistic</th>
-                    {c.runs.map((_, i) => <th key={i} scope="col" className="num">Run {i + 1}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {o.stats.filter((s) => s.values.some((v) => v != null)).map((s) => {
-                    const f = s.stat === "certainty" ? "percent" : format;
-                    return (
-                      <tr key={s.stat}>
-                        <th scope="row">{STAT_LABELS[s.stat] ?? s.stat}</th>
-                        {s.values.map((v, i) => {
-                          const d = s.deltas[i];
-                          const beyond = s.beyond_error[i];
-                          return (
-                            <td key={i} className="num">
-                              {fmt(v, { format: f })}
-                              {d != null && (
-                                <span className={beyond ? "delta beyond" : "delta"}>
-                                  {" "}({d > 0 ? "+" : ""}{fmt(d, { format: f })})
-                                  {beyond && <span className="flag" title="Beyond Monte Carlo error"> ●<span className="sr-only"> beyond Monte Carlo error</span></span>}
-                                </span>
-                              )}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            );
-          })}
-        </div>
+        <CompareTables comparison={c} model={model} />
         <p className="hint">
           ● difference from run 1 beyond Monte Carlo error: more than {c.z.toFixed(2)} standard errors of the difference, treating the runs as independent (conservative for runs sharing a seed or using Latin hypercube or Sobol sampling). Median, P5 and P95 are not tested.
         </p>

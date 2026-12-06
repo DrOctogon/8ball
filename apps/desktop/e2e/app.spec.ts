@@ -1142,6 +1142,103 @@ test("decision tree editor rolls back, highlights the optimal path and edits nod
   expect(serious(await new AxeBuilder({ page }).include('[data-testid="tree-view"]').analyze())).toEqual([]);
 });
 
+test("scenarios view edits named scenarios and compares them with common random numbers", async ({ page }) => {
+  // Expected from `8ball scenarios templates/saas-dcf-scenarios.8ball.yaml --seed 1 --trials 2000 --json`:
+  // enterprise value mean 49.62 (base), 27.25 (bear, −22.36), every scenario's mean beyond Monte Carlo error.
+  await open(page, "saas-dcf-scenarios");
+  await page.locator('input[placeholder="10000"]').fill("2000");
+  await page.getByRole("button", { name: "Run settings" }).click();
+  await page.getByRole("dialog", { name: "Run settings" }).getByLabel("Seed").fill("1");
+  await page.keyboard.press("Escape");
+  await show(page, "Decisions", "Scenarios");
+  const view = page.getByTestId("scenarios-view");
+  const chips = view.getByRole("group", { name: "Scenarios" }).getByRole("button");
+  await expect(chips).toHaveText(["bear", "bull", "higher_discount_rate"]);
+  await view.getByRole("button", { name: "Compare scenarios" }).click();
+  await expect(page.getByTestId("scenarios-seed")).toContainText("4 runs, 2,000 trials each, seed 1 for all");
+  const ev = view.locator("table.compare-table", { has: page.locator("caption", { hasText: "Enterprise value" }) });
+  await expect(ev.locator("thead th")).toHaveText(["Statistic", "base", "bear", "bull", "higher_discount_rate"]);
+  const mean = ev.locator("tr", { hasText: "Mean" });
+  await expect(mean.locator("td").nth(0)).toHaveText("$49.62");
+  await expect(mean.locator("td").nth(1)).toContainText("$27.25 (−$22.36)");
+  await expect(mean.locator(".delta.beyond")).toHaveCount(3);
+  await expect(ev.locator("tr", { hasText: "P95" }).locator(".delta.beyond")).toHaveCount(0);
+  await expect(view.locator("ul.scenario-overrides")).toContainText("input discount_rate: 0.1 → 0.12");
+  expect(serious(await new AxeBuilder({ page }).include('[data-testid="scenarios-view"]').analyze())).toEqual([]);
+
+  // Add a scenario, rename it, and override an input and an assumption parameter.
+  await view.getByLabel("New scenario name").fill("base");
+  await view.getByRole("button", { name: "Add scenario" }).click();
+  await expect(view.getByRole("alert")).toContainText("“base” is the base model");
+  await view.getByLabel("New scenario name").fill("slow_margin");
+  await view.getByRole("button", { name: "Add scenario" }).click();
+  await expect(chips).toHaveText(["bear", "bull", "higher_discount_rate", "slow_margin"]);
+  await view.getByLabel("Scenario name", { exact: true }).fill("slower_margins");
+  await view.getByLabel("Scenario name", { exact: true }).press("Enter");
+  await expect(chips.last()).toHaveText("slower_margins");
+  await view.getByLabel("discount_rate in slower_margins").fill("0.11");
+  await view.getByLabel("discount_rate in slower_margins").press("Enter");
+  const mode = view.getByLabel("margin_step mode in slower_margins");
+  await expect(mode).toHaveAttribute("placeholder", "0.06");
+  await mode.fill("0.04");
+  await mode.press("Enter");
+  await view.getByLabel("Scenario description").fill("Margins grow more slowly.");
+  await view.getByLabel("Scenario description").press("Enter");
+  // A replacement distribution through the distribution editor, then reset.
+  await view.locator('tr[data-assumption="churn"]').getByRole("button", { name: "Replace distribution…" }).click();
+  await page.locator(".chip", { hasText: /^Triangular$/ }).click();
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(view.locator('tr[data-assumption="churn"]')).toContainText("replaced: Triangular");
+  await view.getByRole("button", { name: "Reset churn in slower_margins" }).click();
+  await expect(view.locator('tr[data-assumption="churn"]')).not.toContainText("replaced");
+  // The engine reads the edited model text: the new scenario runs with its overrides.
+  await view.getByRole("button", { name: "Compare scenarios" }).click();
+  await expect(ev.locator("thead th").last()).toHaveText("slower_margins");
+  await expect(view.locator("ul.scenario-overrides li", { hasText: "slower_margins" })).toHaveText(
+    "slower_margins — Margins grow more slowly. input discount_rate: 0.1 → 0.11; assumption margin_step (triangular): mode 0.06 → 0.04",
+  );
+  await expect(page.getByTestId("scenarios-seed")).toContainText("5 runs");
+  expect(serious(await new AxeBuilder({ page }).include('[data-testid="scenarios-view"]').analyze())).toEqual([]);
+  await view.getByRole("button", { name: "Delete scenario" }).click();
+  await expect(chips).toHaveText(["bear", "bull", "higher_discount_rate"]);
+  await expect(view.getByRole("status")).toContainText("compare again");
+});
+
+test("History → Diff with… lists what changed from another model file", async ({ page }) => {
+  await open(page, "saas-dcf-scenarios");
+  await show(page, "History");
+  await page.getByRole("button", { name: "Diff with…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Diff with another model" });
+  expect(serious(await new AxeBuilder({ page }).include(".palette").analyze())).toEqual([]);
+  await dialog.getByLabel("Model file path").fill(join(templates, "nope.8ball.yaml"));
+  await dialog.getByRole("button", { name: "Diff" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await dialog.getByLabel("Model file path").fill(join(templates, "saas-dcf.8ball.yaml"));
+  await dialog.getByRole("button", { name: "Diff" }).click();
+  await expect(dialog).toHaveCount(0);
+  // As `8ball diff templates/saas-dcf.8ball.yaml templates/saas-dcf-scenarios.8ball.yaml`.
+  const diff = page.getByRole("region", { name: "Model diff" });
+  await expect(diff.locator("h3")).toContainText("Changes from saas-dcf.8ball.yaml to this model");
+  await expect(diff.locator("h3")).toContainText("3 added · 0 removed · 3 changed");
+  await expect(diff.locator("ul.changes li")).toHaveText([
+    "~ changed: Model name: SaaS DCF → SaaS DCF scenarios",
+    "~ changed: Description: Enterprise value of a SaaS company with uncertain yearly gr… → Enterprise value of a SaaS company in a base case, a bear c…",
+    "~ changed: Metadata: tags.4: (added) scenarios",
+    "+ added: New scenario bear (2 overrides)",
+    "+ added: New scenario bull (2 overrides)",
+    "+ added: New scenario higher_discount_rate (1 override)",
+  ]);
+  expect(serious(await new AxeBuilder({ page }).include(".model-diff").analyze())).toEqual([]);
+  // An edit shows up in the next diff.
+  await show(page, "Decisions", "Scenarios");
+  await page.getByTestId("scenarios-view").getByRole("button", { name: "Delete scenario" }).click();
+  await show(page, "History");
+  await page.getByRole("button", { name: "Diff with…" }).click();
+  await page.getByLabel("Model file path").fill(join(templates, "saas-dcf.8ball.yaml"));
+  await page.getByRole("button", { name: "Diff", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Model diff" }).locator("h3")).toContainText("2 added · 0 removed · 3 changed");
+});
+
 test("template gallery searches, filters by category and opens a template", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Templates", exact: true }).click();
@@ -1520,6 +1617,10 @@ test.describe("dark theme", () => {
       await show(page, group);
       await check(`${group} group`, ".pane.right");
     }
+    await show(page, "Decisions", "Scenarios");
+    await page.getByLabel("New scenario name").fill("downturn");
+    await page.getByRole("button", { name: "Add scenario" }).click();
+    await check("Decisions → Scenarios", '[data-testid="scenarios-view"]');
     await page.locator(".sheet tr.clickable", { hasText: "units_rented" }).click();
     await expect(page.locator(".drawer .preview canvas")).toBeVisible();
     await check("distribution editor", ".drawer");

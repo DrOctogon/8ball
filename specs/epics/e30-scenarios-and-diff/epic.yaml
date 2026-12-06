@@ -1,7 +1,7 @@
 epic_id: e30
 slug: scenarios-and-diff
 title: Named scenarios with common random numbers, and a semantic model diff
-status: in progress
+status: implemented (2026-12-06)
 scope_ref: specs/product/SCOPE_LATEST.yaml#e30
 wsjf: 2.4
 goal: >
@@ -26,7 +26,7 @@ stories:
     title: Scenarios and diff on every surface (MCP, Python, R, desktop)
     bcps: 5
     delta: ADDED
-    status: planned
+    status: done
     depends_on: [e30s01, e30s02]
 acceptance:
   - A scenario's results are bit-identical to a separate run of the model edited by hand with the same overrides,

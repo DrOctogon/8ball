@@ -1313,7 +1313,7 @@ test("analysis views are grouped by task and navigable by keyboard", async ({ pa
   await expect(groups.getByRole("tab")).toHaveText(["Results", "Forecasting", "Decisions", "Data", "History"]);
   const results = groups.getByRole("tab", { name: "Results" });
   await expect(results).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tablist", { name: "Results views" }).getByRole("tab")).toHaveText(["Distribution", "Tornado", "Overlay & scatter"]);
+  await expect(page.getByRole("tablist", { name: "Results views" }).getByRole("tab")).toHaveText(["Distribution", "Tornado", "Overlay & scatter", "Fit to data", "Precision (bootstrap)"]);
   // Before a run, the results say what to do next and offer to run.
   await expect(page.locator(".chart-empty")).toContainText("Run the model");
   // Roving focus: one tab stop per tablist; arrows move and select.

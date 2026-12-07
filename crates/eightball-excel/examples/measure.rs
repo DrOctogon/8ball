@@ -110,8 +110,13 @@ fn group(r: &Reason) -> String {
 }
 
 /// Imported cells whose deterministic value matches the cached number: (compared, within 1e-6
-/// relative, cycle cells compared, cycle cells within 1e-3 relative).
-fn compare(p: &std::path::Path, model: &Model, r: &ImportReport) -> (usize, usize, usize, usize) {
+/// relative, cycle cells compared, cycle cells within 1e-3 relative, text cells compared, text
+/// cells equal to the cached text).
+fn compare(
+    p: &std::path::Path,
+    model: &Model,
+    r: &ImportReport,
+) -> (usize, usize, usize, usize, usize, usize) {
     let res = match run(
         model,
         &RunOptions {
@@ -123,13 +128,26 @@ fn compare(p: &std::path::Path, model: &Model, r: &ImportReport) -> (usize, usiz
         Ok(res) => res,
         Err(e) => {
             println!("  run failed: {e}");
-            return (0, 0, 0, 0);
+            return (0, 0, 0, 0, 0, 0);
         }
     };
     let value: HashMap<&str, f64> = res
         .outputs
         .iter()
+        .filter(|o| o.text.is_none())
         .map(|o| (o.name.as_str(), o.values[0]))
+        .collect();
+    // A text output's one trial: its only category (an error has none).
+    let text: HashMap<&str, Option<&str>> = res
+        .outputs
+        .iter()
+        .filter_map(|o| {
+            let t = o.text.as_ref()?;
+            Some((
+                o.name.as_str(),
+                t.categories.first().map(|c| c.value.as_str()),
+            ))
+        })
         .collect();
     let on_cycle: HashMap<&str, usize> = r
         .cells
@@ -139,7 +157,7 @@ fn compare(p: &std::path::Path, model: &Model, r: &ImportReport) -> (usize, usiz
         .collect();
     let show = std::env::var("SHOW").is_ok_and(|s| s == "cells");
     let mut wb = open_workbook_auto(p).unwrap();
-    let (mut n, mut ok, mut nc, mut okc) = (0, 0, 0, 0);
+    let (mut n, mut ok, mut nc, mut okc, mut nt, mut okt) = (0, 0, 0, 0, 0, 0);
     for sheet in wb.sheet_names().to_vec() {
         let Ok(range) = wb.worksheet_range(&sheet) else {
             continue;
@@ -152,6 +170,16 @@ fn compare(p: &std::path::Path, model: &Model, r: &ImportReport) -> (usize, usiz
                 col: c0 + j as u32,
             }
             .to_string();
+            if let Data::String(want) = v
+                && let Some(&got) = r.names.get(&cell).and_then(|node| text.get(node.as_str()))
+            {
+                nt += 1;
+                okt += usize::from(got == Some(want.as_str()));
+                if show && got != Some(want.as_str()) {
+                    println!("  {cell}: 8ball {got:?}, workbook {want:?}");
+                }
+                continue;
+            }
             let cached = match v {
                 Data::Float(x) => *x,
                 Data::Int(x) => *x as f64,
@@ -177,7 +205,7 @@ fn compare(p: &std::path::Path, model: &Model, r: &ImportReport) -> (usize, usiz
             }
         }
     }
-    (n, ok, nc, okc)
+    (n, ok, nc, okc, nt, okt)
 }
 
 fn main() {
@@ -229,11 +257,14 @@ fn main() {
             s.formula_cells
         );
         if iterate {
-            let (n, ok, nc, okc) = compare(&p, &model, &r);
+            let (n, ok, nc, okc, nt, okt) = compare(&p, &model, &r);
             println!(
                 "  values: {ok} of {n} imported cells match the workbook (1e-6), \
                  {okc} of {nc} iterated cells (1e-3)"
             );
+            if nt > 0 {
+                println!("  text: {okt} of {nt} imported text cells equal the workbook's text");
+            }
         }
         let by_cell: HashMap<&str, &Reason> = r
             .cells

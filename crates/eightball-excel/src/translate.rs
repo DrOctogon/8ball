@@ -385,6 +385,7 @@ impl Emitter<'_> {
                 | Node::OpPowerKind { .. }
                 | Node::CompareKind { .. }
                 | Node::UnaryKind { .. }
+                | Node::OpConcatenateKind { .. }
         );
         if compound {
             self.text("(");
@@ -486,9 +487,8 @@ impl Emitter<'_> {
         match n {
             Node::NumberKind(v) => self.text(number(*v)),
             Node::BooleanKind(b) => self.text(if *b { "TRUE" } else { "FALSE" }),
-            Node::StringKind(_) | Node::OpConcatenateKind { .. } => {
-                return Err(Reason::TextValue);
-            }
+            Node::StringKind(t) => self.text(format!("\"{}\"", t.replace('"', "\"\""))),
+            Node::OpConcatenateKind { left, right } => self.binary("&", left, right)?,
             Node::ErrorKind(IcError::NA) => {
                 self.notes.push(Note::NotAvailable);
                 self.text("(0/0)");
@@ -664,9 +664,14 @@ impl Emitter<'_> {
                 _ => false,
             };
             if display && matches!(a, Node::StringKind(_)) {
-                // A text branch is display text (" ", "", "NA"); both branches text is a text value.
+                // A text branch is display text (" ", "", "NA") beside a number; both branches
+                // text is a text value.
                 if f == Func::If && args[1..].iter().all(|b| matches!(b, Node::StringKind(_))) {
-                    return Err(Reason::TextValue);
+                    if !std::mem::take(&mut first) {
+                        self.text(", ");
+                    }
+                    self.expr(a)?;
+                    continue;
                 }
                 self.notes.push(Note::DisplayText);
                 self.text(", 0");
@@ -721,7 +726,7 @@ impl Emitter<'_> {
 
     /// `B5="Yes"`, `"Yes"=B5`, `B5<>"Yes"`, `B5=0` with B5 a constant cell and B5 or the literal
     /// text → the switch's boolean input (negated for `<>`). `None` when the comparison is not of
-    /// that shape.
+    /// that shape or compares a formula cell.
     fn switch(&mut self, kind: &OpCompare, l: &Node, r: &Node) -> Option<Result<(), Reason>> {
         if !matches!(kind, OpCompare::Equal | OpCompare::NonEqual) {
             return None;
@@ -745,7 +750,8 @@ impl Emitter<'_> {
             return None;
         }
         if sheet.formulas.contains_key(&k.1) {
-            return Some(Err(Reason::TextValue));
+            // Compared per trial; the engine refuses (E028) a comparison of text with a number.
+            return None;
         }
         let (literal, on) = match literal {
             Node::StringKind(t) => {

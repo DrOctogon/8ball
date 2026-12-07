@@ -111,10 +111,10 @@ fn mistakes_are_errors_naming_the_cell() {
     assert!(e.contains("Model!C7") && e.contains("sd"), "{e}");
     let e = error(futura, &["Model!C7=x:{type: normal, mean: nope, sd: 1}"]);
     assert!(e.contains("Model!C7") && e.contains("nope"), "{e}");
-    // A parameter naming a text cell: that cell cannot be imported.
+    // A parameter naming a text cell: text is not a number (E028).
     let e = error(futura, &["Model!C7=x:{type: normal, mean: B4, sd: 1}"]);
     assert!(
-        e.contains("mean: Model!B4 is not imported (text value)"),
+        e.contains("Model!C7") && e.contains("E028") && e.contains("is text"),
         "{e}"
     );
     // Only cells the outputs' formulas read can be marked.

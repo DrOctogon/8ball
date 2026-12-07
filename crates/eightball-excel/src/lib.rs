@@ -72,9 +72,12 @@
 //! `<switch cell's name>_is_<literal>` holding Excel's case-insensitive result (`<>` reads it
 //! through `NOT`), reported folded with the cell and its text. A text literal branch of `IF`
 //! (`IF(x>0, x, " ")`) imports as 0, reported approximated (display text treated as 0); aggregates
-//! still skip a cell whose cached value is that text. A formula cell whose value is text (a label
-//! copy, a warning, a rating) is not imported: presentation when no imported cell reads it, else
-//! refused (text value). Every other use of text is refused (text value).
+//! still skip a cell whose cached value is that text. Other text (e34) imports as engine text:
+//! literals, `&`, the text functions, `IF` with only text branches, a constant text cell as a text
+//! input, a formula cell's text compared per trial. Where text and numbers mix (text in
+//! arithmetic, `=` between text and a number) the engine rejects the cell (`E028`), which is then
+//! refused; a text-valued formula cell that does not import is presentation when no imported cell
+//! reads it, else refused.
 //!
 //! Circular references: refused (circular reference, members listed) unless
 //! [`ImportOptions::iterate`] is set. Then each cycle's cells become ordinary formulas, the model

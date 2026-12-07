@@ -73,6 +73,12 @@ fn formula_cells(path: &Path) -> Vec<(CellRef, Data)> {
 
 /// Deterministic run: no assumptions, one trial.
 fn evaluate(model: &Model) -> HashMap<String, f64> {
+    run_outputs(model).0
+}
+
+/// Deterministic run: the numeric outputs' values and the text outputs' texts (an error is
+/// neither).
+fn run_outputs(model: &Model) -> (HashMap<String, f64>, HashMap<String, String>) {
     let r = run(
         model,
         &RunOptions {
@@ -82,10 +88,23 @@ fn evaluate(model: &Model) -> HashMap<String, f64> {
         },
     )
     .unwrap();
-    r.outputs
+    let texts = r
+        .outputs
         .iter()
+        .filter_map(|o| {
+            Some((
+                o.name.clone(),
+                o.text.as_ref()?.categories.first()?.value.clone(),
+            ))
+        })
+        .collect();
+    let values = r
+        .outputs
+        .iter()
+        .filter(|o| o.text.is_none())
         .map(|o| (o.name.clone(), o.values[0]))
-        .collect()
+        .collect();
+    (values, texts)
 }
 
 fn assert_valid(model: &Model) {
@@ -107,7 +126,8 @@ fn synthetic_workbooks_reproduce_their_cached_values() {
         // Refusals are pinned per fixture so a translation change cannot silently refuse more.
         let expected_refused = match *name {
             "refused.xlsx" => 12,
-            "text.xlsx" | "match_index.xlsx" => 3,
+            "match_index.xlsx" => 3,
+            "text.xlsx" => 1,
             "lookups.xlsx" => 4,
             "conditional.xlsx" => 7,
             "dates1904.xlsx" => 14,
@@ -118,13 +138,18 @@ fn synthetic_workbooks_reproduce_their_cached_values() {
             "{name}: {:?}",
             report.cells
         );
-        let values = evaluate(&model);
+        let (values, texts) = run_outputs(&model);
         let mut compared = 0;
         let mut skipped = Vec::new();
         for (cell, cached) in &cells {
             let Some(node) = report.names.get(&cell.to_string()) else {
                 continue; // refused
             };
+            if let (Data::String(want), Some(got)) = (cached, texts.get(node)) {
+                assert_eq!(got, want, "{name} {cell} ({node})");
+                compared += 1;
+                continue;
+            }
             let expected = match cached {
                 Data::Float(v) => *v,
                 Data::Int(v) => *v as f64,
@@ -215,13 +240,12 @@ fn refused_cells_carry_their_reason() {
     };
     let r = reasons("refused.xlsx");
     let reason = |c: &str| r[&format!("Model!{c}")].1.as_str();
-    assert_eq!(reason("B2"), "text value"); // the text constant B7 reads
+    assert!(!r.contains_key("Model!B2")); // the text constant B7 reads: a text input (e34)
     assert_eq!(reason("B3"), "function GAMMALN is not supported");
     assert_eq!(reason("B4"), "INDIRECT or OFFSET reference");
     assert_eq!(reason("B5"), "INDIRECT or OFFSET reference");
-    assert_eq!(r["Model!B6"].0, Status::Presentation); // a text-valued cell nothing reads
-    assert_eq!(reason("B6"), "text not read by an imported cell");
-    assert_eq!(reason("B7"), "depends on refused cell Model!B2");
+    assert!(!r.contains_key("Model!B6")); // a text-valued formula: a text node (e34)
+    assert_eq!(reason("B7"), "formula rejected by the 8ball engine"); // text * 2
     assert_eq!(reason("B8"), "circular reference");
     assert_eq!(r["Model!B8"].2, ["Model!B8", "Model!B9"]);
     assert_eq!(r["Model!B10"].2, ["Model!B10"]);
@@ -339,15 +363,21 @@ fn text_switches_fold_and_display_text_imports_as_zero() {
         model.formulas["cash_flow_h21"],
         "IF(year_h20 > horizon, 0, year_h20 * 100)"
     );
-    is(
-        "B10",
-        Status::Presentation,
-        "text not read by an imported cell",
+    // Text formulas are text nodes (e34): a label copy, a text IF, a comparison of its text.
+    for c in ["B10", "B11", "B13", "B14"] {
+        assert!(!r.contains_key(&format!("Model!{c}")), "{c} converted");
+    }
+    assert_eq!(
+        model.formulas["size"],
+        "IF(base > 500, \"Large\", \"Small\")"
     );
-    is("B11", Status::Refused, "text value"); // read by B12
-    is("B12", Status::Refused, "depends on refused cell Model!B11");
-    is("B13", Status::Refused, "text value"); // compares a formula's text
-    assert!(!r.contains_key("Model!B14")); // converted
+    assert_eq!(model.inputs["model_a4"], InputValue::Text("Base".into()));
+    // Text in arithmetic: Excel's #VALUE!, refused.
+    is(
+        "B12",
+        Status::Refused,
+        "formula rejected by the 8ball engine",
+    );
     let s = &report.summary;
     assert_eq!(
         (
@@ -357,7 +387,7 @@ fn text_switches_fold_and_display_text_imports_as_zero() {
             s.presentation,
             s.refused
         ),
-        (4, 10, 5, 1, 3)
+        (7, 10, 5, 0, 1)
     );
 }
 

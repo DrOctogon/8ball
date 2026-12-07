@@ -209,12 +209,13 @@ fn build(
         }
     };
 
-    // A formula cell whose value is text (a label copy, a warning, a rating) is display only,
-    // unless its text is display text imported as 0 (`IF(year>n, " ", x)`).
+    // A formula cell whose value is text and that does not import (or the engine rejects) is
+    // display only. One that imports is a text node, or display text imported as 0
+    // (`IF(year>n, " ", x)`).
     let text_cell = |k: &Key| {
         formulas.contains_key(k)
             && translate::is_text(book.sheets[k.0].value(k.1))
-            && !ok(k).is_some_and(|t| t.notes.contains(&Note::DisplayText))
+            && ok(k).is_none()
     };
 
     // Precedent closure of the outputs; refused formulas and text cells are not walked further.
@@ -248,7 +249,7 @@ fn build(
                     cycle: vec![],
                 },
                 (true, Ok(_)) => State::Refused {
-                    reason: Reason::TextValue,
+                    reason: forced.get(&k).cloned().unwrap_or(Reason::TextValue),
                     cycle: vec![],
                 },
             },
@@ -270,7 +271,8 @@ fn build(
                 Data::Bool(b) => State::Input(InputValue::Bool(*b)),
                 // Excel reads a blank cell as 0.
                 Data::Empty => State::Input(InputValue::Number(0.0)),
-                Data::String(_) | Data::DateTimeIso(_) | Data::DurationIso(_) => State::Refused {
+                Data::String(t) => State::Input(InputValue::Text(t.clone())),
+                Data::DateTimeIso(_) | Data::DurationIso(_) => State::Refused {
                     reason: Reason::TextValue,
                     cycle: vec![],
                 },
@@ -345,8 +347,8 @@ fn build(
         }
     }
 
-    // A cell showing display text that is refused (it reads a refused cell) is presentation when
-    // no imported cell reads it, as other text-valued cells are.
+    // A cell showing text that is refused (it reads a refused cell, or the engine rejects it) is
+    // presentation when no imported cell reads it, as other text-valued cells are.
     let read_by_imported: HashSet<Key> = state
         .iter()
         .filter(|(_, s)| matches!(s, State::Ok))
@@ -355,7 +357,7 @@ fn build(
     for (k, s) in state.iter_mut() {
         if matches!(s, State::Refused { .. })
             && translate::is_text(book.sheets[k.0].value(k.1))
-            && ok(k).is_some_and(|t| t.notes.contains(&Note::DisplayText))
+            && formulas.contains_key(k)
             && !read_by_imported.contains(k)
         {
             *s = State::Presentation;

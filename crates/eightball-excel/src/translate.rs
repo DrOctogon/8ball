@@ -648,6 +648,9 @@ impl Emitter<'_> {
         if name == "INDIRECT" || name == "OFFSET" {
             return Err(Reason::IndirectOrOffset);
         }
+        if name == "XLOOKUP" {
+            return self.xlookup(args);
+        }
         let Some(f) = f else {
             return Err(Reason::UnsupportedFunction(name.to_string()));
         };
@@ -1659,6 +1662,48 @@ impl Emitter<'_> {
         (to.0 >= r.from.0 && to.1 >= r.from.1).then_some(Rect { to, ..r })
     }
 
+    /// XLOOKUP(key, lookup, return, [if_not_found]) with exact match, searching first to last:
+    /// `INDEX(return, MATCH(key, lookup, 0))`, wrapped in `IFNA(…, if_not_found)`. Other match
+    /// and search modes, a 2-D or differently sized return range, and a constant text key with
+    /// Excel's wildcard characters (which MATCH would read as wildcards) are refused.
+    fn xlookup(&mut self, args: &[Node]) -> Result<(), Reason> {
+        let unsupported = || Reason::UnsupportedFunction("XLOOKUP".into());
+        let given = |i: usize| args.get(i).filter(|a| !matches!(a, Node::EmptyArgKind));
+        if !(3..=6).contains(&args.len())
+            || given(4).is_some_and(|a| !matches!(a, Node::NumberKind(v) if *v == 0.0))
+            || given(5).is_some_and(|a| !matches!(a, Node::NumberKind(v) if *v == 1.0))
+        {
+            return Err(unsupported());
+        }
+        let shape = |n: &Node| -> Result<Option<(u32, u32)>, Reason> {
+            Ok(match self.rect(n) {
+                Some(r) => {
+                    let r = r?;
+                    Some((r.to.0 - r.from.0 + 1, r.to.1 - r.from.1 + 1))
+                }
+                None => None,
+            })
+        };
+        match (shape(&args[1])?, shape(&args[2])?) {
+            (Some(l), Some(r)) if l == r && (l.0 == 1 || l.1 == 1) => {}
+            _ => return Err(unsupported()),
+        }
+        if let Some(Ok(Konst::Text(t))) = self.konst(&args[0])
+            && t.contains(['*', '?', '~'])
+        {
+            return Err(Reason::TextLookupKey);
+        }
+        let position = call_node(
+            "MATCH",
+            vec![args[0].clone(), args[1].clone(), Node::NumberKind(0.0)],
+        );
+        let found = call_node("INDEX", vec![args[2].clone(), position]);
+        match given(3) {
+            Some(fallback) => self.expr(&call_node("IFNA", vec![found, fallback.clone()])),
+            None => self.expr(&found),
+        }
+    }
+
     /// MATCH: folded when known at import ([`Emitter::match_known`]), else the engine's MATCH on
     /// the range as a [`Piece::Keys`] table (blank and text cells never equal a number).
     fn matching(&mut self, args: &[Node]) -> Result<(), Reason> {
@@ -1928,6 +1973,25 @@ fn collate(a: &str, b: &str) -> Option<Ordering> {
 }
 
 /// A literal logical: `TRUE`, `FALSE`, or `TRUE()`/`FALSE()` as LibreOffice writes them.
+/// A call of Excel function `name` on `args`. IronCalc's function enum is private, so the
+/// function comes from parsing `name(0)`.
+fn call_node(name: &str, args: Vec<Node>) -> Node {
+    let mut parser = ironcalc_base::expressions::parser::new_parser_english(
+        vec!["Sheet1".into()],
+        vec![],
+        HashMap::new(),
+    );
+    let at = CellReferenceRC {
+        sheet: "Sheet1".into(),
+        column: 1,
+        row: 1,
+    };
+    match parser.parse(&format!("{name}(0)"), &at) {
+        Node::FunctionKind { kind, .. } => Node::FunctionKind { kind, args },
+        other => unreachable!("{name} parses as a function call, not {other:?}"),
+    }
+}
+
 fn logical(n: &Node) -> Option<bool> {
     match n {
         Node::BooleanKind(b) => Some(*b),

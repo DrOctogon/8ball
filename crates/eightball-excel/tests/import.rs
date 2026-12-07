@@ -581,8 +581,20 @@ fn shared_formula_children_read_from_their_master_cell() {
     }
     // Values: `synthetic_workbooks_reproduce_their_cached_values` (every child converts).
     let everything: Vec<CellRef> = formula_cells(&path).into_iter().map(|(c, _)| c).collect();
-    let (_, report) = import(&path, &options(&everything)).unwrap();
+    let (model, report) = import(&path, &options(&everything)).unwrap();
     assert_eq!(report.summary.converted, 18, "{:?}", report.cells);
+    // `SUM($A1:B1)` reads its range as one table input, mapped to the range (e33).
+    let range = &report.names["Model!A1:B1"];
+    assert!(
+        model.formulas[&report.names["Model!D1"]].ends_with(&format!("SUM({range})")),
+        "{}",
+        model.formulas[&report.names["Model!D1"]]
+    );
+    let cell = |c: &str| TableCell::Node(report.names[c].clone());
+    assert_eq!(
+        model.inputs[range],
+        InputValue::RefTable(vec![vec![cell("Model!A1"), cell("Model!B1")]])
+    );
 }
 
 #[test]
@@ -835,7 +847,15 @@ fn conditional_aggregates_fold_or_compare_per_trial() {
     let f = |name: &str| model.formulas[name].as_str();
     // All criteria known: a sum of the selected cells, or a count (blank cells past the used
     // range included).
-    assert_eq!(f("north_text_sum"), "SUM(data_north_c2, data_north_c7)");
+    // The selected cells are one shared range input (e33).
+    assert_eq!(f("north_text_sum"), "SUM(data_year)");
+    assert_eq!(
+        model.inputs["data_year"],
+        InputValue::RefTable(vec![vec![
+            TableCell::Node("data_north_c2".into()),
+            TableCell::Node("data_north_c7".into())
+        ]])
+    );
     assert_eq!(f("blanks_in_column"), "1048567");
     // Per trial: table inputs, blank and text criteria cells missing, a mask for known criteria.
     assert_eq!(

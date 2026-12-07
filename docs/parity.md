@@ -24,7 +24,7 @@ Every capability of 8ball and its entry point on each surface: the model file (a
 | Tornado and spider sensitivity | *n/a* | `tornado` | `sensitivity(method)` | `Model.tornado` | `eb_tornado` | `view:tornado` |
 | Variance-based (Sobol) sensitivity | *n/a* | `sensitivity` | `sensitivity(method, samples)` | `Model.sobol` | `eb_sensitivity` | `tauri:sensitivity` |
 | Scenario discovery (PRIM) | *n/a* | `discover` | `scenario_discovery` | `Model.discover` | `eb_discover` | **gap** |
-| Bootstrap precision of output statistics | *n/a* | `bootstrap` | `bootstrap` | `Model.bootstrap` | `eb_bootstrap` | **gap** |
+| Bootstrap precision of output statistics | *n/a* | `bootstrap` | `bootstrap` | `Model.bootstrap` | `eb_bootstrap` | `view:bootstrap` |
 | Two-dimensional simulation | *n/a* | `sim2d` | `two_dimensional_simulation` | `Model.simulate_2d` | `eb_sim2d` | `engine:two_dimensional_simulation` |
 | Optimization under uncertainty | `optimize` | `optimize` | `optimize` | `Model.optimize` | `eb_optimize` | `view:optimize` |
 | Efficient frontier | `optimize.objectives` | `frontier` | `efficient_frontier` | `Model.frontier` | `eb_frontier` | `tauri:frontier` |
@@ -101,7 +101,6 @@ Every capability of 8ball and its entry point on each surface: the model file (a
   - Desktop **gap**: no desktop view yet (follow-up after e31)
 - **Bootstrap precision of output statistics**
   - Model file n/a: an analysis of the model
-  - Desktop **gap**: no desktop view yet (follow-up after e31)
 - **Two-dimensional simulation**
   - Model file n/a: an analysis of the model
 - **Value of information (EVPI, EVPPI)**

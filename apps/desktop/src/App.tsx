@@ -34,6 +34,7 @@ import { WhatIfView } from "./components/WhatIfView";
 import { TreeView } from "./components/TreeView";
 import { ScenariosView } from "./components/ScenariosView";
 import { FitView } from "./components/FitView";
+import { BootstrapView } from "./components/BootstrapView";
 import { AssistantPanel } from "./components/AssistantPanel";
 import { Tabs } from "./components/Tabs";
 import { MenuButton } from "./components/MenuButton";
@@ -57,12 +58,12 @@ outputs:
   revenue: {}
 `;
 
-type View = "distribution" | "tornado" | "charts" | "fit" | "timeseries" | "panel" | "optimize" | "whatif" | "tree" | "scenarios" | "classify" | "regression" | "estimate" | "sources" | "prepare" | "history";
+type View = "distribution" | "tornado" | "charts" | "fit" | "timeseries" | "panel" | "optimize" | "whatif" | "tree" | "scenarios" | "classify" | "regression" | "estimate" | "sources" | "prepare" | "bootstrap" | "history";
 type Group = "results" | "forecasting" | "decisions" | "data" | "history";
 
 /** The analysis pane: task groups, each with its views (first = default). */
 const GROUPS: { id: Group; label: string; views: { id: View; label: string }[] }[] = [
-  { id: "results", label: "Results", views: [{ id: "distribution", label: "Distribution" }, { id: "tornado", label: "Tornado" }, { id: "charts", label: "Overlay & scatter" }, { id: "fit", label: "Fit to data" }] },
+  { id: "results", label: "Results", views: [{ id: "distribution", label: "Distribution" }, { id: "tornado", label: "Tornado" }, { id: "charts", label: "Overlay & scatter" }, { id: "fit", label: "Fit to data" }, { id: "bootstrap", label: "Precision (bootstrap)" }] },
   { id: "forecasting", label: "Forecasting", views: [{ id: "timeseries", label: "Time series" }, { id: "panel", label: "Many series (panel)" }] },
   { id: "decisions", label: "Decisions", views: [{ id: "optimize", label: "Optimize" }, { id: "whatif", label: "Decision table · 2D" }, { id: "tree", label: "Tree" }, { id: "scenarios", label: "Scenarios" }] },
   { id: "data", label: "Data", views: [{ id: "classify", label: "Classify (ABC/XYZ)" }, { id: "sources", label: "Data sources" }, { id: "prepare", label: "Prepare" }, { id: "regression", label: "Regression" }, { id: "estimate", label: "Estimate" }] },
@@ -505,6 +506,7 @@ export default function App() {
     { id: "v-tornado", label: "Results: tornado / spider", action: () => showView("tornado") },
     { id: "v-charts", label: "Results: overlay & scatter", action: () => showView("charts") },
     { id: "v-fit", label: "Results: fit distributions to data", action: () => showView("fit") },
+    { id: "v-bootstrap", label: "Results: precision of statistics (bootstrap)", action: () => showView("bootstrap") },
     { id: "v-timeseries", label: "Forecasting: time series", action: () => showView("timeseries") },
     { id: "v-panel", label: "Forecasting: many series (panel, backtests, reconciliation)", action: () => showView("panel") },
     { id: "v-optimize", label: "Decisions: optimize (OptQuest)", action: () => showView("optimize") },
@@ -715,6 +717,7 @@ export default function App() {
               ))}
               {rightView === "tornado" && (runBlocked ? <div className="empty warn">{runBlocked}</div> : <TornadoView text={text} path={path} model={model} selected={selected} onSelect={setSelected} />)}
               {rightView === "fit" && <FitView model={model} onChange={editModel} />}
+              {rightView === "bootstrap" && <BootstrapView text={text} path={path} model={model} errors={errors} trials={trials ? Number(trials) : undefined} seed={seed ? Number(seed) : undefined} />}
               {rightView === "timeseries" && (
                 <TimeSeriesView model={model} path={path} onChange={editModel} onShowDataSources={() => showView("sources")} onBrowseTemplates={() => setGallery({ category: "Forecasting & data" })} />
               )}

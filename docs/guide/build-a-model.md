@@ -118,6 +118,21 @@ formulas:
 
 `NA()` is a missing value (Excel's #N/A); `IFNA(value, fallback)` gives `fallback` when `value` is missing. 8ball has one missing value (NaN) for #N/A, `0/0` and invalid arguments (Excel's #NUM!), so `IFNA` also catches those; a division of a non-zero number by zero is ±infinity (Excel's #DIV/0!), which `IFNA` passes on and `IFERROR` catches.
 
+**Text.** A formula may produce text: a literal `"North"`, `&` and `CONCATENATE`, `IF`/`IFS`/`CHOOSE`/`IFERROR`/`IFNA` whose branches are all text, `LEFT(text, [n])`, `RIGHT(text, [n])`, `MID(text, start, n)`, `UPPER`, `LOWER`, `TRIM` (spaces only) and `TEXT(number, format)` with a constant format `0`, `0.0…`, `#,##0`, `#,##0.0…`, `0%`, `0.0…%`, `General` or `@` (others are `E023`; rounding half away from zero, as Excel). `LEN` and `VALUE` (plain numbers, a sign, decimals, an exponent, a trailing `%`) turn text into numbers, and `=`/`<>` compare text ignoring case. A number used as text is written as Excel's General format does (15 significant digits) for 0.001 ≤ |x| < 10¹⁵; other numbers, `MID` with a start below 1 and `VALUE` of other text give an error in that trial. A text input (`region: North`) is text. Each value is text or a number in every trial: mixing them is `E028`. A text output has no numeric statistics; its result lists each value with its count and share (`text.categories` in `--json`), and trials with an error are `invalid_trials`.
+
+```yaml
+schema: 8ball/v0
+name: Text example
+inputs: { region: North }
+assumptions:
+  demand: { dist: { type: uniform, min: 0, max: 1 } }
+formulas:
+  band: IF(demand < 0.25, "low", IF(demand < 0.75, "mid", "high"))
+  label: UPPER(LEFT(region, 3)) & "-" & band
+outputs:
+  label: {}
+```
+
 ## Encrypted model and data files
 
 ```sh norun needs a passphrase from the keychain or a terminal prompt

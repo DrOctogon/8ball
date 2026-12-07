@@ -96,7 +96,12 @@ pub fn import(path: &Path, options: &ImportOptions) -> Result<(Model, ImportRepo
                 .strip_prefix("formulas.")
                 .and_then(|n| by_name.get(n))
             {
-                progressed |= forced.insert(k, Reason::RejectedByEngine).is_none();
+                let reason = if d.code == "E028" {
+                    Reason::TextAsNumber
+                } else {
+                    Reason::RejectedByEngine
+                };
+                progressed |= forced.insert(k, reason).is_none();
             }
         }
         if !progressed {
@@ -257,6 +262,17 @@ fn build(
                 reason: r.clone(),
                 cycle: vec![],
             },
+            // A number written as text that the marks make uncertain may leave the exact range.
+            Some((_, Ok(t)))
+                if t.notes
+                    .iter()
+                    .any(|n| matches!(n, Note::NumberAsText(c) if marks.names.contains_key(c))) =>
+            {
+                State::Refused {
+                    reason: Reason::NumberAsTextRange,
+                    cycle: vec![],
+                }
+            }
             Some(_) => match forced.get(&k) {
                 Some(r) => State::Refused {
                     reason: r.clone(),
@@ -348,19 +364,31 @@ fn build(
     }
 
     // A cell showing text that is refused (it reads a refused cell, or the engine rejects it) is
-    // presentation when no imported cell reads it, as other text-valued cells are.
-    let read_by_imported: HashSet<Key> = state
-        .iter()
-        .filter(|(_, s)| matches!(s, State::Ok))
-        .flat_map(|(k, _)| ok(k).into_iter().flat_map(Translation::cells))
-        .collect();
-    for (k, s) in state.iter_mut() {
-        if matches!(s, State::Refused { .. })
-            && translate::is_text(book.sheets[k.0].value(k.1))
-            && formulas.contains_key(k)
-            && !read_by_imported.contains(k)
-        {
-            *s = State::Presentation;
+    // presentation when no other imported or refused cell reads it, as other text-valued cells
+    // are; a refused reader keeps it refused, so the report shows why the reader is.
+    loop {
+        let read: HashSet<Key> = state
+            .iter()
+            .filter(|(_, s)| !matches!(s, State::Presentation))
+            .filter_map(|(k, _)| match formulas.get(k) {
+                Some((_, Ok(t))) => Some(t.cells().filter(move |c| c != k)),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        let mut changed = false;
+        for (k, s) in state.iter_mut() {
+            if matches!(s, State::Refused { .. })
+                && translate::is_text(book.sheets[k.0].value(k.1))
+                && formulas.contains_key(k)
+                && !read.contains(k)
+            {
+                *s = State::Presentation;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
         }
     }
 
@@ -619,12 +647,18 @@ fn build(
                 ));
             }
             State::Ok => {
-                let notes = &ok(&k).expect("converted cells translate").notes;
+                let notes: Vec<&Note> = ok(&k)
+                    .expect("converted cells translate")
+                    .notes
+                    .iter()
+                    .filter(|n| !matches!(n, Note::NumberAsText(_)))
+                    .collect();
                 // One entry per cell: the first approximation, else the first folding.
                 let note = notes
                     .iter()
                     .find(|n| note_status(n) == Status::Approximated)
-                    .or(notes.first());
+                    .or(notes.first())
+                    .copied();
                 match note {
                     None => summary.converted += 1,
                     Some(n) => {
@@ -649,6 +683,7 @@ fn build(
                             Note::TextCriterion(c) => Reason::TextCriterion {
                                 criterion: c.clone(),
                             },
+                            Note::NumberAsText(_) => unreachable!("filtered out"),
                         };
                         if status == Status::Approximated {
                             summary.approximated += 1;
@@ -733,6 +768,7 @@ fn note_status(n: &Note) -> Status {
             Status::Approximated
         }
         Note::Switch(..) | Note::TextLookup { .. } | Note::TextCriterion(_) => Status::Folded,
+        Note::NumberAsText(_) => unreachable!("not reported"),
     }
 }
 

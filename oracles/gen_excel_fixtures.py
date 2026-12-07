@@ -20,6 +20,10 @@ workbook per feature:
 - text.xlsx         text switches (Yes/No cells compared with literals, either side, any case, a
                     blank switch), display blanks (" " and "" IF branches), text-valued cells
                     (presentation), a text-valued cell a number reads, other text use
+- text_functions.xlsx  text-valued cells (e34): &, LEFT/MID/RIGHT, UPPER/LOWER/TRIM, LEN,
+                    TEXT (thousands, percent), VALUE of plain text, IF with text branches, a blank
+                    cell joined, a text output read by others; refused: numbers written as text
+                    outside General's exact range or not constant, VALUE of locale text
 - lookups.xlsx      VLOOKUP approximate and exact (empty 4th argument), HLOOKUP, one table used by
                     several lookups (defined name, row label and address names), a text column no
                     imported lookup returns, constant text keys (folded, also approximate keys the
@@ -222,6 +226,53 @@ def text():
         ("Total cash flow", "=SUM(D21:H21)"),
         ("Present value", "=NPV(0.1,D21:H21)"),
         ("Shown total", "=SUM(D22:H22)+D22"),
+    ])
+    return wb
+
+
+def text_functions():
+    """Text-valued cells (e34): `&`, the text functions, TEXT, VALUE, IF with text branches, and
+    the cases the importer refuses (a number outside General's exact range, locale VALUE)."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Model"
+    rows(ws, 1, [
+        ("Name", "  north  sea  "),
+        ("Amount", 1234.5),
+        ("Code", "ab-123"),
+        ("Rate", 0.075),
+        ("Numeric text", "42.5"),
+        ("Blank", None),
+        ("Big", 1e16),
+        ("Money", "$1,200"),
+        ("Small", 0.0001),
+        ("Region", '="Region: "&TRIM(B1)'),
+        ("Upper", "=UPPER(B3)"),
+        ("Lower and blank", '=LOWER("ABC")&B6'),
+        ("Left", "=LEFT(B3,2)"),
+        ("Mid", "=MID(B3,4,3)"),
+        ("Right", "=RIGHT(B3,3)"),
+        ("Value", "=VALUE(B5)*2"),
+        ("Text thousands", '=TEXT(B2,"#,##0.00")'),
+        ("Text percent", '=TEXT(B4,"0.0%")'),
+        ("Number joined", '="Total "&B2'),
+        ("Rating", '=IF(B2>1000,"High","Low")&"!"'),
+        ("Length", "=LEN(B10)"),
+        ("Compares left", '=IF(B13="AB",B2,0)'),
+        ("Copy", "=B10"),
+        ("Joined", '=B10&" "&B17'),
+        ("Literal value", '=VALUE("1e3")+1'),
+        ("Number left", "=LEFT(B2,4)"),
+        ("Big joined", '="x"&B7'),
+        ("Small joined", '="x"&B9'),
+        ("Formula joined", '="y"&(B2*2)'),
+        ("Money value", "=VALUE(B8)"),
+        ("Derived value", "=VALUE(B15)"),
+        ("Reads big", "=LEN(B27)"),
+        ("Reads small", "=LEN(B28)"),
+        ("Reads formula", "=LEN(B29)"),
+        ("Reads total", "=LEN(B19)"),
+        ("Constant value", "=VALUE(RIGHT(B3,3))"),
     ])
     return wb
 
@@ -655,6 +706,7 @@ def main(only):
             ("names", names, ()),
             ("refused", refused, ()),
             ("text", text, ()),
+            ("text_functions", text_functions, ()),
             ("lookups", lookups, ()),
             ("cycles", cycles, ()),
             ("conditional", conditional, ()),

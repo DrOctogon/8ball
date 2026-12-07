@@ -12,6 +12,7 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ### Changed
 
+- Excel import (e34s03): cells mixing text and numbers are refused as "text used as a number" (was "formula rejected by the 8ball engine"); a number written as text that may leave the exact General range is refused as "number to text outside the exact range", `VALUE` of text that is not a constant plain decimal as "locale-dependent VALUE"; a blank cell joined into text is `""`; a refused text cell another refused cell reads stays refused (was presentation).
 - Ranges as ranges (e33s01): the list functions (`SUM`, `PRODUCT`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `MEDIAN`, `SUMPRODUCT`, `STDEV`, `STDEV.S`, `STDEV.P`, `IRR`, `NPV`'s values, `NETWORKDAYS`' holidays) also take a table input as a range (cells row by row; a table naming other nodes is read per trial), with the same result, bit for bit, as the cells listed one by one. Existing models give bit-identical results.
 - Excel import (e33s02): an aggregate's range of two or more cells (`SUM(A1:A9000)`) and a folded conditional aggregate's selected cells are written as one table input of node references, shared by every formula listing the same cells (`SUM(sheet_a1_a9000_cells)`, named after the range with a `_cells` suffix), instead of every cell's name in every reader; the report's `names` maps the range to it. Cell lists through a cell on an iterated cycle stay lists. Imported shares and values are unchanged.
 

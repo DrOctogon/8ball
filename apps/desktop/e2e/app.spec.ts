@@ -1664,6 +1664,25 @@ test("value of information ranks what to learn before deciding", async ({ page }
   expect(serious(await new AxeBuilder({ page }).include('[data-testid="voi-view"]').analyze())).toEqual([]);
 });
 
+test("resample view turns a daily series into monthly totals", async ({ page }) => {
+  await open(page);
+  await show(page, "Data", "Resample");
+  const view = page.getByTestId("resample-view");
+  await expect(view).toContainText("press Resample");
+  await page.getByLabel("Data file to resample").fill(join(templates, "data/daily-shop-sales.csv"));
+  await page.getByLabel("Resample to").selectOption("weekly");
+  await expect(page.getByLabel("Last day of the week")).toHaveValue("sun");
+  await page.getByLabel("Resample to").selectOption("monthly");
+  await expect(page.getByLabel("Last day of the week")).toHaveCount(0);
+  await page.getByLabel("Combine values by").focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  const table = page.getByRole("table", { name: "Resampled series" });
+  await expect(table.locator("tbody tr").first()).toContainText("2024-01-01", { timeout: 30_000 });
+  await expect(view.locator("h3")).toContainText("units by month");
+  expect(serious(await new AxeBuilder({ page }).include('[data-testid="resample-view"]').analyze())).toEqual([]);
+});
+
 test.describe("dark theme", () => {
   test.use({ colorScheme: "dark" });
 
@@ -1699,6 +1718,8 @@ test.describe("dark theme", () => {
     await check("Decisions → Scenarios", '[data-testid="scenarios-view"]');
     await show(page, "Results", "Fit to data");
     await check("Results → Fit to data", '[data-testid="fit-view"]');
+    await show(page, "Data", "Resample");
+    await check("Data → Resample", '[data-testid="resample-view"]');
     await show(page, "Decisions", "Value of information");
     await check("Decisions → Value of information", '[data-testid="voi-view"]');
     await show(page, "Decisions", "Scenario discovery");

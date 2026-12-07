@@ -42,3 +42,9 @@ VictoriaMetrics path prefixes such as `/select/0/prometheus` are accepted. Compa
 - URLs must not contain userinfo, query parameters or fragments. Redirects are disabled; TLS verification remains enabled.
 - Nonempty warnings or recognized partial-result markers fail closed with sanitized messages.
 - Bounds: 8 MiB compressed and decoded response, 1,000 series, 100,000 samples, at most 100,000 requested evaluations per series, 32 MiB expanded CSV, 30-second timeout.
+
+## Resample a dated series
+
+Daily sales and a monthly plan? `8ball data resample FILE --to monthly --how sum`, MCP `resample_data` and Python `resample()` turn a dated series into calendar periods; a data entry's `resample:` does it inside a model (see [aligning frequencies](../data-sources.md#aligning-frequencies)). Weeks are labelled by their last day (`--week-end`, default Sunday), months, quarters and years by their first day; periods without values stay missing.
+
+In the desktop app, **Data → Resample** takes the data file (and sheet, date and value columns when not the first ones), the periods and how to combine values (sum, mean, last, first, max, min), and shows the resampled series as a chart and a table. **Export CSV…** saves it as `8ball data resample --out` does.

@@ -1632,6 +1632,20 @@ test("precision view bootstraps an output's statistics with standard errors and 
   expect(serious(await new AxeBuilder({ page }).include('[data-testid="bootstrap-view"]').analyze())).toEqual([]);
 });
 
+test("scenario discovery finds the assumption ranges where an outcome concentrates", async ({ page }) => {
+  await open(page);
+  await show(page, "Decisions", "Scenario discovery");
+  const view = page.getByTestId("discover-view");
+  await expect(view).toContainText("press Find scenarios");
+  await page.getByLabel("Threshold").fill("4000");
+  await page.getByLabel("Discovery trials").fill("2000");
+  await page.getByLabel("Discovery trials").press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("discover-suggested")).toContainText("units_rented", { timeout: 30_000 });
+  await expect(page.getByRole("table", { name: "Scenario discovery trajectory" })).toContainText("(suggested)");
+  expect(serious(await new AxeBuilder({ page }).include('[data-testid="discover-view"]').analyze())).toEqual([]);
+});
+
 test.describe("dark theme", () => {
   test.use({ colorScheme: "dark" });
 
@@ -1667,6 +1681,8 @@ test.describe("dark theme", () => {
     await check("Decisions → Scenarios", '[data-testid="scenarios-view"]');
     await show(page, "Results", "Fit to data");
     await check("Results → Fit to data", '[data-testid="fit-view"]');
+    await show(page, "Decisions", "Scenario discovery");
+    await check("Decisions → Scenario discovery", '[data-testid="discover-view"]');
     await show(page, "Results", "Precision (bootstrap)");
     await check("Results → Precision (bootstrap)", '[data-testid="bootstrap-view"]');
     await page.locator(".sheet tr.clickable", { hasText: "units_rented" }).click();

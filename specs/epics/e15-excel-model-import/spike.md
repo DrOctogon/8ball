@@ -570,6 +570,37 @@ report's formula text generated from the workbook on demand rather than stored p
 steps that remain: intern node names, a per-line cache for `INDEX`/`MATCH` scans (Annex 2/3 time),
 and compiling the model once (the measure compiles it twice).
 
+## After e33 (partial: e33s01–s02; timings not usable)
+
+e33s01 (aggregates take tables) and e33s02 (the importer writes an aggregate's range, or a folded
+`SUMIFS`'s selected cells, as one shared one-row table input `<range>_cells`) are in. e33s03 (range
+memory) and the timed re-measure (e33s04) are not done.
+
+**Identity.** Same method as "After e29s04" (release measure example, `--iterate`, `timeout 600`,
+`/usr/bin/time -l`); *before* is v2 (`ebfa1a8`, code as `origin/v2`), *after* is `44eb573`.
+- Templates: all 34 `8ball run --seed 7 --json` byte-identical (run id and timing stripped).
+- First sample (27 workbooks): measure output byte-identical.
+- Ofgem: measure output byte-identical for 9 of the 10 workbooks. The Supplementary workbook did not
+  finish on either binary (600 s and, for *before*, 2,400 s: 293 s of CPU in 2,400 s), so its
+  identity is not shown. The measure output prints no node names, so the `_cells` names do not appear
+  in it.
+
+**Timings.** Not comparable and not recorded as results: the machine ran other people's work (headless
+Chromium, Python builds; load average 35–165) during every run, e.g. Annex 3 electricity took 38 s
+before and 534 s after under different load, against 16 s in "After e29s04". Peak RSS is less
+load-dependent: Supplementary at the 600 s kill 4.34 GB before, 1.01 GB after (both mid-run, not
+peaks of a full run); Annex 3 electricity 1.39 → 0.72 GB; the others within ±0.15 GB.
+
+**Where the Supplementary workbook's time goes now** (`sample` of a release build with debug info,
+translation phase): 77% in `Emitter::members` under aggregates' `list`, re-collecting a range's
+cells for every formula that reads it (then `range_cell` in conditional aggregates, 20%). Next
+step (e33s03): memoize each range's cell list per `Rect` and share it (`Piece::Cells(Rect,
+Rc<[Key]>)`), which also removes the per-reader copies from memory; then release the workbook
+after `build`, compile once in the measure.
+
+**Targets.** Not shown: no Supplementary run finished on this machine, so neither "Supplementary
+under 1 GB peak" nor "full Ofgem under 2 minutes" can be claimed or refuted from these runs.
+
 ## Proposed slicing
 
 See `epic.yaml`: import core and report (same-sheet, today's functions) → cross-sheet and naming →

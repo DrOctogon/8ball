@@ -10,7 +10,7 @@ stories:
     title: Aggregates take range values (tables, with or without node references)
     bcps: 2
     delta: MODIFIED
-    status: implemented
+    status: done
     depends_on: []
   - id: e33s02
     title: The importer emits shared range inputs instead of cell lists
@@ -69,47 +69,33 @@ design: |
   logical cells skipped as before. Models without such tables do not change at all.
 
 handoff: |
-  Run 1 (2026-12-07) stopped early: free disk fell to 3.6 GB (rule: under 4 GB stop, commit,
-  delete the target dir). Target dir /Users/tylerkrebs/workspace/8ball.wt/target-e33 deleted.
+  Run 2 (2026-12-07). The machine was not idle (other processes: headless Chromium, Python builds;
+  load average 35–165), so no timing from this run is a result; identity checks are.
 
-  Done (committed, not yet fully gated):
-  - 21bf728 feat(formula) e33s01: check_shapes accepts a table where a list is accepted; call()
-    flattens Table/RefTable args row-major into the list slices (bit-identical to listing the
-    cells). Test formula.rs `list_functions_take_tables_as_ranges_bit_for_bit`; excel_functions
-    misuse case updated. Docs: build-a-model "Ranges in aggregates" (yaml snippet), model-format
-    bullet, CHANGELOG.
-  - d9733ba perf(excel) e33s02: Piece::Cells(Rect, Vec<Key>); build() writes lists of 2+ cells as
-    one-row RefTable inputs keyed by the cell list (name: namer.table(min rect), assigned after
-    every existing name so other names do not move), report names "Sheet!A1:B9" → input
-    (or_insert: a lookup table of the same rect keeps it). Lists through an iterated-cycle cell
-    stay lists. Tests import.rs (shared.xlsx SUM($A1:B1), conditional north_text_sum).
+  Done:
+  - 44eb573 refactor(excel): aggregate range inputs are named `<range>_cells` (supervisor decision),
+    test (conditional.xlsx `SUM(data_year_cells)`), docs/guide/excel.md, CHANGELOG, specs.
+  - Gates on 44eb573: cargo fmt --check, cargo clippy --workspace --all-targets --exclude
+    eightball-desktop -D warnings, cargo test --workspace --exclude eightball-desktop (doc examples
+    included): pass. cargo +1.89 check -p eightball-formula -p eightball-excel: pass.
+  - Templates: all 34 `run --seed 7 --json` identical to /tmp/e33/tpl-base (tpl-e33a).
+  - First sample: measure output identical (/tmp/e33/core-e33a.txt vs core-base.txt).
+  - Ofgem: identical for 9 of 10 (out-e33a-* vs out-base2-*). Supplementary did not finish on either
+    binary under the load (600 s; before also 2,400 s with 293 s CPU): identity not shown.
+  - e33s01 done. e33s02 implemented, Supplementary identity pending.
+  - Spike "After e33 (partial …)" section written with the above and the profile.
 
-  Evidence so far:
-  - cargo test -p eightball-formula, -p eightball-excel: pass. cargo fmt applied.
-  - First sample (/tmp/e15-core-xlsx, measure --iterate, release): output identical to base.
-  - Baselines in /tmp/e33: measure-base, 8ball-base (release, commit ebfa1a8), tpl-base/ (all 34
-    templates `run --seed 7 --json`, stripped by /tmp/e33/templates.sh BIN OUTDIR — absolute
-    OUTDIR only), core-base.txt, out-base-*.txt / time-base-*.txt for 9 Ofgem workbooks
-    (/tmp/e33/ofgem.sh MEASURE TAG [skip-supp|only-supp]); timings taken under heavy machine load
-    (load average 15–66 from a parallel build) and not comparable to e29s04. The Supplementary
-    baseline hit the 600 s timeout under that load (2.70 GB at the kill): rerun when idle.
-  - measure-s02 (release, after d9733ba) in /tmp/e33.
+  Profile (sample of the Supplementary run, translation phase): 77% in Emitter::members via
+  aggregates' list() (each reader re-collects its range's cells), 20% range_cell in conditional
+  aggregates.
 
   Next:
-  1. Gates not yet run on these commits: cargo clippy --workspace --all-targets --exclude
-     eightball-desktop -D warnings; cargo test --workspace --exclude eightball-desktop (doc
-     examples check the new yaml snippet); cargo +1.89 check -p eightball-formula -p
-     eightball-excel.
-  2. Templates: build release 8ball, `/tmp/e33/templates.sh <bin> /tmp/e33/tpl-s02`,
-     `diff -r /tmp/e33/tpl-base /tmp/e33/tpl-s02` (expected identical: no template uses a table in
-     an aggregate).
-  3. Ofgem with measure-s02 vs base (outputs identical, time, RSS), Supplementary in background,
-     on an idle machine; then e33s03 driven by the Supplementary profile (candidates in its spec:
-     constant range cells inline as numbers, Rc-shared cell lists in translation, compile once,
-     release the workbook after build, report formula text on demand), then e33s04 spike section.
+  1. e33s03 first cut, prepared but not applied: /tmp/e33/s03-shared-cell-lists.patch memoizes a
+     range's numeric cells per Rect in Book (`cells_in`) and makes Piece::Cells hold Rc<[Key]>. It
+     did not compile yet (4 E0277 errors, likely `&**refs` on Rc<[Key]> map keys and FxHashMap
+     import/Rc import in workbook.rs); fix, then test -p eightball-excel.
+  2. On an idle machine: Ofgem before/after with /tmp/e33/ofgem.sh (measure-base vs new), the
+     Supplementary alone (no timeout if needed) for identity and timing; then the remaining e33s03
+     items (release the workbook after build, compile once in the measure, report text) by profile.
+  3. e33s04: replace the partial spike section's timings with idle-machine numbers; targets.
 
-  Open decisions:
-  - Range input naming: namer.table(rect) of the range (the same label rule as lookup tables), so
-    a whole-column selection can carry the header label to its left (conditional.xlsx:
-    `SUM(data_year)` for the North selection of Data!C:C). A `_cells`/`_selected` suffix would
-    be clearer; left as is pending a decision.

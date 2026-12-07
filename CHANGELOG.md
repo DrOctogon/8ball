@@ -4,6 +4,10 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ## [Unreleased]
 
+### Added
+
+- Desktop views for the last parity gaps (e35), each calling the same engine as the CLI and MCP, with an empty state, a `?` help that links its guide section, and a Playwright test with axe checks: **Results → Fit to data** (`8ball fit`; the chosen fit becomes an assumption's distribution).
+
 ## [5.0.0-rc.1] - 2026-12-06
 
 First draft of v5, published as an unsigned testing prerelease, with the whole planned v5 scope: spreadsheet functions (e28), large models (e29), scenarios and model diff (e30), surface parity (e31) and documentation by task (e32). Known limits: Excel import of the Ofgem sample reaches 26.9% of formula cells (target 60%; text-valued formulas are out of scope), and its full measure takes 210 s with 8 GB peak memory on the largest workbook (targets 2 minutes and 1 GB; needs ranges kept as ranges, planned for a later scope).

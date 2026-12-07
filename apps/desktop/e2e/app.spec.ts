@@ -1588,6 +1588,31 @@ test("warnings show alongside errors in the problems list", async ({ page }) => 
   expect(serious(await new AxeBuilder({ page }).include(".pane.left").analyze())).toEqual([]);
 });
 
+test("fit to data ranks distributions for a column and puts the chosen fit into an assumption", async ({ page }) => {
+  await open(page);
+  await show(page, "Results", "Fit to data");
+  const view = page.getByTestId("fit-view");
+  await expect(view).toContainText("Have past data");
+  await view.getByRole("button", { name: "What is distribution fitting?" }).click();
+  await expect(view.getByRole("link", { name: "More in the guide" })).toHaveAttribute("href", /build-a-model\.md#fit-a-distribution-to-data$/);
+  await page.keyboard.press("Escape");
+  await page.getByLabel("Data file to fit").fill(join(templates, "data/chicago-temperature.csv"));
+  await page.getByLabel("Column to fit").fill("temperature_c");
+  await page.getByLabel("Column to fit").press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  const table = page.getByRole("table", { name: "Distribution fits" });
+  await expect(table.locator("tbody tr").first()).toBeVisible({ timeout: 30_000 });
+  await expect(table).toContainText("not ranked");
+  expect(serious(await new AxeBuilder({ page }).include('[data-testid="fit-view"]').analyze())).toEqual([]);
+  await page.getByLabel("Assumption to replace").selectOption("units_rented");
+  const first = table.locator("tbody tr").first().getByRole("button");
+  const label = (await first.getAttribute("aria-label"))!;
+  await first.click();
+  await expect(view.getByRole("status")).toContainText("units_rented now uses");
+  await expect(page.locator(".sheet tr", { hasText: "units_rented" })).toContainText(label.replace(/^Use (.*) for units_rented$/, "$1"));
+});
+
 test.describe("dark theme", () => {
   test.use({ colorScheme: "dark" });
 
@@ -1621,6 +1646,8 @@ test.describe("dark theme", () => {
     await page.getByLabel("New scenario name").fill("downturn");
     await page.getByRole("button", { name: "Add scenario" }).click();
     await check("Decisions → Scenarios", '[data-testid="scenarios-view"]');
+    await show(page, "Results", "Fit to data");
+    await check("Results → Fit to data", '[data-testid="fit-view"]');
     await page.locator(".sheet tr.clickable", { hasText: "units_rented" }).click();
     await expect(page.locator(".drawer .preview canvas")).toBeVisible();
     await check("distribution editor", ".drawer");

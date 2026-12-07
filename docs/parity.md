@@ -35,7 +35,7 @@ Every capability of 8ball and its entry point on each surface: the model file (a
 | Hierarchical forecast | `forecasts.hierarchy` | `forecast-hierarchy` | `forecast_hierarchy` | `forecast_hierarchy` | `eb_forecast_hierarchy` | `engine:forecast_hierarchy` |
 | Forecast reconciliation | `forecasts.hierarchy` | `reconcile` | `reconcile_forecasts` | `reconcile` | `eb_reconcile` | `engine:reconcile_forecasts` |
 | ABC/XYZ classification and demand patterns | *n/a* | `classify` | `classify_items` | `classify` | `eb_classify` | `view:classify` |
-| Fit distributions to data | *n/a* | `fit` | `fit_distribution` | `fit` | `eb_fit` | **gap** |
+| Fit distributions to data | *n/a* | `fit` | `fit_distribution` | `fit` | `eb_fit` | `view:fit` |
 | Hypothesis tests | *n/a* | `test` | `statistical_test` | `test` | `eb_test` | `engine:statistical_test` |
 | Linear and logistic regression | *n/a* | `regress` | `regression` | `regress` | `eb_regress` | `view:regression` |
 | Price elasticity | `estimates.kind` | `estimate elasticity` | `estimate_elasticity` | `estimate_elasticity` | `eb_estimate_elasticity` | `view:estimate` |
@@ -110,7 +110,6 @@ Every capability of 8ball and its entry point on each surface: the model file (a
   - Model file n/a: an analysis of a data file
 - **Fit distributions to data**
   - Model file n/a: an analysis of a data file; the fitted `dist` goes into an assumption
-  - Desktop **gap**: no fit-from-data in the distribution editor yet (follow-up after e31)
 - **Hypothesis tests**
   - Model file n/a: an analysis of a data file
 - **Linear and logistic regression**

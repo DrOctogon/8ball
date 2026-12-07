@@ -160,3 +160,9 @@ Eight templates model decisions of a beauty brand (skincare, makeup, fragrance, 
 8ball decision-table templates/beauty-trade-promotion-roi.8ball.yaml --vars promo_depth,promo_weeks --output incremental_profit --stat cvar
 8ball frontier templates/beauty-influencer-marketing-mix.8ball.yaml --points 8
 ```
+
+## Fit a distribution to data
+
+When past observations of an uncertain quantity exist, let the data choose the distribution. `8ball fit DATA --column COL`, MCP `fit_distribution` and Python `fit()` rank candidate families by Anderson–Darling (or Kolmogorov–Smirnov, AIC, BIC) and list a kernel density last.
+
+In the desktop app, **Results → Fit to data** does the same: enter the data file (**Browse…**) and, if it is not the first numeric column, the column; pick the ranking and press **Fit distributions**. The table lists each fit with its scores (lower fits better); choose an assumption under **Use for assumption** and press **Use** on a row to make that fit the assumption's distribution. The `?` next to the button explains the scores.

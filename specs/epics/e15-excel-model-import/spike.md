@@ -601,6 +601,26 @@ after `build`, compile once in the measure.
 **Targets.** Not shown: no Supplementary run finished on this machine, so neither "Supplementary
 under 1 GB peak" nor "full Ofgem under 2 minutes" can be claimed or refuted from these runs.
 
+## After e34 (partial: first sample only)
+
+e34s01 (text values in the engine) and e34s03 (the importer converts text-valued cells) are in;
+e34s02 (text keys in lookups) is not. Same method as "After e33" (release measure example,
+`--iterate`, `timeout 600`); *before* is `7fdbe48` (feat/e33 HEAD), *after* is the e34 branch at the
+importer commit. The measure now also compares every imported text cell with its cached text,
+exactly (a line `text: k of n imported text cells equal the workbook's text`).
+
+- First sample (27 workbooks): converted 5,302 → 5,443 (74.7% → 76.7%), imported 6,258 → 6,400
+  (88.2% → 90.2%), handled 6,481 → 6,481 (91.3%; unchanged in every workbook). Values: 6,145 of
+  6,145 numeric cells match (1e-6) before and after; 141 of 141 imported text cells equal the
+  workbook's text. Presentation 223 → 81; `text value` 16 → 4 and `text value (via precedents)`
+  127 → 4; new `formula rejected by the 8ball engine` 12 (+123 via precedents): text in arithmetic
+  or compared with a number (`E028`), cells that were refused as text before.
+- Templates: all 34 `8ball run --seed 7 --json` byte-identical to `7fdbe48` (run id and timing
+  stripped).
+- Ofgem: not re-measured (the workbooks are not on this machine). The "After e28" blockers named
+  text values (238,552 cells), `LEFT` (74,198), `VALUE` and `XLOOKUP`; `LEFT`/`VALUE` and text values
+  are now translated, `XLOOKUP` and text lookup keys (e34s02) are not.
+
 ## Proposed slicing
 
 See `epic.yaml`: import core and report (same-sheet, today's functions) → cross-sheet and naming →

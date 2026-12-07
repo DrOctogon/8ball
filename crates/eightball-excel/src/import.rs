@@ -456,7 +456,7 @@ fn build(
         .collect();
     let range_of: HashMap<&[Key], String> = ranges
         .iter()
-        .map(|(&cells, &r)| (cells, names::extra(&namer.table(r), "", &mut used)))
+        .map(|(&cells, &r)| (cells, names::extra(&namer.table(r), "_cells", &mut used)))
         .collect();
 
     let mut inputs = NamedMap::new();

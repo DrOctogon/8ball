@@ -848,9 +848,9 @@ fn conditional_aggregates_fold_or_compare_per_trial() {
     // All criteria known: a sum of the selected cells, or a count (blank cells past the used
     // range included).
     // The selected cells are one shared range input (e33).
-    assert_eq!(f("north_text_sum"), "SUM(data_year)");
+    assert_eq!(f("north_text_sum"), "SUM(data_year_cells)");
     assert_eq!(
-        model.inputs["data_year"],
+        model.inputs["data_year_cells"],
         InputValue::RefTable(vec![vec![
             TableCell::Node("data_north_c2".into()),
             TableCell::Node("data_north_c7".into())

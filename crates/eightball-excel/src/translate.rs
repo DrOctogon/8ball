@@ -26,8 +26,10 @@ pub(crate) enum Piece {
     /// Expression text; borrowed for the fixed parts (`, `, `(`, operators).
     Text(Cow<'static, str>),
     Cell(Key),
-    /// Cells separated by `, ` (an aggregate's range): one piece instead of two per cell.
-    Cells(Vec<Key>),
+    /// An aggregate's cells (its range's numeric cells, or a folded conditional aggregate's
+    /// selected cells) in the range `Rect`: one table input shared by every formula listing the
+    /// same cells, or the cells separated by `, ` (see the import).
+    Cells(Rect, Vec<Key>),
     /// A VLOOKUP/HLOOKUP table: one table input, with node references to the formula cells
     /// the lookup can read (its key line and returned column/row).
     Table(Rect, Vec<Key>),
@@ -85,7 +87,7 @@ impl Translation {
             .iter()
             .flat_map(|p| match p {
                 Piece::Cell(k) => std::slice::from_ref(k),
-                Piece::Cells(refs) | Piece::Table(_, refs) | Piece::Keys(_, refs) => {
+                Piece::Cells(_, refs) | Piece::Table(_, refs) | Piece::Keys(_, refs) => {
                     refs.as_slice()
                 }
                 _ => &[],
@@ -468,7 +470,7 @@ impl Emitter<'_> {
                     .collect();
                 if !cells.is_empty() {
                     sep(self, first);
-                    self.out.push(Piece::Cells(cells));
+                    self.out.push(Piece::Cells(r, cells));
                 }
                 Ok(())
             }
@@ -1271,7 +1273,7 @@ impl Emitter<'_> {
             };
             self.text(format!("{name}("));
             let cells = selected.iter().map(|&i| at(&v, i)).collect();
-            self.out.push(Piece::Cells(cells));
+            self.out.push(Piece::Cells(clip(v), cells));
             self.text(")");
             return Ok(());
         }

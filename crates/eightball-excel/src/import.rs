@@ -372,6 +372,10 @@ fn build(
     let mut keys_tables: std::collections::BTreeMap<Rect, BTreeSet<Key>> = Default::default();
     // 0/1 lists → the range that names them.
     let mut masks: std::collections::BTreeMap<&[bool], Rect> = Default::default();
+    // Aggregates' cell lists (two or more cells) → the range that names them (the first). A list
+    // through a cell on an iterated cycle stays a list: a table node would join the cycle and
+    // change its sweep order.
+    let mut ranges: std::collections::BTreeMap<&[Key], Rect> = Default::default();
     let output_set: HashSet<&Key> = outputs.iter().collect();
     for (&k, s) in &state {
         match s {
@@ -382,7 +386,15 @@ fn build(
                         Piece::Cell(c) => {
                             needed.insert(*c);
                         }
-                        Piece::Cells(refs) => needed.extend(refs),
+                        Piece::Cells(r, refs) => {
+                            needed.extend(refs);
+                            if refs.len() > 1 && !refs.iter().any(|c| cycle_of.contains_key(c)) {
+                                ranges
+                                    .entry(refs.as_slice())
+                                    .and_modify(|first| *first = (*first).min(*r))
+                                    .or_insert(*r);
+                            }
+                        }
                         Piece::Table(r, refs) => {
                             needed.extend(refs);
                             tables.entry(*r).or_default().extend(refs);
@@ -442,6 +454,10 @@ fn build(
             (w, names::extra(&namer.cell(w.cell), &suffix, &mut used))
         })
         .collect();
+    let range_of: HashMap<&[Key], String> = ranges
+        .iter()
+        .map(|(&cells, &r)| (cells, names::extra(&namer.table(r), "", &mut used)))
+        .collect();
 
     let mut inputs = NamedMap::new();
     let mut exprs = NamedMap::new();
@@ -460,7 +476,10 @@ fn build(
                     match p {
                         Piece::Text(s) => text.push_str(s),
                         Piece::Cell(c) => text.push_str(&node_of[c]),
-                        Piece::Cells(cells) => {
+                        Piece::Cells(_, cells) if range_of.contains_key(cells.as_slice()) => {
+                            text.push_str(&range_of[cells.as_slice()]);
+                        }
+                        Piece::Cells(_, cells) => {
                             for (i, c) in cells.iter().enumerate() {
                                 if i > 0 {
                                     text.push_str(", ");
@@ -551,6 +570,21 @@ fn build(
     }
     for w in &switches {
         inputs.insert(switch_of[w].clone(), InputValue::Bool(w.on));
+    }
+    // An aggregate's range: one row of its cells, read as a list (e33).
+    for (&cells, &r) in &ranges {
+        let name = range_of[cells].clone();
+        let row = cells
+            .iter()
+            .map(|c| TableCell::Node(node_of[c].clone()))
+            .collect();
+        inputs.insert(name.clone(), InputValue::RefTable(vec![row]));
+        let range = format!(
+            "{}:{}",
+            display(book, (r.sheet, r.from)),
+            workbook::a1(r.to)
+        );
+        names.entry(range).or_insert(name);
     }
     let model_outputs = outputs
         .iter()

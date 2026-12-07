@@ -16,7 +16,8 @@ use ironcalc_base::language::get_default_language;
 use crate::Reason;
 use crate::criteria::{self, Cell, Crit, general_text};
 use crate::workbook::{Book, Classes, Pos, Selection};
-use eightball_formula::func::{Criterion, round15};
+use eightball_formula::func::{Criterion, plain_number, round15};
+use eightball_formula::text;
 
 /// A cell anywhere in the workbook: (sheet index, position).
 pub(crate) type Key = (usize, Pos);
@@ -72,6 +73,8 @@ pub(crate) enum Note {
     TextLookup { key: String, found: Key },
     /// A conditional aggregate's text criterion evaluated at import.
     TextCriterion(String),
+    /// A constant cell whose number is written as text; refused if the cell is marked uncertain.
+    NumberAsText(Key),
 }
 
 #[derive(Debug, Clone)]
@@ -397,6 +400,50 @@ impl Emitter<'_> {
         }
     }
 
+    /// A value written as text (`&`, a text function's text argument). A number must be one
+    /// Excel and the engine write alike: a literal or constant cell in the General range; a
+    /// blank cell is `""` (the engine reads it as 0).
+    // shortcut: a formula cell's number is refused even when it never leaves the range; prove
+    // ranges of formula results if this refusal is common.
+    fn text_operand(&mut self, n: &Node) -> Result<(), Reason> {
+        if self.yields_text(n) {
+            return self.operand(n);
+        }
+        match self.konst(n) {
+            Some(Ok(Konst::Blank)) => {
+                self.text("\"\"");
+                Ok(())
+            }
+            Some(Ok(Konst::Num(v))) if text::general_text(v).is_some() => {
+                if let Some(Ok(r)) = self.rect(n) {
+                    self.notes.push(Note::NumberAsText((r.sheet, r.from)));
+                }
+                self.operand(n)
+            }
+            Some(Err(e)) => Err(e),
+            _ => Err(Reason::NumberAsTextRange),
+        }
+    }
+
+    /// Whether `n` is text in the engine: a literal, `&`, a text function, IF/CHOOSE/… with a
+    /// text branch, or a cell showing text.
+    fn yields_text(&self, n: &Node) -> bool {
+        match n {
+            Node::StringKind(_) | Node::OpConcatenateKind { .. } => true,
+            Node::FunctionKind { kind, args } => {
+                match Func::from_name(&kind.to_localized_name(get_default_language())) {
+                    Some(f) if text::returns_text(f) => true,
+                    Some(Func::If | Func::Ifs | Func::Choose | Func::Iferror | Func::Ifna) => {
+                        args.iter().any(|a| self.yields_text(a))
+                    }
+                    _ => false,
+                }
+            }
+            n => matches!(self.rect(n), Some(Ok(r)) if r.from == r.to
+                && is_text(self.book.sheets[r.sheet].value(r.from))),
+        }
+    }
+
     fn binary(&mut self, op: &str, l: &Node, r: &Node) -> Result<(), Reason> {
         self.operand(l)?;
         self.text(format!(" {op} "));
@@ -488,7 +535,11 @@ impl Emitter<'_> {
             Node::NumberKind(v) => self.text(number(*v)),
             Node::BooleanKind(b) => self.text(if *b { "TRUE" } else { "FALSE" }),
             Node::StringKind(t) => self.text(format!("\"{}\"", t.replace('"', "\"\""))),
-            Node::OpConcatenateKind { left, right } => self.binary("&", left, right)?,
+            Node::OpConcatenateKind { left, right } => {
+                self.text_operand(left)?;
+                self.text(" & ");
+                self.text_operand(right)?;
+            }
             Node::ErrorKind(IcError::NA) => {
                 self.notes.push(Note::NotAvailable);
                 self.text("(0/0)");
@@ -655,6 +706,30 @@ impl Emitter<'_> {
         if f == Func::Na {
             self.notes.push(Note::NotAvailable);
         }
+        if f == Func::Value && args.first().is_some_and(|a| self.yields_text(a)) {
+            match self.konst(&args[0]) {
+                Some(Ok(Konst::Text(t))) if plain_number(&t).is_some() => {}
+                Some(Err(e)) => return Err(e),
+                _ => return Err(Reason::LocaleValue),
+            }
+        }
+        // The arguments written as text: a number among them must be written exactly.
+        let text_arg = |i: usize| match f {
+            Func::Left
+            | Func::Right
+            | Func::Mid
+            | Func::Upper
+            | Func::Lower
+            | Func::Trim
+            | Func::Len => i == 0,
+            Func::Concatenate => true,
+            Func::Text => {
+                i == 0
+                    && matches!(args.get(1), Some(Node::StringKind(t))
+                        if t.eq_ignore_ascii_case("general") || t == "@")
+            }
+            _ => false,
+        };
         self.text(format!("{}(", f.name()));
         let mut first = true;
         for (i, a) in args.iter().enumerate() {
@@ -681,7 +756,11 @@ impl Emitter<'_> {
                 if !std::mem::take(&mut first) {
                     self.text(", ");
                 }
-                self.expr(a)?;
+                if text_arg(i) {
+                    self.text_operand(a)?;
+                } else {
+                    self.expr(a)?;
+                }
             }
         }
         if first && !args.is_empty() && matches!(f, Func::Sum | Func::Count | Func::Min | Func::Max)

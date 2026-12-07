@@ -338,6 +338,16 @@ pub enum Reason {
     Unparseable,
     /// The translated formula did not compile in 8ball.
     RejectedByEngine,
+    /// The engine rejects the formula for mixing text and numbers (E028): text in arithmetic or
+    /// a numeric argument, an IF with a text and a number branch, text compared with a number.
+    TextAsNumber,
+    /// A number written as text (`&`, LEFT/MID/…, TEXT "General") that is not a literal or
+    /// constant cell between 0.001 and 1e15 (or a whole number below 1e15): outside that range
+    /// Excel and LibreOffice switch to exponent notation, which differs.
+    NumberAsTextRange,
+    /// VALUE of text that is not a literal or constant cell holding a plain decimal: thousands
+    /// separators, currency, percent and dates are read by locale.
+    LocaleValue,
     /// A precedent (`Sheet!A1`) is refused.
     DependsOnRefused(String),
 }
@@ -389,6 +399,9 @@ impl fmt::Display for Reason {
             Reason::UnsupportedConstruct => write!(f, "unsupported construct"),
             Reason::Unparseable => write!(f, "formula does not parse"),
             Reason::RejectedByEngine => write!(f, "formula rejected by the 8ball engine"),
+            Reason::TextAsNumber => write!(f, "text used as a number"),
+            Reason::NumberAsTextRange => write!(f, "number to text outside the exact range"),
+            Reason::LocaleValue => write!(f, "locale-dependent VALUE"),
             Reason::DependsOnRefused(cell) => write!(f, "depends on refused cell {cell}"),
         }
     }

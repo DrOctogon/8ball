@@ -30,6 +30,7 @@ const SYNTHETIC: &[&str] = &[
     "names.xlsx",
     "refused.xlsx",
     "text.xlsx",
+    "text_functions.xlsx",
     "lookups.xlsx",
     "shared.xlsx",
     "conditional.xlsx",
@@ -128,6 +129,7 @@ fn synthetic_workbooks_reproduce_their_cached_values() {
             "refused.xlsx" => 12,
             "match_index.xlsx" => 3,
             "text.xlsx" => 1,
+            "text_functions.xlsx" => 8,
             "lookups.xlsx" => 4,
             "conditional.xlsx" => 7,
             "dates1904.xlsx" => 14,
@@ -245,7 +247,7 @@ fn refused_cells_carry_their_reason() {
     assert_eq!(reason("B4"), "INDIRECT or OFFSET reference");
     assert_eq!(reason("B5"), "INDIRECT or OFFSET reference");
     assert!(!r.contains_key("Model!B6")); // a text-valued formula: a text node (e34)
-    assert_eq!(reason("B7"), "formula rejected by the 8ball engine"); // text * 2
+    assert_eq!(reason("B7"), "text used as a number"); // text * 2
     assert_eq!(reason("B8"), "circular reference");
     assert_eq!(r["Model!B8"].2, ["Model!B8", "Model!B9"]);
     assert_eq!(r["Model!B10"].2, ["Model!B10"]);
@@ -373,11 +375,7 @@ fn text_switches_fold_and_display_text_imports_as_zero() {
     );
     assert_eq!(model.inputs["model_a4"], InputValue::Text("Base".into()));
     // Text in arithmetic: Excel's #VALUE!, refused.
-    is(
-        "B12",
-        Status::Refused,
-        "formula rejected by the 8ball engine",
-    );
+    is("B12", Status::Refused, "text used as a number");
     let s = &report.summary;
     assert_eq!(
         (
@@ -388,6 +386,42 @@ fn text_switches_fold_and_display_text_imports_as_zero() {
             s.refused
         ),
         (7, 10, 5, 0, 1)
+    );
+}
+
+#[test]
+fn text_functions_convert_and_uncertain_text_is_refused() {
+    let (model, _, r) = report_of("text_functions.xlsx");
+    let reason = |c: &str| r.get(&format!("Model!{c}")).map(|(_, why)| why.as_str());
+    // B10–B26 convert (their values: synthetic_workbooks_reproduce_their_cached_values).
+    for row in 10..=26 {
+        assert_eq!(reason(&format!("B{row}")), None, "B{row}");
+    }
+    assert_eq!(model.formulas["lower_and_blank"], "LOWER(\"ABC\") & \"\"");
+    let outside = Some("number to text outside the exact range");
+    assert_eq!(reason("B27"), outside); // 1e16
+    assert_eq!(reason("B28"), outside); // 0.0001
+    assert_eq!(reason("B29"), outside); // a formula's number
+    assert_eq!(reason("B30"), Some("locale-dependent VALUE")); // "$1,200"
+    assert_eq!(reason("B31"), Some("locale-dependent VALUE")); // text computed per trial
+    assert_eq!(reason("B36"), None); // VALUE of RIGHT of a constant: known at import
+}
+
+#[test]
+fn a_number_written_as_text_is_refused_when_marked_uncertain() {
+    let path = fixture("text_functions.xlsx");
+    // B35 = LEN(B19), B19 = "Total "&B2; B22 reads B2 as a number.
+    let mut o = options(&["Model!B35".parse().unwrap(), "Model!B22".parse().unwrap()]);
+    o.uncertain = vec![
+        "Model!B2=amount:{type: uniform, min: 1000, max: 2000}"
+            .parse()
+            .unwrap(),
+    ];
+    let (_, report) = import(&path, &o).unwrap();
+    let e = report.cells.iter().find(|e| e.cell == "Model!B19").unwrap();
+    assert_eq!(
+        e.reason.to_string(),
+        "number to text outside the exact range"
     );
 }
 

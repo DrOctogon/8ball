@@ -10,7 +10,7 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 ### Changed
 
 - Ranges as ranges (e33s01): the list functions (`SUM`, `PRODUCT`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `MEDIAN`, `SUMPRODUCT`, `STDEV`, `STDEV.S`, `STDEV.P`, `IRR`, `NPV`'s values, `NETWORKDAYS`' holidays) also take a table input as a range (cells row by row; a table naming other nodes is read per trial), with the same result, bit for bit, as the cells listed one by one. Existing models give bit-identical results.
-- Excel import (e33s02): an aggregate's range of two or more cells (`SUM(A1:A9000)`) and a folded conditional aggregate's selected cells are written as one table input of node references, shared by every formula listing the same cells (`SUM(sheet_a1_a9000)`), instead of every cell's name in every reader; the report's `names` maps the range to it. Cell lists through a cell on an iterated cycle stay lists. Imported shares and values are unchanged.
+- Excel import (e33s02): an aggregate's range of two or more cells (`SUM(A1:A9000)`) and a folded conditional aggregate's selected cells are written as one table input of node references, shared by every formula listing the same cells (`SUM(sheet_a1_a9000_cells)`, named after the range with a `_cells` suffix), instead of every cell's name in every reader; the report's `names` maps the range to it. Cell lists through a cell on an iterated cycle stay lists. Imported shares and values are unchanged.
 
 ## [5.0.0-rc.1] - 2026-12-06
 

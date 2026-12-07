@@ -49,7 +49,7 @@ design: |
   (SUM, PRODUCT, AVERAGE, MIN, MAX, COUNT, MEDIAN, STDEV/STDEV.S/STDEV.P, SUMPRODUCT, NPV's
   values, IRR, NETWORKDAYS' holidays) also take a table, its cells read row-major, as they take a
   list. The importer writes an aggregate's range as a one-row table of the cells the list held
-  (`SUM(model_a1_a9000)` with `model_a1_a9000: [[a1, a2, …]]`), named after the range like lookup
+  (`SUM(model_a1_a9000_cells)` with `model_a1_a9000_cells: [[a1, a2, …]]`), named after the range like lookup
   tables, one input per distinct cell list, shared by every formula that reads it. JSON schema:
   unchanged (RefTable exists); docs describe tables in aggregates.
 

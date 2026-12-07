@@ -6,7 +6,7 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ### Added
 
-- Desktop views for the last parity gaps (e35), each calling the same engine as the CLI and MCP, with an empty state, a `?` help that links its guide section, and a Playwright test with axe checks: **Results → Fit to data** (`8ball fit`; the chosen fit becomes an assumption's distribution), **Decisions → Value of information** (`8ball voi`), **Decisions → Scenario discovery** (`8ball discover`), **Results → Precision (bootstrap)** (`8ball bootstrap`).
+- Desktop views for the last parity gaps (e35), each calling the same engine as the CLI and MCP, with an empty state, a `?` help that links its guide section, and a Playwright test with axe checks: **Results → Fit to data** (`8ball fit`; the chosen fit becomes an assumption's distribution), **Data → Resample** (`8ball data resample`, with Export CSV…), **Decisions → Value of information** (`8ball voi`), **Decisions → Scenario discovery** (`8ball discover`), **Results → Precision (bootstrap)** (`8ball bootstrap`).
 
 ## [5.0.0-rc.1] - 2026-12-06
 

@@ -43,7 +43,7 @@ Every capability of 8ball and its entry point on each surface: the model file (a
 | Download a public series | `data.fetch` | `fetch` | `fetch_data` | `fetch` | `eb_fetch` | `tauri:fetch_save` |
 | Refresh fetched data snapshots | `data.fetch` | `data refresh` | `refresh_data` | `Model.refresh_data` | `eb_data_refresh` | `tauri:refresh_data` |
 | Admitted public data sources | *n/a* | `data sources` | `list_data_sources` | `data_sources` | `eb_data_sources` | `view:sources` |
-| Resample a dated series to calendar periods | `data.resample` | `data resample` | `resample_data` | `resample` | `eb_data_resample` | **gap** |
+| Resample a dated series to calendar periods | `data.resample` | `data resample` | `resample_data` | `resample` | `eb_data_resample` | `view:resample` |
 | Prepare data (clean and reshape) | `data.prepare` | `data prepare` | `prepare_data(file, steps)` | `prepare` | `eb_data_prepare` | `view:prepare` |
 | Preview a model's prepared data entry | `data.prepare` | `data preview` | `prepare_data(entry)` | `Model.preview_data` | `eb_data_preview` | `view:prepare` |
 | Model history (snapshots, branches, diffs) | *n/a* | `history snapshot`, `history log`, `history branch`, `history switch`, `history show`, `history restore`, `history diff` | *n/a* | *n/a* | *n/a* | `view:history` |
@@ -112,8 +112,6 @@ Every capability of 8ball and its entry point on each surface: the model file (a
   - Model file n/a: an analysis of a data file
 - **Admitted public data sources**
   - Model file n/a: the catalog of sources a data entry's `fetch` can use
-- **Resample a dated series to calendar periods**
-  - Desktop **gap**: no resampling view yet; a data entry's `resample:` is edited in YAML (follow-up after e31)
 - **Model history (snapshots, branches, diffs)**
   - Model file n/a: history is stored next to the model file
   - MCP n/a: versioning of model files for people at the CLI and desktop; scripts and agents use their own version control

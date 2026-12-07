@@ -333,7 +333,7 @@ capabilities:
     mcp: resample_data
     python: resample
     r: eb_data_resample
-    desktop: "gap: no resampling view yet; a data entry's `resample:` is edited in YAML (follow-up after e31)"
+    desktop: view:resample
   - id: data_prepare
     title: Prepare data (clean and reshape)
     model_file: data.prepare

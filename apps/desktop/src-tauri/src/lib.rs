@@ -1235,6 +1235,7 @@ pub const ENGINE_TOOLS: &[&str] = &[
     "bootstrap",
     "scenario_discovery",
     "value_of_information",
+    "resample_data",
 ];
 
 pub fn engine_call(tool: &str, args: &serde_json::Value) -> Result<serde_json::Value, UiError> {

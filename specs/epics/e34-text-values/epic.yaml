@@ -10,7 +10,7 @@ stories:
     title: Text in formulas and outputs (literals, &, = <>, IF/CHOOSE/IFERROR/IFNA, LEFT/RIGHT/MID/LEN/UPPER/LOWER/TRIM/VALUE/TEXT, category frequencies)
     bcps: 5
     delta: ADDED
-    status: planned
+    status: done
     depends_on: []
   - id: e34s02
     title: Text keys and text cells in lookups (VLOOKUP/HLOOKUP/MATCH exact and approximate, XLOOKUP)
@@ -22,13 +22,13 @@ stories:
     title: The importer converts text-valued cells instead of refusing them
     bcps: 3
     delta: MODIFIED
-    status: planned
+    status: in-progress
     depends_on: [e34s01, e34s02]
   - id: e34s04
     title: Surfaces and docs (MCP, Python, R, desktop results show text frequencies; reference and guide)
     bcps: 2
     delta: MODIFIED
-    status: planned
+    status: in-progress
     depends_on: [e34s01]
   - id: e34s05
     title: Re-measure Ofgem and the first sample
@@ -106,4 +106,48 @@ design: |
   computed as before; typing reads it, does not change it), the numeric functions or the run JSON of
   models without text outputs. Checked on every template at --seed 7 and on the first-sample measure.
 
-handoff: ""
+handoff: |
+  Run 2 (time-boxed, 90 min). Branch feat/e34, stacked on feat/e33 (7fdbe48).
+
+  Done
+  - e34s01 (5eae649): engine text values as designed (Val::Text { cats, ids }, TEXT_ERROR; cats are
+    Arc<Vec<String>>, not Arc<Vec<Arc<str>>> — same semantics), typing with E028 (mixed types;
+    also replaces E024 for text used where numbers are needed), TEXT formats outside the subset
+    E023, text per period / PREV of text / text as a distribution parameter E028. Runner: text
+    outputs merged across blocks into one run table, OutputResult.text { categories {value, count,
+    share} }, summary null, error trials = invalid_trials, outputs_sha256 over length-prefixed
+    strings; CLI `run` prints the frequencies. Tests: eightball-formula tests/text.rs, text.rs unit
+    tests, sim test text_output_has_category_frequencies; 38 LibreOffice-recalculated cases in
+    oracles/gen_excel_functions.py group `text` (fixture excel_functions.json; only additions) —
+    the engine-level LibreOffice oracle is gen_excel_functions.py, not gen_excel_fixtures.py
+    (that one builds importer workbooks). Evidence: all 34 templates `run --seed 7 --json`
+    byte-identical to 7fdbe48 (run id/timing stripped).
+  - e34s03 importer, first cut (a2cf138): literals, &, text functions, IF with only text
+    branches, constant text cells as text inputs, a formula cell's text compared per trial; mixed
+    cells are refused through the existing engine-rejection loop (E028 → "formula rejected by the
+    8ball engine"); refused text-valued cells no imported cell reads stay presentation. Measure
+    example compares text cells exactly. First sample: imported 88.2% → 90.2%, handled unchanged
+    per workbook, 0 numeric and 0 text mismatches (spike.md "After e34").
+  - Docs (20b6110): guide build-a-model "Text" paragraph + example, reference formulas E023/E028,
+    model-format.md text section.
+
+  Next
+  - e34s02 lookups (not started): TableCell::Text, text keys exact/approximate (move the e27
+    collation from the importer), XLOOKUP. Then the importer's TextLookupKey refusals can go.
+  - e34s03 remaining: the uncertain-refusal list of the design is not explicit in the importer
+    yet — number→text outside the General range and VALUE of locale text give a per-trial error
+    (not a wrong value) instead of an import-time refusal; IFERROR/IFNA with a text fallback over
+    a text value still goes through the display-text path (then E028 → refused). Add fixture
+    workbook cases (gen_excel_fixtures.py text()) for &/LEFT/MID/TEXT/VALUE cells.
+  - e34s04 surfaces: run JSON already carries `text` (MCP returns it as is); Python/R result
+    objects, desktop results view and PDF/XLSX/HTML reports do not show the frequencies yet (they
+    do not crash: checked report --pdf/--xlsx/-o on a text-output model). specs/parity.yaml entry
+    if a new capability row is wanted.
+  - e34s05: Ofgem re-measure (workbooks not on this machine; per workbook `timeout 600`).
+
+  Open decisions
+  - E024 → E028 for text in a numeric position changes the code existing users may see for an
+    already-invalid model (was "is text and cannot be used in a calculation"). Kept per design.
+  - The importer turns cells formerly reported `text value` into `formula rejected by the 8ball
+    engine` when they mix kinds; a dedicated reason ("mixed text and numbers") would read better
+    in reports — not added (no approved reason name).

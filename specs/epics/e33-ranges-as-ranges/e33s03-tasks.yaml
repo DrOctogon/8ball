@@ -1,0 +1,17 @@
+story_id: e33s03
+title: Range memory in the engine and the import
+spec: e33s03-range-memory.md
+status: planned
+bcps: 5
+risk: P1
+tasks:
+  - id: 1
+    description: "Phase timings and peak RSS of the Supplementary workbook after e33s02; pick the largest remaining cost"
+    verify: "numbers recorded"
+    risk: P2
+    status: planned
+  - id: 2
+    description: "Fix the largest costs found, one commit each, outputs identical. depends-on: 1"
+    verify: "measure diff; cargo test --workspace"
+    risk: P1
+    status: planned

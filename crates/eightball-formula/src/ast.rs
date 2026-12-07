@@ -28,11 +28,15 @@ pub enum BinOp {
     Ge,
     Eq,
     Ne,
+    /// `&`: text concatenation.
+    Concat,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Expr {
     Num(f64),
+    /// A text literal.
+    Text(String),
     /// Reference to a node by index in the program.
     Node(usize),
     Unary(UnOp, Box<Expr>),
@@ -57,7 +61,7 @@ impl Expr {
     /// the current value of `x`, so it is excluded (its initial value is included).
     pub fn refs(&self, out: &mut Vec<usize>) {
         match self {
-            Expr::Num(_) | Expr::Period => {}
+            Expr::Num(_) | Expr::Text(_) | Expr::Period => {}
             Expr::Prev(_, init) => init.refs(out),
             Expr::Node(i) => out.push(*i),
             Expr::Unary(_, a) => a.refs(out),
@@ -241,7 +245,8 @@ fn lower(n: &IcNode, r: &Resolver) -> Result<Expr, LowerError> {
         N::ParseErrorKind { message, .. } => {
             return Err(err("E020", format!("syntax error: {message}")));
         }
-        N::StringKind(_) => return Err(err("E024", "text values are not supported in formulas")),
+        N::StringKind(s) => Expr::Text(s.clone()),
+        N::OpConcatenateKind { left, right } => Expr::Bin(BinOp::Concat, b(left)?, b(right)?),
         N::ErrorKind(e) => return Err(err("E020", format!("error literal {e}"))),
         N::ImplicitIntersection { child, .. } => lower(child, r)?,
         other => {
@@ -289,7 +294,6 @@ fn construct_name(n: &IcNode) -> &'static str {
         N::ReferenceKind { .. } | N::WrongReferenceKind { .. } | N::WrongRangeKind { .. } => {
             "reference to another sheet"
         }
-        N::OpConcatenateKind { .. } => "text concatenation (&)",
         N::ArrayKind(_) => "array literal",
         N::LambdaDefKind { .. } | N::LambdaCallKind { .. } => "LAMBDA",
         N::TableNameKind(_) => "table reference",

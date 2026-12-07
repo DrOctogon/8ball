@@ -145,7 +145,7 @@ fn errors_are_reported_together_with_paths() {
         ("E021", "formulas.a"),
         ("E023", "formulas.b"),
         ("E024", "formulas.c"),
-        ("E024", "formulas.d"),
+        ("E028", "formulas.d"),
         ("E020", "formulas.e"),
         ("E021", "formulas.f"),
     ] {

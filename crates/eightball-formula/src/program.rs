@@ -26,6 +26,12 @@ pub enum Val {
     RefTable { cols: usize, cells: Arc<Vec<Val>> },
     /// One row of `periods` values per trial (row-major): a per-period node after the period loop.
     Matrix { periods: usize, data: Arc<Vec<f64>> },
+    /// Text: per trial an index into `cats` (one id: the same in every trial), or
+    /// [`crate::text::TEXT_ERROR`]. Never read as a number ([`Val::at`] is NaN).
+    Text {
+        cats: Arc<Vec<String>>,
+        ids: Vec<u32>,
+    },
 }
 
 impl Val {
@@ -34,7 +40,11 @@ impl Val {
         match self {
             Val::Const(c) => *c,
             Val::Trials(v) => v[t],
-            Val::List(_) | Val::Table(_) | Val::RefTable { .. } | Val::Matrix { .. } => f64::NAN,
+            Val::List(_)
+            | Val::Table(_)
+            | Val::RefTable { .. }
+            | Val::Matrix { .. }
+            | Val::Text { .. } => f64::NAN,
         }
     }
 
@@ -171,7 +181,13 @@ impl Program {
                 InputValue::Table(rows) => (Shape::Table, Val::Table(Arc::new(rows.clone()))),
                 // Compiled below, once every node has an index.
                 InputValue::RefTable(_) => (Shape::Table, Val::Const(f64::NAN)),
-                InputValue::Text(_) => (Shape::Text, Val::Const(f64::NAN)),
+                InputValue::Text(t) => (
+                    Shape::Text,
+                    Val::Text {
+                        cats: Arc::new(vec![t.clone()]),
+                        ids: vec![0],
+                    },
+                ),
             };
             push(name, NodeKind::Input, shape, Def::Const(val));
         }
@@ -257,12 +273,31 @@ impl Program {
             program.nodes[i].def = Def::Formula(Expr::Call(Func::Table, args));
         }
 
-        // Compile formulas and expression parameters.
+        // Compile formulas: parse all, infer which are text, then check each.
+        let mut formula_errors: Vec<Option<LowerError>> = Vec::new();
         for (name, src) in &model.formulas {
             let i = program.names[&name.to_ascii_lowercase()];
-            match program.compile_expr(src) {
-                Ok(e) => program.nodes[i].def = Def::Formula(e),
-                Err(e) => errors.push(diag(e.code, format!("formulas.{name}"), e.message)),
+            formula_errors.push(match program.parse_expr(src) {
+                Ok(e) => {
+                    program.nodes[i].def = Def::Formula(e);
+                    None
+                }
+                Err(e) => Some(e),
+            });
+        }
+        program.infer_text();
+        for (name, slot) in model.formulas.keys().zip(&mut formula_errors) {
+            let i = program.names[&name.to_ascii_lowercase()];
+            if slot.is_none()
+                && let Def::Formula(e) = &program.nodes[i].def
+            {
+                *slot = program
+                    .check_shapes(e, false)
+                    .and_then(|()| program.ty(e).map(drop))
+                    .err();
+            }
+            if let Some(e) = slot.take() {
+                errors.push(diag(e.code, format!("formulas.{name}"), e.message));
             }
         }
         for (name, a) in &model.assumptions {
@@ -363,6 +398,13 @@ impl Program {
 
         program.assign_phases(model, &mut errors);
         for node in &program.nodes {
+            if node.shape == Shape::Text && node.phase != Phase::Pre {
+                errors.push(diag(
+                    "E028",
+                    format!("{}.{}", section(node.kind), node.name),
+                    "text cannot be per period: a text value is computed once per trial, outside the period loop".into(),
+                ));
+            }
             if node.shape == Shape::Table && node.phase != Phase::Pre {
                 errors.push(diag(
                     "E025",
@@ -575,7 +617,7 @@ impl Program {
 
     fn usage(&self, e: &Expr, in_agg: bool, u: &mut Usage) {
         match e {
-            Expr::Num(_) => {}
+            Expr::Num(_) | Expr::Text(_) => {}
             Expr::Period => {
                 u.elementwise = true;
                 u.prev_or_period = true;
@@ -609,27 +651,207 @@ impl Program {
         self.nodes.iter().any(|n| n.phase == Phase::Periodic)
     }
 
-    /// Compile an expression against this program's names (formulas, constraints, parameters).
+    /// Compile a numeric expression against this program's names (constraints, parameters).
     pub fn compile_expr(&self, src: &str) -> Result<Expr, LowerError> {
-        let e = ast::parse(
+        let e = self.parse_expr(src)?;
+        self.check_shapes(&e, false)?;
+        self.number(&e)?;
+        Ok(e)
+    }
+
+    fn parse_expr(&self, src: &str) -> Result<Expr, LowerError> {
+        ast::parse(
             src,
             &Resolver {
                 names: &self.names,
                 cells: &self.cells,
             },
-        )?;
-        self.check_shapes(&e, false)?;
-        Ok(e)
+        )
+    }
+
+    /// Mark the formulas whose value is text ([`Shape::Text`]), each after the formulas it reads
+    /// (iterative depth-first; a formula read while its own type is being inferred, on a cycle,
+    /// counts as a number). Mixed types are reported later by [`Program::ty`].
+    fn infer_text(&mut self) {
+        let n = self.nodes.len();
+        let typed = |p: &Program, i: usize| {
+            p.nodes[i].kind == NodeKind::Formula && p.nodes[i].shape == Shape::Scalar
+        };
+        let mut state = vec![0u8; n];
+        for root in 0..n {
+            if state[root] != 0 || !typed(self, root) {
+                continue;
+            }
+            let mut stack: Vec<(usize, Vec<usize>)> = Vec::new();
+            state[root] = 1;
+            stack.push((root, self.formula_refs(root)));
+            while let Some((i, refs)) = stack.last_mut() {
+                if let Some(j) = refs.pop() {
+                    if state[j] == 0 && typed(self, j) {
+                        state[j] = 1;
+                        let r = self.formula_refs(j);
+                        stack.push((j, r));
+                    }
+                    continue;
+                }
+                let i = *i;
+                stack.pop();
+                state[i] = 2;
+                if let Def::Formula(e) = &self.nodes[i].def
+                    && self.yields_text(e)
+                {
+                    self.nodes[i].shape = Shape::Text;
+                }
+            }
+        }
+    }
+
+    fn formula_refs(&self, i: usize) -> Vec<usize> {
+        let mut r = Vec::new();
+        if let Def::Formula(e) = &self.nodes[i].def {
+            e.refs(&mut r);
+        }
+        r
+    }
+
+    /// Whether `e`'s value is text, given the nodes' shapes (lenient: no type errors).
+    fn yields_text(&self, e: &Expr) -> bool {
+        match e {
+            Expr::Text(_) | Expr::Bin(BinOp::Concat, ..) => true,
+            Expr::Node(i) => self.nodes[*i].shape == Shape::Text,
+            Expr::Call(f, _) if crate::text::is_text_func(*f) => crate::text::returns_text(*f),
+            Expr::Call(f, args) => branches(*f, args).any(|a| self.yields_text(a)),
+            _ => false,
+        }
+    }
+
+    /// `e`'s type: text (`true`) or number; E028 where text and numbers mix.
+    fn ty(&self, e: &Expr) -> Result<bool, LowerError> {
+        let mixed = |message: String| LowerError {
+            code: "E028",
+            message,
+        };
+        Ok(match e {
+            Expr::Num(_) | Expr::Period => false,
+            Expr::Text(_) => true,
+            Expr::Node(i) => self.nodes[*i].shape == Shape::Text,
+            Expr::Prev(i, init) => {
+                if self.nodes[*i].shape == Shape::Text {
+                    return Err(mixed(format!(
+                        "mixed types: PREV of text '{}'; text cannot be per period",
+                        self.nodes[*i].name
+                    )));
+                }
+                self.number(init)?;
+                false
+            }
+            Expr::Unary(_, a) => {
+                self.number(a)?;
+                false
+            }
+            Expr::Bin(BinOp::Concat, a, b) => {
+                self.ty(a)?;
+                self.ty(b)?;
+                true
+            }
+            Expr::Bin(op @ (BinOp::Eq | BinOp::Ne), a, b) => {
+                let (ta, tb) = (self.ty(a)?, self.ty(b)?);
+                if ta != tb {
+                    let sym = if *op == BinOp::Eq { "=" } else { "<>" };
+                    return Err(mixed(format!(
+                        "mixed types: {sym} compares text with a number (always unequal in Excel); convert one side with VALUE or TEXT"
+                    )));
+                }
+                false
+            }
+            Expr::Bin(_, a, b) => {
+                self.number(a)?;
+                self.number(b)?;
+                false
+            }
+            Expr::Call(Func::Text, args) => {
+                self.number(&args[0])?;
+                match &args[1] {
+                    Expr::Text(f) if crate::text::TextFormat::parse(f).is_some() => {}
+                    Expr::Text(f) => {
+                        return Err(LowerError {
+                            code: "E023",
+                            message: format!(
+                                "TEXT format \"{f}\" is not supported; supported: 0, 0.00, #,##0, #,##0.00, 0%, 0.0%, General, @"
+                            ),
+                        });
+                    }
+                    _ => {
+                        return Err(LowerError {
+                            code: "E023",
+                            message: "TEXT's format must be a text literal such as \"0.00\"".into(),
+                        });
+                    }
+                }
+                true
+            }
+            Expr::Call(f, args) if crate::text::is_text_func(*f) => {
+                for (k, a) in args.iter().enumerate() {
+                    if k == 0 || *f == Func::Concatenate {
+                        self.ty(a)?;
+                    } else {
+                        self.number(a)?;
+                    }
+                }
+                crate::text::returns_text(*f)
+            }
+            Expr::Call(f, args) => {
+                let mut kinds = Vec::new();
+                for (k, a) in args.iter().enumerate() {
+                    if is_branch(*f, k) {
+                        kinds.push(self.ty(a)?);
+                    } else {
+                        self.number(a)?;
+                    }
+                }
+                // IF without a value if false gives FALSE, a number.
+                if *f == Func::If && args.len() == 2 {
+                    kinds.push(false);
+                }
+                let text = kinds.first().copied().unwrap_or(false);
+                if kinds.iter().any(|&k| k != text) {
+                    return Err(mixed(format!(
+                        "mixed types: {} returns text in one branch and a number in another; a value is text or a number in every trial",
+                        f.name()
+                    )));
+                }
+                text
+            }
+        })
+    }
+
+    /// E028 unless `e` is a number.
+    fn number(&self, e: &Expr) -> Result<(), LowerError> {
+        if self.ty(e)? {
+            let what = match e {
+                Expr::Node(i) => format!("'{}' is text", self.nodes[*i].name),
+                _ => "text".into(),
+            };
+            return Err(LowerError {
+                code: "E028",
+                message: format!(
+                    "mixed types: {what} where a number is needed (arithmetic, ordered comparison or a numeric function); convert it with VALUE"
+                ),
+            });
+        }
+        Ok(())
     }
 
     fn check_shapes(&self, e: &Expr, list_ok: bool) -> Result<(), LowerError> {
         match e {
-            Expr::Num(_) | Expr::Period => Ok(()),
+            Expr::Num(_) | Expr::Text(_) | Expr::Period => Ok(()),
             Expr::Prev(_, init) => self.check_shapes(init, false),
             Expr::Node(i) => {
                 let n = &self.nodes[*i];
                 match n.shape {
+                    // Text: where text may stand is checked by `ty`.
                     Shape::Scalar => Ok(()),
+                    Shape::Text if !list_ok => Ok(()),
                     // A table is a range: its cells row-major, wherever a list is accepted.
                     Shape::List | Shape::Table if list_ok => Ok(()),
                     Shape::List => Err(LowerError {
@@ -647,9 +869,9 @@ impl Program {
                         ),
                     }),
                     Shape::Text => Err(LowerError {
-                        code: "E024",
+                        code: "E028",
                         message: format!(
-                            "'{}' is text and cannot be used in a calculation",
+                            "mixed types: '{}' is text where numbers are needed; convert it with VALUE",
                             n.name
                         ),
                     }),
@@ -779,10 +1001,13 @@ impl Program {
                     Some(cells.len() - 1)
                 }
                 (Shape::Text, _) => {
-                    return Err(e(format!(
-                        "'{}' is text and cannot be used in a calculation",
-                        node.name
-                    )));
+                    return Err(LowerError {
+                        code: "E028",
+                        message: format!(
+                            "mixed types: '{}' is text where numbers are needed; convert it with VALUE",
+                            node.name
+                        ),
+                    });
                 }
                 _ => None,
             };
@@ -895,6 +1120,10 @@ impl Program {
     pub fn eval_at(&self, e: &Expr, env: &[Val], n: usize, ctx: Ctx) -> Val {
         match e {
             Expr::Num(v) => Val::Const(*v),
+            Expr::Text(s) => Val::Text {
+                cats: Arc::new(vec![s.clone()]),
+                ids: vec![0],
+            },
             Expr::Period => Val::Const((ctx.period + 1) as f64),
             Expr::Prev(i, init) => match ctx.prev {
                 Some(prev) if ctx.period > 0 => prev[*i].clone(),
@@ -911,6 +1140,12 @@ impl Program {
             Expr::Bin(op, a, b) => {
                 let (a, b) = (self.eval_at(a, env, n, ctx), self.eval_at(b, env, n, ctx));
                 let t = |c: bool| f64::from(u8::from(c));
+                if *op == BinOp::Concat {
+                    return crate::text::concat(&a, &b, n);
+                }
+                if let Val::Text { .. } = a {
+                    return crate::text::compare(&a, &b, *op == BinOp::Eq, n);
+                }
                 match op {
                     BinOp::Add => map2(&a, &b, n, |x, y| x + y),
                     BinOp::Sub => map2(&a, &b, n, |x, y| x - y),
@@ -923,10 +1158,17 @@ impl Program {
                     BinOp::Ge => map2(&a, &b, n, |x, y| t(x >= y)),
                     BinOp::Eq => map2(&a, &b, n, |x, y| t(x == y)),
                     BinOp::Ne => map2(&a, &b, n, |x, y| t(x != y)),
+                    BinOp::Concat => unreachable!("handled above"),
                 }
             }
             Expr::Call(f, args) => {
                 let vals: Vec<Val> = args.iter().map(|a| self.eval_at(a, env, n, ctx)).collect();
+                if crate::text::is_text_func(*f) {
+                    return crate::text::call(*f, &vals, n);
+                }
+                if vals.iter().any(|v| matches!(v, Val::Text { .. })) {
+                    return crate::text::select(*f, &vals, n);
+                }
                 call(*f, &vals, n)
             }
         }
@@ -995,6 +1237,23 @@ fn section(kind: NodeKind) -> &'static str {
     }
 }
 
+/// Whether argument `k` of `f` is a value it may return (IF, IFS, CHOOSE, IFERROR, IFNA).
+fn is_branch(f: Func, k: usize) -> bool {
+    match f {
+        Func::If | Func::Choose => k >= 1,
+        Func::Ifs => k % 2 == 1,
+        Func::Iferror | Func::Ifna => true,
+        _ => false,
+    }
+}
+
+fn branches(f: Func, args: &[Expr]) -> impl Iterator<Item = &Expr> {
+    args.iter()
+        .enumerate()
+        .filter(move |(k, _)| is_branch(f, *k))
+        .map(|(_, a)| a)
+}
+
 fn node_exprs(def: &Def) -> Vec<&Expr> {
     match def {
         Def::Formula(e) => vec![e],
@@ -1020,7 +1279,9 @@ fn map1(a: &Val, n: usize, f: impl Fn(f64) -> f64) -> Val {
             periods: *periods,
             data: Arc::new(data.iter().map(|&x| f(x)).collect()),
         },
-        Val::List(_) | Val::Table(_) | Val::RefTable { .. } => Val::Trials(vec![f64::NAN; n]),
+        Val::List(_) | Val::Table(_) | Val::RefTable { .. } | Val::Text { .. } => {
+            Val::Trials(vec![f64::NAN; n])
+        }
     }
 }
 
@@ -1050,7 +1311,7 @@ fn map2(a: &Val, b: &Val, n: usize, f: impl Fn(f64, f64) -> f64) -> Val {
 /// Number of cells of a range argument.
 fn range_len(v: &Val) -> usize {
     match v {
-        Val::Const(_) | Val::Trials(_) => 1,
+        Val::Const(_) | Val::Trials(_) | Val::Text { .. } => 1,
         Val::List(l) => l.len(),
         Val::Table(rows) => rows.len() * rows.first().map_or(0, Vec::len),
         Val::RefTable { cells, .. } => cells.len(),
@@ -1062,7 +1323,7 @@ fn range_len(v: &Val) -> usize {
 #[inline]
 fn range_at(v: &Val, i: usize, t: usize) -> f64 {
     match v {
-        Val::Const(_) | Val::Trials(_) => v.at(t),
+        Val::Const(_) | Val::Trials(_) | Val::Text { .. } => v.at(t),
         Val::List(l) => l[i],
         Val::Table(rows) => {
             let cols = rows[0].len();

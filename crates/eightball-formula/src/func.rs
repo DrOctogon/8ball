@@ -117,6 +117,18 @@ pub enum Func {
     Nper,
     /// NA(): Excel's #N/A, a missing value (NaN).
     Na,
+    // text: evaluated by [`crate::text::call`]
+    Left,
+    Right,
+    Mid,
+    Len,
+    Upper,
+    Lower,
+    Trim,
+    Value,
+    /// TEXT(number, format) with a constant format, see [`crate::text::TextFormat`].
+    Text,
+    Concatenate,
 }
 
 impl Func {
@@ -200,6 +212,16 @@ impl Func {
         Func::Fv,
         Func::Nper,
         Func::Na,
+        Func::Left,
+        Func::Right,
+        Func::Mid,
+        Func::Len,
+        Func::Upper,
+        Func::Lower,
+        Func::Trim,
+        Func::Value,
+        Func::Text,
+        Func::Concatenate,
     ];
 
     /// The Excel name, e.g. `SUM` or `NORM.S.DIST`.
@@ -223,7 +245,11 @@ impl Func {
             True | False | Pi | Na => (0, Some(0)),
             Not | Abs | Sqrt | Exp | Ln | Log10 | Int | Sign | Sin | Cos | Tan | Asin | Acos
             | Atan | Sinh | Cosh | Tanh | Normsdist | Year | Month | Day => (1, Some(1)),
-            Date => (3, Some(3)),
+            Date | Mid => (3, Some(3)),
+            Len | Upper | Lower | Trim | Value => (1, Some(1)),
+            Left | Right => (1, Some(2)),
+            Text => (2, Some(2)),
+            Concatenate => (1, None),
             Edate | Eomonth | Days => (2, Some(2)),
             Weekday => (1, Some(2)),
             Networkdays => (2, None),
@@ -449,6 +475,10 @@ impl Func {
                 }
             }
             Vlookup | Hlookup | Table | Na | Match => f64::NAN,
+            // Text functions: [`crate::text::call`].
+            Left | Right | Mid | Len | Upper | Lower | Trim | Value | Text | Concatenate => {
+                f64::NAN
+            }
             Year => ymd(x(0)).map_or(f64::NAN, |(y, _, _)| y as f64),
             Month => ymd(x(0)).map_or(f64::NAN, |(_, m, _)| m as f64),
             Day => ymd(x(0)).map_or(f64::NAN, |(_, _, d)| d as f64),

@@ -84,6 +84,22 @@ fn report(r: &SimResult) -> String {
                 "  (per period; statistics below are for the final period, {last})"
             );
         }
+        if let Some(t) = &out.text {
+            let _ = writeln!(o, "  {:<24}{:>10}{:>9}", "value", "trials", "share");
+            for c in &t.categories {
+                let _ = writeln!(
+                    o,
+                    "  {:<24}{:>10}{:>8.1}%",
+                    format!("\"{}\"", c.value),
+                    c.count,
+                    c.share * 100.0
+                );
+            }
+            if out.invalid_trials > 0 {
+                let _ = writeln!(o, "  {} error trials excluded", out.invalid_trials);
+            }
+            continue;
+        }
         let Some(s) = &out.summary else {
             let _ = writeln!(o, "  (no valid trials)");
             continue;

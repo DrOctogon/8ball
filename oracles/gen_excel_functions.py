@@ -20,7 +20,7 @@ and e28 (conditional aggregates, MATCH/INDEX, dates).
   `_xlfn.` added where the file format needs it); the expected value is LibreOffice's
   recalculated one (an error is `null`), except where a case gives Excel's documented value
   (`excel`) because LibreOffice differs (stated in `why`). Without soffice the groups are not
-  written.
+  written. An expected text value (e34 text functions) is a string.
 
 Run:  uv run --with scipy --with numpy --with openpyxl python oracles/gen_excel_functions.py
       → oracles/fixtures/excel_functions.json
@@ -250,6 +250,57 @@ GROUPS = {
             ("YEAR(-1)", None, "Excel has no serial below 0: #NUM!"),
         ],
     },
+    # e34: text functions. Inputs are text or number cells; an expected text value is a string.
+    "text": {
+        "inputs": {
+            "word": "Monte",
+            "spaced": "  Hello   World ",
+            "pct": " 12.5% ",
+            "num": 1234.5678,
+            "frac": 0.125,
+            "neg": -2.5,
+        },
+        "cases": [
+            "LEFT(word, 2)",
+            "LEFT(word)",
+            "RIGHT(word, 3)",
+            "RIGHT(word, 9)",
+            "MID(word, 2, 3)",
+            "LEN(MID(word, 9, 2))",  # "" (a blank cell when read back)
+            "LEN(MID(word, 0, 2))",
+            "LEN(LEFT(word, -1))",
+            "LEN(word)",
+            "LEN(spaced)",
+            "UPPER(word)",
+            "LOWER(word)",
+            "TRIM(spaced)",
+            "VALUE(pct)",
+            "VALUE(\"1e3\")",
+            "VALUE(\" -12.5 \")",
+            "VALUE(word)",
+            "word & \"-\" & num",
+            "frac & \"\"",
+            "1/3 & \"\"",
+            "neg & word",
+            "CONCATENATE(word, \" \", num)",
+            "TEXT(num, \"0.00\")",
+            "TEXT(num, \"0\")",
+            "TEXT(num, \"#,##0\")",
+            "TEXT(num, \"#,##0.0\")",
+            "TEXT(frac, \"0%\")",
+            "TEXT(frac, \"0.0%\")",
+            "TEXT(neg, \"0\")",
+            "TEXT(num, \"General\")",
+            "LEFT(num, 3)",
+            "IF(num > 1000, \"big\", \"small\")",
+            "IF(word = \"MONTE\", 1, 0)",
+            "IF(word <> \"monte\", 1, 0)",
+            "IFERROR(MID(word, 0, 1), \"none\")",
+            "CHOOSE(2, \"a\", \"b\", \"c\")",
+            "LEN(TEXT(num, \"0.000\"))",
+            "UPPER(LEFT(word, 1)) & LOWER(MID(word, 2, 10))",
+        ],
+    },
 }
 
 XLFN = ("MINIFS", "MAXIFS", "IFNA", "DAYS")
@@ -328,6 +379,8 @@ def libreoffice_groups():
             if hasattr(v, "toordinal"):  # a date-formatted serial
                 v = (v - datetime.datetime(1899, 12, 30)).days
             lo_value = v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+            if isinstance(v, str) and not v.startswith(("#", "Err:")):
+                lo_value = v  # a text result (an error reads as "#VALUE!" or "Err:502")
             if isinstance(case, str):
                 cases.append({"expr": case, "expected": lo_value, "source": "libreoffice"})
             else:

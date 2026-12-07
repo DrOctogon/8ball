@@ -1434,6 +1434,209 @@
      "why": "Excel has no serial below 0: #NUM!"
     }
    ]
+  },
+  "text": {
+   "inputs": {
+    "word": "Monte",
+    "spaced": "  Hello   World ",
+    "pct": " 12.5% ",
+    "num": 1234.5678,
+    "frac": 0.125,
+    "neg": -2.5
+   },
+   "formulas": {},
+   "cases": [
+    {
+     "expr": "LEFT(word, 2)",
+     "expected": "Mo",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "LEFT(word)",
+     "expected": "M",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "RIGHT(word, 3)",
+     "expected": "nte",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "RIGHT(word, 9)",
+     "expected": "Monte",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "MID(word, 2, 3)",
+     "expected": "ont",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "LEN(MID(word, 9, 2))",
+     "expected": 0,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "LEN(MID(word, 0, 2))",
+     "expected": null,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "LEN(LEFT(word, -1))",
+     "expected": null,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "LEN(word)",
+     "expected": 5,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "LEN(spaced)",
+     "expected": 16,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "UPPER(word)",
+     "expected": "MONTE",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "LOWER(word)",
+     "expected": "monte",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "TRIM(spaced)",
+     "expected": "Hello World",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "VALUE(pct)",
+     "expected": 0.125,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "VALUE(\"1e3\")",
+     "expected": 1000,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "VALUE(\" -12.5 \")",
+     "expected": -12.5,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "VALUE(word)",
+     "expected": null,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "word & \"-\" & num",
+     "expected": "Monte-1234.5678",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "frac & \"\"",
+     "expected": "0.125",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "1/3 & \"\"",
+     "expected": "0.333333333333333",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "neg & word",
+     "expected": "-2.5Monte",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "CONCATENATE(word, \" \", num)",
+     "expected": "Monte 1234.5678",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "TEXT(num, \"0.00\")",
+     "expected": "1234.57",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "TEXT(num, \"0\")",
+     "expected": "1235",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "TEXT(num, \"#,##0\")",
+     "expected": "1,235",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "TEXT(num, \"#,##0.0\")",
+     "expected": "1,234.6",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "TEXT(frac, \"0%\")",
+     "expected": "13%",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "TEXT(frac, \"0.0%\")",
+     "expected": "12.5%",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "TEXT(neg, \"0\")",
+     "expected": "-3",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "TEXT(num, \"General\")",
+     "expected": "1234.5678",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "LEFT(num, 3)",
+     "expected": "123",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "IF(num > 1000, \"big\", \"small\")",
+     "expected": "big",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "IF(word = \"MONTE\", 1, 0)",
+     "expected": 1,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "IF(word <> \"monte\", 1, 0)",
+     "expected": 0,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "IFERROR(MID(word, 0, 1), \"none\")",
+     "expected": "none",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "CHOOSE(2, \"a\", \"b\", \"c\")",
+     "expected": "b",
+     "source": "libreoffice"
+    },
+    {
+     "expr": "LEN(TEXT(num, \"0.000\"))",
+     "expected": 8,
+     "source": "libreoffice"
+    },
+    {
+     "expr": "UPPER(LEFT(word, 1)) & LOWER(MID(word, 2, 10))",
+     "expected": "Monte",
+     "source": "libreoffice"
+    }
+   ]
   }
  }
 }

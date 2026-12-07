@@ -16,8 +16,10 @@ Each entry is a string.
 | `E021` | Unknown name, or a cell reference not mapped to a node. |
 | `E022` | Circular reference without iterative calculation (or through a distribution parameter or per period). |
 | `E023` | Unsupported function or construct; wrong `PREV`/`PERIOD` arguments. |
-| `E024` | Wrong argument shape or kind: text values, ranges of different sizes, unsorted constant lookup ranges, an index outside a constant range, text criteria. |
+| `E023` | Also: a `TEXT` format outside the supported subset, or not a text literal. |
+| `E024` | Wrong argument shape or kind: ranges of different sizes, unsorted constant lookup ranges, an index outside a constant range, text criteria. |
 | `E025` | A per-period formula aggregates whole per-period rows. |
+| `E028` | Mixed types: text where a number is needed (arithmetic, a numeric function, `<`/`>`), `=`/`<>` between text and a number, branches of `IF`/`IFS`/`CHOOSE`/`IFERROR`/`IFNA` of both kinds, text per period or in `PREV`, text as a distribution parameter. |
 | `I101` | A circular reference solved by iteration. |
 | `W102` | The formula is not used and is not an output. |
 

@@ -375,6 +375,9 @@ export const api = {
   aiExplain: (text: string, path?: string | null, llm?: string) =>
     invoke<string>("ai_explain", { text, path: path ?? undefined, llm: llm || undefined }),
   aiReview: (text: string, llm?: string) => invoke<AiFinding[]>("ai_review", { text, llm: llm || undefined }),
+  /** `8ball elicit`: low/likely/high (P10/P50/P90, no LLM) or a judgement in words (the LLM) to a metalog. */
+  aiElicit: (e: { judgement?: string; low?: number; likely?: number; high?: number; min?: number; max?: number }, llm?: string) =>
+    invoke<Dist>("ai_elicit", { ...e, llm: llm || undefined }),
   onProgress: (cb: (p: Progress) => void): Promise<UnlistenFn> =>
     isTauri ? listen<Progress>("sim-progress", (e) => cb(e.payload)) : Promise.resolve(() => {}),
 };

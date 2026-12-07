@@ -844,7 +844,7 @@ export default function App() {
           onClose={dismissWelcome}
         />
       )}
-      {assistant && <AssistantPanel text={text} path={path} onUse={editText} onClose={() => setAssistant(false)} />}
+      {assistant && <AssistantPanel text={text} path={path} model={model} onUse={editText} onChange={editModel} onClose={() => setAssistant(false)} />}
     </div>
   );
 }

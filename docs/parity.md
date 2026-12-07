@@ -49,7 +49,7 @@ Every capability of 8ball and its entry point on each surface: the model file (a
 | Model history (snapshots, branches, diffs) | *n/a* | `history snapshot`, `history log`, `history branch`, `history switch`, `history show`, `history restore`, `history diff` | *n/a* | *n/a* | *n/a* | `view:history` |
 | Attribute result changes to model changes | *n/a* | `history explain` | *n/a* | *n/a* | *n/a* | `tauri:history_explain` |
 | Build, explain and review models with an LLM | *n/a* | `ask`, `explain`, `review` | *n/a* | *n/a* | *n/a* | `command:assistant` |
-| Expert judgement to a distribution | *n/a* | `elicit` | **gap** | **gap** | *n/a* | **gap** |
+| Expert judgement to a distribution | *n/a* | `elicit` | **gap** | **gap** | *n/a* | `tauri:ai_elicit` |
 | Encrypted model and data files (.age) | *n/a* | `encrypt`, `decrypt` | *n/a* | `Model.load(passphrase)` | *n/a* | `tauri:set_passphrase` |
 | API keys and passphrase in the OS keychain | *n/a* | `credentials` | *n/a* | *n/a* | *n/a* | *n/a* |
 | Foundation-model weights (Chronos) | `forecasts.chronos_model` | `models` | *n/a* | *n/a* | *n/a* | *n/a* |
@@ -132,7 +132,6 @@ Every capability of 8ball and its entry point on each surface: the model file (a
   - MCP **gap**: no MCP tool for numeric elicitation (follow-up after e31)
   - Python **gap**: needs the MCP tool (follow-up after e31)
   - R n/a: `8ball elicit` prints the distribution as YAML, not JSON; R scripts write the metalog `dist` directly
-  - Desktop **gap**: the app registers ai_elicit but no view calls it (follow-up after e31)
 - **Encrypted model and data files (.age)**
   - Model file n/a: applies to the file, not its content
   - MCP n/a: reads .age files with the passphrase from EIGHTBALL_PASSPHRASE or the keychain; encrypting is a CLI step

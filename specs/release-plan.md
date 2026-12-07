@@ -159,7 +159,7 @@ Scope: [SCOPE_v4.yaml](product/SCOPE_v4.yaml). Previous scope: [SCOPE_v3.yaml](p
 ## v5 (approved 2026-12-06; released as draft 5.0.0-rc.1)
 
 All five epics finished before the first planned rc point, so one draft (`5.0.0-rc.1`) covers the whole scope instead of three.
-Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_v4.yaml](product/SCOPE_v4.yaml).
+Scope: [SCOPE_v5.yaml](product/SCOPE_v5.yaml). Previous scope: [SCOPE_v4.yaml](product/SCOPE_v4.yaml).
 
 | Order | Epic | WSJF | Status |
 |---|---|---|---|
@@ -168,3 +168,12 @@ Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_v4
 | 3 | e30 scenarios and model diff | 2.4 | implemented (2026-12-06), merged into `v2`; released in draft `5.0.0-rc.1` |
 | 4 | e31 surface parity sweep (R for v3-v4 features, CI-checked parity matrix) | 2.0 | implemented (2026-12-06), merged into `v2`; released in draft `5.0.0-rc.1` |
 | 5 | e32 documentation by task with tested examples | 1.8 | implemented (2026-12-06), merged into `v2`; released in draft `5.0.0-rc.1` |
+
+## v6 (approved 2026-12-06)
+Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_v5.yaml](product/SCOPE_v5.yaml).
+
+| Order | Epic | WSJF | Status |
+|---|---|---|---|
+| 1 | e33 ranges as ranges (model format, engine, importer memory) | 3.0 | proposed |
+| 2 | e35 remaining desktop views (fit, discover, bootstrap, VOI, resample, elicit) | 2.0 | proposed — **rc.1 after e33 + e35** |
+| 3 | e34 text values (categorical text in the engine, text functions, text import) | 2.6 | proposed (depends on e33) — **rc.2 after e34** |

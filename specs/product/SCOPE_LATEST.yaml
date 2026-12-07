@@ -1,61 +1,50 @@
-feature_name: v5 — spreadsheet coverage, large models, scenarios and a complete, consistent product surface
-status: approved (2026-12-06)
-target: v5 (after draft 4.0.0-rc.2; unsigned prereleases only, D22)
+feature_name: v6 — ranges as ranges, text values, and the remaining desktop views
+status: approved (2026-12-06; user "go" on all three candidates)
+target: v6 (after draft 5.0.0-rc.1; unsigned prereleases only, D22)
 updated: "2026-12-06"
-slicing_note: Every story is vertical (engine, CLI, MCP, Python, R, desktop) and checked against a reference.
-source: e27 second workbook sample (SUMIFS, MATCH/2-D INDEX, date/text functions block 83% of Ofgem formula cells; 22 min / 2.5 GB to measure), R package coverage (wraps only run/report/optimize/forecast/validate/template), docs/v2.md now documents v2-v4 under one v2 name, and analyst requests seen in templates (scenarios are hand-copied model variants)
+slicing_note: Every story is vertical (model format, engine, importer, CLI, MCP, Python, R, desktop) and checked against a reference.
+source: v5 results — Ofgem import 26.9% (formula cells with text results are the first blocker; LEFT, VALUE, XLOOKUP, array formulas next), largest workbook 8 GB peak (ranges expanded to cell lists), six desktop views marked gap in specs/parity.yaml
 
 core_value: >
-  Import the spreadsheets analysts actually use, handle the large ones quickly, let them compare named
-  scenarios inside one model, and make every capability reachable and documented the same way on every surface.
+  Import the large, text-heavy spreadsheets analysts actually use within ordinary memory, and finish the
+  desktop app so every analysis has a view.
 
 in_scope:
-  - id: e28
-    item: Spreadsheet function coverage — SUMIFS/COUNTIFS/AVERAGEIFS/SUMIF/COUNTIF (numeric criteria and folded text criteria), MATCH and 2-D INDEX, date serials and YEAR/MONTH/DAY/DATE/EDATE/EOMONTH/DAYS/NETWORKDAYS, MIN/MAXIFS, IFERROR on lookups; in the engine where numeric and in the importer where foldable; Excel-equivalent results on LibreOffice-recalculated fixtures; re-measure both samples
-    wsjf: 3.4
-  - id: e29
-    item: Large models — importer and engine performance on million-formula workbooks (streaming XML read, cell-graph memory, compiled formula evaluation over trials); targets measured on the Ofgem sample (full measure under 2 minutes and 1 GB), plus simulation of a 100k-formula model
-    wsjf: 2.8
-  - id: e30
-    item: Scenarios and model diff — named scenarios (sets of input/assumption overrides) in the model file, run all scenarios with common random numbers and compare them (reusing e25 comparison and reports); a semantic diff between two model versions (what changed in inputs, distributions, formulas, outputs) in the CLI and History
-    wsjf: 2.4
-  - id: e31
-    item: Surface parity sweep — R package wraps every CLI capability added in v3-v4 (data fetch/refresh/prepare, test/regress, tree, estimate, compare, report pdf/xlsx, import-excel, frontier); a generated parity matrix (model file, CLI, MCP, Python, R, desktop) checked in CI so a missing surface fails the build
+  - id: e33
+    item: Ranges as ranges — a range (vector or 2-D table) is a first-class value in the model format and engine, stored once and shared by every formula that reads it; aggregates, lookups and conditional aggregates take range values; the importer emits ranges instead of cell lists and releases workbook data after building; report formula text generated on demand
+    wsjf: 3.0
+    success: Ofgem Supplementary workbook imports under 1 GB peak and the full Ofgem measure under 2 minutes; existing models bit-identical; importer shares and values identical.
+  - id: e34
+    item: Text values — formula cells may produce text; the engine carries per-trial text as interned categorical values (no per-trial string allocation), with comparisons, IF/CHOOSE branches, text lookups (exact and approximate), concatenation and LEFT/RIGHT/MID/LEN/UPPER/LOWER/TRIM/TEXT/VALUE; text outputs are summarised as category frequencies; the importer converts text-valued cells instead of refusing them; XLOOKUP if it falls out cheaply
+    wsjf: 2.6
+    depends_on: e33
+    success: Ofgem imported share above 60% with zero value mismatches (text values compared exactly); existing models bit-identical; text functions match LibreOffice.
+  - id: e35
+    item: Desktop views for the remaining gaps in specs/parity.yaml — distribution fit, scenario discovery, bootstrap, value of information, data resampling, AI-assisted elicitation (local or configured LLM only, as on the CLI)
     wsjf: 2.0
-  - id: e32
-    item: Documentation for v3-v5 — split docs/v2.md into a user guide by task (Build, Data, Forecast, Decide, Analyse, Share) with a reference page per model section, tested code examples (doc examples run in CI), and a "what's new" per release
-    wsjf: 1.8
+    success: specs/parity.yaml has no desktop gap entries; each view has a Playwright test with axe checks.
 
 release_cadence: >
-  Draft prereleases v5.0.0-rc.N (unsigned, D22) after every two finished epics with the throwaway-tag dry run:
-  rc.1 after e28 + e29, rc.2 after e30 + e31, rc.3 after e32.
+  Draft prereleases v6.0.0-rc.N (unsigned, D22) with the throwaway-tag dry run: rc.1 after e33 + e35, rc.2 after e34.
 
 out_of_scope:
   - item: Stable releases, signing, notarization
     why: D22.
-  - item: Text values in the engine (string-valued formulas)
-    why: The engine stays numeric; text is folded at import time or refused with a reason.
-  - item: VBA/macros, pivot tables, Power Query in imported workbooks
-    why: Not formula cells; reported as unsupported constructs.
-  - item: macOS native end-to-end in CI
-    why: tauri-driver does not support macOS; revisit if Tauri adds it.
-  - item: TimesFM, Granite TTM, Kronos; hosted services; multi-writer editing; SPSS; mixed models
-    why: Unchanged from v4 (licence gate, local-first, cost vs value).
+  - item: VBA/macros, pivot tables, Power Query, INDIRECT/OFFSET with computed addresses
+    why: Not formula cells, or addresses unknown until run time; reported as unsupported.
+  - item: Dynamic array spilling beyond fixed-size array formulas
+    why: Spill size depends on data; revisit after e33 if the measure shows demand.
+  - item: macOS native end-to-end in CI; TimesFM, Granite TTM, Kronos; hosted services; multi-writer editing
+    why: Unchanged from v5.
 
 constraints:
-  - Core stays pure Rust and offline; Python libraries are oracles only; new dependencies pass deny.toml.
-  - Existing models keep bit-identical results.
-  - Every capability reachable from the model file, CLI, MCP, Python, R and desktop (enforced by e31's parity check).
-  - The importer never produces silently wrong values: every cell is converted exactly or reported.
-
-success_criteria:
-  - e28 every new function matches LibreOffice-recalculated fixtures (and Excel-saved cached values where available) to 1e-12; Ofgem imported share rises above 60% with zero value mismatches; first sample unchanged or better.
-  - e29 full Ofgem measure under 2 minutes and 1 GB peak memory; a 100k-formula model simulates 10k trials within a documented time; results bit-identical.
-  - e30 scenarios run with common random numbers and their comparison matches separate runs; diff lists every semantic change on fixtures.
-  - e31 the parity check passes in CI and fails when a surface is removed; R tests cover every wrapped command.
-  - e32 every doc code example runs in CI; each model section has a reference page.
+  - Core stays pure Rust and offline; Python libraries are oracles only; new dependencies pass deny.toml and MSRV 1.89.
+  - Existing models keep bit-identical results (all templates at --seed 7, before and after each epic).
+  - Every capability reachable from every surface or recorded in specs/parity.yaml with a reason (CI-checked).
+  - The importer never produces silently wrong values.
+  - Numeric statistics are unchanged by e34; text outputs get their own summary.
 
 references:
-  - specs/product/SCOPE_v4.yaml (previous scope)
-  - specs/epics/e15-excel-model-import/spike.md (second sample section)
-  - specs/epics/e15-excel-model-import/calamine-shared-formula-issue.md
+  - specs/product/SCOPE_v5.yaml
+  - specs/epics/e15-excel-model-import/spike.md ("After e29s04" redesign note, "After e28" blockers)
+  - specs/parity.yaml

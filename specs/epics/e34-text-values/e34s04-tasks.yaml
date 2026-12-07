@@ -1,0 +1,17 @@
+story_id: e34s04
+title: Surfaces and docs
+spec: e34s04-surfaces-docs.md
+status: planned
+bcps: 2
+risk: P2
+tasks:
+  - id: 1
+    description: "MCP/Python/R/desktop show text frequencies; parity registry"
+    verify: "surface tests"
+    risk: P2
+    status: planned
+  - id: 2
+    description: "Reference and guide docs"
+    verify: "cargo test --workspace (doc examples)"
+    risk: P3
+    status: planned

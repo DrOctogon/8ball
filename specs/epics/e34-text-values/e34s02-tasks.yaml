@@ -1,0 +1,17 @@
+story_id: e34s02
+title: Text keys and text cells in lookups
+spec: e34s02-text-lookups.md
+status: planned
+bcps: 3
+risk: P1
+tasks:
+  - id: 1
+    description: "TableCell::Text in the model format and schema; text tables compile to TABLE"
+    verify: "cargo test -p eightball-model -p eightball-formula"
+    risk: P1
+    status: planned
+  - id: 2
+    description: "Text keys in VLOOKUP/HLOOKUP/MATCH (exact, approximate via collation), text results; XLOOKUP. depends-on: 1"
+    verify: "cargo test -p eightball-formula; LibreOffice fixture"
+    risk: P1
+    status: planned

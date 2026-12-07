@@ -1,0 +1,109 @@
+epic_id: e34
+slug: text-values
+title: Text values — per-trial text as interned categories in formulas, lookups, outputs and the importer
+status: in-progress
+scope_ref: specs/product/SCOPE_LATEST.yaml#e34
+wsjf: { score: 2.6 }
+depends_on: [e15, e27, e28, e33]
+stories:
+  - id: e34s01
+    title: Text in formulas and outputs (literals, &, = <>, IF/CHOOSE/IFERROR/IFNA, LEFT/RIGHT/MID/LEN/UPPER/LOWER/TRIM/VALUE/TEXT, category frequencies)
+    bcps: 5
+    delta: ADDED
+    status: planned
+    depends_on: []
+  - id: e34s02
+    title: Text keys and text cells in lookups (VLOOKUP/HLOOKUP/MATCH exact and approximate, XLOOKUP)
+    bcps: 3
+    delta: ADDED
+    status: planned
+    depends_on: [e34s01]
+  - id: e34s03
+    title: The importer converts text-valued cells instead of refusing them
+    bcps: 3
+    delta: MODIFIED
+    status: planned
+    depends_on: [e34s01, e34s02]
+  - id: e34s04
+    title: Surfaces and docs (MCP, Python, R, desktop results show text frequencies; reference and guide)
+    bcps: 2
+    delta: MODIFIED
+    status: planned
+    depends_on: [e34s01]
+  - id: e34s05
+    title: Re-measure Ofgem and the first sample
+    bcps: 1
+    delta: MODIFIED
+    status: planned
+    depends_on: [e34s03]
+acceptance:
+  - Ofgem imported share above 60% with zero value mismatches (text values compared exactly).
+  - Existing models bit-identical (every template, `8ball run --seed 7 --json`, without run id and timing).
+  - Each text function matches LibreOffice on recalculated fixtures (oracles/gen_excel_fixtures.py).
+  - Numeric statistics are unchanged; a text output has no numeric summary, its own category frequencies.
+
+design: |
+  Representation. A text value over a block of trials is categorical: `Val::Text { cats, ids }`,
+  `cats` the distinct strings of that value (`Arc<Vec<Arc<str>>>`), `ids` one `u32` per trial
+  indexing `cats` (a single id: the same in every trial), `TEXT_ERROR` (u32::MAX) for an error
+  (Excel's #VALUE!/#N/A: invalid MID start, VALUE of non-number text, an IF on an error). Each value
+  carries its own small table, so there is no shared interner across threads or blocks and no
+  per-trial string allocation: a function of one text value maps its categories once (UPPER(x)
+  computes UPPER of each category, ids carried over); a function with per-trial arguments interns
+  each distinct (category, arguments) combination once per block. Numeric node storage
+  (`Val::Const/Trials/Matrix/...`) and evaluation are untouched. `Val::at` and `Val::to_trials` of a
+  text value are NaN, so a text id can never reach numeric code; numbers are produced from text only
+  by LEN, VALUE and the comparisons.
+
+  Static types. Every node is a number or text, inferred at compile time: text inputs
+  (`inputs: x: "abc"`, already in the model format) and formulas whose expression is text (a
+  literal, `&`, a text function, a reference to a text node, IF/IFS/CHOOSE/IFERROR/IFNA whose
+  branches are all text). Formula types are inferred in dependency order (iterative, so long
+  imported chains do not recurse). A mix is error E028 "mixed types": an IF/CHOOSE/IFERROR/IFNA
+  with text and number branches, text in arithmetic or a numeric function argument, `=`/`<>`
+  between text and a number, `<`/`<=`/`>`/`>=` on text (formulas), text inside a period loop
+  (text nodes are evaluated once per trial; a text node that would be per period is E028), PREV of
+  text. A text node cannot be an assumption parameter or a decision (E028 through the same check).
+
+  Operations (e34s01). Text literal `"…"`; `&` (number operands written as Excel writes a number
+  as text: 15 significant digits, General format, for 1e-3 ≤ |x| < 1e15 or whole numbers below 1e15;
+  other numbers give an error); `=`/`<>` on text (case-insensitive, as Excel); IF/IFS/CHOOSE/
+  IFERROR/IFNA with text branches (an error condition gives an error); LEFT(text, [n]),
+  RIGHT(text, [n]), MID(text, start, n), LEN(text), UPPER, LOWER, TRIM (spaces only, as Excel),
+  VALUE(text) (plain numbers, optional sign, decimals, exponent, spaces, a trailing %, else error),
+  TEXT(number, format) with a constant format from a documented locale-free subset: `0`,
+  `0.0…`, `#,##0`, `#,##0.0…`, `0%`, `0.0…%`, `General`, `@`; other formats are refused at
+  compile time (E023). Text functions take a number argument as its text (LEFT(123, 2) = "12").
+  Characters are Unicode scalar values (Excel counts UTF-16 units; they differ only outside the BMP).
+
+  Lookups (e34s02). A table input cell may be text (`TableCell::Text`, the model format gains a
+  string cell); a table with text cells compiles to TABLE as tables with node references do.
+  VLOOKUP/HLOOKUP/MATCH with a text key: exact match case-insensitive (no wildcards: a key with
+  `*`/`?`/`~` is refused at compile time when literal, an error per trial otherwise); approximate
+  match on text uses the e27 collation subset (moved from the importer to eightball-formula), an
+  uncertain order is refused at compile time for constant keys and an error per trial otherwise.
+  A lookup returning a text cell is a text node (the column/row index must be constant and the
+  returned column all text, else E028). XLOOKUP(key, lookup_range, return_range, [if_not_found])
+  exact match, if it falls out of the same code.
+
+  Outputs. A text output's per-trial ids are merged block by block into one run-wide table
+  (deterministic: blocks merge in order). Its `OutputResult` has `summary: null`, no percentiles,
+  no sensitivity, `values` empty, `invalid_trials` = trials with an error, and a new optional field
+  `text: { categories: [{ value, count, share }] }` (sorted by count descending, then value),
+  serialized only for text outputs so existing run JSON is byte-identical. `outputs_sha256` of a
+  text output hashes the per-trial strings. CLI `run` prints a frequency table for a text output.
+  Analyses that need numbers (sensitivity, tornado, optimisation, precision stopping) read a text
+  output as NaN and say so (warning), never as ids.
+
+  Importer (e34s03). Cells whose formula result is text are translated with the operations above
+  instead of `text value` / `text value (via precedents)`; the existing display-text fallback
+  (text branch of a numeric IF read as 0) stays for mixed cells, since a node has one type.
+  Refusals stay for anything uncertain: locale-dependent TEXT formats, number→text outside the
+  General subset, wildcards, uncertain collation. Text cells are compared with their cached text
+  exactly in the measure.
+
+  Bit-identity. No change to numeric node storage, evaluation order (the topological order is
+  computed as before; typing reads it, does not change it), the numeric functions or the run JSON of
+  models without text outputs. Checked on every template at --seed 7 and on the first-sample measure.
+
+handoff: ""

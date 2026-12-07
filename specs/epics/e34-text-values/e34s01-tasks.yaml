@@ -1,0 +1,27 @@
+story_id: e34s01
+title: Text in formulas and outputs
+spec: e34s01-text-in-formulas.md
+status: planned
+bcps: 5
+risk: P1
+tasks:
+  - id: 1
+    description: "Val::Text (categories + per-trial ids), Expr::Text literal, BinOp::Concat, text functions, typing with E028"
+    verify: "cargo test -p eightball-formula"
+    risk: P1
+    status: planned
+  - id: 2
+    description: "Runner: text outputs merged per run, OutputResult.text categories, CLI frequencies. depends-on: 1"
+    verify: "cargo test -p eightball-sim -p eightball-cli"
+    risk: P1
+    status: planned
+  - id: 3
+    description: "LibreOffice fixture for the text functions; engine compared with it. depends-on: 1"
+    verify: "cargo test -p eightball-excel (fixture test)"
+    risk: P2
+    status: planned
+  - id: 4
+    description: "Templates identical before/after at --seed 7; CHANGELOG. depends-on: 2"
+    verify: "diff of run JSON without run_id/timing"
+    risk: P1
+    status: planned

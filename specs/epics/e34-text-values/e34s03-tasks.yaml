@@ -1,0 +1,17 @@
+story_id: e34s03
+title: The importer converts text-valued cells
+spec: e34s03-importer-text.md
+status: planned
+bcps: 3
+risk: P1
+tasks:
+  - id: 1
+    description: "Translate text literals, &, text functions and text-valued precedents; keep refusals for uncertain cases"
+    verify: "cargo test -p eightball-excel"
+    risk: P1
+    status: planned
+  - id: 2
+    description: "Measure compares text cells exactly; first sample before/after. depends-on: 1"
+    verify: "measure diff, 0 mismatches"
+    risk: P1
+    status: planned

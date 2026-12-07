@@ -1,0 +1,17 @@
+story_id: e33s01
+title: Aggregates take range values
+spec: e33s01-aggregates-take-ranges.md
+status: planned
+bcps: 2
+risk: P1
+tasks:
+  - id: 1
+    description: "check_shapes accepts a table where a list is accepted; call() flattens tables row-major into the list slices"
+    verify: "cargo test -p eightball-formula"
+    risk: P1
+    status: planned
+  - id: 2
+    description: "Docs (model format, reference) and CHANGELOG. depends-on: 1"
+    verify: "cargo test --workspace (doc examples)"
+    risk: P3
+    status: planned

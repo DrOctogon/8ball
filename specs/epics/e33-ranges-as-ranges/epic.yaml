@@ -1,0 +1,69 @@
+epic_id: e33
+slug: ranges-as-ranges
+title: Ranges as ranges — shared range values in the model, engine and importer
+status: in-progress
+scope_ref: specs/product/SCOPE_LATEST.yaml#e33
+wsjf: { score: 3.0 }
+depends_on: [e15, e28, e29]
+stories:
+  - id: e33s01
+    title: Aggregates take range values (tables, with or without node references)
+    bcps: 2
+    delta: MODIFIED
+    status: planned
+    depends_on: []
+  - id: e33s02
+    title: The importer emits shared range inputs instead of cell lists
+    bcps: 3
+    delta: MODIFIED
+    status: planned
+    depends_on: [e33s01]
+  - id: e33s03
+    title: Range memory in the engine and the import (shared cell values, compile once, release the workbook, report text on demand)
+    bcps: 5
+    delta: MODIFIED
+    status: planned
+    depends_on: [e33s02]
+  - id: e33s04
+    title: Re-measure the Ofgem sample and the first sample
+    bcps: 1
+    delta: MODIFIED
+    status: planned
+    depends_on: [e33s03]
+acceptance:
+  - Ofgem Supplementary workbook imports under 1 GB peak; the full Ofgem measure under 2 minutes (or an honest statement of what remains).
+  - Existing models bit-identical (every template, `8ball run --seed 7 --json`, without run id and timing).
+  - Importer measure outputs (shares, reasons, values) identical on the first sample and the Ofgem sample.
+
+design: |
+  Where a range is a range today. A table input (`inputs: name: [[…], […]]`, e15/e28) is already
+  a range value: its cells are numbers or names of number-valued nodes (`RefTable`), compiled to
+  one TABLE node evaluated once per trial block into a shared buffer of cell values that
+  VLOOKUP/HLOOKUP, INDEX, MATCH and the conditional aggregates (SUMIFS family) index into. The
+  importer already writes lookup and criteria ranges this way (one input per range, shared by every
+  reader). What still expands per reader: an aggregate's range (`SUM(A1:A9000)` → `SUM(a1, …,
+  a9000)`) and a folded conditional aggregate's selected cells (`SUMIFS` with known criteria →
+  `SUM(c1, …)`), the dominant cost on the Supplementary workbook (spike "After e29s04").
+
+  Model file. No new node kind or syntax: a range is a table input, and the list functions
+  (SUM, PRODUCT, AVERAGE, MIN, MAX, COUNT, MEDIAN, STDEV/STDEV.S/STDEV.P, SUMPRODUCT, NPV's
+  values, IRR, NETWORKDAYS' holidays) also take a table, its cells read row-major, as they take a
+  list. The importer writes an aggregate's range as a one-row table of the cells the list held
+  (`SUM(model_a1_a9000)` with `model_a1_a9000: [[a1, a2, …]]`), named after the range like lookup
+  tables, one input per distinct cell list, shared by every formula that reads it. JSON schema:
+  unchanged (RefTable exists); docs describe tables in aggregates.
+
+  Engine. The table input compiles, as now, to one TABLE node per range (no per-cell nodes in the
+  readers' expressions); it is evaluated once per trial block into `Val::RefTable` (one shared
+  buffer of cell values) and dropped after its last reader (e29s02). Aggregates read it through
+  the same flattening as list arguments.
+
+  Functions taking range values: SUM/AVERAGE/MIN/MAX/COUNT/PRODUCT/MEDIAN/STDEV*/SUMPRODUCT/
+  NPV/IRR (e33s01), SUMIF(S)/COUNTIF(S)/AVERAGEIFS/MINIFS/MAXIFS, MATCH/INDEX/VLOOKUP/HLOOKUP
+  (already, e15/e28).
+
+  Bit-identity. A table argument is flattened row-major into the same per-trial slice sequence
+  the list functions fold (`Func::apply`'s `all()` iterator), so `SUM(t)` with `t: [[a, b, c]]`
+  adds a, b, c in the same order from the same start as `SUM(a, b, c)`. The importer's range
+  input holds exactly the cells the cell list held, in the same (row-major) order: blank, text and
+  logical cells skipped as before. Models without such tables do not change at all.

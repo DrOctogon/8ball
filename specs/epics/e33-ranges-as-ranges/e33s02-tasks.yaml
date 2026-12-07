@@ -1,0 +1,17 @@
+story_id: e33s02
+title: The importer emits shared range inputs
+spec: e33s02-importer-emits-ranges.md
+status: planned
+bcps: 3
+risk: P1
+tasks:
+  - id: 1
+    description: "Piece::Cells of 2+ cells rendered as a shared one-row table input keyed by the cell list"
+    verify: "cargo test -p eightball-excel"
+    risk: P1
+    status: planned
+  - id: 2
+    description: "Measure both samples before/after (outputs, time, peak RSS). depends-on: 1"
+    verify: "diff of measure outputs"
+    risk: P2
+    status: planned

@@ -388,3 +388,27 @@ fn values_dropped_after_their_last_reader_do_not_change_results() {
         assert_eq!(e[t].to_bits(), (bb * c - bb + c).to_bits());
     }
 }
+
+/// e34: a text output has category frequencies merged across blocks (more trials than one
+/// block), error trials counted as invalid, no numeric statistics; its hash covers the strings.
+#[test]
+fn text_output_has_category_frequencies() {
+    let m = model(
+        "schema: 8ball/v0\nname: t\nassumptions:\n  x: { dist: { type: uniform, min: 0, max: 1 } }\nformulas:\n  band: IF(x < 0.1, MID(\"a\", 0, 1), IF(x < 0.5, \"low\", \"high\"))\noutputs:\n  band: {}\n",
+    );
+    let r = run(&m, &opts(10_000, 7)).unwrap();
+    let o = r.output("band").unwrap();
+    assert!(o.summary.is_none() && o.percentiles.is_empty() && o.sensitivity.is_empty());
+    let cats = &o.text.as_ref().unwrap().categories;
+    let got: Vec<(&str, u64)> = cats.iter().map(|c| (c.value.as_str(), c.count)).collect();
+    assert_eq!(got.len(), 2);
+    assert_eq!(got[0].0, "high");
+    assert_eq!(got[1].0, "low");
+    assert_eq!(got[0].1 + got[1].1 + o.invalid_trials as u64, 10_000);
+    assert!((o.invalid_trials as f64 / 10_000.0 - 0.1).abs() < 0.01);
+    assert!((cats[0].share + cats[1].share - 1.0).abs() < 1e-12);
+    let again = run(&m, &opts(10_000, 7)).unwrap();
+    assert_eq!(r.receipt.outputs_sha256, again.receipt.outputs_sha256);
+    let json = serde_json::to_value(&r).unwrap();
+    assert_eq!(json["outputs"][0]["text"]["categories"][0]["value"], "high");
+}

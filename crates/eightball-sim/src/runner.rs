@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+use eightball_formula::text::TEXT_ERROR;
 use eightball_formula::{Ctx, Def, Phase, Program, Val};
 use eightball_model::{
     Decision, Diagnostic, Model, Sampling, Severity, content_hash, snapshot, validate,
@@ -182,8 +183,95 @@ pub struct OutputResult {
     /// describe the final period.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub periods: Option<Vec<PeriodStats>>,
+    /// A text output's category frequencies (it has no numeric statistics).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<TextResult>,
     #[serde(skip)]
     pub values: Vec<f64>,
+}
+
+/// Frequencies of a text output's values over the valid trials.
+#[derive(Debug, Clone, Serialize)]
+pub struct TextResult {
+    /// By count descending, then value.
+    pub categories: Vec<TextCategory>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TextCategory {
+    pub value: String,
+    pub count: u64,
+    /// Of the valid trials.
+    pub share: f64,
+}
+
+/// A text output's per-trial values over a run: one table for the run, blocks merged in order.
+#[derive(Default)]
+struct TextColumn {
+    cats: Vec<String>,
+    index: std::collections::HashMap<String, u32>,
+    ids: Vec<u32>,
+}
+
+impl TextColumn {
+    fn extend(&mut self, v: &Val, len: usize) {
+        let Val::Text { cats, ids } = v else {
+            unreachable!("text output")
+        };
+        let map: Vec<u32> = cats
+            .iter()
+            .map(|c| {
+                *self.index.entry(c.clone()).or_insert_with(|| {
+                    self.cats.push(c.clone());
+                    (self.cats.len() - 1) as u32
+                })
+            })
+            .collect();
+        let at = |id: u32| {
+            if id == TEXT_ERROR {
+                id
+            } else {
+                map[id as usize]
+            }
+        };
+        match ids.as_slice() {
+            [one] => self.ids.extend(std::iter::repeat_n(at(*one), len)),
+            many => self.ids.extend(many.iter().map(|&id| at(id))),
+        }
+    }
+
+    /// (frequencies, error trials, SHA-256 of the per-trial strings: length-prefixed UTF-8, an
+    /// error as length u64::MAX).
+    fn finish(&self) -> (TextResult, usize, String) {
+        let mut counts = vec![0u64; self.cats.len()];
+        let mut h = Sha256::new();
+        let mut errors = 0;
+        for &id in &self.ids {
+            if id == TEXT_ERROR {
+                errors += 1;
+                h.update(u64::MAX.to_le_bytes());
+            } else {
+                let s = &self.cats[id as usize];
+                counts[id as usize] += 1;
+                h.update((s.len() as u64).to_le_bytes());
+                h.update(s.as_bytes());
+            }
+        }
+        let valid = (self.ids.len() - errors) as f64;
+        let mut categories: Vec<TextCategory> = self
+            .cats
+            .iter()
+            .zip(counts)
+            .filter(|(_, n)| *n > 0)
+            .map(|(v, count)| TextCategory {
+                value: v.clone(),
+                count,
+                share: count as f64 / valid,
+            })
+            .collect();
+        categories.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.value.cmp(&b.value)));
+        (TextResult { categories }, errors, hex::encode(h.finalize()))
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -285,6 +373,8 @@ pub(crate) struct BlockOut {
     pub(crate) outputs: Vec<Vec<f64>>,
     /// Row-major trials × periods for per-period outputs.
     pub(crate) period_outputs: Vec<Option<Vec<f64>>>,
+    /// Text outputs' values (their `outputs` entry is NaN).
+    pub(crate) texts: Vec<Option<Val>>,
     pub(crate) assumptions: Vec<Vec<f64>>,
     /// Per iterated cycle, the trials that did not converge.
     pub(crate) unconverged: Vec<usize>,
@@ -644,6 +734,11 @@ impl<'m> Plan<'m> {
                 .map(|(_, i)| env[*i].to_trials(len))
                 .collect(),
             period_outputs,
+            texts: self
+                .outputs
+                .iter()
+                .map(|(_, i)| matches!(env[*i], Val::Text { .. }).then(|| env[*i].clone()))
+                .collect(),
             assumptions: self
                 .sampled
                 .iter()
@@ -973,6 +1068,7 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
     let mut outputs: Vec<Vec<f64>> = vec![Vec::new(); plan.outputs.len()];
     let mut assumptions: Vec<Vec<f64>> = vec![Vec::new(); plan.sampled.len()];
     let mut period_values: Vec<Option<Vec<f64>>> = vec![None; plan.outputs.len()];
+    let mut texts: Vec<Option<TextColumn>> = (0..plan.outputs.len()).map(|_| None).collect();
     let mut unconverged = vec![0usize; plan.program.cycles.len()];
     let mut done: u64 = 0;
     let mut stop = StopReason::TrialsReached;
@@ -1006,6 +1102,12 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
             for (dst, src) in period_values.iter_mut().zip(b.period_outputs) {
                 if let Some(src) = src {
                     dst.get_or_insert_with(Vec::new).extend(src);
+                }
+            }
+            for (dst, src) in texts.iter_mut().zip(&b.texts) {
+                if let Some(src) = src {
+                    dst.get_or_insert_with(TextColumn::default)
+                        .extend(src, *len);
                 }
             }
             done += *len as u64;
@@ -1072,13 +1174,34 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
             )
         })
         .collect();
-    let output_results: Vec<OutputResult> = plan
+    let output_results: Vec<(OutputResult, String)> = plan
         .outputs
         .iter()
         .zip(outputs)
         .zip(period_values)
-        .map(|(((name, _), values), per_period)| {
+        .zip(texts)
+        .map(|((((name, _), values), per_period), text)| {
             let spec = &model.outputs[name];
+            if let Some(text) = text {
+                let (text, invalid, sha) = text.finish();
+                if invalid > 0 {
+                    warnings.push(format!("output '{name}': {invalid} trial(s) produced an error and were excluded from the frequencies"));
+                }
+                return (OutputResult {
+                    name: name.clone(),
+                    label: spec.label.clone(),
+                    summary: None,
+                    percentiles: vec![],
+                    certainty: None,
+                    capability: None,
+                    risk: None,
+                    sensitivity: vec![],
+                    invalid_trials: invalid,
+                    periods: None,
+                    text: Some(text),
+                    values: vec![],
+                }, sha);
+            }
             let mut sorted = values.clone();
             let invalid = sort_finite(&mut sorted);
             if invalid > 0 {
@@ -1094,7 +1217,7 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
             } else {
                 PERCENTILES.iter().copied().map(|p| (p, percentile(&sorted, p))).collect()
             };
-            OutputResult {
+            let out = OutputResult {
                 name: name.clone(),
                 label: spec.label.clone(),
                 certainty: spec.certainty.as_ref().map(|b| CertaintyRange {
@@ -1124,10 +1247,15 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
                 percentiles,
                 invalid_trials: invalid,
                 periods: per_period.map(|m| period_stats(&m, plan.program.periods, model)),
+                text: None,
                 values,
-            }
+            };
+            let sha = hash_values(&out.values);
+            (out, sha)
         })
         .collect();
+    let (output_results, output_hashes): (Vec<OutputResult>, Vec<String>) =
+        output_results.into_iter().unzip();
 
     let receipt = Receipt {
         run_id: {
@@ -1156,7 +1284,8 @@ pub fn run(model: &Model, opts: &RunOptions) -> Result<SimResult, SimError> {
         duration_ms: started.elapsed().as_millis(),
         outputs_sha256: output_results
             .iter()
-            .map(|o| (o.name.clone(), hash_values(&o.values)))
+            .zip(output_hashes)
+            .map(|(o, h)| (o.name.clone(), h))
             .collect(),
         scenario: None,
     };

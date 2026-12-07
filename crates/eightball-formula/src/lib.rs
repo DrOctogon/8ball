@@ -6,6 +6,7 @@
 pub mod ast;
 pub mod func;
 pub mod program;
+pub mod text;
 
 pub use ast::{BinOp, Expr, LowerError, UnOp};
 pub use func::Func;

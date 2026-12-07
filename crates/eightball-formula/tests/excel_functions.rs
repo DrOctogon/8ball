@@ -229,10 +229,21 @@ fn every_function_name_parses_to_itself() {
             Func::Vlookup | Func::Hlookup => "1, t, 1".to_string(),
             Func::Sumif | Func::Countif | Func::Countifs => "t, 1".to_string(),
             Func::Sumifs | Func::Averageifs | Func::Minifs | Func::Maxifs => "t, t, 1".to_string(),
+            Func::Text => "1, \"0\"".to_string(),
             _ => vec!["1"; f.arity().0].join(", "),
         };
         let expr = format!("{}({args})", f.name());
-        match p.compile_expr(&expr) {
+        // compile_expr wants a number: a text function is read through LEN.
+        let text = eightball_formula::text::returns_text(f);
+        let src = if text {
+            format!("LEN({expr})")
+        } else {
+            expr.clone()
+        };
+        match p.compile_expr(&src) {
+            Ok(Expr::Call(Func::Len, a)) if text => {
+                assert!(matches!(a[0], Expr::Call(g, _) if g == f), "{expr}")
+            }
             Ok(Expr::Call(g, _)) => assert_eq!(g, f, "{expr}"),
             other => panic!("{expr}: {other:?}"),
         }
@@ -252,6 +263,24 @@ fn deterministic(p: &Program) -> Vec<Val> {
     env
 }
 
+/// The text value of `expr` as a formula over group `g`'s inputs; `None` for an error.
+fn text_formula(g: &Value, expr: &str) -> Option<String> {
+    let mut formulas = g["formulas"].clone();
+    formulas["case"] = expr.into();
+    let model = serde_json::json!({
+        "schema": "8ball/v0", "name": "t", "inputs": g["inputs"], "formulas": formulas,
+    });
+    let p = Program::compile(&serde_json::from_value(model).unwrap())
+        .unwrap_or_else(|e| panic!("{expr}: {e:?}"));
+    match &deterministic(&p)[p.index_of("case").unwrap()] {
+        Val::Text { cats, ids } if ids[0] != eightball_formula::text::TEXT_ERROR => {
+            Some(cats[ids[0] as usize].clone())
+        }
+        Val::Text { .. } => None,
+        other => panic!("{expr}: not text: {other:?}"),
+    }
+}
+
 /// e28 groups: each expression over the group's inputs equals LibreOffice's recalculated value
 /// (or Excel's documented one where the fixture says LibreOffice differs) to 1e-12; `null` is an
 /// Excel error: NaN here, or ±inf for a division by zero.
@@ -269,6 +298,15 @@ fn formula_groups_match_libreoffice() {
         let env = deterministic(&p);
         for case in g["cases"].as_array().unwrap() {
             let expr = case["expr"].as_str().unwrap();
+            if let Some(want) = case["expected"].as_str() {
+                assert_eq!(
+                    text_formula(g, expr).as_deref(),
+                    Some(want),
+                    "{name}: {expr}"
+                );
+                n += 1;
+                continue;
+            }
             let e = p
                 .compile_expr(expr)
                 .unwrap_or_else(|e| panic!("{expr}: {}", e.message));

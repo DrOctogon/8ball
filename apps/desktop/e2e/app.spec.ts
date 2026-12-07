@@ -1646,6 +1646,24 @@ test("scenario discovery finds the assumption ranges where an outcome concentrat
   expect(serious(await new AxeBuilder({ page }).include('[data-testid="discover-view"]').analyze())).toEqual([]);
 });
 
+test("value of information ranks what to learn before deciding", async ({ page }) => {
+  await open(page);
+  await show(page, "Decisions", "Value of information");
+  await expect(page.getByTestId("voi-view")).toContainText("this model has no decisions");
+  await open(page, "inventory-order");
+  await show(page, "Decisions", "Value of information");
+  const view = page.getByTestId("voi-view");
+  await expect(view).toContainText("Press Compute value of information");
+  await page.getByLabel("Grid levels per continuous decision").fill("3");
+  await page.getByLabel("Value of information trials").fill("1000");
+  await page.getByLabel("Value of information trials").press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("voi-evpi")).toHaveText(/\d/, { timeout: 60_000 });
+  await expect(page.getByRole("table", { name: "Value of information per assumption" })).toContainText("demand");
+  await expect(page.getByRole("table", { name: "Decision alternatives" })).toContainText("(best without more information)");
+  expect(serious(await new AxeBuilder({ page }).include('[data-testid="voi-view"]').analyze())).toEqual([]);
+});
+
 test.describe("dark theme", () => {
   test.use({ colorScheme: "dark" });
 
@@ -1681,6 +1699,8 @@ test.describe("dark theme", () => {
     await check("Decisions → Scenarios", '[data-testid="scenarios-view"]');
     await show(page, "Results", "Fit to data");
     await check("Results → Fit to data", '[data-testid="fit-view"]');
+    await show(page, "Decisions", "Value of information");
+    await check("Decisions → Value of information", '[data-testid="voi-view"]');
     await show(page, "Decisions", "Scenario discovery");
     await check("Decisions → Scenario discovery", '[data-testid="discover-view"]');
     await show(page, "Results", "Precision (bootstrap)");

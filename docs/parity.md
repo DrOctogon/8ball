@@ -29,7 +29,7 @@ Every capability of 8ball and its entry point on each surface: the model file (a
 | Optimization under uncertainty | `optimize` | `optimize` | `optimize` | `Model.optimize` | `eb_optimize` | `view:optimize` |
 | Efficient frontier | `optimize.objectives` | `frontier` | `efficient_frontier` | `Model.frontier` | `eb_frontier` | `tauri:frontier` |
 | Decision table | `decisions` | `decision-table` | `decision_table` | `Model.decision_table` | `eb_decision_table` | `engine:decision_table` |
-| Value of information (EVPI, EVPPI) | `decisions` | `voi` | `value_of_information` | `Model.value_of_information` | `eb_voi` | **gap** |
+| Value of information (EVPI, EVPPI) | `decisions` | `voi` | `value_of_information` | `Model.value_of_information` | `eb_voi` | `view:voi` |
 | Decision tree rollback | `decision_tree` | `tree` | `decision_tree` | `Model.decision_tree` | `eb_tree` | `view:tree` |
 | Time-series forecast | `forecasts` | `forecast` | `forecast_data` | `forecast` | `eb_forecast` | `view:timeseries` |
 | Hierarchical forecast | `forecasts.hierarchy` | `forecast-hierarchy` | `forecast_hierarchy` | `forecast_hierarchy` | `eb_forecast_hierarchy` | `engine:forecast_hierarchy` |
@@ -102,8 +102,6 @@ Every capability of 8ball and its entry point on each surface: the model file (a
   - Model file n/a: an analysis of the model
 - **Two-dimensional simulation**
   - Model file n/a: an analysis of the model
-- **Value of information (EVPI, EVPPI)**
-  - Desktop **gap**: no desktop view yet; Decisions → Tree shows the EVPI of decision trees (follow-up after e31)
 - **ABC/XYZ classification and demand patterns**
   - Model file n/a: an analysis of a data file
 - **Fit distributions to data**

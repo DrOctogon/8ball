@@ -54,3 +54,12 @@ acceptance:
   - Each view has a Playwright test through the dev bridge with an axe check (light) and appears in the
     dark-theme axe sweep.
   - A short desktop section per view in docs/guide; the doc examples test stays green.
+handoff:
+  done: >
+    All six views (fit, bootstrap, scenario discovery, value of information, resample, elicitation) with their
+    Playwright tests; the six new tests and the dark-theme sweep pass; cargo fmt, clippy (workspace, all
+    targets), parity and doc examples tests, npm run build pass.
+  next: >
+    The full Playwright suite (`CI=1 npx playwright test`) was not run at the end: the disk filled up (other
+    builds) and the target dir was deleted. Run it; the existing tab-list test was updated for the two new
+    Results views without a run.

@@ -34,6 +34,7 @@ import { WhatIfView } from "./components/WhatIfView";
 import { TreeView } from "./components/TreeView";
 import { ScenariosView } from "./components/ScenariosView";
 import { FitView } from "./components/FitView";
+import { DiscoverView } from "./components/DiscoverView";
 import { BootstrapView } from "./components/BootstrapView";
 import { AssistantPanel } from "./components/AssistantPanel";
 import { Tabs } from "./components/Tabs";
@@ -58,14 +59,14 @@ outputs:
   revenue: {}
 `;
 
-type View = "distribution" | "tornado" | "charts" | "fit" | "timeseries" | "panel" | "optimize" | "whatif" | "tree" | "scenarios" | "classify" | "regression" | "estimate" | "sources" | "prepare" | "bootstrap" | "history";
+type View = "distribution" | "tornado" | "charts" | "fit" | "timeseries" | "panel" | "optimize" | "whatif" | "tree" | "scenarios" | "classify" | "regression" | "estimate" | "sources" | "prepare" | "bootstrap" | "discover" | "history";
 type Group = "results" | "forecasting" | "decisions" | "data" | "history";
 
 /** The analysis pane: task groups, each with its views (first = default). */
 const GROUPS: { id: Group; label: string; views: { id: View; label: string }[] }[] = [
   { id: "results", label: "Results", views: [{ id: "distribution", label: "Distribution" }, { id: "tornado", label: "Tornado" }, { id: "charts", label: "Overlay & scatter" }, { id: "fit", label: "Fit to data" }, { id: "bootstrap", label: "Precision (bootstrap)" }] },
   { id: "forecasting", label: "Forecasting", views: [{ id: "timeseries", label: "Time series" }, { id: "panel", label: "Many series (panel)" }] },
-  { id: "decisions", label: "Decisions", views: [{ id: "optimize", label: "Optimize" }, { id: "whatif", label: "Decision table · 2D" }, { id: "tree", label: "Tree" }, { id: "scenarios", label: "Scenarios" }] },
+  { id: "decisions", label: "Decisions", views: [{ id: "optimize", label: "Optimize" }, { id: "whatif", label: "Decision table · 2D" }, { id: "tree", label: "Tree" }, { id: "scenarios", label: "Scenarios" }, { id: "discover", label: "Scenario discovery" }] },
   { id: "data", label: "Data", views: [{ id: "classify", label: "Classify (ABC/XYZ)" }, { id: "sources", label: "Data sources" }, { id: "prepare", label: "Prepare" }, { id: "regression", label: "Regression" }, { id: "estimate", label: "Estimate" }] },
   { id: "history", label: "History", views: [{ id: "history", label: "History" }] },
 ];
@@ -513,6 +514,7 @@ export default function App() {
     { id: "v-whatif", label: "Decisions: decision table and 2D simulation", action: () => showView("whatif") },
     { id: "v-tree", label: "Decisions: decision tree (policy, break-even probabilities, EVPI)", action: () => showView("tree") },
     { id: "v-scenarios", label: "Decisions: scenarios (edit and compare named variants)", action: () => showView("scenarios") },
+    { id: "v-discover", label: "Decisions: scenario discovery (when does an outcome happen?)", action: () => showView("discover") },
     { id: "v-classify", label: "Data: ABC/XYZ classification", action: () => showView("classify") },
     { id: "v-regression", label: "Data: Regression", action: () => showView("regression") },
     { id: "v-estimate", label: "Data: Estimate (elasticity, lift)", action: () => showView("estimate") },
@@ -743,6 +745,7 @@ export default function App() {
                   onExport={exportReport}
                 />
               )}
+              {rightView === "discover" && <DiscoverView text={text} path={path} model={model} errors={errors} seed={seed ? Number(seed) : undefined} />}
               {rightView === "history" && (
                 <HistoryPanel path={path} text={text} model={model} selected={selected} version={historyVersion} onLoadText={editText} />
               )}

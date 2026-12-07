@@ -1613,6 +1613,25 @@ test("fit to data ranks distributions for a column and puts the chosen fit into 
   await expect(page.locator(".sheet tr", { hasText: "units_rented" })).toContainText(label.replace(/^Use (.*) for units_rented$/, "$1"));
 });
 
+test("precision view bootstraps an output's statistics with standard errors and intervals", async ({ page }) => {
+  await open(page);
+  await show(page, "Results", "Precision (bootstrap)");
+  const view = page.getByTestId("bootstrap-view");
+  await expect(view).toContainText("Press Measure precision");
+  await page.getByLabel("Bootstrap samples").fill("50");
+  await page.getByLabel("Bootstrap method").focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(view.getByRole("button", { name: "Measure precision" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  const table = page.getByRole("table", { name: "Bootstrap precision" });
+  await expect(table.locator("tbody tr")).toHaveCount(7, { timeout: 30_000 });
+  await expect(table).toContainText("Standard deviation");
+  await expect(view).toContainText("50 resamples of");
+  expect(serious(await new AxeBuilder({ page }).include('[data-testid="bootstrap-view"]').analyze())).toEqual([]);
+});
+
 test.describe("dark theme", () => {
   test.use({ colorScheme: "dark" });
 
@@ -1648,6 +1667,8 @@ test.describe("dark theme", () => {
     await check("Decisions → Scenarios", '[data-testid="scenarios-view"]');
     await show(page, "Results", "Fit to data");
     await check("Results → Fit to data", '[data-testid="fit-view"]');
+    await show(page, "Results", "Precision (bootstrap)");
+    await check("Results → Precision (bootstrap)", '[data-testid="bootstrap-view"]');
     await page.locator(".sheet tr.clickable", { hasText: "units_rented" }).click();
     await expect(page.locator(".drawer .preview canvas")).toBeVisible();
     await check("distribution editor", ".drawer");

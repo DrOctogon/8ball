@@ -1232,6 +1232,7 @@ pub const ENGINE_TOOLS: &[&str] = &[
     "run_scenarios",
     "diff_models",
     "fit_distribution",
+    "bootstrap",
 ];
 
 pub fn engine_call(tool: &str, args: &serde_json::Value) -> Result<serde_json::Value, UiError> {

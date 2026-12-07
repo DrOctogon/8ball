@@ -197,7 +197,7 @@ fn lookup_misuse_is_a_compile_error() {
         ),
         ("VLOOKUP(x, 5, 1)", "must name a table input"),
         ("sorted + 1", "'sorted' is a table"),
-        ("SUM(sorted)", "'sorted' is a table"),
+        ("SUM(sorted) + sorted", "'sorted' is a table"),
         ("VLOOKUP(sorted, sorted, 1)", "'sorted' is a table"),
         ("VLOOKUP(x, sorted)", "VLOOKUP takes 3 to 4 argument(s)"),
     ] {

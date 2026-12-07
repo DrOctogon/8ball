@@ -630,7 +630,8 @@ impl Program {
                 let n = &self.nodes[*i];
                 match n.shape {
                     Shape::Scalar => Ok(()),
-                    Shape::List if list_ok => Ok(()),
+                    // A table is a range: its cells row-major, wherever a list is accepted.
+                    Shape::List | Shape::Table if list_ok => Ok(()),
                     Shape::List => Err(LowerError {
                         code: "E024",
                         message: format!(
@@ -641,7 +642,7 @@ impl Program {
                     Shape::Table => Err(LowerError {
                         code: "E024",
                         message: format!(
-                            "'{}' is a table; use it as the table of VLOOKUP, HLOOKUP, INDEX or MATCH or as a range of SUMIFS, COUNTIFS, …",
+                            "'{}' is a table; use it inside SUM, AVERAGE, NPV, …, as the table of VLOOKUP, HLOOKUP, INDEX or MATCH or as a range of SUMIFS, COUNTIFS, …",
                             n.name
                         ),
                     }),
@@ -1221,16 +1222,33 @@ fn call(f: Func, vals: &[Val], n: usize) -> Val {
             Val::Const(at(0))
         };
     }
+    // A table argument is a range: its cells row-major, as a list (the same values, in the same
+    // order, as naming each cell).
+    let varying = varying
+        || vals.iter().any(|v| match v {
+            Val::RefTable { cells, .. } => cells.iter().any(|c| matches!(c, Val::Trials(_))),
+            _ => false,
+        });
+    let mut ranges: Vec<Vec<f64>> = vals
+        .iter()
+        .map(|v| vec![0.0; if is_table(v) { range_len(v) } else { 0 }])
+        .collect();
     let mut single = vec![0.0; vals.len()];
     let mut at = |t: usize| {
         for (k, v) in vals.iter().enumerate() {
             single[k] = v.at(t);
+            if is_table(v) {
+                for (i, c) in ranges[k].iter_mut().enumerate() {
+                    *c = range_at(v, i, t);
+                }
+            }
         }
         let slices: Vec<&[f64]> = vals
             .iter()
             .enumerate()
             .map(|(k, v)| match v {
                 Val::List(l) => l.as_slice(),
+                Val::Table(_) | Val::RefTable { .. } => ranges[k].as_slice(),
                 Val::Matrix { periods, data } => &data[t * periods..(t + 1) * periods],
                 _ => std::slice::from_ref(&single[k]),
             })

@@ -1683,6 +1683,50 @@ test("resample view turns a daily series into monthly totals", async ({ page }) 
   expect(serious(await new AxeBuilder({ page }).include('[data-testid="resample-view"]').analyze())).toEqual([]);
 });
 
+test("assistant turns expert judgement into a distribution for an assumption", async ({ page }) => {
+  // A local OpenAI-compatible server scripted to read the judgement as numbers.
+  const server = createServer((req, res) => {
+    req.resume();
+    req.on("end", () => {
+      res.setHeader("Content-Type", "application/json");
+      if (req.url?.endsWith("/models")) return res.end(JSON.stringify({ data: [{ id: "mock" }] }));
+      res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: '{"low": 30, "likely": 36, "high": 40}' } }] }));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  const port = (server.address() as { port: number }).port;
+  try {
+    await open(page);
+    await page.getByRole("button", { name: "✦ Assistant" }).click();
+    const drawer = page.locator(".assistant");
+    await page.getByLabel("LLM").fill("nosuch");
+    await drawer.getByRole("radio", { name: "In words" }).click();
+    await expect(drawer.getByRole("note").filter({ hasText: "none is connected" })).toBeVisible();
+    await expect(drawer.getByRole("button", { name: "Make distribution" })).toBeDisabled();
+    // Low, likely and high need no LLM.
+    await drawer.getByRole("radio", { name: "Low · likely · high" }).click();
+    await page.getByLabel("Low (P10)").fill("28");
+    await page.getByLabel("Most likely (P50)").fill("34");
+    await page.getByLabel("High (P90)").fill("39");
+    await drawer.getByRole("button", { name: "Make distribution" }).click();
+    await expect(page.getByTestId("elicited")).toContainText("P50 34");
+    expect(serious(await new AxeBuilder({ page }).include(".assistant").analyze())).toEqual([]);
+    // Words through the (mock) local LLM, then into an assumption.
+    await page.getByLabel("LLM").fill(`http://127.0.0.1:${port}/v1#mock`);
+    await drawer.getByRole("radio", { name: "In words" }).click();
+    await page.getByLabel("Judgement in words").fill("Most likely 36 units rented, between 30 and 40.");
+    await expect(drawer.getByRole("button", { name: "Make distribution" })).toBeEnabled();
+    await drawer.getByRole("button", { name: "Make distribution" }).click();
+    await expect(page.getByTestId("elicited")).toContainText("P50 36");
+    await page.getByLabel("Assumption for the elicited distribution").selectOption("units_rented");
+    await page.getByTestId("elicited").getByRole("button", { name: "Use", exact: true }).click();
+    await expect(page.getByTestId("elicited").getByRole("status")).toContainText("units_rented now uses Metalog");
+    await expect(page.locator(".sheet tr", { hasText: "units_rented" })).toContainText("Metalog");
+  } finally {
+    server.close();
+  }
+});
+
 test.describe("dark theme", () => {
   test.use({ colorScheme: "dark" });
 
@@ -1718,6 +1762,9 @@ test.describe("dark theme", () => {
     await check("Decisions → Scenarios", '[data-testid="scenarios-view"]');
     await show(page, "Results", "Fit to data");
     await check("Results → Fit to data", '[data-testid="fit-view"]');
+    await page.getByRole("button", { name: "✦ Assistant" }).click();
+    await check("Assistant with expert judgement", ".assistant");
+    await page.getByRole("button", { name: "Close assistant" }).click();
     await show(page, "Data", "Resample");
     await check("Data → Resample", '[data-testid="resample-view"]');
     await show(page, "Decisions", "Value of information");

@@ -385,7 +385,7 @@ capabilities:
     mcp: "gap: no MCP tool for numeric elicitation (follow-up after e31)"
     python: "gap: needs the MCP tool (follow-up after e31)"
     r: "n/a: `8ball elicit` prints the distribution as YAML, not JSON; R scripts write the metalog `dist` directly"
-    desktop: "gap: the app registers ai_elicit but no view calls it (follow-up after e31)"
+    desktop: tauri:ai_elicit
 
   # Files, keys and machine setup
   - id: encryption

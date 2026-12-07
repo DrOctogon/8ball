@@ -166,3 +166,9 @@ Eight templates model decisions of a beauty brand (skincare, makeup, fragrance, 
 When past observations of an uncertain quantity exist, let the data choose the distribution. `8ball fit DATA --column COL`, MCP `fit_distribution` and Python `fit()` rank candidate families by Anderson–Darling (or Kolmogorov–Smirnov, AIC, BIC) and list a kernel density last.
 
 In the desktop app, **Results → Fit to data** does the same: enter the data file (**Browse…**) and, if it is not the first numeric column, the column; pick the ranking and press **Fit distributions**. The table lists each fit with its scores (lower fits better); choose an assumption under **Use for assumption** and press **Use** on a row to make that fit the assumption's distribution. The `?` next to the button explains the scores.
+
+## Expert judgement to a distribution
+
+With no data, ask an expert. `8ball elicit --low 800 --likely 1200 --high 2000` turns a low, most likely and high value (read as the 10th, 50th and 90th percentiles, with optional `--min` and `--max`) into a metalog distribution; `8ball elicit "about 1,200 a month, rarely above 2,000"` reads a judgement in words through a local or configured LLM first (as `8ball ask`; no LLM is used for the numbers).
+
+In the desktop app, open the **✦ Assistant** drawer: **Expert judgement to a distribution** takes either **Low · likely · high** (no LLM needed) or **In words** (the drawer's LLM; when none is connected it says how to connect one). **Make distribution** shows the metalog with its P5, P50 and P95; choose an assumption and press **Use** to put it in the model.

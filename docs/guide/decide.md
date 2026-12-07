@@ -155,3 +155,9 @@ scenarios:
 Which combinations of assumptions lead to a bad (or good) outcome? `8ball discover MODEL --output OUT --below X` (or `--above`), MCP `scenario_discovery` and Python `Model.discover` run PRIM: they shrink the ranges of the assumptions step by step towards the trials where the outcome happens and report each box's coverage (the share of those trials inside it) and density (how often the outcome happens inside it), with a suggested box of at most 3 restricted assumptions.
 
 In the desktop app, **Decisions → Scenario discovery** asks for the output, below or above which threshold the outcome is interesting, the minimum coverage and the trials, and shows the suggested ranges in a sentence and the whole trajectory as a table.
+
+## Value of information
+
+What would it be worth to learn an uncertain quantity before deciding? `8ball voi MODEL --output OUT`, MCP `value_of_information` and Python `Model.value_of_information` compare the model's decision alternatives (continuous decisions on a grid of `levels` points) on the output's mean and report EVPI, the value of knowing every assumption, and EVPPI per assumption with its share of EVPI: research the assumption with the largest EVPPI first, and never pay more than EVPI.
+
+In the desktop app, **Decisions → Value of information** asks for the output, whether to maximize or minimize its mean, the grid levels and the trials, and shows EVPI, EVPPI per assumption and each alternative's expected value with the best one marked. A model without decisions shows why there is nothing to compare. **Decisions → Tree** shows the EVPI of decision trees.

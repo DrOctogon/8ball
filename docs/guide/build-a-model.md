@@ -72,6 +72,17 @@ Unreleased (e28). Formulas use Excel syntax over the model's names. The function
 | Finance | `NPV`, `IRR`, `PMT`, `PV`, `FV`, `NPER` |
 | Timeline | `PREV`, `PERIOD` |
 
+**Ranges in aggregates.** `SUM`, `PRODUCT`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `MEDIAN`, `SUMPRODUCT`, `STDEV`, `STDEV.S`, `STDEV.P`, `IRR`, `NPV` (its values) and `NETWORKDAYS` (its holidays) take a list input or a table input as a range, like Excel's `SUM(A1:B5)`: a table's cells are read row by row, and a table naming other nodes is read per trial. The result is the same, to the bit, as listing the cells one by one; the Excel import writes a range read by an aggregate this way, once, however many formulas read it.
+
+```yaml snippet
+inputs:
+  q1: 10
+  quarters: [[q1, q2, 30, 40]]
+formulas:
+  q2: q1 * 2
+  year: SUM(quarters)              # 100, as SUM(q1, q2, 30, 40)
+```
+
 **Conditional aggregates.** `SUMIF(range, criterion, [sum_range])`, `SUMIFS(sum_range, range1, criterion1, …)`, `COUNTIF(range, criterion)`, `COUNTIFS(range1, criterion1, …)`, `AVERAGEIFS(average_range, range1, criterion1, …)`, `MINIFS(min_range, range1, criterion1, …)`, `MAXIFS(max_range, range1, criterion1, …)`.
 
 - A range is a list input, a table input (its cells row by row; also a table naming other nodes) or a per-period value (its row of periods, like `SUM(cash)`). The ranges of one call have the same number of cells (`E024` when known, NaN otherwise); `SUMIF`'s `sum_range` is not resized as Excel does.

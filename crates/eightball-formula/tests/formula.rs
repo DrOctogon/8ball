@@ -368,6 +368,45 @@ fn ref_table_lookups_read_node_values_per_trial() {
 }
 
 #[test]
+fn list_functions_take_tables_as_ranges_bit_for_bit() {
+    // Each function over a table (cells row-major) equals it over the cells named one by one.
+    let p = program(
+        "schema: 8ball/v0\nname: t\ninputs:\n  base: 0.1\n  c: 0.3\n  consts: [[0.1, 0.2], [0.3, 7]]\n  cells: [[a, b], [c, 7]]\nformulas:\n  a: base\n  b: base * 2\n",
+    );
+    let mut env: Vec<Val> = p
+        .nodes
+        .iter()
+        .map(|n| match &n.def {
+            Def::Const(v) => v.clone(),
+            _ => Val::Const(f64::NAN),
+        })
+        .collect();
+    env[p.index_of("base").unwrap()] = Val::Trials(vec![0.1, 1e16]);
+    solve(&p, &mut env, 2);
+    for f in [
+        "SUM", "PRODUCT", "AVERAGE", "MIN", "MAX", "COUNT", "MEDIAN", "STDEV", "STDEV.S",
+        "STDEV.P", "IRR",
+    ] {
+        let eval = |src: &str| p.eval(&p.compile_expr(src).unwrap(), &env, 2).to_trials(2);
+        let listed = eval(&format!("{f}(a, b, c, 7)"));
+        let ranged = eval(&format!("{f}(cells)"));
+        assert_eq!(
+            listed.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+            ranged.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+            "{f}: {listed:?} {ranged:?}"
+        );
+    }
+    let eval = |src: &str| p.eval(&p.compile_expr(src).unwrap(), &env, 2).to_trials(2);
+    assert_eq!(eval("NPV(0.1, cells)"), eval("NPV(0.1, a, b, c, 7)"));
+    assert_eq!(eval("SUM(consts, 1)"), eval("SUM(0.1, 0.2, 0.3, 7, 1)"));
+    assert_eq!(
+        eval("SUMPRODUCT(cells, consts)"),
+        eval("a * 0.1 + b * 0.2 + c * 0.3 + 7 * 7")
+    );
+    assert_eq!(eval("SUM(cells)")[1], 1e16 + 2e16 + 0.3 + 7.0);
+}
+
+#[test]
 fn ref_table_on_an_iterated_cycle() {
     // rate → cover → lookup row 2, whose spread is a formula of rate: rate = rate / 2 + 0.005.
     let p = program(

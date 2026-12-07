@@ -104,6 +104,20 @@ fn synthetic_workbooks_reproduce_their_cached_values() {
         let outputs: Vec<CellRef> = cells.iter().map(|(c, _)| c.clone()).collect();
         let (model, report) = import(&path, &options(&outputs)).unwrap();
         assert_valid(&model);
+        // Refusals are pinned per fixture so a translation change cannot silently refuse more.
+        let expected_refused = match *name {
+            "refused.xlsx" => 12,
+            "text.xlsx" | "match_index.xlsx" => 3,
+            "lookups.xlsx" => 4,
+            "conditional.xlsx" => 7,
+            "dates1904.xlsx" => 14,
+            _ => 0,
+        };
+        assert_eq!(
+            report.summary.refused, expected_refused,
+            "{name}: {:?}",
+            report.cells
+        );
         let values = evaluate(&model);
         let mut compared = 0;
         let mut skipped = Vec::new();

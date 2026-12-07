@@ -385,7 +385,7 @@ fn list_functions_take_tables_as_ranges_bit_for_bit() {
     solve(&p, &mut env, 2);
     for f in [
         "SUM", "PRODUCT", "AVERAGE", "MIN", "MAX", "COUNT", "MEDIAN", "STDEV", "STDEV.S",
-        "STDEV.P", "IRR",
+        "STDEV.P", "IRR", "AND", "OR", "XOR",
     ] {
         let eval = |src: &str| p.eval(&p.compile_expr(src).unwrap(), &env, 2).to_trials(2);
         let listed = eval(&format!("{f}(a, b, c, 7)"));

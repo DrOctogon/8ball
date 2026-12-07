@@ -306,8 +306,8 @@ impl Func {
     pub fn accepts_list(self, i: usize) -> bool {
         use Func::*;
         match self {
-            Sum | Product | Average | Min | Max | Count | Median | Sumproduct | Stdev | StdevS
-            | StdevP | Irr => true,
+            And | Or | Xor | Sum | Product | Average | Min | Max | Count | Median | Sumproduct
+            | Stdev | StdevS | StdevP | Irr => true,
             Npv => i >= 1,
             Networkdays => i >= 2,
             Index => i == 0,

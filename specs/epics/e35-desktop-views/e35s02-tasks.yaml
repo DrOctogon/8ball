@@ -1,7 +1,7 @@
 story_id: e35s02
 title: Results → Precision (bootstrap)
 spec: e35s02-bootstrap.md
-status: todo
+status: passing
 bcps: 2
 risk: P3
 tasks:
@@ -9,11 +9,11 @@ tasks:
     description: "bootstrap in ENGINE_TOOLS; BootstrapView in the Results group; Playwright + axe"
     verify: "cd apps/desktop && npm run build && CI=1 npx playwright test -g 'bootstrap'"
     risk: P3
-    status: todo
+    status: passing
     allure: { severity: normal, categories: ["desktop", "a11y"] }
   - id: 2
     description: "specs/parity.yaml desktop entry, docs/parity.md, docs/guide section, CHANGELOG [Unreleased]. depends-on: 1"
     verify: "EIGHTBALL_WRITE_PARITY=1 cargo test -p eightball-cli --bin 8ball parity && cargo test -p eightball-cli --test doc_examples"
     risk: P3
-    status: todo
+    status: passing
     allure: { severity: minor, categories: ["docs"] }

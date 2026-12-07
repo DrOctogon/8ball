@@ -1,7 +1,7 @@
 epic_id: e35
 slug: desktop-views
 title: Desktop views for the remaining parity gaps
-status: in progress
+status: implemented (2026-12-07)
 scope_ref: specs/product/SCOPE_LATEST.yaml#e35
 wsjf: 2.0
 goal: >
@@ -14,37 +14,37 @@ stories:
     title: Results → Fit to data (fit_distribution), fitted distribution into an assumption
     bcps: 2
     delta: ADDED
-    status: todo
+    status: done
     depends_on: []
   - id: e35s02
     title: Results → Precision (bootstrap)
     bcps: 2
     delta: ADDED
-    status: todo
+    status: done
     depends_on: []
   - id: e35s03
     title: Decisions → Scenario discovery (PRIM)
     bcps: 2
     delta: ADDED
-    status: todo
+    status: done
     depends_on: []
   - id: e35s04
     title: Decisions → Value of information (EVPI, EVPPI)
     bcps: 2
     delta: ADDED
-    status: todo
+    status: done
     depends_on: []
   - id: e35s05
     title: Data → Resample (resample_data)
     bcps: 2
     delta: ADDED
-    status: todo
+    status: done
     depends_on: []
   - id: e35s06
     title: Assistant → Expert judgement to a distribution (ai_elicit)
     bcps: 2
     delta: ADDED
-    status: todo
+    status: done
     depends_on: []
 acceptance:
   - specs/parity.yaml has no desktop `gap:` entries; docs/parity.md regenerated.

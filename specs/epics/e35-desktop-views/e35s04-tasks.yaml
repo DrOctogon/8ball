@@ -1,0 +1,19 @@
+story_id: e35s04
+title: Decisions → Value of information
+spec: e35s04-voi.md
+status: todo
+bcps: 2
+risk: P3
+tasks:
+  - id: 1
+    description: "value_of_information in ENGINE_TOOLS; VoiView in the Decisions group; Playwright + axe"
+    verify: "cd apps/desktop && npm run build && CI=1 npx playwright test -g 'value of information'"
+    risk: P3
+    status: todo
+    allure: { severity: normal, categories: ["desktop", "a11y"] }
+  - id: 2
+    description: "specs/parity.yaml desktop entry, docs/parity.md, docs/guide section, CHANGELOG [Unreleased]. depends-on: 1"
+    verify: "EIGHTBALL_WRITE_PARITY=1 cargo test -p eightball-cli --bin 8ball parity && cargo test -p eightball-cli --test doc_examples"
+    risk: P3
+    status: todo
+    allure: { severity: minor, categories: ["docs"] }

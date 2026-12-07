@@ -1,0 +1,56 @@
+epic_id: e35
+slug: desktop-views
+title: Desktop views for the remaining parity gaps
+status: in progress
+scope_ref: specs/product/SCOPE_LATEST.yaml#e35
+wsjf: 2.0
+goal: >
+  Every capability that the CLI, MCP and Python offer is reachable in the desktop app too: distribution
+  fitting, bootstrap precision, scenario discovery, value of information, data resampling and expert
+  elicitation, each in the task group where an analyst looks for it, calling the same engine code.
+depends_on: [e31]
+stories:
+  - id: e35s01
+    title: Results → Fit to data (fit_distribution), fitted distribution into an assumption
+    bcps: 2
+    delta: ADDED
+    status: todo
+    depends_on: []
+  - id: e35s02
+    title: Results → Precision (bootstrap)
+    bcps: 2
+    delta: ADDED
+    status: todo
+    depends_on: []
+  - id: e35s03
+    title: Decisions → Scenario discovery (PRIM)
+    bcps: 2
+    delta: ADDED
+    status: todo
+    depends_on: []
+  - id: e35s04
+    title: Decisions → Value of information (EVPI, EVPPI)
+    bcps: 2
+    delta: ADDED
+    status: todo
+    depends_on: []
+  - id: e35s05
+    title: Data → Resample (resample_data)
+    bcps: 2
+    delta: ADDED
+    status: todo
+    depends_on: []
+  - id: e35s06
+    title: Assistant → Expert judgement to a distribution (ai_elicit)
+    bcps: 2
+    delta: ADDED
+    status: todo
+    depends_on: []
+acceptance:
+  - specs/parity.yaml has no desktop `gap:` entries; docs/parity.md regenerated.
+  - Each view calls the engine function the CLI and MCP use (the app's `engine_call` allow-list of MCP
+    tools, or the existing `ai_elicit` command), has a plain-language empty state, a `?` help that names
+    the guide page, and keyboard-reachable controls.
+  - Each view has a Playwright test through the dev bridge with an axe check (light) and appears in the
+    dark-theme axe sweep.
+  - A short desktop section per view in docs/guide; the doc examples test stays green.

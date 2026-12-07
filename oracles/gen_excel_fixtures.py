@@ -24,6 +24,8 @@ workbook per feature:
                     TEXT (thousands, percent), VALUE of plain text, IF with text branches, a blank
                     cell joined, a text output read by others; refused: numbers written as text
                     outside General's exact range or not constant, VALUE of locale text
+- xlookup.xlsx      XLOOKUP (e34s02) as INDEX/MATCH: number, constant text and per-trial keys, the
+                    not-found argument, a horizontal range; refused match modes, wildcards, sizes
 - lookups.xlsx      VLOOKUP approximate and exact (empty 4th argument), HLOOKUP, one table used by
                     several lookups (defined name, row label and address names), a text column no
                     imported lookup returns, constant text keys (folded, also approximate keys the
@@ -273,6 +275,32 @@ def text_functions():
         ("Reads formula", "=LEN(B29)"),
         ("Reads total", "=LEN(B19)"),
         ("Constant value", "=VALUE(RIGHT(B3,3))"),
+    ])
+    return wb
+
+
+def xlookup():
+    """XLOOKUP (e34s02) imported as INDEX/MATCH: number and constant text keys, a per-trial key,
+    the not-found argument, a horizontal range; refused: approximate match mode, a wildcard key,
+    ranges of different sizes."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Model"
+    for r, (k, v) in enumerate([(10, 1.5), (20, 2.5), ("North", 3.5), (40, 4.5)], 1):
+        ws[f"D{r}"], ws[f"E{r}"] = k, v
+    for c, (k, v) in zip("GHI", [(1, 100), (2, 200), (3, 300)]):
+        ws[f"{c}1"], ws[f"{c}2"] = k, v
+    rows(ws, 1, [
+        ("Key", 20),
+        ("Number key", "=_xlfn.XLOOKUP(B1,D1:D4,E1:E4)"),
+        ("Text key", '=_xlfn.XLOOKUP("north",D1:D4,E1:E4)'),
+        ("Per-trial key", "=_xlfn.XLOOKUP(B1*2,D1:D4,E1:E4,-1)"),
+        ("Not found", "=_xlfn.XLOOKUP(B1+1,D1:D4,E1:E4,0)"),
+        ("Horizontal", "=_xlfn.XLOOKUP(2,G1:I1,G2:I2)"),
+        ("Exact mode", "=_xlfn.XLOOKUP(B1,D1:D4,E1:E4,,0,1)"),
+        ("Approximate mode", "=_xlfn.XLOOKUP(25,D1:D4,E1:E4,,-1)"),
+        ("Wildcard key", '=_xlfn.XLOOKUP("N*",D1:D4,E1:E4)'),
+        ("Different sizes", "=_xlfn.XLOOKUP(B1,D1:D4,E1:E3)"),
     ])
     return wb
 
@@ -707,6 +735,7 @@ def main(only):
             ("refused", refused, ()),
             ("text", text, ()),
             ("text_functions", text_functions, ()),
+            ("xlookup", xlookup, ()),
             ("lookups", lookups, ()),
             ("cycles", cycles, ()),
             ("conditional", conditional, ()),

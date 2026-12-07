@@ -31,6 +31,7 @@ const SYNTHETIC: &[&str] = &[
     "refused.xlsx",
     "text.xlsx",
     "text_functions.xlsx",
+    "xlookup.xlsx",
     "lookups.xlsx",
     "shared.xlsx",
     "conditional.xlsx",
@@ -130,6 +131,7 @@ fn synthetic_workbooks_reproduce_their_cached_values() {
             "match_index.xlsx" => 3,
             "text.xlsx" => 1,
             "text_functions.xlsx" => 8,
+            "xlookup.xlsx" => 3,
             "lookups.xlsx" => 4,
             "conditional.xlsx" => 7,
             "dates1904.xlsx" => 14,
@@ -423,6 +425,22 @@ fn a_number_written_as_text_is_refused_when_marked_uncertain() {
         e.reason.to_string(),
         "number to text outside the exact range"
     );
+}
+
+#[test]
+fn xlookup_imports_as_index_match() {
+    let (model, report, r) = report_of("xlookup.xlsx");
+    let reason = |c: &str| r.get(&format!("Model!{c}")).map(|(_, why)| why.as_str());
+    for c in ["B2", "B4", "B5", "B6", "B7"] {
+        assert_eq!(reason(c), None, "{c}");
+    }
+    assert!(reason("B3").unwrap().starts_with("lookup of constant text key")); // folded
+    let per_trial = &model.formulas[&report.names["Model!B4"]];
+    assert!(per_trial.starts_with("IFNA(CHOOSE(MATCH("), "{per_trial}");
+    let unsupported = Some("function XLOOKUP is not supported");
+    assert_eq!(reason("B8"), unsupported); // match mode -1
+    assert_eq!(reason("B9"), Some("text lookup key")); // Excel's XLOOKUP has no wildcards here
+    assert_eq!(reason("B10"), unsupported); // ranges of different sizes
 }
 
 #[test]

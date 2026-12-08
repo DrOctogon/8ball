@@ -134,6 +134,10 @@ pub const TEMPLATES: &[Template] = &[
         "Wine: frost protection for a vineyard block (NASA POWER frost nights)"
     ),
     t!(
+        "winery-barrel-aging-cash",
+        "Wine: cash tied up in barrel aging and the release age"
+    ),
+    t!(
         "product-launch-decision-tree",
         "Product launch decision tree (test market, launch or license)"
     ),

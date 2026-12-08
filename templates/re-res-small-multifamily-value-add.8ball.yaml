@@ -1,0 +1,174 @@
+# Residential real estate: small multifamily value-add. An investor can buy an 8-unit building
+# for $950,000 with a 70% interest-only bridge loan, renovate every unit in year 1 and raise the
+# rents. Once stabilised (end of year 2), sell, or refinance into a 30-year loan and hold to year 10?
+#
+# This model supports one decision under the stated assumptions. It is not investment advice;
+# guidance will be added in a future version of 8ball.
+#
+# Units and conventions: US dollars, nominal; rates are decimals a year; rents are per unit per
+# month; a yearly timeline of 11 periods, year 0 (purchase, period 1) to year 10. Cash flows
+# are the investor's equity cash flows at the end of each year, before income tax (depreciation
+# and its recapture would apply to both paths; see re-res-single-family-rental for the
+# after-tax treatment).
+#
+# Mechanics. Year 0: pay the equity (price and closing costs less the bridge loan). Year 1:
+# the renovation is paid from equity (budget per unit times an overrun drawn per trial) and
+# half the unit-months are offline. From year 2 every unit rents at the old rent plus a rent
+# uplift drawn per trial, growing by a rent growth drawn per trial; vacancy is drawn each year;
+# operating costs are a share of collected rent. The value at the end of year 2 is year-2 NOI
+# over a market cap rate drawn per trial. Sell: sale at that value less selling costs, repay
+# the bridge loan. Hold: refinance with a 30-year loan sized at 75% of that value or at a 1.25 debt service
+# coverage (NOI / payment), whichever is smaller (the cash-out pays off the bridge loan
+# and returns the rest), pay the new mortgage, sell in year 10 at year-10 NOI over the cap rate
+# plus an exit-cap drift drawn per trial. Outputs: both IRRs, and the NPV of holding minus
+# selling at the investor's 10% discount rate (positive = hold).
+#
+# Results (`8ball run MODEL --seed 7`): stabilised NOI ≈ $84,700 (8 × 12 × $1,600 × (1 − 8.1%
+# mean vacancy) × 0.60); the refinance is limited by the 1.25 coverage, not by 75% of value
+# (loan ≈ $866,000 against ≈ $977,000 at 75%). Sell at year 2: IRR ≈ 6.1% (P5 ≈ −11%, P95 ≈
+# 24%), a 29% chance of losing money. Refinance and hold: IRR ≈ 11.1% (P5 ≈ 6.3%, P95 ≈
+# 15.5%). NPV of holding minus selling at 10% ≈ +$68,000, positive in 80% of trials: under
+# these assumptions the renovation's value is earned by holding, not by a quick sale.
+#
+# Data (fetched 2026-12-08 from FRED, https://fred.stlouisfed.org/; snapshots in data/):
+# - RRVRUSQ156N, Rental Vacancy Rate in the United States (U.S. Census Bureau, quarterly,
+#   percent; https://fred.stlouisfed.org/series/RRVRUSQ156N, public domain, citation
+#   requested), in data/rental-vacancy-rate.csv: yearly vacancy drawn between its 10-year low
+#   (5.6%), the latest value (7.6%, 2026 Q3) and its record (11.1%), a national rate used as a
+#   proxy for one building.
+# - MORTGAGE30US (Freddie Mac PMMS, weekly; https://fred.stlouisfed.org/series/MORTGAGE30US),
+#   in data/mortgage-rate-30y.csv: latest value 7.21% (2026-12-03), shown for comparison only;
+#   PMMS is a single-family owner-occupied rate, so the refinance rate below is illustrative.
+# Illustrative assumptions (not from any data source): price, units, rents, rent uplift,
+# renovation budget and overrun, downtime, operating-cost ratio, rent growth, cap rates,
+# loan-to-value, bridge and refinance rates and costs, selling costs and the discount rate.
+# Replace them with the rent roll, contractor bids, a lender term sheet and broker opinions of
+# value.
+schema: 8ball/v0
+name: "Real estate: small multifamily value-add"
+description: Renovate an 8-unit building, raise rents, then sell or refinance and hold — IRR of each path and the NPV of holding.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4102
+
+timeline: { periods: 11, start: 0 }   # years 0 (purchase) to 10
+
+data:
+  rental_vacancy_history:
+    source: data/rental-vacancy-rate.csv
+    time: date
+    value: rental_vacancy
+    fetch: { source: fred, series: RRVRUSQ156N }
+    # Frozen example snapshot: no staleness warning (W008). Delete this line in your own
+    # model to be warned when the snapshot is older than twice the source's cadence.
+    max_age_days: 3650
+    units: percent
+    adjustment: nsa
+  mortgage_rate_history:
+    source: data/mortgage-rate-30y.csv
+    time: date
+    value: mortgage_rate
+    fetch: { source: fred, series: MORTGAGE30US }
+    max_age_days: 3650
+    units: percent
+    adjustment: nsa
+
+inputs:
+  units_count: 8
+  price: 950000
+  closing_cost_rate: 0.02
+  bridge_ltv: 0.70                  # of the price, interest only
+  bridge_rate: 0.09
+  current_rent: 1250                # per unit per month, before renovation
+  renovation_per_unit: 25000        # budget
+  downtime_share: 0.5               # share of year-1 unit-months offline
+  operating_cost_ratio: 0.40        # of collected rent: tax, insurance, repairs, management
+  refi_ltv: 0.75                    # of the year-2 value
+  refi_rate: 0.068                  # 30-year amortising, fixed
+  min_dscr: 1.25                    # lender's minimum NOI / debt service
+  refi_cost_rate: 0.01              # of the new loan
+  selling_cost_rate: 0.04
+  hold_years: 10                    # the sale year of the hold path; timeline periods − 1
+  discount_rate: 0.10
+
+assumptions:
+  rent_uplift:
+    label: Rent increase after renovation, per unit per month
+    dist: { type: beta_pert, min: 200, mode: 350, max: 500 }
+  renovation_overrun:
+    label: Renovation cost overrun (share of budget)
+    dist: { type: beta_pert, min: -0.05, mode: 0.10, max: 0.50 }
+  rent_growth:
+    label: Rent growth per year from year 3 (one draw per trial)
+    dist: { type: triangular, min: 0.0, mode: 0.03, max: 0.05 }
+  vacancy:
+    label: Vacancy and credit loss in the year
+    dist: { type: triangular, min: 0.056, mode: 0.076, max: 0.111 }
+    per_period: true
+  cap_rate:
+    label: Market cap rate at the end of year 2
+    dist: { type: triangular, min: 0.055, mode: 0.065, max: 0.075 }
+  exit_cap_drift:
+    label: Exit cap rate in year 10 minus the year-2 cap rate
+    dist: { type: triangular, min: -0.005, mode: 0.0025, max: 0.01 }
+
+formulas:
+  year: PERIOD() - 1
+  bridge_loan: price * bridge_ltv
+  renovation_cost: units_count * renovation_per_unit * (1 + renovation_overrun)
+  rent: IF(year < 2, current_rent, (current_rent + rent_uplift) * (1 + rent_growth) ^ (year - 2))
+  collected_rent: IF(year = 0, 0, units_count * 12 * rent * (1 - vacancy) * IF(year = 1, 1 - downtime_share, 1))
+  noi: collected_rent * (1 - operating_cost_ratio)
+  value: noi / IF(year = hold_years, cap_rate + exit_cap_drift, cap_rate)
+  # The lender sizes the loan by loan-to-value and by debt service coverage, whichever is
+  # smaller; set at the refinance (year 2) and carried forward.
+  ltv_loan: refi_ltv * value
+  dscr_loan: PV(refi_rate / 12, 360, -noi / min_dscr / 12)
+  refi_loan: IF(year = 2, IF(ltv_loan < dscr_loan, ltv_loan, dscr_loan), PREV(refi_loan, 0))
+  refi_payment: 12 * PMT(refi_rate / 12, 360, -refi_loan)
+  refi_balance: IF(year < 2, 0, -FV(refi_rate / 12, 12 * (year - 2), -refi_payment / 12, refi_loan))
+  # Years 0-2 are the same for both paths.
+  common_cash_flow: IF(year = 0, -(price * (1 + closing_cost_rate) - bridge_loan), noi - bridge_loan * bridge_rate - IF(year = 1, renovation_cost, 0))
+  sell_cash_flow: IF(year < 2, common_cash_flow, IF(year = 2, common_cash_flow + value * (1 - selling_cost_rate) - bridge_loan, 0))
+  hold_cash_flow: IF(year < 2, common_cash_flow, IF(year = 2, common_cash_flow + refi_loan * (1 - refi_cost_rate) - bridge_loan, noi - refi_payment + IF(year = hold_years, value * (1 - selling_cost_rate) - refi_balance, 0)))
+  irr_sell: IRR(sell_cash_flow)
+  irr_hold: IRR(hold_cash_flow)
+  npv_hold_minus_sell: (NPV(discount_rate, hold_cash_flow) - NPV(discount_rate, sell_cash_flow)) * (1 + discount_rate)
+  stabilised_noi: INDEX(noi, 3)
+  profit_if_sold: SUM(sell_cash_flow)
+  refinance_loan: INDEX(refi_loan, 3)
+
+outputs:
+  npv_hold_minus_sell:
+    label: NPV of refinancing and holding minus selling at year 2 (positive = hold)
+    format: currency
+    certainty: { min: 0 }
+  irr_sell:
+    label: IRR on equity, sell at year 2
+    format: percent
+    risk: { confidence: 0.95 }
+  irr_hold:
+    label: IRR on equity, refinance and hold to year 10
+    format: percent
+    risk: { confidence: 0.95 }
+  profit_if_sold:
+    label: Profit if sold at year 2 (chance of loss = certainty below 0)
+    format: currency
+    certainty: { max: 0 }
+  stabilised_noi:
+    label: Stabilised NOI (year 2)
+    format: currency
+  refinance_loan:
+    label: Refinance loan (year 2)
+    format: currency
+  hold_cash_flow:
+    label: Equity cash flow by year, refinance and hold
+    format: currency
+
+meta:
+  created_by: human
+  tags: [template, real-estate, residential, multifamily, value-add, refinance, irr, npv, timeline, fetched-data]

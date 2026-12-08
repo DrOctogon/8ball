@@ -169,6 +169,28 @@ pub const TEMPLATES: &[Template] = &[
         "beverage-dtc-subscription",
         "Beverage: DTC case subscription (CAC, churn, shipping, cohort value)"
     ),
+    // Real estate, residential (e41). Commercial (re-com-*) entries go after this block.
+    t!(
+        "re-res-single-family-rental",
+        "Real estate: single-family rental (IRR, scenarios, FRED data)"
+    ),
+    t!(
+        "re-res-small-multifamily-value-add",
+        "Real estate: small multifamily value-add (sell or refinance and hold)"
+    ),
+    t!(
+        "re-res-fix-and-flip",
+        "Real estate: fix and flip (maximum offer, decision table)"
+    ),
+    t!(
+        "re-res-build-to-rent",
+        "Real estate: build to rent (development spread, BLS PPI history)"
+    ),
+    t!(
+        "re-res-rent-vs-buy",
+        "Real estate: rent vs buy for a household (break-even year)"
+    ),
+    // End of real estate, residential.
     t!(
         "product-launch-decision-tree",
         "Product launch decision tree (test market, launch or license)"
@@ -298,6 +320,40 @@ pub const DATA: &[(&str, &str)] = &[
         "data/ppi-glass-containers.csv.meta.json",
         include_str!("../../../templates/data/ppi-glass-containers.csv.meta.json"),
     ),
+    // Real estate, residential (e41).
+    (
+        "data/mortgage-rate-30y.csv",
+        include_str!("../../../templates/data/mortgage-rate-30y.csv"),
+    ),
+    (
+        "data/mortgage-rate-30y.csv.meta.json",
+        include_str!("../../../templates/data/mortgage-rate-30y.csv.meta.json"),
+    ),
+    (
+        "data/fhfa-house-price-index.csv",
+        include_str!("../../../templates/data/fhfa-house-price-index.csv"),
+    ),
+    (
+        "data/fhfa-house-price-index.csv.meta.json",
+        include_str!("../../../templates/data/fhfa-house-price-index.csv.meta.json"),
+    ),
+    (
+        "data/rental-vacancy-rate.csv",
+        include_str!("../../../templates/data/rental-vacancy-rate.csv"),
+    ),
+    (
+        "data/rental-vacancy-rate.csv.meta.json",
+        include_str!("../../../templates/data/rental-vacancy-rate.csv.meta.json"),
+    ),
+    (
+        "data/ppi-residential-construction-inputs.csv",
+        include_str!("../../../templates/data/ppi-residential-construction-inputs.csv"),
+    ),
+    (
+        "data/ppi-residential-construction-inputs.csv.meta.json",
+        include_str!("../../../templates/data/ppi-residential-construction-inputs.csv.meta.json"),
+    ),
+    // End of real estate, residential.
     (
         "data/us-retail-holidays.csv",
         include_str!("../../../templates/data/us-retail-holidays.csv"),

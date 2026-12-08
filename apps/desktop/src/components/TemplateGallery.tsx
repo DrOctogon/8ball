@@ -14,6 +14,7 @@ export const CATEGORIES = [
   "Beauty & cosmetics",
   "Wine",
   "Beverages",
+  "Real estate",
   "Decision analysis",
   "Other",
 ] as const;
@@ -21,7 +22,7 @@ export type Category = (typeof CATEGORIES)[number];
 
 // Frontend-only grouping: the templates registry has no categories. Unknown ids fall back to "Other".
 const CATEGORY_BY_ID: Record<string, Category> = {
-  "futura-apartments": "Getting started",
+  "futura-apartments": "Real estate",
   "vision-research": "Getting started",
   "saas-dcf": "Finance & risk",
   "saas-dcf-scenarios": "Finance & risk",
@@ -53,6 +54,7 @@ export function categoryOf(id: string): Category {
   if (id.startsWith("beauty-") || id.startsWith("nail-")) return "Beauty & cosmetics";
   if (id.startsWith("winery-")) return "Wine";
   if (id.startsWith("beverage-")) return "Beverages";
+  if (id.startsWith("re-")) return "Real estate";
   return CATEGORY_BY_ID[id] ?? "Other";
 }
 
@@ -60,6 +62,7 @@ export function categoryOf(id: string): Category {
 export const TUTORIAL_BY_CATEGORY: Partial<Record<Category, string>> = {
   Wine: "tutorial-winery.md",
   Beverages: "tutorial-beverage.md",
+  "Real estate": "tutorial-real-estate.md",
 };
 
 /** The model's top-level one-line `description:` (plain or quoted), or "". */

@@ -1,0 +1,267 @@
+# Residential real estate: single-family rental. Should an investor buy a $350,000 house with a
+# 25% down 30-year mortgage and rent it out for 10 years?
+#
+# This model supports one decision under the stated assumptions. It is not investment advice;
+# guidance will be added in a future version of 8ball.
+#
+# Units and conventions: US dollars, nominal; rates are decimals a year (0.0721 = 7.21%); a
+# yearly timeline of 11 periods, year 0 (the purchase, period 1) to year 10 (the sale). Cash
+# flows are the owner's equity cash flows at the end of each year; IRR and NPV are on equity,
+# after federal income tax unless named pre-tax.
+#
+# Mechanics. Year 0: pay the down payment and closing costs. Years 1-10: rent grows by a rate
+# drawn once per trial, vacancy and credit loss are drawn each year, operating costs
+# (management and repairs as shares of rent, property tax and insurance growing with cost
+# inflation) give the net operating income (NOI); the mortgage payment is the fixed monthly
+# payment of a 30-year loan (PMT). Tax: depreciation of the building share over 27.5 years
+# straight line (US residential rental property, IRS Publication 527/946) with the mid-month
+# convention in the first and last year; taxable income = NOI − mortgage interest −
+# depreciation, taxed at the owner's marginal rate (a loss saves tax the same year: this
+# assumes the owner can use it, for example under the $25,000 active-participation allowance;
+# set income_tax_rate to 0 for a pre-tax view). Year 10: the house is sold at its value less
+# selling costs; the loan balance is repaid; the gain up to the depreciation taken is taxed at
+# 25% (unrecaptured section 1250 gain, a maximum rate), the rest at the 15% long-term capital
+# gains rate. The 3.8% net investment income tax, state income tax and loan fees are left out.
+# The house value changes each year by a yearly change drawn from 30 years of the FHFA US house
+# price index (one historical year per draw, independently each year: a real decade is more
+# persistent, so the spread of 10-year outcomes is understated).
+#
+# Scenarios (`8ball scenarios MODEL`, same seed and random numbers): recession (house prices
+# drawn from the decade 2007-2016, national vacancy up to its record, slower rent growth) and
+# rate shock (the mortgage rate 2 points higher at purchase; MORTGAGE30US rose from 3.22% on
+# 2022-01-06 to 7.08% on 2022-11-10). The model does not link house prices to rates.
+#
+# Results (`8ball run MODEL --seed 7`): after-tax 10-year IRR on equity ≈ 7.2% (P5 ≈ 1.0%,
+# P95 ≈ 12.6%); pre-tax IRR ≈ 7.5%; year-1 cash on cash ≈ −7.4% (the mortgage payment, about
+# $23,000 a year, is above the year-1 NOI of about $16,000: the deal depends on appreciation,
+# which carries over 90% of the IRR's variance); NPV at 8% ≈ −$3,300 with a 43% chance of being
+# positive; chance of loss (after-tax cash returned below the cash put in) ≈ 3.3%.
+# `8ball scenarios MODEL --seed 7` (mean IRR, chance of loss): base 7.2%, 3.3%; recession
+# −6.9%, 89%; rate shock 4.5%, 13%. Under these assumptions the house earns a little less than
+# the 8% asked of the equity and loses money in a decade like 2007-2016.
+# Hand check of year 1 at the latest PMMS rate and vacancy: rent 28,800 × (1 − 7.6%) = 26,611 collected; costs
+# 2,129 management + 2,880 repairs + 3,850 property tax + 1,800 insurance = 10,659; NOI 15,952;
+# payment on $262,500 at 7.96% = 12 × 1,919 = 23,026; cash invested 87,500 + 10,500 = 98,000;
+# cash on cash (15,952 − 23,026) / 98,000 = −7.2%.
+#
+# Data (fetched; the snapshots in data/ run offline, `8ball data refresh MODEL` fetches again;
+# all fetched 2026-12-08 from FRED, https://fred.stlouisfed.org/):
+# - MORTGAGE30US, 30-Year Fixed Rate Mortgage Average in the United States (Freddie Mac Primary
+#   Mortgage Market Survey, weekly, percent; https://fred.stlouisfed.org/series/MORTGAGE30US,
+#   FRED tag "copyrighted: citation required"), in data/mortgage-rate-30y.csv. Latest value
+#   7.21% (week of 2026-12-03). The rate at purchase is drawn around it with the standard
+#   deviation of its 8-week changes over the last five years (0.47 points, weeks from
+#   2021-12-03), plus an illustrative 0.75-point premium for an investment property.
+# - USSTHPI, All-Transactions House Price Index for the United States (FHFA, quarterly, index
+#   1980 Q1 = 100, not seasonally adjusted; https://fred.stlouisfed.org/series/USSTHPI, public
+#   domain, citation requested), in data/fhfa-house-price-index.csv. The 30 third-quarter to
+#   third-quarter changes 1996-2026 (mean 4.6% a year, standard deviation 5.0%; 2026 Q3 =
+#   723.22) are the appreciation distribution below. (The S&P Case-Shiller index on FRED is
+#   copyrighted with pre-approval required, so it is not redistributed here.)
+# - RRVRUSQ156N, Rental Vacancy Rate in the United States (U.S. Census Bureau, Housing
+#   Vacancies and Homeownership survey, quarterly, percent; https://fred.stlouisfed.org/series/
+#   RRVRUSQ156N, public domain, citation requested), in data/rental-vacancy-rate.csv. Yearly
+#   vacancy and credit loss is drawn between its 10-year low (5.6%, 2016 Q3 - 2026 Q3), the
+#   latest value (7.6%, 2026 Q3) and its record (11.1%), a national rate used as a proxy for one
+#   house.
+# Illustrative assumptions (not from any data source): price, rent, down payment, investor
+# rate premium, closing and selling costs, management, repairs, property tax rate, insurance,
+# cost inflation, rent growth, building share, tax rates and the 8% discount rate. Replace them
+# with the listing, a rent survey, a lender quote and your own tax situation.
+schema: 8ball/v0
+name: "Real estate: single-family rental"
+description: Buy a house with a mortgage and rent it out for 10 years — after-tax IRR, cash on cash, NPV and the chance of loss, with recession and rate-shock scenarios.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4101
+
+timeline: { periods: 11, start: 0 }   # years 0 (purchase) to 10 (sale)
+
+data:
+  mortgage_rate_history:
+    source: data/mortgage-rate-30y.csv
+    time: date
+    value: mortgage_rate
+    fetch: { source: fred, series: MORTGAGE30US }
+    # Frozen example snapshot: no staleness warning (W008). Delete this line in your own
+    # model to be warned when the snapshot is older than twice the source's cadence.
+    max_age_days: 3650
+    units: percent
+    adjustment: nsa
+  house_price_index:
+    source: data/fhfa-house-price-index.csv
+    time: date
+    value: hpi
+    fetch: { source: fred, series: USSTHPI }
+    max_age_days: 3650
+    units: index 1980Q1=100
+    adjustment: nsa
+  rental_vacancy_history:
+    source: data/rental-vacancy-rate.csv
+    time: date
+    value: rental_vacancy
+    fetch: { source: fred, series: RRVRUSQ156N }
+    max_age_days: 3650
+    units: percent
+    adjustment: nsa
+
+inputs:
+  price: 350000
+  closing_cost_rate: 0.03           # of the price, paid in cash at purchase
+  down_payment_rate: 0.25
+  loan_term_years: 30
+  investor_rate_premium: 0.0075     # over the owner-occupied PMMS rate
+  monthly_rent: 2400                # in year 1
+  management_rate: 0.08             # of rent collected
+  repairs_rate: 0.10                # maintenance and capital reserve, of gross rent
+  property_tax_rate: 0.011          # of the price, year 1
+  insurance: 1800                   # per year, year 1
+  cost_inflation: 0.03              # property tax and insurance, per year
+  building_share: 0.80              # of the cost basis; land is not depreciated
+  depreciation_years: 27.5          # US residential rental property, straight line
+  income_tax_rate: 0.24             # owner's federal marginal rate
+  recapture_tax_rate: 0.25          # unrecaptured section 1250 gain (maximum rate)
+  capital_gains_tax_rate: 0.15
+  selling_cost_rate: 0.06           # commission and closing costs at sale
+  hold_years: 10                    # the sale year; keep equal to timeline periods − 1
+  discount_rate: 0.08               # the owner's required return on equity
+
+assumptions:
+  mortgage_rate:
+    label: 30-year fixed rate at purchase (PMMS, owner-occupied)
+    dist: { type: normal, mean: 0.0721, sd: 0.0047 }
+  rent_growth:
+    label: Rent growth per year (one draw per trial)
+    dist: { type: triangular, min: 0.01, mode: 0.03, max: 0.05 }
+  vacancy:
+    label: Vacancy and credit loss in the year
+    dist: { type: triangular, min: 0.056, mode: 0.076, max: 0.111 }
+    per_period: true
+  appreciation:
+    label: House value change in the year (FHFA HPI, a year from 1997-2026)
+    per_period: true
+    dist:
+      type: custom
+      entries:
+        - { value: 0.0385, weight: 1 }
+        - { value: 0.0519, weight: 1 }
+        - { value: 0.0508, weight: 1 }
+        - { value: 0.0655, weight: 1 }
+        - { value: 0.0743, weight: 1 }
+        - { value: 0.0651, weight: 1 }
+        - { value: 0.0551, weight: 1 }
+        - { value: 0.1107, weight: 1 }
+        - { value: 0.1111, weight: 1 }
+        - { value: 0.0581, weight: 1 }
+        - { value: 0.0020, weight: 1 }
+        - { value: -0.0660, weight: 1 }
+        - { value: -0.0534, weight: 1 }
+        - { value: -0.0190, weight: 1 }
+        - { value: -0.0447, weight: 1 }
+        - { value: 0.0027, weight: 1 }
+        - { value: 0.0428, weight: 1 }
+        - { value: 0.0507, weight: 1 }
+        - { value: 0.0503, weight: 1 }
+        - { value: 0.0547, weight: 1 }
+        - { value: 0.0534, weight: 1 }
+        - { value: 0.0539, weight: 1 }
+        - { value: 0.0448, weight: 1 }
+        - { value: 0.0491, weight: 1 }
+        - { value: 0.1662, weight: 1 }
+        - { value: 0.1576, weight: 1 }
+        - { value: 0.0405, weight: 1 }
+        - { value: 0.0484, weight: 1 }
+        - { value: 0.0338, weight: 1 }
+        - { value: 0.0293, weight: 1 }
+
+formulas:
+  year: PERIOD() - 1
+  loan_rate: mortgage_rate + investor_rate_premium
+  loan: price * (1 - down_payment_rate)
+  equity_invested: price * (down_payment_rate + closing_cost_rate)
+  annual_payment: 12 * PMT(loan_rate / 12, 12 * loan_term_years, -loan)
+  house_value: PREV(house_value, price) * IF(year = 0, 1, 1 + appreciation)
+  gross_rent: IF(year = 0, 0, 12 * monthly_rent * (1 + rent_growth) ^ (year - 1))
+  collected_rent: gross_rent * (1 - vacancy)
+  operating_costs: IF(year = 0, 0, collected_rent * management_rate + gross_rent * repairs_rate + (price * property_tax_rate + insurance) * (1 + cost_inflation) ^ (year - 1))
+  noi: collected_rent - operating_costs
+  debt_service: IF(year = 0, 0, annual_payment)
+  loan_balance: IF(year = 0, loan, -FV(loan_rate / 12, 12 * year, -annual_payment / 12, loan))
+  interest: debt_service - (PREV(loan_balance, loan) - loan_balance)
+  cost_basis: price * (1 + closing_cost_rate)
+  depreciation: IF(year = 0, 0, cost_basis * building_share / depreciation_years * IF(year = 1, 11.5 / 12, IF(year = hold_years, 11.5 / 12, 1)))
+  accumulated_depreciation: PREV(accumulated_depreciation, 0) + depreciation
+  income_tax: (noi - interest - depreciation) * income_tax_rate
+  sale_net: house_value * (1 - selling_cost_rate)
+  sale_gain: sale_net - (cost_basis - accumulated_depreciation)
+  # Gain up to the depreciation taken at the recapture rate, the rest at the capital gains rate.
+  sale_tax: IF(sale_gain <= accumulated_depreciation, sale_gain * IF(sale_gain > 0, recapture_tax_rate, capital_gains_tax_rate), accumulated_depreciation * recapture_tax_rate + (sale_gain - accumulated_depreciation) * capital_gains_tax_rate)
+  pre_tax_cash_flow: IF(year = 0, -equity_invested, noi - debt_service + IF(year = hold_years, sale_net - loan_balance, 0))
+  after_tax_cash_flow: pre_tax_cash_flow - income_tax - IF(year = hold_years, sale_tax, 0)
+  irr: IRR(after_tax_cash_flow)
+  irr_pre_tax: IRR(pre_tax_cash_flow)
+  npv: NPV(discount_rate, after_tax_cash_flow) * (1 + discount_rate)
+  cash_on_cash_year_1: (INDEX(noi, 2) - annual_payment) / equity_invested
+  total_profit: SUM(after_tax_cash_flow)
+
+outputs:
+  irr:
+    label: After-tax IRR on equity, 10-year hold
+    format: percent
+    risk: { confidence: 0.95 }
+  irr_pre_tax:
+    label: Pre-tax IRR on equity
+    format: percent
+  cash_on_cash_year_1:
+    label: Year-1 cash on cash (pre-tax cash flow / cash invested)
+    format: percent
+  npv:
+    label: NPV of the equity cash flows at the discount rate
+    format: currency
+    certainty: { min: 0 }
+  total_profit:
+    label: After-tax cash returned less cash invested (chance of loss = certainty below 0)
+    format: currency
+    certainty: { max: 0 }
+  after_tax_cash_flow:
+    label: After-tax cash flow by year
+    format: currency
+  house_value:
+    label: House value by year
+    format: currency
+
+scenarios:
+  recession:
+    description: A housing bust like 2007-2016, national rental vacancy up to its record, slower rent growth.
+    assumptions:
+      appreciation:
+        dist:
+          type: custom
+          entries:
+            - { value: 0.0020, weight: 1 }
+            - { value: -0.0660, weight: 1 }
+            - { value: -0.0534, weight: 1 }
+            - { value: -0.0190, weight: 1 }
+            - { value: -0.0447, weight: 1 }
+            - { value: 0.0027, weight: 1 }
+            - { value: 0.0428, weight: 1 }
+            - { value: 0.0507, weight: 1 }
+            - { value: 0.0503, weight: 1 }
+            - { value: 0.0547, weight: 1 }
+      vacancy:
+        dist: { type: triangular, min: 0.076, mode: 0.095, max: 0.111 }
+      rent_growth:
+        dist: { type: triangular, min: -0.01, mode: 0.01, max: 0.03 }
+  rate_shock:
+    description: Mortgage rates 2 points higher at purchase.
+    assumptions:
+      mortgage_rate:
+        dist: { type: normal, mean: 0.0921, sd: 0.0047 }
+
+meta:
+  created_by: human
+  tags: [template, real-estate, residential, rental, irr, npv, timeline, scenarios, fetched-data, tax]

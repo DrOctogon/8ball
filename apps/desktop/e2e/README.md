@@ -44,6 +44,7 @@ The 49 Playwright tests include:
 - plain-language problems that jump to the Sheet row (or focused formula cell) or the YAML line of a syntax error;
 - the analysis tabs grouped by task (Results, Forecasting, Decisions, Data, History): arrow keys, Home/End, Tab into a group's views, remembered views, command palette names, with an axe check;
 - Futura simulation/certainty (seed set in **Run settings**), results flagged after an edit until **Run again**, distribution editing and blocking YAML diagnostics;
+- a text output's category frequencies in Results (values, counts, shares), with an axe check;
 - the distribution gallery's Johnson SU, kernel density (values, data entry, bandwidth) and mixture (components) forms with live previews;
 - forecast coverage in Results, per period and for sums and means over each backtest window (rolling windows and holdout);
 - tornado, overlay/scatter views and history/result differences;

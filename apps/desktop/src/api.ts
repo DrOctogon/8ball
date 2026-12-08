@@ -80,6 +80,8 @@ export type OutputResult = {
   sensitivity: Sensitivity[];
   invalid_trials: number;
   periods?: PeriodStats[];
+  /** A text output's category frequencies (most frequent first); its summary is null. */
+  text?: { categories: { value: string; count: number; share: number }[] };
 };
 export type Receipt = {
   run_id: string; model_sha256: string; engine_version: string; platform: string; seed: number;

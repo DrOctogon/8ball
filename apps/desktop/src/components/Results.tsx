@@ -43,7 +43,8 @@ export function Results({ model, result, histograms, running, selected, onSelect
           </button>
         ))}
       </nav>
-      {name && (
+      {name && out?.text && !running && <TextOutputView out={out} />}
+      {name && !(out?.text && !running) && (
         <OutputView
           key={name}
           name={name}
@@ -232,6 +233,37 @@ const Stat = ({ k, v }: { k: string; v: string }) => (
     <dd>{v}</dd>
   </div>
 );
+
+function TextOutputView({ out }: { out: OutputResult }) {
+  const categories = out.text?.categories ?? [];
+  return (
+    <div className="output-view">
+      <section className="panel text-frequencies">
+        <h3>Categories</h3>
+        <p className="hint">Share of trials per value of this text output, most frequent first.</p>
+        <table className="sobol" aria-label="Text output frequencies">
+          <thead>
+            <tr>
+              <th scope="col">Value</th>
+              <th scope="col" className="num">Trials</th>
+              <th scope="col" className="num">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            {categories.map((c) => (
+              <tr key={c.value}>
+                <td>{c.value === "" ? <span className="muted">(empty text)</span> : c.value}</td>
+                <td className="num">{c.count.toLocaleString()}</td>
+                <td className="num">{pct(c.share, 2)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      {out.invalid_trials > 0 && <p className="warn">{out.invalid_trials} trials produced an error (e.g. MID before the first character) and are excluded.</p>}
+    </div>
+  );
+}
 
 function RiskView({ r, f }: { r: NonNullable<OutputResult["risk"]>; f: (v: number) => string }) {
   const c = Number((r.confidence * 100).toFixed(2));

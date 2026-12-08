@@ -6,6 +6,7 @@ The guide is organised by task. Each page moves the matching sections of the for
 |---|---|
 | Build and run from source | [Getting started](getting-started.md) |
 | Learn step by step: a winery frost-protection decision, desktop and CLI | [Tutorial: winery](tutorial-winery.md) |
+| Step-by-step: a functional drink launch, go or no-go (desktop and CLI) | [Functional beverage tutorial](tutorial-beverage.md) |
 | Distributions, price paths, spreadsheet functions, encrypted files, templates | [Build a model](build-a-model.md) |
 | Public data sources, monitoring metrics | [Data](data.md) |
 | Panels, backtests, interval coverage, hierarchies, GARCH | [Forecast](forecast.md) |

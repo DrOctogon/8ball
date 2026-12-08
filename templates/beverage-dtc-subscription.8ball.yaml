@@ -1,0 +1,114 @@
+# Functional beverage direct-to-consumer subscription: is $40,000 a month of paid social
+# acquisition for a monthly case subscription of electrolyte drinks worth it over 24 months,
+# what is one acquired customer worth against what it costs to acquire, and when does the
+# programme pay back? Cans are heavy: shipping a 12-can case to the door is the largest cost
+# after the drinks themselves, and some cases arrive damaged and are reshipped. The functional
+# ingredients are product attributes and costs only; the model makes no claim about what they do.
+#
+# Mechanics (monthly timeline, 24 months). Ad spend buys first orders at an uncertain
+# acquisition cost (CAC). A first order is an intro case at a discount; a share of first-order
+# customers convert to a monthly case subscription, and subscribers churn at a monthly rate.
+# Every case pays the drinks, packaging and an uncertain shipping cost, and a share is damaged in
+# transit and reshipped (drinks and shipping again). Monthly contribution = first-order margin +
+# subscription margin − ad spend. Cohort value: one acquired customer's 24-month margin (the
+# first order plus conversion × the subscription margin of the months the customer is still
+# subscribed), against CAC.
+#
+# Checks. With the modes (CAC $40, conversion 40%, churn 12%, shipping $11), the subscription
+# margin is 36 × 0.97 − 9 − 11 − 3% × (9 + 11) ≈ $14.32 a case and the first-order margin
+# 25 × 0.97 − 20 − 0.60 ≈ $3.65; a subscriber stays (1 − 0.88^24) / 0.12 ≈ 7.9 of the 24 months,
+# so a customer is worth about 3.65 + 0.40 × 7.9 × 14.32 ≈ $49, a little above CAC.
+# Results (seed 7): cohort value per customer about $47 (90% between $29 and $68) and LTV/CAC
+# about 1.2 (P(LTV/CAC ≥ 3), the common rule of thumb, is about 0.3%). The 24-month cumulative
+# contribution is about −$50,000 (P(positive) ≈ 38%; NPV about −$60,000, VaR 95% −$428,000):
+# customers acquired late have not yet paid back, and the programme is under water for about 20
+# of the 24 months on average. CAC carries about half of the NPV variance, then conversion and
+# shipping (about a fifth each) and churn: each $1 off shipping a case is worth about $1 of
+# margin on every subscriber month, so negotiate carrier rates or regional fulfilment before
+# scaling the ad budget.
+#
+# Where the numbers come from: every number (prices, costs, shipping, damage rate, CAC,
+# conversion, churn, ad budget) is an illustrative assumption for a small US DTC drink brand;
+# none is taken from a market study or a carrier's rates.
+schema: 8ball/v0
+name: Functional beverage DTC subscription
+description: Paid acquisition for a monthly case subscription of functional drinks over 24 months — CAC, conversion, churn, shipping per case, cohort value and payback.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4005
+
+timeline: { periods: 24, start: 1 }   # months
+
+inputs:
+  ad_spend: 40000             # paid social and creators, per month
+  intro_price: 25             # first 12-can case, discounted
+  subscription_price: 36      # per monthly 12-can case, shipping included
+  case_cost: 9                # 12 cans, functional ingredients, shipper box and inserts
+  payment_fee_rate: 0.03
+  damage_rate: 0.03           # cases damaged in transit and reshipped
+  discount_rate: 0.12         # annual
+
+assumptions:
+  cac:
+    label: Paid acquisition cost per first order
+    dist: { type: lognormal, mean: 40, sd: 10 }
+  conversion:
+    label: First-order customers who subscribe
+    dist: { type: beta_pert, min: 0.25, mode: 0.40, max: 0.55 }
+  churn:
+    label: Subscribers lost each month
+    dist: { type: beta_pert, min: 0.08, mode: 0.12, max: 0.20 }
+  shipping:
+    label: Shipping cost per 12-can case to the door
+    dist: { type: beta_pert, min: 8, mode: 11, max: 16 }
+
+correlations:
+  method: iman_conover
+  pairs:
+    - [conversion, churn, -0.3]   # customers who like the drinks both subscribe and stay
+
+formulas:
+  monthly_rate: (1 + discount_rate) ^ (1 / 12) - 1
+  new_customers: ad_spend / cac
+  delivered_cost: (case_cost + shipping) * (1 + damage_rate)
+  first_order_margin: intro_price * (1 - payment_fee_rate) - delivered_cost
+  subscription_margin: subscription_price * (1 - payment_fee_rate) - delivered_cost
+  # Subscribers billed this month: last month's, less churn, plus this month's conversions.
+  subscribers: PREV(subscribers, 0) * (1 - churn) + new_customers * conversion
+  contribution: new_customers * first_order_margin + subscribers * subscription_margin - ad_spend
+  cumulative_contribution: PREV(cumulative_contribution, 0) + contribution
+  underwater: IF(cumulative_contribution < 0, 1, 0)
+  months_underwater: SUM(underwater)
+  npv: NPV(monthly_rate, contribution)
+  # One customer acquired in month 1: still subscribed in month k with probability (1 − churn)^(k−1).
+  survivor_margin: conversion * (1 - churn) ^ (PERIOD() - 1) * subscription_margin
+  cohort_value: first_order_margin + SUM(survivor_margin)
+  ltv_to_cac: cohort_value / cac
+
+outputs:
+  cumulative_contribution:
+    label: Cumulative contribution after ad spend
+    format: currency
+    certainty: { min: 0 }
+  npv:
+    label: NPV of the 24-month programme
+    format: currency
+    risk: { confidence: 0.95 }
+  cohort_value:
+    label: 24-month margin of one acquired customer
+    format: currency
+  ltv_to_cac:
+    label: Customer value over acquisition cost
+    certainty: { min: 3 }
+  months_underwater:
+    label: Months with cumulative contribution below zero (24 = not paid back)
+  subscribers:
+    label: Active subscribers
+
+meta:
+  created_by: human
+  tags: [template, beverage, functional-beverage, dtc, subscription, timeline, correlations]

@@ -1,0 +1,105 @@
+# Co-packer or own canning line: should an electrolyte drink brand keep paying a co-packer per
+# can, or buy its own canning line, over the next five years? The co-packer charges a tolling fee
+# per can and a minimum run (MOQ) per flavour: while a flavour sells less than one MOQ between
+# runs, every run makes more than it sells and the surplus ages out and is written off. The own
+# line costs capital up front, crew and upkeep every year whatever it fills, a lower cost per can,
+# and has a capacity: volume above what it can fill goes back to the co-packer.
+#
+# Mechanics (yearly timeline, 5 years; costs that differ between the two only: the liquid,
+# ingredients and cans are the same either way). Year-1 volume is uncertain and grows at an
+# uncertain rate. Co-packer: runs per flavour per year = volume per flavour / MOQ, at most one a
+# month and at least the planned 4; each run makes MAX(MOQ, the flavour's volume per run), the
+# surplus is written off at its materials and tolling cost. Own line: capex in year 0 (with the
+# line's resale value back in year 5), fixed crew and upkeep, variable cost per can on volume up
+# to capacity × the uptime it achieves, the overflow at the co-packer's fee. NPV at 9%;
+# `npv_saving` = NPV of co-packer cost − NPV of own-line cost (positive: buy the line).
+#
+# Checks. With the modes (year-1 volume 6M cans, growth 15%, uptime 75%) volume is 6.0, 6.9,
+# 7.9, 9.1 and 10.5M cans; 4 flavours at 1.5M a year and a 250k MOQ run 6 times a year, no
+# surplus. The own line saves 0.20 − 0.07 = $0.13 a can less $450k fixed: 6M × 0.13 − 450k =
+# $330k in year 1; from year 4 it is full at 12M × 75% = 9M cans and the rest goes to the
+# co-packer. Discounted, those savings and the $660k resale come to about $2.5M against $2.2M of
+# capex (≈ +$0.3M). Break-even volume, where a year's saving pays the fixed cost and the capex
+# annuity net of resale: (450k + (2.2M − 0.66M / 1.09^5) × 0.2571) / 0.13 ≈ 7.0M cans a year.
+# An independent numpy simulation of the same mechanics gives a mean of about $119k and
+# P(saving > 0) about 61%.
+#
+# Results (seed 7): NPV saving of the own line about $122k (90% between −$955k and +$1,025k),
+# P(saving > 0) about 61%, CVaR 95% about −$1.1M: on average the line pays, but in about four
+# trials in ten volume stays below the break-even and the co-packer would have been cheaper.
+# Year-1 volume carries about 90% of the variance, growth 8%, uptime 2%: firm up the volume
+# forecast (or a retailer commitment) before buying. The line runs at about 50% of capacity in
+# year 1 and 69% in year 5 (capped by uptime). Co-packer MOQ surplus is small on average (about
+# 37k cans over 5 years) and comes from low-volume trials, below 4M cans a year.
+#
+# Where the numbers come from: every number (volumes, growth, tolling fee, MOQ, flavours,
+# write-off, capex, resale, fixed and variable costs, capacity, uptime, discount rate) is an
+# illustrative assumption for a small US brand in 12-oz cans; none is taken from a supplier quote
+# or an industry study.
+schema: 8ball/v0
+name: Beverage co-packer or own canning line
+description: Five-year cost of a co-packer (tolling fee, MOQ surplus) against an own canning line (capex, fixed cost, capacity, uptime); NPV saving and break-even volume.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4002
+
+timeline: { periods: 5, start: 1 }   # years
+
+inputs:
+  flavours: 4
+  tolling_fee: 0.20            # co-packer per can: line time, labour, CO2, QA
+  moq_per_run: 250000          # cans per flavour per run
+  planned_runs: 4              # runs per flavour per year at the least
+  surplus_cost: 0.45           # per surplus can written off: liquid, ingredients, can, tolling
+  capex: 2200000               # canning line, depalletiser, seamer, filler, installation
+  resale_share: 0.30           # of capex, at the end of year 5
+  own_fixed: 450000            # crew, maintenance, QA lab, space, per year
+  own_variable: 0.07           # per can: utilities, CO2, consumables, line labour
+  capacity: 12000000           # cans per year on one shift at full uptime
+  discount_rate: 0.09
+
+assumptions:
+  year1_volume:
+    label: Year-1 volume (cans)
+    dist: { type: lognormal, mean: 6000000, sd: 1500000 }
+  growth:
+    label: Volume growth a year
+    dist: { type: triangular, min: 0, mode: 0.15, max: 0.30 }
+  uptime:
+    label: Share of the line's capacity it achieves (changeovers, stoppages, cleaning)
+    dist: { type: beta_pert, min: 0.60, mode: 0.75, max: 0.85 }
+
+formulas:
+  volume: year1_volume * (1 + growth) ^ (PERIOD() - 1)
+  per_flavour: volume / flavours
+  # IF, not MIN/MAX: on a timeline MIN and MAX of a per-period row aggregate the whole row.
+  full_runs: ROUNDDOWN(per_flavour / moq_per_run, 0)
+  runs: IF(full_runs > 12, 12, IF(full_runs < planned_runs, planned_runs, full_runs))
+  surplus: flavours * IF(runs * moq_per_run > per_flavour, runs * moq_per_run - per_flavour, 0)
+  copack_cost: volume * tolling_fee + surplus * surplus_cost
+  own_volume: IF(volume < capacity * uptime, volume, capacity * uptime)
+  overflow: volume - own_volume
+  own_cost: own_fixed + own_volume * own_variable + overflow * tolling_fee - IF(PERIOD() = 5, resale_share * capex, 0)
+  utilisation: own_volume / capacity
+  npv_saving: NPV(discount_rate, copack_cost - own_cost) - capex
+  surplus_cans: SUM(surplus)
+
+outputs:
+  npv_saving:
+    label: NPV saving of the own line over the co-packer (5 years)
+    format: currency
+    certainty: { min: 0 }
+    risk: { confidence: 0.95 }
+  utilisation:
+    label: Line utilisation (cans filled on the own line over its capacity)
+    format: percent
+  surplus_cans:
+    label: Co-packer surplus cans written off over 5 years
+
+meta:
+  created_by: human
+  tags: [template, beverage, functional-beverage, cpg, manufacturing, capex, timeline]

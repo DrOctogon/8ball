@@ -150,6 +150,26 @@ pub const TEMPLATES: &[Template] = &[
         "Wine: lock the glass bottle price or buy at market (BLS PPI)"
     ),
     t!(
+        "beverage-retail-launch",
+        "Beverage: functional drink retail launch (region first or national, decision tree)"
+    ),
+    t!(
+        "beverage-copacker-vs-own-line",
+        "Beverage: co-packer or own canning line (5-year NPV)"
+    ),
+    t!(
+        "beverage-kombucha-shelf-life",
+        "Beverage: kombucha shelf life and 0.5% ABV compliance (TTB threshold)"
+    ),
+    t!(
+        "beverage-ingredient-cost-risk",
+        "Beverage: can, sugar and functional-ingredient cost risk (fetched BLS PPI)"
+    ),
+    t!(
+        "beverage-dtc-subscription",
+        "Beverage: DTC case subscription (CAC, churn, shipping, cohort value)"
+    ),
+    t!(
         "product-launch-decision-tree",
         "Product launch decision tree (test market, launch or license)"
     ),
@@ -233,6 +253,22 @@ pub const DATA: &[(&str, &str)] = &[
     (
         "data/ppi-fragrance-materials.csv.meta.json",
         include_str!("../../../templates/data/ppi-fragrance-materials.csv.meta.json"),
+    ),
+    (
+        "data/ppi-aluminum-cans.csv",
+        include_str!("../../../templates/data/ppi-aluminum-cans.csv"),
+    ),
+    (
+        "data/ppi-aluminum-cans.csv.meta.json",
+        include_str!("../../../templates/data/ppi-aluminum-cans.csv.meta.json"),
+    ),
+    (
+        "data/ppi-refined-sugar.csv",
+        include_str!("../../../templates/data/ppi-refined-sugar.csv"),
+    ),
+    (
+        "data/ppi-refined-sugar.csv.meta.json",
+        include_str!("../../../templates/data/ppi-refined-sugar.csv.meta.json"),
     ),
     (
         "data/beauty-mascara-weekly-sales.csv",

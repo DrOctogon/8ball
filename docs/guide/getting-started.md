@@ -18,3 +18,5 @@ The Python examples assume the local `eightball` extension was installed with `m
 ## Next: a step-by-step tutorial
 
 [Tutorial: should a winery pay for frost protection?](tutorial-winery.md) builds a small decision model from scratch in the desktop app (with the same steps on the command line), runs it, reads certainty and percentiles, runs a tornado chart and compares the result with a full template.
+
+[Tutorial: a functional drink launch, go or no-go](tutorial-beverage.md) builds and judges a small retail-launch model the same way, in the desktop app and on the command line.

@@ -5,6 +5,8 @@ User-visible changes per release, in plain language. The full list, with develop
 ## Unreleased
 
 - **Winery templates and a tutorial.** Five ready-made models for a small-to-mid US winery: whether frost protection pays (frost nights from NASA weather data for Napa), the cash tied up by barrel aging and when to release, wine club against three-tier distribution (with federal excise and small-producer credits), buying a vineyard against contracting grapes, and locking the price of glass bottles. In the desktop gallery under the new Wine category, with a link to a step-by-step [tutorial](guide/tutorial-winery.md) that builds a frost-protection model from scratch. See [winery templates](guide/build-a-model.md#winery-templates).
+- **Functional beverage templates.** Five ready-made models for US kombucha, electrolyte and adaptogen drink brands: a retail launch decision tree with slotting fees and a delisting review, co-packer or own canning line, kombucha shelf life and the 0.5% ABV threshold, can and sugar cost risk from BLS price indexes, and a direct-to-consumer case subscription. See [functional beverage templates](guide/build-a-model.md#functional-beverage-templates).
+- **Functional beverage tutorial.** Build, run and judge a small drink launch model step by step, in the desktop app or the CLI: [tutorial](guide/tutorial-beverage.md).
 
 ## 7.0.0-rc.1
 

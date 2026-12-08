@@ -1,0 +1,121 @@
+# Kombucha shelf life and the 0.5% ABV line: what best-by date (shelf-life code) should a raw,
+# unpasteurised kombucha brand print on its bottles? A shorter code means more cases reach their
+# date unsold and are credited back by retailers; a longer code leaves each lot longer in which
+# it can keep fermenting in the bottle. Under US federal law a kombucha is an alcohol beverage
+# if it reaches 0.5% alcohol by volume or more at any time, including after bottling (TTB, cited
+# below), so a lot that crosses the line in the market must be withdrawn. Warm spells in the
+# cold chain add unsaleable cases and make crossing likelier. The model covers only the
+# business cost of non-compliant lots; it makes no health claim and does not model TTB tax,
+# penalties or the cost of qualifying as an alcohol producer.
+#
+# Mechanics (weekly timeline, 52 lots of 1,500 cases of 12 × 16-oz bottles). Every lot draws
+# whether it meets a cold-chain excursion and whether it crosses 0.5% ABV before its code date.
+# Unsold at the code date = a base share at 90 days × (90 / code days)^1.5; an excursion adds 10%
+# of the lot as unsaleable; unsaleable cases are credited at the net price plus disposal. The
+# chance a lot crosses 0.5% ABV = a base chance at 90 days × (code days / 90), × 5 after an
+# excursion. A crossing lot is withdrawn: all its cases are lost, plus retrieval and destruction
+# per case and a fixed incident cost (lab tests, retailer chargebacks, customer notices). The
+# optimizer picks the code (45 … 120 days) with the highest mean annual contribution whose
+# chance of one or more withdrawn lots in a year is at most 30% (5,000 trials per code).
+#
+# Checks (modes, 90-day code). Unsold 6%: a lot earns 1,500 × (0.94 × 30 − 13 − 0.06 × 1) ≈
+# $22.7k, 52 lots ≈ $1.18M a year. The mean crossing chance is about 0.48% per cold lot, so
+# 52 × 0.48% × (1 + 8% × 4) ≈ 0.33 withdrawn lots a year, each costing 1,500 × (13 + 4) + 40k ≈
+# $65.5k plus its lost margin.
+#
+# Results (seed 7, the 90-day code as written): mean annual contribution about $1.12M (VaR 95%
+# about $0.99M), 0.33 withdrawn lots a year on average and P(no withdrawn lot) about 72%;
+# about 6,100 cases a year written off. `8ball optimize MODEL --seed 7` keeps the 90-day code:
+# mean contribution rises with the code ($0.85M at 45 days, $1.00M at 60, $1.12M at 90, $1.17M
+# at 120) because fewer cases expire, but so does the chance of a withdrawn lot (15%, 20%, 28%,
+# 35%); 105 and 120 days break the 30% limit. A longer code is worth about $45k a year here; the
+# brand must decide whether that is worth one more year in about fourteen with a withdrawn lot.
+#
+# Sources:
+# - The 0.5% ABV threshold: Alcohol and Tobacco Tax and Trade Bureau (TTB), "Kombucha",
+#   https://www.ttb.gov/kombucha (accessed 2026-12-08): "Under federal law, if the alcohol
+#   content of kombucha is 0.5% or more alcohol by volume, at any time during production, when
+#   bottled, or at any time after bottling, the kombucha is an alcohol beverage and is subject to
+#   TTB regulations." The same page says TTB regulations also apply to kombucha bottled below
+#   0.5% whose alcohol content later reaches 0.5% or more through continued fermentation in the
+#   bottle, and that "All kombucha also must comply with any applicable state and local
+#   requirements."
+# Illustrative assumptions (not from any data source): lot size, prices and costs, the unsold
+# shares and their response to the code, the excursion rate and its effects, the crossing
+# chances and their growth with the code, retrieval and incident costs, and the 30% limit.
+schema: 8ball/v0
+name: Kombucha shelf life and ABV compliance
+description: Shelf-life code for raw kombucha — unsold-at-date write-offs, cold-chain excursions and the business cost of lots that reach 0.5% ABV (TTB threshold).
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4003
+
+timeline: { periods: 52, start: 1 }   # weekly lots
+
+inputs:
+  cases_per_lot: 1500           # 12 × 16-oz bottles per case
+  net_price: 30                 # per case to the retailer or distributor, after trade spend
+  cost_per_case: 13             # tea, sugar, culture, functional ingredients, bottles, labour, cold freight
+  disposal_per_case: 1          # handling a case credited back as unsaleable
+  reference_code: 90            # days; the base shares below are for a 90-day code
+  expiry_elasticity: 1.5        # unsold share × (90 / code)^1.5
+  warm_loss_share: 0.10         # of a lot, unsaleable after a cold-chain excursion
+  warm_abv_multiplier: 5        # crossing chance after an excursion, × the cold chance
+  retrieval_per_case: 4         # withdrawing and destroying a non-compliant lot
+  incident_cost: 40000          # lab tests, retailer chargebacks, customer notices, per withdrawn lot
+
+assumptions:
+  base_unsold:
+    label: Share of cases unsold at a 90-day code
+    dist: { type: beta_pert, min: 0.03, mode: 0.06, max: 0.12 }
+  base_abv_chance:
+    label: Chance a cold-kept lot reaches 0.5% ABV before a 90-day code
+    dist: { type: beta_pert, min: 0.001, mode: 0.004, max: 0.012 }
+  excursion:
+    label: Lot meets a cold-chain excursion (1 = yes)
+    dist: { type: yes_no, p: 0.08 }
+    per_period: true
+  abv_draw:
+    label: Lot's draw against its chance of reaching 0.5% ABV
+    dist: { type: uniform, min: 0, max: 1 }
+    per_period: true
+
+decisions:
+  code_days: { type: integer, min: 45, max: 120, step: 15, initial: 90 }   # best-by date, days after bottling
+
+formulas:
+  unsold_share: base_unsold * (reference_code / code_days) ^ expiry_elasticity
+  unsaleable_share: unsold_share + excursion * warm_loss_share
+  abv_chance: base_abv_chance * code_days / reference_code * IF(excursion = 1, warm_abv_multiplier, 1)
+  withdrawn: IF(abv_draw < abv_chance, 1, 0)
+  lot_contribution: IF(withdrawn = 1, -cases_per_lot * (cost_per_case + retrieval_per_case) - incident_cost, cases_per_lot * ((1 - unsaleable_share) * net_price - cost_per_case - unsaleable_share * disposal_per_case))
+  written_off: IF(withdrawn = 1, cases_per_lot, cases_per_lot * unsaleable_share)
+  annual_contribution: SUM(lot_contribution)
+  withdrawn_lots: SUM(withdrawn)
+  cases_written_off: SUM(written_off)
+
+outputs:
+  annual_contribution:
+    label: Contribution of the year's 52 lots
+    format: currency
+    risk: { confidence: 0.95 }
+  withdrawn_lots:
+    label: Lots withdrawn for reaching 0.5% ABV in a year
+    certainty: { max: 0 }
+  cases_written_off:
+    label: Cases written off in a year (unsold, excursions, withdrawals)
+
+optimize:
+  objectives:
+    - maximize: { output: annual_contribution, stat: mean }
+  requirements:
+    - { output: withdrawn_lots, stat: prob_above, threshold: 0.5, op: le, value: 0.3 }
+  trials_per_candidate: 5000
+
+meta:
+  created_by: human
+  tags: [template, beverage, functional-beverage, kombucha, compliance, shelf-life, timeline, optimization]

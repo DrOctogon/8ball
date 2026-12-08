@@ -1,0 +1,136 @@
+# Beverage ingredient cost risk: how much gross profit could a US electrolyte drink brand lose
+# over the next 12 months to aluminium can, sugar and functional-ingredient prices, and how much
+# should it lock in? COGS per 12-oz can has four parts: the can (priced like the US producer
+# price index for aluminium cans and can components), cane sugar (priced like the PPI for refined
+# sugar products), the functional ingredients (electrolyte minerals and botanical extracts, an
+# illustrative price risk; they are costs and product attributes only, the model makes no claim
+# about what they do) and conversion (co-packing, other ingredients, freight). Both fetched
+# series are forecast 12 months ahead and their averages drive the year's COGS.
+#
+# Two hedges in 25% steps: a fixed-price can contract for part of the year's cans at a premium
+# over the latest index, and a sugar forward contract for part of the sugar at a premium. The
+# optimizer searches all 25 combinations for the highest expected gross profit whose CVaR 95%
+# (the average of the worst 5% of years) is at least $4.27M.
+#
+# Checks. At today's prices COGS is 0.13 + 0.025 + 0.09 + 0.32 = $0.565 a can, so the budget is
+# 12M × (0.95 − 0.565) = $4.62M of gross profit.
+# Results (seed 7), unhedged: expected gross profit about $4.49M, VaR 95% about $4.30M (about
+# $0.32M of margin at risk against the budget), CVaR about $4.23M. The functional ingredients
+# carry about 60% of the variance and cannot be hedged here, cans about 39% and sugar 1% (about
+# 20 g a can is a small cost). Each 25% of the cans on the fixed-price contract costs about $11k
+# of expected profit (its 4% premium is above the forecast's expected rise) and raises CVaR by
+# up to about $26k; the sugar forward costs about $1.5k per step and does not raise CVaR. The
+# optimizer fixes half of the cans and no sugar: expected gross profit about $4.47M (−$22k) for
+# a CVaR about $4.28M (+$43k). To cut the remaining risk, look for fixed-price or multi-source
+# supply of the functional ingredients. The whole grid: `8ball decision-table MODEL --vars
+# can_fixed_share,sugar_forward_share --output gross_profit --stat cvar --points 5`.
+#
+# Data (fetched; the snapshots in data/ run offline, `8ball data refresh MODEL` fetches again):
+# - Producer Price Index by commodity, metals and metal products: aluminum cans and can
+#   components (BLS series WPU103103, not seasonally adjusted, index 1982 = 100), monthly
+#   2018-01 … 2026-10, from the U.S. Bureau of Labor Statistics (https://www.bls.gov/; U.S.
+#   government public domain), in data/ppi-aluminum-cans.csv.
+# - Producer Price Index by commodity, processed foods and feeds: refined sugar products and
+#   byproducts (BLS series WPU0253, not seasonally adjusted, index 1982 = 100), same months and
+#   source, in data/ppi-refined-sugar.csv.
+# Both snapshots were fetched on 2026-12-08 and every value checked against the BLS public API
+# v1 (https://api.bls.gov/publicAPI/v1/timeseries/data/, no key); the last four months
+# (2026-07 … 2026-10) are marked preliminary by BLS and may be revised. Latest values (October
+# 2026): WPU103103 = 160.929, WPU0253 = 223.830.
+# Illustrative assumptions (not from any data source): volume, price, the cost split per can,
+# the functional-ingredient price range, the contract premiums and the CVaR floor.
+schema: 8ball/v0
+name: Beverage ingredient cost risk
+description: Gross profit at risk from aluminium can and sugar prices (BLS PPI) and functional-ingredient prices, with can and sugar contracts.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4004
+
+data:
+  can_ppi:
+    source: data/ppi-aluminum-cans.csv
+    time: date
+    value: ppi_aluminum_cans
+    fetch: { source: bls, series: WPU103103, start_year: 2018, end_year: 2026 }
+    # Frozen example snapshot: no staleness warning (W008). Delete this line in your own
+    # model to be warned when the snapshot is older than twice the source's cadence.
+    max_age_days: 3650
+    units: index 1982=100
+    adjustment: nsa
+  sugar_ppi:
+    source: data/ppi-refined-sugar.csv
+    time: date
+    value: ppi_refined_sugar
+    fetch: { source: bls, series: WPU0253, start_year: 2018, end_year: 2026 }
+    max_age_days: 3650
+    units: index 1982=100
+    adjustment: nsa
+
+forecasts:
+  can_ppi_path:
+    series: can_ppi
+    horizon: 12
+    methods: [single_exponential_smoothing, damped_trend]
+    validation: { kind: holdout, size: 12 }
+  sugar_ppi_path:
+    series: sugar_ppi
+    horizon: 12
+    methods: [single_exponential_smoothing, damped_trend]
+    validation: { kind: holdout, size: 12 }
+
+inputs:
+  plan_cans: 12000000           # cans in the next 12 months (budget volume)
+  net_price: 0.95               # per can, net of distributor and retailer margins and trade spend
+  can_cost_now: 0.13            # per can and end at the latest index
+  can_ppi_latest: 160.929       # WPU103103, October 2026 (last value in the snapshot)
+  sugar_cost_now: 0.025         # per can at the latest index (cane sugar, about 20 g)
+  sugar_ppi_latest: 223.830     # WPU0253, October 2026 (last value in the snapshot)
+  functional_cost_now: 0.09     # electrolyte minerals and botanical extracts per can, today
+  conversion_cost: 0.32         # co-packing, other ingredients, carton, freight per can
+  can_fixed_premium: 0.04       # fixed-price can contract over the latest index
+  sugar_forward_premium: 0.03   # sugar forward over the latest index
+
+assumptions:
+  can_index:
+    label: Average aluminium can PPI over the next 12 months
+    from_forecast: { forecast: can_ppi_path, aggregate: mean }
+  sugar_index:
+    label: Average refined sugar PPI over the next 12 months
+    from_forecast: { forecast: sugar_ppi_path, aggregate: mean }
+  functional_inflation:
+    label: Functional-ingredient price change over the year
+    dist: { type: triangular, min: -0.05, mode: 0.05, max: 0.30 }
+
+decisions:
+  can_fixed_share: { type: discrete, values: [0, 0.25, 0.5, 0.75, 1] }
+  sugar_forward_share: { type: discrete, values: [0, 0.25, 0.5, 0.75, 1] }
+
+formulas:
+  can_cost: can_cost_now * (can_fixed_share * (1 + can_fixed_premium) + (1 - can_fixed_share) * can_index / can_ppi_latest)
+  sugar_cost: sugar_cost_now * (sugar_forward_share * (1 + sugar_forward_premium) + (1 - sugar_forward_share) * sugar_index / sugar_ppi_latest)
+  unit_cogs: can_cost + sugar_cost + functional_cost_now * (1 + functional_inflation) + conversion_cost
+  gross_profit: plan_cans * (net_price - unit_cogs)
+  gross_margin: 1 - unit_cogs / net_price
+
+outputs:
+  gross_profit:
+    label: Gross profit, next 12 months (plan volume)
+    format: currency
+    risk: { confidence: 0.95 }
+  gross_margin:
+    label: Gross margin (share of net sales)
+
+optimize:
+  objectives:
+    - maximize: { output: gross_profit, stat: mean }
+  requirements:
+    - { output: gross_profit, stat: cvar, op: ge, value: 4270000 }
+  trials_per_candidate: 5000
+
+meta:
+  created_by: human
+  tags: [template, beverage, functional-beverage, cpg, risk, inflation, forecasting, fetched-data, optimization]

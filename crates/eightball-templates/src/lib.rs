@@ -110,6 +110,10 @@ pub const TEMPLATES: &[Template] = &[
         "Nail: gel polish launch (test market or national, decision tree)"
     ),
     t!(
+        "nail-salon-unit-economics",
+        "Nail: salon unit economics (commission or booth rent, gel price)"
+    ),
+    t!(
         "product-launch-decision-tree",
         "Product launch decision tree (test market, launch or license)"
     ),

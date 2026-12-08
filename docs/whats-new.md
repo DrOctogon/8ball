@@ -2,6 +2,10 @@
 
 User-visible changes per release, in plain language. The full list, with developer detail, is in [CHANGELOG.md](../CHANGELOG.md). All releases so far are unsigned testing prereleases.
 
+## Unreleased
+
+- **Winery templates and a tutorial.** Five ready-made models for a small-to-mid US winery: whether frost protection pays (frost nights from NASA weather data for Napa), the cash tied up by barrel aging and when to release, wine club against three-tier distribution (with federal excise and small-producer credits), buying a vineyard against contracting grapes, and locking the price of glass bottles. In the desktop gallery under the new Wine category, with a link to a step-by-step [tutorial](guide/tutorial-winery.md) that builds a frost-protection model from scratch. See [winery templates](guide/build-a-model.md#winery-templates).
+
 ## 7.0.0-rc.1
 
 - **Nail-industry templates.** Six ready-made models for gel and polish brands and nail salons: a gel polish launch decision tree, salon unit economics (commission or booth rent, gel price), a press-on nail subscription, a seasonal shade order from a sales forecast, a second-location decision with scenarios, and when to switch to a reformulated gel before an ingredient restriction applies. In the desktop gallery under Beauty & cosmetics. See [nail-industry templates](guide/build-a-model.md#nail-industry-templates).

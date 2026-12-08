@@ -21,6 +21,16 @@ in_scope:
       - nail-salon-expansion-scenarios (second location / franchise - named scenarios with common random numbers, ramp-up, staffing risk)
       - nail-reformulation-compliance (reformulating gel polish to remove a restricted ingredient, e.g. the EU ban on TPO in nail products - reformulation cost, timeline, delisting risk; regulatory facts cited to the primary source)
     success: Each template validates --strict, runs, appears in the desktop gallery and template lists, is covered by the template tests, and states its data sources; all existing templates bit-identical.
+  - id: e40
+    item: Winery and functional-beverage templates and tutorials (US market and regulation; TTB federal excise and three-tier distribution, currency and tax rates as editable inputs) — winery half for a small-to-mid winery (5,000-50,000 cases a year, estate vineyard plus contracted grapes) and a functional-beverage half, each with a step-by-step tutorial (desktop first, CI-checked CLI steps)
+    wsjf: 3.0
+    candidates:
+      - winery-frost-yield-risk (spring frost nights from NASA POWER daily minimum temperature, does frost protection pay)
+      - winery-barrel-aging-cash (inventory and cash tied up over three vintages, release timing)
+      - winery-club-vs-three-tier (wine club against three-tier distribution margins, channel mix)
+      - winery-vineyard-buy-vs-contract (buy a vineyard or contract grapes over 10 years, scenarios)
+      - winery-packaging-cost-lock (glass bottle cost from the BLS PPI, lock a supply contract)
+    success: Each template validates --strict, runs, appears in the desktop gallery (Wine, Beverages) and template lists, is covered by the template tests, and cites only numbers read from the primary source (others illustrative); the tutorials pass the doc-example checker; all existing templates bit-identical.
   - id: e36
     item: Mixed-type cells — a node whose value is text in some trials and a number in others (tagged per-trial value), so cells like IF(X="-","-",f(X)) import exactly; numeric statistics computed over numeric trials with the text share reported alongside
     wsjf: 2.6

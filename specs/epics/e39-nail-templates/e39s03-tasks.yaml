@@ -1,0 +1,17 @@
+story_id: e39s03
+title: nail-press-on-dtc-subscription
+spec: e39s03-press-on-dtc-subscription.md
+status: planned
+bcps: 1
+risk: P3
+tasks:
+  - id: 1
+    description: "Write the template and sanity-check its seed-7 results"
+    verify: "8ball validate --strict; 8ball run --seed 7"
+    risk: P3
+    status: planned
+  - id: 2
+    description: "Register, test and document it"
+    verify: "cargo test -p eightball-templates -p eightball-cli"
+    risk: P3
+    status: planned

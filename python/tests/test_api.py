@@ -673,6 +673,7 @@ def test_nail_templates_validate_and_run(template_id, tmp_path):
 
 @pytest.mark.parametrize("template_id", [
     "winery-frost-yield-risk", "winery-barrel-aging-cash",
+    "winery-club-vs-three-tier",
 ])
 def test_winery_templates_validate_and_run(template_id, tmp_path):
     for m in (eb.Model.from_template(template_id), eb.Model.from_template(template_id, write_to=str(tmp_path))):

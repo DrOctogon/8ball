@@ -42,8 +42,44 @@ stories:
     title: Winery tutorial and desktop gallery — docs/guide/tutorial-winery.md (desktop first, CI-checked CLI steps), gallery categories Wine and Beverages with tutorial links
     bcps: 1
     delta: ADDED
-    status: in_progress
+    status: done
     depends_on: [e40s01]
+  - id: e40s07
+    title: beverage-retail-launch — national listing now, one region first or no launch; slotting, velocity, 26-week delisting review, decision tree
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: []
+  - id: e40s08
+    title: beverage-copacker-vs-own-line — co-packer tolling fee and MOQ surplus against an own canning line, 5-year NPV saving
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: []
+  - id: e40s09
+    title: beverage-kombucha-shelf-life — shelf-life code against write-offs and lots that reach 0.5% ABV (TTB threshold)
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: []
+  - id: e40s10
+    title: beverage-ingredient-cost-risk — can, sugar (BLS PPI) and functional-ingredient cost risk, can and sugar contracts
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: []
+  - id: e40s11
+    title: beverage-dtc-subscription — 24-month case subscription, CAC, churn, shipping per case, cohort value
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: []
+  - id: e40s12
+    title: Functional beverage tutorial — docs/guide/tutorial-beverage.md (desktop first, CI-checked CLI steps)
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: [e40s07]
 acceptance:
   - Each template passes `8ball validate --strict` and runs with `--seed 7` with no warnings and sensible results stated in its header.
   - Each template is in the registry (CLI, MCP, desktop gallery under Wine or Beverages, Python), covered by a CLI template test, and listed in docs/guide/build-a-model.md.
@@ -64,10 +100,8 @@ design: |
   tutorial can write a model and run it.
 
 handoff: |
-  Winery half (e40s01-e40s06) is committed on feat/e40-winery. Not run in this session (disk fell
-  under 4 GB, the target dir was deleted as required): the desktop Playwright gallery test
-  (apps/desktop/e2e/app.spec.ts "template gallery searches, filters by category and opens a
-  template": Wine chip, 5 cards, Tutorial link href, axe) and the Python parametrized test
-  python/tests/test_api.py::test_winery_templates_validate_and_run. Run both before merging;
-  e40s06 stays in_progress until the Playwright test has passed. The Beverages category and its
-  Tutorial link (tutorial-beverage.md) appear once beverage-* templates are merged.
+  Both halves are on feat/e40. Independent review (2026-12-08): every cited number re-checked
+  against its primary source (TTB tax rates and kombucha page, all BLS PPI snapshot values on
+  data.bls.gov, the NASA POWER snapshot against the POWER API); seed-7 headlines re-run; the
+  gallery Playwright test (Wine and Beverages chips, Tutorial links, axe) and the Python
+  parametrized template tests pass.

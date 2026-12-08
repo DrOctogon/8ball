@@ -266,7 +266,7 @@ fn check_tables(model: &Model, c: &mut Ctx) {
                 .map(|r| {
                     let numbers = r.iter().filter_map(|c| match c {
                         TableCell::Number(x) => Some(*x),
-                        TableCell::Node(_) => None,
+                        TableCell::Node(_) | TableCell::Text { .. } => None,
                     });
                     (r.len(), numbers.collect())
                 })

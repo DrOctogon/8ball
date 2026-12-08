@@ -397,7 +397,7 @@
           }
         },
         {
-          "description": "A lookup table whose cells are numbers or names of other nodes (formulas, inputs,\nassumptions, decisions), read per trial: rows of the same length.",
+          "description": "A lookup table whose cells are numbers, names of other nodes (formulas, inputs,\nassumptions, decisions), read per trial, or text (`{ text: \"…\" }`): rows of the same\nlength.",
           "type": "array",
           "items": {
             "type": "array",
@@ -421,6 +421,18 @@
         {
           "description": "Name of a node whose value fills the cell.",
           "type": "string"
+        },
+        {
+          "description": "A text constant (`{ text: \"Q1 2024\" }`), returned or matched by INDEX, MATCH, VLOOKUP\nand HLOOKUP; a plain string is a node name.",
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ]
         }
       ]
     },

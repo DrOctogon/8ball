@@ -406,12 +406,19 @@ fn build(
     // through a cell on an iterated cycle stays a list: a table node would join the cycle and
     // change its sweep order.
     let mut ranges: std::collections::BTreeMap<&[Key], Rect> = Default::default();
+    // Tables a converted lookup returns or matches text from: their constant text cells are text.
+    let mut text_tables: HashSet<Rect> = HashSet::new();
     let output_set: HashSet<&Key> = outputs.iter().collect();
     for (&k, s) in &state {
         match s {
             State::Ok => {
                 needed.insert(k);
-                for p in &ok(&k).expect("converted cells translate").pieces {
+                let t = ok(&k).expect("converted cells translate");
+                text_tables.extend(t.notes.iter().filter_map(|n| match n {
+                    Note::TextTable(r) => Some(*r),
+                    _ => None,
+                }));
+                for p in &t.pieces {
                     match p {
                         Piece::Cell(c) => {
                             needed.insert(*c);
@@ -534,13 +541,17 @@ fn build(
     for (r, refs) in &tables {
         let name = table_of[r].clone();
         let values = translate::table_input(book, *r);
-        let value = if refs.is_empty() {
+        let value = if refs.is_empty() && !text_tables.contains(r) {
             InputValue::Table(values)
         } else {
             let cell = |row: usize, col: usize, v: f64| {
                 let k = (r.sheet, (r.from.0 + row as u32, r.from.1 + col as u32));
                 if refs.contains(&k) {
                     TableCell::Node(node_of[&k].clone())
+                } else if let (true, Data::String(text)) =
+                    (text_tables.contains(r), book.sheets[k.0].value(k.1))
+                {
+                    TableCell::Text { text: text.clone() }
                 } else {
                     TableCell::Number(v)
                 }
@@ -651,7 +662,7 @@ fn build(
                     .expect("converted cells translate")
                     .notes
                     .iter()
-                    .filter(|n| !matches!(n, Note::NumberAsText(_)))
+                    .filter(|n| !matches!(n, Note::NumberAsText(_) | Note::TextTable(_)))
                     .collect();
                 // One entry per cell: the first approximation, else the first folding.
                 let note = notes
@@ -683,7 +694,9 @@ fn build(
                             Note::TextCriterion(c) => Reason::TextCriterion {
                                 criterion: c.clone(),
                             },
-                            Note::NumberAsText(_) => unreachable!("filtered out"),
+                            Note::NumberAsText(_) | Note::TextTable(_) => {
+                                unreachable!("filtered out")
+                            }
                         };
                         if status == Status::Approximated {
                             summary.approximated += 1;
@@ -768,7 +781,7 @@ fn note_status(n: &Note) -> Status {
             Status::Approximated
         }
         Note::Switch(..) | Note::TextLookup { .. } | Note::TextCriterion(_) => Status::Folded,
-        Note::NumberAsText(_) => unreachable!("not reported"),
+        Note::NumberAsText(_) | Note::TextTable(_) => unreachable!("not reported"),
     }
 }
 

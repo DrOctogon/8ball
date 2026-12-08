@@ -192,6 +192,166 @@ pub fn select(f: Func, vals: &[Val], n: usize) -> Val {
     }
 }
 
+/// Which cells (row-major) of a `rows` × `cols` table INDEX, VLOOKUP or HLOOKUP with `nargs`
+/// arguments can return: the column (INDEX with a column, VLOOKUP) or row (HLOOKUP) a constant
+/// `index` (the third argument) picks, else every cell.
+pub fn returned(
+    f: Func,
+    nargs: usize,
+    rows: usize,
+    cols: usize,
+    index: Option<f64>,
+) -> impl Fn(usize) -> bool {
+    let pick = |n: usize| {
+        index
+            .map(f64::trunc)
+            .filter(|k| *k >= 1.0 && *k <= n as f64)
+            .map(|k| k as usize - 1)
+    };
+    let (col, row) = match f {
+        Func::Index if nargs == 3 => (pick(cols), None),
+        Func::Vlookup => (pick(cols), None),
+        Func::Hlookup => (None, pick(rows)),
+        _ => (None, None),
+    };
+    let cols = cols.max(1);
+    move |i| col.is_none_or(|c| i % cols == c) && row.is_none_or(|r| i / cols == r)
+}
+
+/// Cell `i` (row-major) of a lookup range in trial `t`.
+fn cell(range: &Val, i: usize, t: usize) -> Piece<'_> {
+    match range {
+        Val::RefTable { cells, .. } => piece(&cells[i], t),
+        v => match crate::program::range_at(v, i, t) {
+            x if x.is_nan() => Piece::Error,
+            x => Piece::Num(x),
+        },
+    }
+}
+
+/// Whether lookup text `key` equals text `s`: case-insensitive, as Excel; a key with Excel's
+/// wildcard characters (`*`, `?`, `~`) matches nothing (an error).
+fn same_key(key: &str, s: &str) -> bool {
+    !key.contains(['*', '?', '~']) && (key == s || key.to_lowercase() == s.to_lowercase())
+}
+
+/// INDEX, MATCH, VLOOKUP and HLOOKUP where a key or a table cell is text. A text key matches
+/// exactly (approximate match is an error); a number key matches number cells as without text.
+/// The result is text when a cell the lookup can return is text (see [`returned`]).
+pub fn lookup(f: Func, vals: &[Val], n: usize) -> Val {
+    let range = &vals[if f == Func::Index { 0 } else { 1 }];
+    let (rows, cols) = crate::program::range_dims(range);
+    let arg = |k: usize, t: usize| vals.get(k).map(|v| v.at(t));
+    // The 0-based position of the matching line (MATCH: cell) in trial `t`.
+    let find = |t: usize, len: usize, at: &dyn Fn(usize) -> usize, kind: f64| -> Option<usize> {
+        match piece(&vals[0], t) {
+            Piece::Text(key) if kind.trunc() == 0.0 => (0..len)
+                .find(|&i| matches!(cell(range, at(i), t), Piece::Text(s) if same_key(key, s))),
+            Piece::Num(key) => {
+                let p = crate::func::find(
+                    len,
+                    |i| crate::program::range_at(range, at(i), t),
+                    key,
+                    kind,
+                );
+                (!p.is_nan()).then(|| p as usize - 1)
+            }
+            _ => None,
+        }
+    };
+    // The position of the returned cell (MATCH: the 1-based match) in trial `t`.
+    let position = |t: usize| -> Option<usize> {
+        match f {
+            Func::Match => find(t, rows * cols, &|i| i, arg(2, t).unwrap_or(1.0)).map(|i| i + 1),
+            Func::Index => {
+                let p = crate::func::index(
+                    rows,
+                    cols,
+                    |r, c| (r * cols + c) as f64,
+                    arg(1, t)?,
+                    arg(2, t),
+                );
+                (!p.is_nan()).then_some(p as usize)
+            }
+            _ => {
+                let horizontal = f == Func::Hlookup;
+                let (lines, across) = if horizontal {
+                    (cols, rows)
+                } else {
+                    (rows, cols)
+                };
+                let at = |i: usize, j: usize| {
+                    if horizontal {
+                        j * cols + i
+                    } else {
+                        i * cols + j
+                    }
+                };
+                let k = arg(2, t)?.trunc();
+                if !(k >= 1.0 && k <= across as f64) {
+                    return None;
+                }
+                let approximate = arg(3, t).unwrap_or(1.0);
+                if approximate.is_nan() {
+                    return None;
+                }
+                let kind = if approximate != 0.0 { 1.0 } else { 0.0 };
+                let i = find(t, lines, &|i| at(i, 0), kind)?;
+                Some(at(i, k as usize - 1))
+            }
+        }
+    };
+    let trials = if vals.iter().any(|v| match v {
+        Val::RefTable { cells, .. } => cells.iter().any(varies),
+        v => varies(v),
+    }) {
+        n
+    } else {
+        1
+    };
+    let returned = returned(
+        f,
+        vals.len(),
+        rows,
+        cols,
+        vals.get(2).and_then(|v| match v {
+            Val::Const(x) => Some(*x),
+            _ => None,
+        }),
+    );
+    let text = f != Func::Match
+        && matches!(range, Val::RefTable { cells, .. }
+            if cells.iter().enumerate().any(|(i, c)| returned(i) && matches!(c, Val::Text { .. })));
+    if f == Func::Match || !text {
+        let at = |t: usize| match (f, position(t)) {
+            (_, None) => f64::NAN,
+            (Func::Match, Some(p)) => p as f64,
+            (_, Some(p)) => match cell(range, p, t) {
+                Piece::Num(x) => x,
+                _ => f64::NAN,
+            },
+        };
+        return if trials == 1 {
+            Val::Const(at(0))
+        } else {
+            Val::Trials((0..n).map(at).collect())
+        };
+    }
+    let mut table = Interner::default();
+    let ids = (0..trials)
+        .map(|t| {
+            table.intern(position(t).and_then(|p| match cell(range, p, t) {
+                Piece::Text(s) => Some(s.to_string()),
+                _ => None,
+            }))
+        })
+        .collect();
+    Val::Text {
+        cats: Arc::new(table.cats),
+        ids,
+    }
+}
+
 /// Whether `f` is a text function (evaluated here rather than by [`Func::apply`]).
 pub fn is_text_func(f: Func) -> bool {
     use Func::*;

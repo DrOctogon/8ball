@@ -150,3 +150,45 @@ fn winery_club_vs_three_tier_excise_matches_the_hand_calculation() {
         assert!(text.contains(input), "{input}");
     }
 }
+
+#[test]
+fn winery_vineyard_buy_vs_contract_keeps_contracting_in_every_scenario() {
+    let run = clean_run("winery-vineyard-buy-vs-contract");
+    let base = mean(&run, "npv_buy_minus_contract");
+    assert!((-4.5e6..-3.4e6).contains(&base), "base NPV {base}");
+    let v = json_of(
+        &["--json", "scenarios", "--seed", "7"],
+        &model("winery-vineyard-buy-vs-contract"),
+    );
+    let labels: Vec<&str> = v["comparison"]["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(labels, ["base", "grape_glut", "grape_shortage", "flat_land"]);
+    let npv = v["comparison"]["outputs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["output"] == "npv_buy_minus_contract")
+        .unwrap();
+    let means: Vec<f64> = npv["stats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["stat"] == "mean")
+        .unwrap()["values"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_f64().unwrap())
+        .collect();
+    // Common random numbers: the base run of `scenarios` is the plain run.
+    assert_eq!(means[0], base);
+    assert!(means.iter().all(|m| *m < 0.0), "{means:?}");
+    assert!(
+        means[1] < means[0] && means[0] < means[2] && means[3] < means[0],
+        "{means:?}"
+    );
+}

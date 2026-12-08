@@ -4,6 +4,12 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ## [Unreleased]
 
+### Added
+
+- Winery templates (e40, winery half), listed in the template registry (CLI, MCP `list_templates`, desktop gallery under the new Wine category, Python `Model.from_template`), in docs/guide/build-a-model.md and covered by `crates/eightball-cli/tests/winery_templates.rs`: `winery-frost-yield-risk` (wind machines for a Napa Valley block; frost nights counted from a NASA POWER daily minimum temperature snapshot `data/napa-daily-min-temperature.csv`, 1996-2025; 15-year NPV), `winery-barrel-aging-cash` (three vintages in barrel and bottle, inventory at cost and peak cash, release age grid), `winery-club-vs-three-tier` (wine club against three-tier distribution, federal excise with the TTB still-wine rate and CBMA credits read on ttb.gov, direct-share grid), `winery-vineyard-buy-vs-contract` (10-year NPV of buying a vineyard against contracting grapes, scenarios with common random numbers) and `winery-packaging-cost-lock` (glass bottle price lock against the BLS PPI for glass container manufacturing, PCU327213327213, snapshot `data/ppi-glass-containers.csv`; CVaR floor). All other numbers are illustrative assumptions, stated in each header. Existing templates are unchanged.
+- Tutorial `docs/guide/tutorial-winery.md`: a frost-protection decision built from scratch, desktop first with CI-checked command-line steps. The doc-example checker accepts ```` ```yaml file=NAME ```` blocks (written into the page's directory and validated strictly).
+- Desktop template gallery: Wine (`winery-*`) and Beverages (`beverage-*`) categories, each with a Tutorial link to its docs/guide page.
+
 ## [7.0.0-rc.1] - 2026-12-08
 
 First draft of v7, published as an unsigned testing prerelease: six nail-industry templates (e39). The rest of v7 (mixed-type cells, array formulas, a lean importer) awaits approval. Known limits are those of 6.0.0-rc.1.

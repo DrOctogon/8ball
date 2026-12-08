@@ -206,6 +206,23 @@ Templates for nail polish and gel brands and nail salons, listed under Beauty & 
 8ball scenarios templates/nail-salon-expansion-scenarios.8ball.yaml --trials 1000
 ```
 
+### Winery templates
+
+Templates for a small-to-mid US winery (5,000-50,000 cases a year, an estate vineyard and contracted grapes), listed under Wine in the desktop gallery. Each header states the business question, the seed-7 results and where every number comes from: a primary source the author opened (URL and access date) or an illustrative assumption. Step by step: [Tutorial: should a winery pay for frost protection?](tutorial-winery.md).
+
+| Template | Question | Features |
+|---|---|---|
+| `winery-frost-yield-risk` | Do wind machines pay for a 40-acre Napa Valley block? | frost nights in March-April counted from a NASA POWER daily minimum temperature snapshot (Napa, 1996-2025) as an empirical distribution drawn per year; 15-year timeline, NPV with certainty and VaR/CVaR, payback years |
+| `winery-barrel-aging-cash` | How much cash do three vintages of a reserve red tie up, and when should each be released? | 96-month timeline with three vintages, inventory at cost with `PREV`, peak cash tied up; grid over the release age (24-42 months) |
+| `winery-club-vs-three-tier` | What share of 20,000 cases should go direct through the wine club rather than three-tier distribution? | wine club churn and rising acquisition cost against distributor and retailer margins; federal excise with the TTB still-wine rate and CBMA credits as inputs; grid over the direct share, risk with `decision-table --stat percentile` |
+| `winery-vineyard-buy-vs-contract` | Buy and farm a vineyard or keep contracting the grapes over 10 years? | 10-year timeline with grape-price trend and shocks, per-year yields, land appreciation; NPV of buying minus contracting; named `scenarios:` (grape glut, shortage, flat land) with common random numbers |
+| `winery-packaging-cost-lock` | Lock the glass bottle price for 12 months or buy at market? | fetched BLS PPI for glass container manufacturing (PCU327213327213) forecast 12 months, correlated with other packaging inflation; budget variance with VaR/CVaR; grid over the locked share under a CVaR floor |
+
+```sh run
+8ball optimize templates/winery-club-vs-three-tier.8ball.yaml
+8ball scenarios templates/winery-vineyard-buy-vs-contract.8ball.yaml --trials 1000
+```
+
 ## Fit a distribution to data
 
 When past observations of an uncertain quantity exist, let the data choose the distribution. `8ball fit DATA --column COL`, MCP `fit_distribution` and Python `fit()` rank candidate families by Anderson–Darling (or Kolmogorov–Smirnov, AIC, BIC) and list a kernel density last.

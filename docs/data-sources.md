@@ -294,12 +294,14 @@ For agents, the MCP prompt `enrich_model` (arguments `model_path`, optional `goa
 
 ### Templates
 
-Five templates show the patterns. Each ships its snapshot and metadata in `templates/data`, so it runs offline and gives the same results for its seed; `8ball data refresh` fetches the data again. Their entries set `max_age_days: 3650` so the frozen example snapshots do not warn as stale (`W008`); remove it in your own copy.
+Seven templates show the patterns. Each ships its snapshot and metadata in `templates/data`, so it runs offline and gives the same results for its seed; `8ball data refresh` fetches the data again. Their entries set `max_age_days: 3650` so the frozen example snapshots do not warn as stale (`W008`); remove it in your own copy.
 
-| Template | Source and pattern | Snapshot (fetched 2026-12-04) |
+| Template | Source and pattern | Snapshot (fetched 2026-12-04 unless stated) |
 |---|---|---|
 | `fx-exposed-cash-flow` | `fx` EUR/USD, daily rates `resample`d to monthly means, forecast 12 months; USD value of EUR revenue, partly hedged, with a budget certainty | `eur-usd.csv`: ECB reference rates via Frankfurter, business days 2022-01-03 … 2026-11-30 (1,257 values) |
 | `weather-driven-demand` | `nasa_power` daily temperature (monthly mean) as a regressor of daily sales (monthly sum), multiple linear regression; winter-quarter contract | `chicago-temperature.csv`: NASA POWER T2M at 41.88, −87.63, daily 2023-01-01 … 2026-11-30 (1,430 values); sales `daily-drinks-demand.csv` are synthetic (formula in the template) |
 | `holiday-aware-sales` | `holidays` with `provider: govuk` as `events_from` of daily sales; December forecast with two bank holidays | `uk-bank-holidays.csv`: GOV.UK England and Wales bank holidays 2024–2026 (24 dates, OGL v3.0); sales `daily-shop-sales.csv` are synthetic |
 | `cpi-indexed-contract` | `bls` CPI-U (CUUR0000SA0, not seasonally adjusted) forecast 36 months; total value of a CPI-indexed contract with percentiles | `cpi-u.csv`: BLS monthly 2018-01 … 2026-10 (106 months; October 2025 was not published and is empty) |
 | `beauty-ingredient-cost-risk` | `bls` PPI for flavor and perfume materials (WPU061403997, not seasonally adjusted) and `fx` EUR/USD (monthly means), both forecast 12 months and correlated; gross margin at risk (VaR/CVaR) of a fragranced body-care brand, with a forward and fixed-price-contract hedge chosen under a CVaR floor | `ppi-fragrance-materials.csv`: BLS monthly 2018-01 … 2026-10 (106 months); EUR/USD shares `eur-usd.csv` with `fx-exposed-cash-flow` |
+| `winery-frost-yield-risk` | `nasa_power` daily minimum temperature (T2M_MIN); frost nights (≤ 0 °C) in March-April per season, counted from the snapshot (checked by `crates/eightball-cli/tests/winery_templates.rs`), as an empirical distribution drawn per year | `napa-daily-min-temperature.csv`: NASA POWER T2M_MIN at 38.30, −122.29 (Napa), daily 1996-01-01 … 2025-12-31 (10,958 values), fetched 2026-12-08 |
+| `winery-packaging-cost-lock` | `bls` PPI for glass container manufacturing (PCU327213327213, not seasonally adjusted) forecast 12 months; glass budget variance with a fixed-price-contract share chosen under a CVaR floor | `ppi-glass-containers.csv`: BLS monthly 2016-01 … 2026-10 (130 months), fetched 2026-12-08 |

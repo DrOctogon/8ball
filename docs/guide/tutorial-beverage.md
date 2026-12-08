@@ -14,7 +14,9 @@ launch marketing. Will the listing make money over its first two years on shelf?
 ## 1. Start a blank model
 
 Desktop: on the welcome screen press **New blank model** (or **File → New blank model**). The
-model opens on the **Sheet** tab; the **YAML** tab shows the same model as text.
+model opens on the **Sheet** tab with an example input `price`, assumption `units` and formula
+`revenue`; delete the three rows with the **×** at the end of each row. The **YAML** tab shows
+the same model as text.
 
 CLI: there is no `new` command; write the model file in any text editor. The finished file is
 in step 5.
@@ -47,10 +49,10 @@ inputs:
 The brand does not know its velocity (units sold per store per week, all four flavours
 together) or exactly what a can will cost. Each becomes an assumption with a distribution.
 
-Desktop: press **+ Assumption**, name it `velocity`, and in **Edit distribution** choose a
-lognormal with mean 8 and standard deviation 3 (velocity cannot be negative, and a few launches
-sell far better than most). Add `cost_per_can` as a triangular distribution: minimum 0.65, most
-likely 0.70, maximum 0.80.
+Desktop: press **+ Assumption**, type `velocity` and press Enter. In the **Define assumption
+velocity** panel choose **Lognormal** with **Mean** 8 and **Std. dev.** 3 (velocity cannot be
+negative, and a few launches sell far better than most) and press **Apply**. Add `cost_per_can`
+the same way as a **Triangular**: **Minimum** 0.65, **Likeliest** 0.70, **Maximum** 0.80.
 
 CLI:
 
@@ -89,8 +91,10 @@ outputs:
 
 ## 5. The whole model
 
-Desktop: **File → Save as…** and name it `drink-launch.8ball.yaml`. The **YAML** tab now shows
-the same text as below (the desktop may order or format it slightly differently).
+Desktop: open the **YAML** tab and make it read like the text below: the **Sheet** does not set
+the name, description, labels, currency format, certainty range or the `settings:` seed (the
+seed makes your numbers match the ones in this tutorial). Then **File → Save as…** and name it
+`drink-launch.8ball.yaml`.
 
 CLI: save this as `drink-launch.8ball.yaml` and check it. `--strict` turns warnings (for
 example an assumption no output uses) into failures.

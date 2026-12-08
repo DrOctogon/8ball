@@ -130,6 +130,10 @@ pub const TEMPLATES: &[Template] = &[
         "Nail: gel reformulation for an ingredient restriction (EU TPO case)"
     ),
     t!(
+        "winery-frost-yield-risk",
+        "Wine: frost protection for a vineyard block (NASA POWER frost nights)"
+    ),
+    t!(
         "product-launch-decision-tree",
         "Product launch decision tree (test market, launch or license)"
     ),
@@ -225,6 +229,14 @@ pub const DATA: &[(&str, &str)] = &[
     (
         "data/nail-core-shades-weekly-sales-synthetic.csv",
         include_str!("../../../templates/data/nail-core-shades-weekly-sales-synthetic.csv"),
+    ),
+    (
+        "data/napa-daily-min-temperature.csv",
+        include_str!("../../../templates/data/napa-daily-min-temperature.csv"),
+    ),
+    (
+        "data/napa-daily-min-temperature.csv.meta.json",
+        include_str!("../../../templates/data/napa-daily-min-temperature.csv.meta.json"),
     ),
     (
         "data/us-retail-holidays.csv",

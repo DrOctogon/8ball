@@ -1,0 +1,123 @@
+# Winery frost yield risk: does frost protection pay for a 40-acre estate block of Cabernet
+# Sauvignon on the Napa Valley floor? Spring frost after bud break kills young shoots and part
+# of the crop; wind machines mix warmer air from the inversion layer down to the vines on calm,
+# clear (radiation-frost) nights. Should the winery install them?
+#
+# Mechanics (yearly, over the machines' 15-year life). Each year draws the number of frost
+# nights in the bud-break window (1 March - 30 April) from the 30 seasons 1996-2025 observed in
+# the data below: every season is equally likely. Each frost night without protection costs a
+# share of that year's crop (drawn per year); the crop left is (1 - loss per night) ^ nights.
+# Protection avoids a share of the loss (its efficacy; wind machines do little in a windy
+# advective freeze). Benefit per year = crop value × loss share × efficacy − maintenance −
+# running cost per frost night. NPV at 8% a year less the installed cost.
+#
+# Results (seed 7, 5,000 trials). Frost nights average 1.0 a season (16 of 30 seasons had none,
+# 1999 had five). Without protection the block loses about 7.5% of its crop in an average year
+# (about $79,000 of a $1.05M crop) and a 95th-percentile year about 34%. NPV of protection
+# ≈ $289,000 (P5 ≈ −$35,000), positive in about 92% of trials; payback after about 4 years on
+# average (median 3). The number of frost nights explains about 83% of the NPV's variance (the
+# sensitivity printed by `8ball run`; a tornado chart cannot hold per-year draws at their median).
+# Hand check: average benefit ≈ $1.05M × 7.5% loss × 0.775 efficacy − $6,800 running ≈ $54,000
+# a year, × 8.56 (15 years at 8%) − $180,000 installed ≈ $280,000. With a loss per frost
+# night of about 3.5% the NPV is about zero. Install the wind machines.
+#
+# Where the numbers come from:
+# - Frost nights: NASA POWER daily minimum air temperature at 2 m (T2M_MIN) at 38.30 N,
+#   122.29 W (the city of Napa, south end of the Napa Valley), fetched 2026-12-08 from
+#   https://power.larc.nasa.gov/ (NASA Langley Research Center POWER Project; U.S. government
+#   public domain), daily 1996-01-01 ... 2025-12-31 in data/napa-daily-min-temperature.csv.
+#   A frost night is a day with T2M_MIN ≤ 0 °C in March or April. Counts per season 1996-2025:
+#   0 1 1 5 0 1 3 0 0 0 1 1 3 3 3 1 3 0 0 0 0 0 1 0 0 0 0 3 0 0 (16 × 0, 7 × 1, 6 × 3, 1 × 5;
+#   no May frost nights at this point in the 30 years). crates/eightball-cli/tests/
+#   winery_templates.rs recounts them from the snapshot. POWER's meteorology is a coarse grid
+#   cell (about 0.5° × 0.625°): it misses the cold-air pooling of a valley floor, so a grid frost
+#   night stands for a frost-risk night at the block, not a measured frost at the vines.
+# - Illustrative assumptions (not from a source): acres, yield (3.5 tons/acre), the grape value
+#   ($7,500/ton; not checked against the USDA NASS Grape Crush Report, whose PDF could not be
+#   retrieved on 2026-12-08), the loss per frost night (it includes nights before bud break or
+#   that miss the block), efficacy, wind machine count (one per about 10 acres), installed cost,
+#   maintenance, running cost and the discount rate. Replace them with your block's numbers and
+#   your installer's quote.
+schema: 8ball/v0
+name: Winery frost yield risk
+description: Does frost protection (wind machines) pay for a Napa Valley vineyard block? Frost nights from NASA POWER daily minimum temperature, 1996-2025.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4001
+
+timeline: { periods: 15, start: 1 }   # years after installing
+
+data:
+  napa_min_temperature:
+    source: data/napa-daily-min-temperature.csv
+    time: date
+    value: T2M_MIN
+    fetch: { source: nasa_power, lat: 38.30, lon: -122.29, parameter: T2M_MIN, start: "1996-01-01", end: "2025-12-31" }
+    # Frozen example snapshot: no staleness warning (W008). Delete this line in your own
+    # model to be warned when the snapshot is older than twice the source's cadence.
+    max_age_days: 3650
+
+inputs:
+  acres: 40
+  yield_tons_per_acre: 3.5
+  grape_value_per_ton: 7500       # illustrative value of the estate fruit to the winery
+  wind_machines: 4                # one per about 10 acres
+  installed_cost_per_machine: 45000
+  maintenance_per_machine: 1500   # per year
+  running_cost_per_night: 200     # per machine and frost night (fuel or power, labour)
+  discount_rate: 0.08             # annual
+
+assumptions:
+  frost_nights:
+    label: Frost nights (T2M_MIN ≤ 0 °C) in March-April, a season of 1996-2025
+    dist:
+      type: custom
+      entries:
+        - { value: 0, weight: 16 }
+        - { value: 1, weight: 7 }
+        - { value: 3, weight: 6 }
+        - { value: 5, weight: 1 }
+    per_period: true
+  loss_per_frost_night:
+    label: Share of the crop lost per frost night without protection
+    dist: { type: triangular, min: 0, mode: 0.05, max: 0.20 }
+    per_period: true
+  protection_efficacy:
+    label: Share of the frost loss the wind machines avoid
+    dist: { type: beta_pert, min: 0.5, mode: 0.8, max: 0.95 }
+
+formulas:
+  crop_value: acres * yield_tons_per_acre * grape_value_per_ton
+  crop_loss_share: 1 - (1 - loss_per_frost_night) ^ frost_nights
+  loss_unprotected: crop_value * crop_loss_share
+  running_cost: wind_machines * (maintenance_per_machine + running_cost_per_night * frost_nights)
+  net_benefit: loss_unprotected * protection_efficacy - running_cost
+  installed_cost: wind_machines * installed_cost_per_machine
+  npv: NPV(discount_rate, net_benefit) - installed_cost
+  cumulative_cash: PREV(cumulative_cash, -installed_cost) + net_benefit
+  underwater: IF(cumulative_cash < 0, 1, 0)
+  # Years with cumulative cash below zero (≈ payback year; 15 = not within the machines' life).
+  years_to_payback: SUM(underwater)
+
+outputs:
+  npv:
+    label: NPV of installing wind machines (15 years, 8%)
+    format: currency
+    certainty: { min: 0 }
+    risk: { confidence: 0.95 }
+  crop_loss_share:
+    label: Share of the crop lost to frost in a year without protection
+    format: percent
+  loss_unprotected:
+    label: Frost loss in a year without protection
+    format: currency
+  years_to_payback:
+    label: Years until the machines have paid for themselves (15 = not within their life)
+
+meta:
+  created_by: human
+  tags: [template, winery, wine, vineyard, frost, weather, fetched-data, timeline, npv]

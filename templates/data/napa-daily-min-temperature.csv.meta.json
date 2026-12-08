@@ -1,0 +1,22 @@
+{
+  "request": {
+    "source": "nasa_power",
+    "lat": 38.3,
+    "lon": -122.29,
+    "parameter": "T2M_MIN",
+    "start": "1996-01-01",
+    "end": "2025-12-31",
+    "temporal": "daily"
+  },
+  "url": "https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M_MIN&community=RE&longitude=-122.29&latitude=38.3&start=19960101&end=20251231&format=JSON",
+  "fetched_at": "2026-12-08T19:58:12Z",
+  "sha256": "06b700f41dadd6c57146cbacb275047a990538289e64aab7ac22ac413a4e45fe",
+  "units": "C",
+  "adjustment": "unknown",
+  "currency": null,
+  "frequency": "daily",
+  "attribution": "Source: NASA Langley Research Center (LaRC) POWER Project, https://power.larc.nasa.gov/",
+  "licence": "U.S. government public domain",
+  "cadence_days": 1,
+  "description": "Temperature at 2 Meters Minimum at 38.3,-122.29 (NASA POWER daily)"
+}

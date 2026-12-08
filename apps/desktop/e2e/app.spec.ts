@@ -1270,6 +1270,7 @@ test("template gallery searches, filters by category and opens a template", asyn
   const futura = gallery.locator('.template-card[data-template="futura-apartments"]');
   await expect(futura).toContainText("Getting started");
   await expect(futura).toContainText("Should you buy the Futura Apartments complex?");
+  await expect(gallery.locator('.template-card[data-template="nail-salon-unit-economics"]')).toContainText("Beauty & cosmetics");
   expect(serious(await new AxeBuilder({ page }).include(".gallery-dialog").analyze())).toEqual([]);
   // Category filter.
   await gallery.getByRole("group", { name: "Category" }).getByRole("button", { name: "Pricing & revenue" }).click();

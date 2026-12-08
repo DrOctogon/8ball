@@ -1,7 +1,7 @@
 story_id: e39s04
 title: nail-shade-seasonality-inventory
 spec: e39s04-shade-seasonality-inventory.md
-status: planned
+status: done
 bcps: 1
 risk: P3
 tasks:
@@ -9,9 +9,9 @@ tasks:
     description: "Write the template and sanity-check its seed-7 results"
     verify: "8ball validate --strict; 8ball run --seed 7"
     risk: P3
-    status: planned
+    status: done
   - id: 2
     description: "Register, test and document it"
     verify: "cargo test -p eightball-templates -p eightball-cli"
     risk: P3
-    status: planned
+    status: done

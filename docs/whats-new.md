@@ -2,6 +2,10 @@
 
 User-visible changes per release, in plain language. The full list, with developer detail, is in [CHANGELOG.md](../CHANGELOG.md). All releases so far are unsigned testing prereleases.
 
+## Unreleased
+
+- **Nail-industry templates.** Six ready-made models for gel and polish brands and nail salons: a gel polish launch decision tree, salon unit economics (commission or booth rent, gel price), a press-on nail subscription, a seasonal shade order from a sales forecast, a second-location decision with scenarios, and when to switch to a reformulated gel before an ingredient restriction applies. In the desktop gallery under Beauty & cosmetics. See [nail-industry templates](guide/build-a-model.md#nail-industry-templates).
+
 ## 6.0.0-rc.1
 
 - **Text values.** Formulas can produce text: `&`, `IF` with text branches, `LEFT`/`MID`/`RIGHT`, `UPPER`/`LOWER`/`TRIM`, `TEXT`, `VALUE`, and text keys in lookups. A text output is summarised as how often each value occurs, in the CLI, Python, R, reports and the desktop Results view. Lookup tables can hold text cells (`{ text: "..." }`). See [build a model](guide/build-a-model.md).

@@ -1,7 +1,7 @@
 epic_id: e39
 slug: nail-templates
 title: Nail-industry templates (cosmetics) — decision models for gel and polish brands and nail salons
-status: in-progress
+status: done
 scope_ref: specs/product/SCOPE_LATEST.yaml#e39
 wsjf: { score: 3.2 }
 depends_on: [e23, e24, e30, e34]
@@ -10,37 +10,37 @@ stories:
     title: nail-gel-polish-launch — new gel line, LED/UV kit attach, listing fees, test-market vs national decision tree
     bcps: 1
     delta: ADDED
-    status: planned
+    status: done
     depends_on: []
   - id: e39s02
     title: nail-salon-unit-economics — chairs, technician utilisation, commission vs booth rent, service mix, break-even, gel price decision
     bcps: 1
     delta: ADDED
-    status: planned
+    status: done
     depends_on: []
   - id: e39s03
     title: nail-press-on-dtc-subscription — CAC, conversion, churn, 24-month cohort value, sizing returns
     bcps: 1
     delta: ADDED
-    status: planned
+    status: done
     depends_on: []
   - id: e39s04
     title: nail-shade-seasonality-inventory — core vs trend shades, forecast from synthetic weekly sales, markdowns, reorder decision
     bcps: 1
     delta: ADDED
-    status: planned
+    status: done
     depends_on: []
   - id: e39s05
     title: nail-salon-expansion-scenarios — second location ramp-up, staffing risk, named scenarios with common random numbers
     bcps: 1
     delta: ADDED
-    status: planned
+    status: done
     depends_on: []
   - id: e39s06
     title: nail-reformulation-compliance — remove a restricted ingredient (EU TPO case), testing time, sell-through, when to switch
     bcps: 1
     delta: ADDED
-    status: planned
+    status: done
     depends_on: []
 acceptance:
   - Each template passes `8ball validate --strict` and runs with `--seed 7` with no warnings and sensible results stated in its header.

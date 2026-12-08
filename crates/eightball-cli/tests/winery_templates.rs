@@ -99,3 +99,20 @@ fn winery_frost_yield_risk_frost_nights_match_the_snapshot() {
         assert!(text.contains(entry), "{entry}");
     }
 }
+
+#[test]
+fn winery_barrel_aging_cash_releases_at_24_months() {
+    let run = clean_run("winery-barrel-aging-cash");
+    let npv = mean(&run, "npv");
+    assert!((2.7e6..2.95e6).contains(&npv), "NPV {npv}");
+    let peak = mean(&run, "peak_cash_tied_up");
+    assert!((2.1e6..2.3e6).contains(&peak), "peak cash {peak}");
+    let inventory = mean(&run, "peak_inventory_at_cost");
+    assert!((2.3e6..2.55e6).contains(&inventory), "peak inventory {inventory}");
+    let v = json_of(
+        &["--json", "optimize", "--seed", "7"],
+        &model("winery-barrel-aging-cash"),
+    );
+    let best = &v["candidates"][v["best"].as_u64().unwrap() as usize];
+    assert_eq!(best["decisions"]["release_age"], 24.0, "{best}");
+}

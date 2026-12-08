@@ -1,0 +1,137 @@
+# Winery barrel aging cash: how much inventory and cash does a reserve Cabernet Sauvignon program
+# tie up over three vintages in barrel and bottle, and when should each vintage be released?
+# Every extra month of aging costs cellar work and delays the cash; an older, more finished wine
+# may sell for more. The winery (about 20,000 cases a year) makes 5,000 cases of reserve a vintage.
+#
+# Mechanics (monthly, 96 months from the first harvest). Three vintages are harvested in months
+# 1, 13 and 25. For each: grapes are paid at harvest (tons = cases / cases per ton); new barrels
+# are bought the month after (a share of the barrels is new oak, the rest reused); cellar costs
+# run per barrel and month while the wine is in barrel; the wine is bottled `bottle_months` before
+# release, losing a little volume to evaporation and topping per barrel month; from release the
+# vintage sells evenly over its sell-through months at a price per case that rises with each
+# extra 6 months of age beyond 24 (the age premium). Inventory at cost is each vintage's costs so
+# far times the share not yet sold; cumulative cash is the running sum of the monthly cash flow.
+# The decision is the release age (months after harvest): 24, 30, 36 or 42.
+#
+# Results (seed 7; a plain run uses the first release age, 24 months): NPV of the three vintages
+# at 10% a year ≈ $2.83M (90% between about $2.32M and $3.29M), peak cash tied up ≈ $2.20M and
+# peak inventory at cost ≈ $2.43M. `8ball decision-table MODEL --vars release_age --output npv`
+# with the same random numbers: 24 months ≈ $2.83M, 30 ≈ $2.73M, 36 ≈ $2.61M, 42 ≈ $2.49M; with
+# `--output peak_cash_tied_up`: ≈ $2.20M, $2.58M, $2.63M, $2.68M. `8ball optimize MODEL` picks
+# 24 months. Each extra 6 months costs about 4.9% of the vintage's value in time (10% a year)
+# plus cellar work, so it pays only if it raises the price per case by more than about 7%
+# (with the premium fixed at 6%, 7% and 8%, release at 30 months beats 24 only at 8%). Release at
+# 24 months unless the market pays clearly more for the older wine.
+#
+# Where the numbers come from: every number is an illustrative assumption for a small-to-mid US
+# winery, not taken from a survey: cases per vintage, 60 cases per ton of grapes (a common rule
+# of thumb), the grape price ($7,500/ton; not checked against the USDA NASS Grape Crush Report),
+# 25 cases per 225-litre barrel, the new-oak share and barrel price, cellar cost per barrel-month,
+# evaporation, bottling and packaging cost per case, the net price per case, the age premium and
+# sell-through months, and the 10% discount rate. Federal excise is paid on removal from bond and
+# is left out here (see winery-club-vs-three-tier).
+schema: 8ball/v0
+name: Winery barrel aging cash
+description: Inventory and cash tied up by three vintages of a reserve red in barrel and bottle, and the release age that pays best.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4002
+
+timeline: { periods: 96, start: 1 }   # months from the first harvest
+
+inputs:
+  cases_per_vintage: 5000
+  cases_per_ton: 60
+  grape_price_per_ton: 7500
+  cases_per_barrel: 25            # a 225-litre barrel holds 300 bottles
+  new_oak_share: 0.5
+  barrel_price: 1300              # new French oak barrel
+  cellar_cost_per_barrel_month: 15
+  bottling_cost_per_case: 40      # glass, cork, capsule, label, bottling line
+  bottle_months: 9                # bottle aging before release
+  base_price_per_case: 540        # net to the winery across channels, released at 24 months
+  discount_rate: 0.10             # annual
+
+assumptions:
+  age_premium:
+    label: Price rise per extra 6 months of age beyond 24
+    dist: { type: triangular, min: 0.02, mode: 0.05, max: 0.08 }
+  price_factor:
+    label: Realised price versus plan (market, reviews)
+    dist: { type: triangular, min: 0.85, mode: 1.0, max: 1.10 }
+  sell_through:
+    label: Months to sell a vintage once released
+    dist: { type: triangular, min: 9, mode: 12, max: 18 }
+  evaporation:
+    label: Volume lost per barrel-month (evaporation, topping)
+    dist: { type: uniform, min: 0.002, max: 0.004 }
+
+decisions:
+  release_age: { type: discrete, values: [24, 30, 36, 42] }
+
+formulas:
+  monthly_rate: (1 + discount_rate) ^ (1 / 12) - 1
+  sell_months: ROUND(sell_through, 0)
+  barrel_months: release_age - bottle_months - 1
+  barrels: cases_per_vintage / cases_per_barrel
+  cases_sold_per_vintage: cases_per_vintage * (1 - evaporation) ^ barrel_months
+  price_per_case: base_price_per_case * price_factor * (1 + age_premium * (release_age - 24) / 6)
+  grape_cost: cases_per_vintage / cases_per_ton * grape_price_per_ton
+  barrel_cost: barrels * new_oak_share * barrel_price
+  cellar_month: barrels * cellar_cost_per_barrel_month
+  bottling: cases_sold_per_vintage * bottling_cost_per_case
+  vintage_revenue: cases_sold_per_vintage * price_per_case
+  # Months since each vintage's harvest (negative before it).
+  age_1: PERIOD() - 1
+  age_2: PERIOD() - 13
+  age_3: PERIOD() - 25
+  cost_1: IF(age_1 = 0, grape_cost, 0) + IF(age_1 = 1, barrel_cost, 0) + IF((age_1 >= 1) * (age_1 <= barrel_months), cellar_month, 0) + IF(age_1 = release_age - bottle_months, bottling, 0)
+  cost_2: IF(age_2 = 0, grape_cost, 0) + IF(age_2 = 1, barrel_cost, 0) + IF((age_2 >= 1) * (age_2 <= barrel_months), cellar_month, 0) + IF(age_2 = release_age - bottle_months, bottling, 0)
+  cost_3: IF(age_3 = 0, grape_cost, 0) + IF(age_3 = 1, barrel_cost, 0) + IF((age_3 >= 1) * (age_3 <= barrel_months), cellar_month, 0) + IF(age_3 = release_age - bottle_months, bottling, 0)
+  # Share of each vintage sold by the end of the month.
+  selling_1: (age_1 - release_age + 1) / sell_months
+  sold_1: IF(selling_1 < 0, 0, IF(selling_1 > 1, 1, selling_1))
+  selling_2: (age_2 - release_age + 1) / sell_months
+  sold_2: IF(selling_2 < 0, 0, IF(selling_2 > 1, 1, selling_2))
+  selling_3: (age_3 - release_age + 1) / sell_months
+  sold_3: IF(selling_3 < 0, 0, IF(selling_3 > 1, 1, selling_3))
+  revenue: vintage_revenue * (sold_1 - PREV(sold_1, 0) + sold_2 - PREV(sold_2, 0) + sold_3 - PREV(sold_3, 0))
+  costs_to_date_1: PREV(costs_to_date_1, 0) + cost_1
+  costs_to_date_2: PREV(costs_to_date_2, 0) + cost_2
+  costs_to_date_3: PREV(costs_to_date_3, 0) + cost_3
+  inventory_at_cost: costs_to_date_1 * (1 - sold_1) + costs_to_date_2 * (1 - sold_2) + costs_to_date_3 * (1 - sold_3)
+  cash_flow: revenue - cost_1 - cost_2 - cost_3
+  cumulative_cash: PREV(cumulative_cash, 0) + cash_flow
+  npv: NPV(monthly_rate, cash_flow)
+  peak_cash_tied_up: -MIN(cumulative_cash)
+  peak_inventory_at_cost: MAX(inventory_at_cost)
+
+outputs:
+  npv:
+    label: NPV of three vintages (10% a year)
+    format: currency
+    certainty: { min: 0 }
+  peak_cash_tied_up:
+    label: Peak cash tied up (most negative cumulative cash)
+    format: currency
+  peak_inventory_at_cost:
+    label: Peak inventory at cost
+    format: currency
+  inventory_at_cost:
+    label: Inventory at cost (barrel and bottle)
+    format: currency
+  cumulative_cash:
+    label: Cumulative cash of the program
+    format: currency
+
+optimize:
+  objectives:
+    - maximize: { output: npv, stat: mean }
+
+meta:
+  created_by: human
+  tags: [template, winery, wine, inventory, cash, timeline, optimization]

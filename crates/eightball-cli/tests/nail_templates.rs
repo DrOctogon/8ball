@@ -68,3 +68,25 @@ fn nail_gel_polish_launch_goes_national_now() {
     let ce = tree["value"].as_f64().unwrap();
     assert!((300.0..450.0).contains(&ce), "certainty equivalent {ce}");
 }
+
+#[test]
+fn nail_salon_unit_economics_favours_commission_and_a_40_dollar_gel() {
+    let run = clean_run("nail-salon-unit-economics");
+    let profit = mean(&run, "profit_commission");
+    assert!(
+        (6.0e3..7.7e3).contains(&profit),
+        "commission profit {profit}"
+    );
+    let booth = mean(&run, "profit_booth_rent");
+    assert!((1.0e3..3.0e3).contains(&booth), "booth rent profit {booth}");
+    let cats = &output(&run, "better_staffing")["text"]["categories"];
+    assert_eq!(cats[0]["value"], "commission");
+    let share = cats[0]["share"].as_f64().unwrap();
+    assert!((0.8..0.95).contains(&share), "commission share {share}");
+    let v = json_of(
+        &["--json", "optimize", "--seed", "7"],
+        &model("nail-salon-unit-economics"),
+    );
+    let best = &v["candidates"][v["best"].as_u64().unwrap() as usize];
+    assert_eq!(best["decisions"]["gel_price"], 40.0, "{best}");
+}

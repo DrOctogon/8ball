@@ -116,3 +116,37 @@ fn winery_barrel_aging_cash_releases_at_24_months() {
     let best = &v["candidates"][v["best"].as_u64().unwrap() as usize];
     assert_eq!(best["decisions"]["release_age"], 24.0, "{best}");
 }
+
+#[test]
+fn winery_club_vs_three_tier_sells_45_percent_direct() {
+    let run = clean_run("winery-club-vs-three-tier");
+    let first = mean(&run, "contribution");
+    assert!((1.0e6..1.12e6).contains(&first), "contribution at 10% direct {first}");
+    let v = json_of(
+        &["--json", "optimize", "--seed", "7"],
+        &model("winery-club-vs-three-tier"),
+    );
+    let best = &v["candidates"][v["best"].as_u64().unwrap() as usize];
+    assert_eq!(best["decisions"]["direct_share"], 0.45, "{best}");
+    let top = best["objectives"][0].as_f64().unwrap();
+    assert!((1.35e6..1.46e6).contains(&top), "{best}");
+}
+
+/// Federal excise of 20,000 cases with the TTB still-wine rate and the CBMA credits cited in
+/// the header: 47,550 gallons × $1.07 − (30,000 × $1.00 + 17,550 × $0.90).
+#[test]
+fn winery_club_vs_three_tier_excise_matches_the_hand_calculation() {
+    let gallons = 20_000.0 * 9.0 / 3.785_411_784;
+    assert!((gallons - 47_550.0_f64).abs() < 1.0, "{gallons}");
+    let excise = 47_550.0 * 1.07 - (30_000.0 * 1.00 + 17_550.0 * 0.90);
+    assert!((excise - 5_083.5_f64).abs() < 1e-6, "{excise}");
+    let text = std::fs::read_to_string(model("winery-club-vs-three-tier")).unwrap();
+    for input in [
+        "excise_rate_per_gallon: 1.07",
+        "cbma_credit_first_30k: 1.00",
+        "cbma_credit_next_100k: 0.90",
+        "gallons_per_case: 2.3775",
+    ] {
+        assert!(text.contains(input), "{input}");
+    }
+}

@@ -138,6 +138,10 @@ pub const TEMPLATES: &[Template] = &[
         "Wine: cash tied up in barrel aging and the release age"
     ),
     t!(
+        "winery-club-vs-three-tier",
+        "Wine: wine club vs three-tier distribution channel mix"
+    ),
+    t!(
         "product-launch-decision-tree",
         "Product launch decision tree (test market, launch or license)"
     ),

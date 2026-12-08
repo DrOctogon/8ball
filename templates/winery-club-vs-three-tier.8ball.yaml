@@ -1,0 +1,131 @@
+# Winery club vs three-tier: a US winery making 20,000 cases a year of a $30 (shelf price) wine
+# sells through its wine club (direct to consumer) and through the three-tier system (winery →
+# distributor → retailer → consumer). What share of the cases should go direct?
+#
+# Mechanics (one steady-state year). Direct: club members take a fixed number of cases a year
+# (four shipments of three bottles = one case); members leave at the churn rate and every lost
+# member must be replaced. Finding members gets harder as the club grows (tasting-room traffic is
+# limited): the cost to acquire one rises with the club's size relative to `club_scale_members`.
+# The club pays full price less a member discount, less shipping subsidy, per-case compliance
+# (state shipping licences and taxes), card fees and a fixed club cost. Three-tier: the winery's
+# FOB price is the shelf price less the retailer's and the distributor's margins, less depletion
+# allowances; the distributor takes at most what it can sell (uncertain); cases it does not take
+# are sold off at a closeout price. Production cost per case and federal excise are the same in
+# both channels. Federal excise: the TTB rate per wine gallon for still wine of 16% alcohol by
+# volume or less, less the Craft Beverage Modernization Act (CBMA) credits per calendar year:
+# $1.00 a wine gallon on the first 30,000 and $0.90 on the next 100,000 (enough for up to about
+# 54,000 cases; bigger producers have a third tier of $0.535 up to 750,000 gallons). A 9-litre
+# case is 9 / 3.785411784 = 2.3775 wine gallons.
+#
+# Results (seed 7). Federal excise on 20,000 cases (47,550 wine gallons): $50,879 at $1.07 less
+# $45,795 of CBMA credits = $5,084 a year, about $0.25 a case. At the decision's first value (10%
+# direct) contribution ≈ $1.06M; three-tier nets about $144 a case because the distributors take
+# only about 10,000 of the 18,000 cases offered and the rest goes at closeout. `8ball optimize
+# MODEL` picks 45% direct (9,000 club members): contribution ≈ $1.41M (P5 ≈ $1.07M), the club
+# netting about $174 a case after acquisition and the three-tier cases about $159. Beyond 45%
+# the cost of replacing churned members in an ever larger club outweighs the distributor
+# margins. Risk: `8ball decision-table MODEL --vars direct_share --output contribution --stat
+# percentile --p 0.05 --points 13` puts the best 5th percentile at 35% direct (≈ $1.12M): a
+# bigger club leans more on churn and acquisition cost. Grow the club towards 35-45% of cases.
+#
+# Where the numbers come from:
+# - Federal excise: TTB, "Tax Rates" (https://www.ttb.gov/taxes/tax-audit/tax-and-fee-rates,
+#   accessed 2026-12-08), table "WINE – Tax Rates and Tax Credits on Domestic Removals or
+#   Imports (2018 to Present)": still wine 16% and under alcohol by volume, $1.07 per wine gallon;
+#   credits $1 (first 30,000 wine gallons), 90¢ (over 30,000 up to 130,000), 53.5¢ (over 130,000
+#   up to 750,000) per calendar year; the table applies from 2018 to the present. Credits can be
+#   limited for controlled groups and single-taxpayer arrangements (see TTB's CBMA page).
+#   Rates and credits are inputs: check them against TTB before relying on them.
+# - Illustrative assumptions (not from a survey): the shelf price, retailer and distributor
+#   margins, depletion allowance, closeout price, production cost, club discount, shipping
+#   subsidy, compliance cost, card fees, fixed club cost, cases per member, churn, the cost to
+#   acquire a member and how it rises, and the distributor's demand. State excise and fees differ
+#   by state; per-case compliance stands in for them in the direct channel.
+schema: 8ball/v0
+name: Winery club vs three-tier
+description: Channel mix for a 20,000-case US winery — wine club (churn, acquisition cost) against three-tier distribution margins, with TTB excise and CBMA credits.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4003
+
+inputs:
+  cases_total: 20000              # 9-litre cases a year
+  shelf_price_per_bottle: 30
+  retailer_margin: 0.33           # share of the shelf price
+  distributor_margin: 0.28        # share of the distributor's selling price
+  depletion_allowance: 10         # per case, programs and incentives paid to the distributor
+  closeout_price: 120             # per case, for cases the distributor does not take
+  production_cost: 95             # per case: grapes, winemaking, packaging
+  club_discount: 0.15
+  cases_per_member: 1             # four shipments of three bottles a year
+  shipping_subsidy: 25            # per case, shipping not charged to members
+  compliance_per_case: 8          # state shipping licences, reports, state excise
+  card_fee_rate: 0.03
+  club_fixed: 60000               # club manager, software, events
+  club_scale_members: 8000        # acquisition cost doubles at this many members
+  excise_rate_per_gallon: 1.07    # TTB, still wine ≤ 16% ABV
+  cbma_credit_first_30k: 1.00     # per wine gallon, first 30,000 a calendar year
+  cbma_credit_next_100k: 0.90     # per wine gallon, over 30,000 up to 130,000
+  gallons_per_case: 2.3775        # 9 litres / 3.785411784 litres per US gallon
+
+assumptions:
+  churn:
+    label: Share of club members leaving each year
+    dist: { type: triangular, min: 0.20, mode: 0.28, max: 0.40 }
+  base_acquisition_cost:
+    label: Cost to acquire a club member while the club is small
+    dist: { type: triangular, min: 80, mode: 120, max: 200 }
+  distributor_demand:
+    label: Cases the distributors can sell in a year
+    dist: { type: triangular, min: 6000, mode: 10000, max: 14000 }
+
+decisions:
+  direct_share:
+    type: discrete
+    values: [0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7]
+
+formulas:
+  case_price: 12 * shelf_price_per_bottle
+  # Direct to consumer: the wine club.
+  direct_cases: direct_share * cases_total
+  members: direct_cases / cases_per_member
+  acquisition_cost: churn * members * base_acquisition_cost * (1 + members / club_scale_members)
+  direct_revenue: direct_cases * case_price * (1 - club_discount)
+  direct_costs: direct_cases * (shipping_subsidy + compliance_per_case) + direct_revenue * card_fee_rate + acquisition_cost + club_fixed
+  # Three-tier.
+  fob_per_case: case_price * (1 - retailer_margin) * (1 - distributor_margin)
+  three_tier_cases: cases_total - direct_cases
+  distributor_cases: MIN(three_tier_cases, distributor_demand)
+  closeout_cases: three_tier_cases - distributor_cases
+  three_tier_revenue: distributor_cases * (fob_per_case - depletion_allowance) + closeout_cases * closeout_price
+  # Federal excise with CBMA credits (two credit tiers cover up to 130,000 gallons).
+  gallons: cases_total * gallons_per_case
+  cbma_credit: MIN(gallons, 30000) * cbma_credit_first_30k + MIN(MAX(gallons - 30000, 0), 100000) * cbma_credit_next_100k
+  federal_excise: gallons * excise_rate_per_gallon - cbma_credit
+  contribution: direct_revenue - direct_costs + three_tier_revenue - cases_total * production_cost - federal_excise
+  direct_net_per_case: (direct_revenue - direct_costs) / direct_cases
+  three_tier_net_per_case: three_tier_revenue / three_tier_cases
+
+outputs:
+  contribution:
+    label: Contribution after production cost and federal excise
+    format: currency
+    risk: { confidence: 0.95 }
+  direct_net_per_case:
+    label: Direct (club) revenue less channel costs per case
+    format: currency
+  three_tier_net_per_case:
+    label: Three-tier revenue per case (with closeouts)
+    format: currency
+
+optimize:
+  objectives:
+    - maximize: { output: contribution, stat: mean }
+
+meta:
+  created_by: human
+  tags: [template, winery, wine, channel, dtc, three-tier, excise, optimization]

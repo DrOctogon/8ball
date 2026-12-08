@@ -1,0 +1,17 @@
+story_id: e41s13
+title: commercial-tutorial
+spec: e41s13-commercial-tutorial.md
+status: done
+bcps: 1
+risk: P3
+tasks:
+  - id: 1
+    description: "Write it and check it in CI"
+    verify: "cargo test -p eightball-cli --test doc_examples"
+    risk: P3
+    status: done
+  - id: 2
+    description: "Register the tests and docs"
+    verify: "cargo test -p eightball-templates -p eightball-cli"
+    risk: P3
+    status: done

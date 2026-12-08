@@ -1,0 +1,12 @@
+story_id: e41s06
+title: Residential tutorial and Real estate gallery category
+spec: e41s06-residential-tutorial-and-gallery.md
+status: implemented
+bcps: 1
+risk: P3
+tasks:
+  - id: 1
+    description: "Write the page with CI-checked command blocks"
+    verify: "cargo test -p eightball-cli --test doc_examples"
+    risk: P3
+    status: done

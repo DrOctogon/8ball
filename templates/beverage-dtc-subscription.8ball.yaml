@@ -14,10 +14,11 @@
 # first order plus conversion × the subscription margin of the months the customer is still
 # subscribed), against CAC.
 #
-# Checks. With the modes (CAC $40, conversion 40%, churn 12%, shipping $11), the subscription
-# margin is 36 × 0.97 − 9 − 11 − 3% × (9 + 11) ≈ $14.32 a case and the first-order margin
-# 25 × 0.97 − 20 − 0.60 ≈ $3.65; a subscriber stays (1 − 0.88^24) / 0.12 ≈ 7.9 of the 24 months,
-# so a customer is worth about 3.65 + 0.40 × 7.9 × 14.32 ≈ $49, a little above CAC.
+# Checks. With central values (CAC at its mean of $40; conversion 40%, churn 12% and shipping
+# $11 at their modes), the subscription margin is 36 × 0.97 − 9 − 11 − 3% × (9 + 11) ≈ $14.32
+# a case and the first-order margin 25 × 0.97 − 20 − 0.60 ≈ $3.65; a subscriber stays
+# (1 − 0.88^24) / 0.12 ≈ 7.9 of the 24 months, so a customer is worth about
+# 3.65 + 0.40 × 7.9 × 14.32 ≈ $49, a little above CAC.
 # Results (seed 7): cohort value per customer about $47 (90% between $29 and $68) and LTV/CAC
 # about 1.2 (P(LTV/CAC ≥ 3), the common rule of thumb, is about 0.3%). The 24-month cumulative
 # contribution is about −$50,000 (P(positive) ≈ 38%; NPV about −$60,000, VaR 95% −$428,000):

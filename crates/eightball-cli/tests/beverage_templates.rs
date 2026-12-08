@@ -128,7 +128,7 @@ fn beverage_ingredient_cost_risk_fixes_half_the_cans() {
 fn beverage_dtc_subscription_barely_covers_its_cac() {
     let run = clean_run("beverage-dtc-subscription");
     let ltv = mean(&run, "cohort_value");
-    // The header's hand check with the modes gives about $49.
+    // The header's hand check with central values gives about $49.
     assert!((42.0..52.0).contains(&ltv), "cohort value {ltv}");
     let ratio = mean(&run, "ltv_to_cac");
     assert!((1.1..1.4).contains(&ratio), "LTV/CAC {ratio}");

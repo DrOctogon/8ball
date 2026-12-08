@@ -662,7 +662,7 @@ def test_beauty_templates_validate_and_run(template_id, sources, tmp_path):
 
 @pytest.mark.parametrize("template_id", [
     "nail-gel-polish-launch", "nail-salon-unit-economics", "nail-press-on-dtc-subscription",
-    "nail-shade-seasonality-inventory",
+    "nail-shade-seasonality-inventory", "nail-salon-expansion-scenarios",
 ])
 def test_nail_templates_validate_and_run(template_id, tmp_path):
     for m in (eb.Model.from_template(template_id), eb.Model.from_template(template_id, write_to=str(tmp_path))):

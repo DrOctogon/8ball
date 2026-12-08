@@ -122,3 +122,47 @@ fn nail_shade_seasonality_inventory_forecasts_spring_and_raises_the_trend_buy() 
     assert!((12e3..=17e3).contains(&trend), "{best}");
     assert!(best["requirements"][0].as_f64().unwrap() <= 0.2, "{best}");
 }
+
+#[test]
+fn nail_salon_expansion_scenarios_rank_staffing_risk_worst() {
+    let run = clean_run("nail-salon-expansion-scenarios");
+    let base = mean(&run, "npv");
+    assert!((40e3..110e3).contains(&base), "base NPV {base}");
+    let v = json_of(
+        &["--json", "scenarios", "--seed", "7"],
+        &model("nail-salon-expansion-scenarios"),
+    );
+    let labels: Vec<&str> = v["comparison"]["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        labels,
+        ["base", "slow_ramp", "technician_shortage", "franchise"]
+    );
+    let npv = v["comparison"]["outputs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["output"] == "npv")
+        .unwrap();
+    let means: Vec<f64> = npv["stats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["stat"] == "mean")
+        .unwrap()["values"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_f64().unwrap())
+        .collect();
+    // Common random numbers: the base run of `scenarios` is the plain run.
+    assert_eq!(means[0], base);
+    assert!(
+        means[2] < means[1] && means[1] < means[0] && means[0] < means[3],
+        "{means:?}"
+    );
+}

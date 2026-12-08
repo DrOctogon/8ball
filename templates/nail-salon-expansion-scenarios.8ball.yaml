@@ -1,0 +1,125 @@
+# Nail salon expansion scenarios: should the owner of a successful nail salon open a second,
+# company-owned 8-chair location, and how much does the answer depend on how fast it fills, on
+# finding technicians, or on franchising the location instead?
+#
+# Mechanics (monthly, over a 5-year lease). Chair utilisation ramps up from opening towards a
+# peak (time constant ramp_months). Each month only a share of the chairs is staffed (technician
+# hiring and turnover, drawn per month). Revenue = chairs × hours open × utilisation × staffed
+# share × revenue per booked chair-hour. Company-owned: technicians on commission (plus payroll
+# costs), product and card fees vary with revenue; rent, other fixed costs and a salon manager
+# are fixed; opening marketing in the first three months; the fit-out (pedicure spas, ventilation,
+# stations) is paid up front, with an overrun. Franchised: a franchisee pays the fit-out and runs
+# the salon; the owner pays to set up franchising, receives a fee at signing and a royalty on
+# revenue.
+# `8ball scenarios MODEL` runs the base case and each named scenario with the same seed and the
+# same random numbers (common random numbers), so the differences between them are the effect
+# of the scenario, not sampling noise; `8ball run MODEL --scenario franchise` runs one.
+#
+# Results (`8ball scenarios MODEL --seed 7`; NPV at 10% a year): base ≈ $73,000 with
+# P(NPV ≥ 0) ≈ 80% and payback in about 40 months; slow ramp ≈ −$45,000 (P ≈ 26%, payback
+# about 54 months); technician shortage ≈ −$88,000 (P ≈ 10%); franchise ≈ $131,000 (P = 100%:
+# no fit-out at risk, but only about $3,000 a month of royalty, and it needs a franchisee).
+# Staffing risk hurts more than a slow ramp: an unfilled chair loses revenue in all 60 months, a
+# slow ramp mostly in the first two years. Open the second salon only with technicians lined up.
+#
+# Where the numbers come from: every number (chairs, hours, revenue per booked hour, commission,
+# costs, rent, fit-out, ramp, staffing, franchise fee and royalty) is an illustrative assumption
+# for a mid-price US nail salon, not taken from a survey; revenue per booked chair-hour is the
+# service mix of nail-salon-unit-economics (about $55).
+schema: 8ball/v0
+name: Nail salon expansion scenarios
+description: Second nail salon location over a 5-year lease — ramp-up, technician staffing and rent — in base, slow-ramp, technician-shortage and franchise scenarios.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 3905
+
+timeline: { periods: 60, start: 1 }   # months after opening
+
+inputs:
+  chairs: 8
+  hours_open: 260                 # per chair per month
+  revenue_per_booked_hour: 55     # service mix of nail-salon-unit-economics
+  commission_rate: 0.50
+  payroll_cost_rate: 0.12
+  product_rate: 0.10              # product and disposables as a share of revenue
+  card_fee_rate: 0.03
+  rent: 5500
+  other_fixed: 2500               # utilities, insurance, software, laundry, licences
+  salon_manager: 3000              # lead technician's management allowance
+  opening_marketing: 15000        # per month, months 1-3
+  fitout: 120000                  # build-out, pedicure spas, ventilation, stations, signage
+  franchise: 0                    # 1 = franchise the location instead of owning it
+  franchise_fee: 30000            # paid by the franchisee at signing
+  franchise_setup: 25000          # owner's legal, disclosure and training costs to franchise
+  royalty_rate: 0.05              # of the franchised salon's revenue
+  discount_rate: 0.10             # annual
+
+assumptions:
+  peak_utilisation:
+    label: Booked share of staffed chair-hours once established
+    dist: { type: beta_pert, min: 0.45, mode: 0.60, max: 0.75 }
+  ramp_months:
+    label: Ramp-up time constant (months)
+    dist: { type: triangular, min: 3, mode: 6, max: 12 }
+  staffed_share:
+    label: Share of chairs staffed in the month
+    dist: { type: beta_pert, min: 0.70, mode: 0.90, max: 1.0 }
+    per_period: true
+  fitout_overrun:
+    label: Fit-out cost versus budget
+    dist: { type: triangular, min: 0.95, mode: 1.10, max: 1.40 }
+
+formulas:
+  monthly_rate: (1 + discount_rate) ^ (1 / 12) - 1
+  utilisation: peak_utilisation * (1 - EXP(-PERIOD() / ramp_months))
+  revenue: chairs * hours_open * utilisation * staffed_share * revenue_per_booked_hour
+  variable_rate: commission_rate * (1 + payroll_cost_rate) + product_rate + card_fee_rate
+  owned_contribution: revenue * (1 - variable_rate) - rent - other_fixed - salon_manager - IF(PERIOD() <= 3, opening_marketing, 0)
+  contribution: IF(franchise = 1, royalty_rate * revenue, owned_contribution)
+  upfront: IF(franchise = 1, franchise_setup - franchise_fee, fitout * fitout_overrun)
+  npv: NPV(monthly_rate, contribution) - upfront
+  cumulative_cash: PREV(cumulative_cash, -upfront) + contribution
+  underwater: IF(cumulative_cash < 0, 1, 0)
+  # Months with cumulative cash below zero (≈ payback month; 60 = not within the lease).
+  months_to_payback: SUM(underwater)
+
+outputs:
+  npv:
+    label: NPV of the second location over the lease
+    format: currency
+    certainty: { min: 0 }
+    risk: { confidence: 0.95 }
+  cumulative_cash:
+    label: Cumulative cash after the up-front cost
+    format: currency
+  months_to_payback:
+    label: Months until cumulative cash turns positive (60 = not within the lease)
+  contribution:
+    label: Monthly contribution to the owner
+    format: currency
+
+scenarios:
+  slow_ramp:
+    description: The new neighbourhood takes longer to find the salon and settles lower.
+    assumptions:
+      ramp_months:
+        dist: { type: triangular, min: 6, mode: 12, max: 18 }
+      peak_utilisation:
+        params: { mode: 0.55 }
+  technician_shortage:
+    description: Licensed technicians are scarce locally; chairs stay empty more often.
+    assumptions:
+      staffed_share:
+        dist: { type: beta_pert, min: 0.50, mode: 0.70, max: 0.90 }
+  franchise:
+    description: Franchise the location; the franchisee pays the fit-out and a fee, the owner earns a royalty.
+    inputs:
+      franchise: 1
+
+meta:
+  created_by: human
+  tags: [template, nail, beauty, salon, expansion, timeline, scenarios]

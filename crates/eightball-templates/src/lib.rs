@@ -122,6 +122,10 @@ pub const TEMPLATES: &[Template] = &[
         "Nail: core and trend shade order (forecast from synthetic sales)"
     ),
     t!(
+        "nail-salon-expansion-scenarios",
+        "Nail: second salon location (scenarios)"
+    ),
+    t!(
         "product-launch-decision-tree",
         "Product launch decision tree (test market, launch or license)"
     ),

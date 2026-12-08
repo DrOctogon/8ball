@@ -1,0 +1,16 @@
+# Real estate tutorials
+
+Step-by-step tutorials for the US real estate templates (the **Real estate** category of the
+desktop template gallery). Each builds a small model from scratch, runs it, reads the results,
+compares a recession and a rate shock, makes the decision and then opens the full template.
+
+> These models support one decision under the stated assumptions. They are not investment
+> advice; guidance will be added in a future version of 8ball.
+
+<!-- Real estate tutorials, residential (e41). -->
+- [Should you buy a house to rent out?](tutorial-real-estate-residential.md) — a single-family
+  rental: IRR, NPV and the chance of loss, a tornado chart, recession and rate-shock scenarios, the
+  decision, and a PDF deal memo from the `re-res-single-family-rental` template.
+<!-- End of real estate tutorials, residential. -->
+
+The templates themselves are listed in [Build a model](build-a-model.md#real-estate-templates).

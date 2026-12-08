@@ -601,25 +601,63 @@ after `build`, compile once in the measure.
 **Targets.** Not shown: no Supplementary run finished on this machine, so neither "Supplementary
 under 1 GB peak" nor "full Ofgem under 2 minutes" can be claimed or refuted from these runs.
 
-## After e34 (partial: first sample only)
+## After e34
 
-e34s01 (text values in the engine) and e34s03 (the importer converts text-valued cells) are in;
-e34s02 (text keys in lookups) is not. Same method as "After e33" (release measure example,
-`--iterate`, `timeout 600`); *before* is `7fdbe48` (feat/e33 HEAD), *after* is the e34 branch at the
-importer commit. The measure now also compares every imported text cell with its cached text,
-exactly (a line `text: k of n imported text cells equal the workbook's text`).
+e34s01 (text values in the engine), e34s03 (the importer converts text-valued cells, refuses the
+uncertain ones with their own reasons) and `XLOOKUP` (exact match, imported as `INDEX`/`MATCH`) are
+in; text cells in lookup tables and per-trial text keys (rest of e34s02) are not. Same method as
+"After e33" (release measure example, `--iterate`, `timeout 600` per workbook, all workbooks run in
+parallel on a loaded machine, so the times below are indicative only); *before* is `origin/v2`
+(`c1493ac`), *after* is feat/e34 at `7ea2011`. The measure compares every imported text cell with its
+cached text exactly.
 
-- First sample (27 workbooks): converted 5,302 → 5,443 (74.7% → 76.7%), imported 6,258 → 6,400
-  (88.2% → 90.2%), handled 6,481 → 6,481 (91.3%; unchanged in every workbook). Values: 6,145 of
-  6,145 numeric cells match (1e-6) before and after; 141 of 141 imported text cells equal the
-  workbook's text. Presentation 223 → 81; `text value` 16 → 4 and `text value (via precedents)`
-  127 → 4; new `formula rejected by the 8ball engine` 12 (+123 via precedents): text in arithmetic
-  or compared with a number (`E028`), cells that were refused as text before.
-- Templates: all 34 `8ball run --seed 7 --json` byte-identical to `7fdbe48` (run id and timing
-  stripped).
-- Ofgem: not re-measured (the workbooks are not on this machine). The "After e28" blockers named
-  text values (238,552 cells), `LEFT` (74,198), `VALUE` and `XLOOKUP`; `LEFT`/`VALUE` and text values
-  are now translated, `XLOOKUP` and text lookup keys (e34s02) are not.
+| Workbook | Formula cells | Converted | Approximated | Imported | Handled | Time, peak RSS (after) |
+|---|---:|---:|---:|---:|---:|---|
+| Annex 2 wholesale cost allowance | 541,893 | 18.9% → 19.0% | 2.0% → 2.0% | 20.9% → 20.9% | 42.5% → 38.2% | 394 s, 1.06 GB |
+| Annex 3 network, electricity (v1.25) | 466,914 | 32.2% → 32.2% | 2.5% → 2.5% | 34.7% → 34.7% | 99.4% → 99.4% | 401 s, 1.06 GB |
+| Annex 3 network, gas (v1.21) | 46,583 | 0.0% → 0.1% | 16.0% → 16.0% | 16.0% → 16.1% | 48.9% → 48.9% | 44 s, 0.13 GB |
+| Annex 4 policy cost allowance (v1.25) | 10,582 | 7.0% → 11.1% | 12.9% → 12.9% | 20.0% → 24.1% | 50.1% → 56.3% | 8 s, 0.07 GB |
+| Annex 5 smart metering and industry charges (v1.22) | 3,334 | 42.3% → 42.3% | 44.9% → 47.3% | 87.2% → **89.6%** | 91.2% → 91.5% | 5 s, 0.03 GB |
+| Annex 8 adjustment allowance (v1.14) | 4,868 | 32.2% → 32.2% | 0.7% → 0.7% | 35.4% → 35.4% | 35.9% → 35.9% | 5 s, 0.03 GB |
+| Annex 9 levelisation and levelised cap levels | 33,680 | 32.3% → 44.4% | 45.6% → 45.6% | 78.2% → **90.3%** | 83.4% → 92.2% | 36 s, 0.13 GB |
+| Default tariff cap level | 166,569 | 6.1% → 10.3% | 15.8% → 15.8% | 21.9% → 26.1% | 52.3% → 53.4% | 209 s, 0.44 GB |
+| Pre-levelised rates model (v1.30) | 164,079 | 5.7% → 10.3% | 14.8% → 14.8% | 20.6% → 25.1% | 54.9% → 56.0% | 204 s, 0.43 GB |
+| Supplementary workbook: demand and losses (v1.19) | 1,717,444 | timed out | timed out | timed out | timed out | > 600 s (killed), before and after |
+| **Pooled, 9 measured workbooks (1,438,502 cells)** | | **20.0% → 21.3%** | **6.9% → 6.9%** | **26.9% → 28.2%** | **64.8% → 63.7%** | |
+| Mean of the 9 workbooks | | 19.6% → 22.4% | 17.2% → 17.5% | 37.2% → 40.3% | 62.1% → 63.5% | |
+
+**Values.** 0 mismatches: 361,685 of 361,685 imported cells with a numeric or date cached value match
+to 1e-6, before and after (no iterated cells); 18,779 of 18,779 imported text cells equal the
+workbook's text exactly (after; before none were imported). First sample (27 workbooks, 7,099
+cells): converted 74.7% → 76.7%, imported 88.2% → 90.2%, handled 91.3% → 91.3%; 6,145 of 6,145
+numeric and 141 of 141 text cells match.
+
+**Handled falls on Annex 2** (42.5% → 38.2%, presentation 117,101 → 93,531 cells): a refused text
+cell is now presentation only when no imported *or refused* cell reads it, so a refused reader's
+"depends on refused cell" points at a cell that says why; before, those cells were counted as
+presentation. Their readers were refused before and after.
+
+**Templates.** All 34 `8ball run --seed 7 --json` identical to `origin/v2` (run id, duration and
+`started_at_unix_ms` stripped).
+
+**Target.** The e34 target, above 60% imported on Ofgem, is **not reached**: 28.2% pooled over the 9
+measured workbooks (21.3 exact, 6.9 approximated), 40.3% on the per-workbook mean. Annex 5 (89.6%)
+and Annex 9 (90.3%) pass it. Text values and `LEFT` are no longer blockers as such, and `XLOOKUP`
+has no refused cells left; the cells they gated stop at the next blocker, mostly Excel's implicit
+text-to-number conversion, which 8ball refuses by design (`E028`).
+
+Remaining blockers after e34 (cells in the 9 workbooks; own / via precedents), ranked:
+
+| Reason | Own | Via precedents | Where, and what would lift it |
+|---|---:|---:|---|
+| text used as a number (`E028`) | 139,562 | 34,988 | default tariff 59,673, pre-levelised 56,511, gas 10,588, Annex 2 6,652: text in arithmetic or compared with a number (`RIGHT($C10,4)-2000`). Needs an explicit coercion rule (Excel's text→number in arithmetic), refused today by design |
+| locale-dependent VALUE | 30,780 | 114,912 | all Annex 2: `VALUE(MID($C10,2,1))` on per-trial quarter labels. A one-character `LEFT`/`MID`/`RIGHT` is a digit or an error in every locale, so `VALUE` of it can be imported; or prove the text from deterministic precedents |
+| text value | 88,633 | 36,501 | Annex 2 88,428: text in `INDEX`/lookup ranges (e34s02: text table cells, per-trial text keys) |
+| array formula | 42,026 | 30,397 | unchanged |
+| formula rejected by the 8ball engine | 1,128 | 1,320 | other engine rejections |
+| unsupported construct, range outside an aggregate, ISBLANK, COUNTA | 1,104 | 684 | unchanged |
+
+Plus the Supplementary workbook's time-out (performance, e33s03).
 
 ## Proposed slicing
 

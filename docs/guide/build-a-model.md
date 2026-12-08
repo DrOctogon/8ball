@@ -196,6 +196,7 @@ Templates for nail polish and gel brands and nail salons, listed under Beauty & 
 | `nail-gel-polish-launch` | Launch a gel polish line nationally now, test-market it first, or stop? | `decision_tree` with simulated payoffs per market, LED/UV kit attach rate, listing fees, certainty-equivalent rollback and break-even probabilities |
 | `nail-salon-unit-economics` | What does an 8-chair salon make a month, commission or booth rent, and what should a gel manicure cost? | service mix with prices, durations and product cost; chair capacity; break-even utilisation; text output (`better_staffing`); technician pay checked against BLS OEWS 39-5092; grid optimization of the gel price |
 | `nail-press-on-dtc-subscription` | Is $60k a month of paid acquisition for a press-on nail subscription worth it, and what is a customer worth against CAC? | monthly timeline with `PREV`, subscriber stock and churn, sizing-fit returns, correlated conversion and churn, cohort value with `PERIOD()`, LTV/CAC certainty, payback months |
+| `nail-shade-seasonality-inventory` | How many core and limited-edition trend shade bottles to order for spring? | forecast from synthetic weekly sales (`resample` to monthly means, seasonal methods, holdout), `from_forecast` with `aggregate: mean`, carry-over and markdowns, CMA-ES over two orders with a fill-rate chance requirement |
 
 ```sh run
 8ball tree templates/nail-gel-polish-launch.8ball.yaml

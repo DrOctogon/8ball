@@ -118,6 +118,10 @@ pub const TEMPLATES: &[Template] = &[
         "Nail: press-on DTC subscription (CAC, churn, cohort value)"
     ),
     t!(
+        "nail-shade-seasonality-inventory",
+        "Nail: core and trend shade order (forecast from synthetic sales)"
+    ),
+    t!(
         "product-launch-decision-tree",
         "Product launch decision tree (test market, launch or license)"
     ),
@@ -209,6 +213,10 @@ pub const DATA: &[(&str, &str)] = &[
     (
         "data/beauty-serum-weekly-sales.csv",
         include_str!("../../../templates/data/beauty-serum-weekly-sales.csv"),
+    ),
+    (
+        "data/nail-core-shades-weekly-sales-synthetic.csv",
+        include_str!("../../../templates/data/nail-core-shades-weekly-sales-synthetic.csv"),
     ),
     (
         "data/us-retail-holidays.csv",

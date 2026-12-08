@@ -1,0 +1,116 @@
+# Office lease renew vs relocate (tenant's view): a company's 25,000 rsf office lease expires.
+# Renew at the landlord's offer, or move to a more efficient 23,000 rsf in another building with
+# a bigger improvement allowance and more free rent?
+#
+# This model supports one decision under the stated assumptions. It is not investment advice;
+# guidance will be added in a future version of 8ball.
+#
+# Units and conventions: US dollars; space in rentable square feet (rsf); rents in $ per rsf per
+# year, full-service gross (the landlord pays operating costs and taxes); 10-year leases with 3%
+# yearly step-ups; rent paid in yearly sums at year end; one-off costs at the start (not
+# discounted); costs discounted at the tenant's 8% cost of capital; before income tax.
+#
+# Mechanics. Renew: $42/rsf with 3 months free in year 1 and a $10/rsf refresh allowance against
+# a $15/rsf refresh. Relocate: the new rent (drawn, $36-42/rsf) with 8 months free; a $70/rsf
+# tenant improvement allowance against a drawn build-out cost ($95-165/rsf; the tenant pays the
+# excess); moving, furniture, cabling and signage ($12-28/rsf); 0-4 months of holdover rent at
+# 150% of today's $40/rsf in the old space while the new one is finished; and 1-7 lost work days
+# for each of 110 people at $650 a day. Output: PV of renewing − PV of relocating (positive =
+# relocating is cheaper).
+#
+# Results (seed 7). PV of renewing $7.81M (fixed: the offer is known). PV of relocating mean
+# $8.41M (P5 $7.77M, P95 $9.14M), of which one-off costs mean $2.22M (build-out overage about
+# $1.30M, moving $0.45M, lost days $0.26M, overlap rent $0.21M). Saving from relocating: mean
+# −$601,000 (median −$578,000, P5 −$1.32M, P95 +$43,000); relocating is cheaper in 6.5% of trials.
+# Tornado: build-out cost swings the saving by about $0.9M, the new rent by $0.53M, overlap months
+# $0.29M, lost days $0.24M. Under these assumptions renewing is cheaper, unless the new landlord
+# raises the allowance: at $95/rsf instead of $70 the median saving is about zero (relocating
+# cheaper in 50% of trials; checked by rerunning with that input). Hand check (renew): $1.05M a
+# year growing 3% for 10 years at 8% is $7.93M, less 3 free months ($262,500 / 1.08), plus the
+# $125,000 refresh = $7.81M. Office space efficiency, staff disruption and the new building's
+# quality are left out.
+#
+# Where the numbers come from: every number is an illustrative assumption for a mid-size US
+# office market, not from a survey or a listing: rents, free rent, allowances, build-out and
+# moving costs, overlap, the holdover premium, lost days and the cost
+# of a day, and the discount rate. Replace them with the landlord's renewal proposal, the new
+# landlord's proposal, a contractor's estimate and your mover's quote.
+schema: 8ball/v0
+name: Office lease renew vs relocate
+description: A tenant's office lease expires — renew at the landlord's offer or move to new space with an improvement allowance and free rent, paying the build-out overage, moving, overlap rent and lost work days; present value of 10 years of occupancy cost.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4104
+
+timeline: { periods: 10, start: 1 }   # lease years
+
+inputs:
+  # Renewal offer for the current 25,000 rentable sf (rsf): full-service gross rent per rsf per
+  # year (the landlord pays operating costs and taxes), fixed yearly step-ups.
+  current_rsf: 25000
+  current_rent_psf: 40.00         # last year of the expiring lease
+  renewal_rent_psf: 42.00
+  renewal_free_months: 3
+  renewal_allowance_psf: 10.00    # refresh allowance (paint, carpet)
+  renewal_refresh_psf: 15.00      # what the refresh costs the tenant before the allowance
+  # New space: a more efficient plan needs fewer rsf; the landlord's allowance pays for part of
+  # the build-out.
+  new_rsf: 23000
+  new_free_months: 8
+  new_allowance_psf: 70.00        # tenant improvement (TI) allowance
+  rent_step: 0.03                 # yearly step-up in both leases
+  overlap_rent_premium: 1.5       # holdover rent in the old space, times the current rent
+  headcount: 110
+  cost_per_work_day: 650          # salary and benefits of one person for one lost day
+  discount_rate: 0.08             # the tenant's cost of capital
+
+assumptions:
+  new_rent_psf:
+    label: Full-service gross rent per rsf in the new space (year 1)
+    dist: { type: triangular, min: 36, mode: 38.5, max: 42 }
+  buildout_psf:
+    label: Build-out cost of the new space per rsf
+    dist: { type: triangular, min: 95, mode: 120, max: 165 }
+  moving_cost_psf:
+    label: Moving, furniture, cabling and signage per rsf of new space
+    dist: { type: triangular, min: 12, mode: 18, max: 28 }
+  overlap_months:
+    label: Months paying holdover rent in the old space while the new space is finished
+    dist: { type: triangular, min: 0, mode: 1, max: 4 }
+  lost_work_days:
+    label: Work days lost per person to the move
+    dist: { type: triangular, min: 1, mode: 3, max: 7 }
+
+formulas:
+  step: (1 + rent_step) ^ (PERIOD() - 1)
+  renew_rent: current_rsf * renewal_rent_psf * step * IF(PERIOD() = 1, 1 - renewal_free_months / 12, 1)
+  relocate_rent: new_rsf * new_rent_psf * step * IF(PERIOD() = 1, 1 - new_free_months / 12, 1)
+  # One-off costs at the start (year 0, not discounted).
+  renew_upfront: current_rsf * MAX(0, renewal_refresh_psf - renewal_allowance_psf)
+  buildout_overage: new_rsf * MAX(0, buildout_psf - new_allowance_psf)
+  overlap_rent: current_rsf * current_rent_psf * overlap_rent_premium * overlap_months / 12
+  relocate_upfront: buildout_overage + new_rsf * moving_cost_psf + overlap_rent + headcount * cost_per_work_day * lost_work_days
+  pv_renew: renew_upfront + NPV(discount_rate, renew_rent)
+  pv_relocate: relocate_upfront + NPV(discount_rate, relocate_rent)
+  relocation_saving: pv_renew - pv_relocate
+
+outputs:
+  relocation_saving:
+    label: PV of renewing minus PV of relocating (positive = relocate)
+    format: currency
+    certainty: { min: 0 }
+    risk: { confidence: 0.95 }
+  pv_relocate:
+    label: PV of 10 years of occupancy cost, relocate
+    format: currency
+  relocate_upfront:
+    label: One-off cost of relocating
+    format: currency
+
+meta:
+  created_by: human
+  tags: [template, real-estate, commercial, office, lease, npv, timeline, decision]

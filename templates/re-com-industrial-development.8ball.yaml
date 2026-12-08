@@ -1,0 +1,183 @@
+# Industrial development: should a developer build a 120,000 sf warehouse on $2.4M of land, and
+# then sell it as soon as it is leased (stabilised) or hold it 5 years?
+#
+# This model supports one decision under the stated assumptions. It is not investment advice;
+# guidance will be added in a future version of 8ball.
+#
+# Units and conventions: US dollars; building area in square feet (sf); rents in $ per sf per year,
+# triple net; rates are decimals a year; costs today's dollars unless escalated; before income
+# tax and without the equity's leverage (the construction loan's interest is a cost).
+#
+# Mechanics. Hard cost = 120,000 sf × $95/sf × (1 + escalation) × (1 + overrun). Escalation is
+# the forecast average of the producer price index for new warehouse building construction over
+# the next 12 months (the contract is let during that time) over its latest value; the overrun is
+# drawn (−2% to +15%). Soft costs are 18% of the hard cost budget, leasing costs $4/sf. A
+# construction loan of 60% of these costs at 7.25% is drawn on average 55% during construction
+# (10-16 months) and fully during lease-up (3-18 months); its interest is capitalised (rent during
+# lease-up is left out). Stabilised NOI = 120,000 × (market rent × (1 + rent change at lease-up)
+# × 95% − $0.25 own costs); a slower lease-up comes with a weaker rent (correlation −0.5).
+# Yield on cost = NOI / total cost; development spread = yield on cost − exit cap rate. Decision
+# `hold`: 0 sells at stabilisation at NOI / exit cap less 2% costs; 1 holds 5 years (rent growth,
+# a $0.15/sf reserve) and sells at the end of year 5 at the exit cap plus a drift, discounted at
+# the developer's 7.5% required return. Profit on cost = value at stabilisation / total cost − 1.
+#
+# Results (seed 7; a plain run sells). Escalation mean 3.9% (P5 1.1%, P95 7.3%); the index rose
+# 5.5% in the 12 months to October 2026 (237.470 to 250.628). Total cost mean $18.47M (P5
+# $17.64M, P95 $19.47M); stabilised NOI about $1.15M; yield on cost 6.22% against an exit cap of
+# about 5.83%: development spread mean 0.30% (30 basis points; positive in 76% of trials), a thin
+# margin for the risks of building and leasing. Sell: profit on cost mean 3.2%
+# (P5 −8.8%, P95 15.5%), a profit in 67% of trials, development profit mean $578,000. `8ball
+# decision-table MODEL --vars hold --output development_profit --seed 7`: sell $578,000, hold
+# $694,000 (profit on cost 3.9%, a profit in 67%); `8ball optimize MODEL --seed 7` picks hold.
+# Holding wins by little, because the initial yield at the exit cap (about 5.8%) plus rent growth
+# (2.7% a year on average) is more than the 7.5% required return, even after the cap rate drifts.
+# Hand check: land $2.4M + hard $11.4M × 1.039 × 1.053 + soft $2.05M + leasing $0.48M =
+# $17.40M; interest on 60% of it at 7.25% for (0.55 × 12.7 + 10.0) months / 12 ≈ $1.07M; total
+# ≈ $18.47M. With so thin a spread the result turns on the site cost, the hard cost and the rent:
+# a pre-lease at a higher rent or a lower contract price moves it most.
+#
+# Data (fetched; the snapshot in data/ runs offline, `8ball data refresh MODEL` fetches again):
+# Producer Price Index by Industry: New Warehouse Building Construction (BLS series
+# PCU236221236221 as published on FRED; monthly, index December 2004 = 100, not seasonally
+# adjusted; title, base and adjustment read on https://fred.stlouisfed.org/series/PCU236221236221
+# on 2026-12-08), 2004-12 … 2026-10, fetched 2026-12-08 from the public CSV
+# https://fred.stlouisfed.org/graph/fredgraph.csv?id=PCU236221236221 into
+# data/fred-ppi-warehouse-construction.csv; October 2026 is 250.628 (BLS revises the latest
+# months). Illustrative assumptions, not from any survey, bid or sale: the land cost, the hard
+# cost per sf, soft and leasing costs, overrun, construction and lease-up time, the loan terms
+# (a floating SOFR-based rate, not checked against SOFR), market rent and its change, vacancy,
+# own costs, reserve, cap rates and drift, rent growth, selling costs and the required return.
+schema: 8ball/v0
+name: Industrial development
+description: Build a 120,000 sf warehouse and sell it at stabilisation or hold it 5 years — profit on cost and the development yield spread with cost overruns, hard-cost escalation from the fetched PPI for new warehouse construction, construction loan interest and lease-up time.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4103
+
+data:
+  warehouse_ppi:
+    source: data/fred-ppi-warehouse-construction.csv
+    time: date
+    value: ppi_warehouse
+    fetch: { source: fred, series: PCU236221236221 }
+    # Frozen example snapshot: no staleness warning (W008). Delete this line in your own
+    # model to be warned when the snapshot is older than twice the source's cadence.
+    max_age_days: 3650
+    units: index Dec 2004=100
+    adjustment: nsa
+
+forecasts:
+  warehouse_ppi_path:
+    series: warehouse_ppi
+    horizon: 12
+    methods: [single_exponential_smoothing, damped_trend]
+    validation: { kind: holdout, size: 12 }
+
+timeline: { periods: 5, start: 1 }   # years of the hold after stabilisation
+
+inputs:
+  building_sf: 120000
+  land_cost: 2400000
+  hard_cost_psf: 95.00            # today's contractor price per sf
+  ppi_latest: 250.628             # PCU236221236221, October 2026 (last value in the snapshot)
+  soft_cost_rate: 0.18            # design, permits, fees, insurance: of the hard cost budget
+  leasing_cost_psf: 4.00          # commissions and tenant allowances at lease-up
+  loan_to_cost: 0.60              # construction loan, of the cost before interest
+  construction_loan_rate: 0.0725  # floating rate, SOFR plus a spread (illustrative)
+  average_draw: 0.55              # average share of the loan drawn during construction
+  market_rent_psf: 10.50          # per sf per year, triple net, at lease-up
+  stabilised_vacancy: 0.05
+  nonrecoverable_psf: 0.25        # landlord's own costs per sf per year
+  reserve_psf: 0.15               # capital reserve per sf per year
+  selling_cost_rate: 0.02
+  discount_rate: 0.075            # the developer's required unlevered return on a hold
+
+decisions:
+  hold: { type: discrete, values: [0, 1] }   # 0 = sell at stabilisation, 1 = hold 5 years then sell
+
+assumptions:
+  hard_cost_index:
+    label: Average warehouse construction PPI over the next 12 months (forecast)
+    from_forecast: { forecast: warehouse_ppi_path, aggregate: mean }
+  cost_overrun:
+    label: Hard cost overrun beyond the escalated budget
+    dist: { type: triangular, min: -0.02, mode: 0.03, max: 0.15 }
+  construction_months:
+    label: Months from groundbreaking to completion
+    dist: { type: triangular, min: 10, mode: 12, max: 16 }
+  leaseup_months:
+    label: Months from completion to full occupancy
+    dist: { type: triangular, min: 3, mode: 9, max: 18 }
+  rent_change:
+    label: Market rent at lease-up vs today's estimate
+    dist: { type: triangular, min: -0.10, mode: 0.0, max: 0.05 }
+  exit_cap:
+    label: Cap rate at stabilisation
+    dist: { type: triangular, min: 0.0525, mode: 0.0575, max: 0.0675 }
+  cap_drift:
+    label: Change in the cap rate over a 5-year hold
+    dist: { type: triangular, min: -0.0025, mode: 0.0025, max: 0.01 }
+  rent_growth:
+    label: Yearly rent growth during the hold
+    dist: { type: triangular, min: 0.0, mode: 0.03, max: 0.05 }
+
+correlations:
+  method: gaussian_copula
+  pairs:
+    - [rent_change, leaseup_months, -0.5]
+
+formulas:
+  escalation: hard_cost_index / ppi_latest - 1
+  hard_cost: building_sf * hard_cost_psf * (1 + escalation) * (1 + cost_overrun)
+  soft_cost: soft_cost_rate * building_sf * hard_cost_psf
+  leasing_cost: building_sf * leasing_cost_psf
+  cost_before_interest: land_cost + hard_cost + soft_cost + leasing_cost
+  construction_loan: loan_to_cost * cost_before_interest
+  # Interest on the average balance while building, on the full loan during lease-up (rent
+  # during lease-up is left out); capitalised into the cost.
+  construction_interest: construction_loan * construction_loan_rate * (average_draw * construction_months + leaseup_months) / 12
+  total_cost: cost_before_interest + construction_interest
+  stabilised_noi: building_sf * (market_rent_psf * (1 + rent_change) * (1 - stabilised_vacancy) - nonrecoverable_psf)
+  yield_on_cost: stabilised_noi / total_cost
+  development_spread: yield_on_cost - exit_cap
+  sale_now: stabilised_noi / exit_cap * (1 - selling_cost_rate)
+  # Hold: yearly NOI less the reserve, then a sale at the end of year 5 on year-6 NOI.
+  hold_noi: stabilised_noi * (1 + rent_growth) ^ (PERIOD() - 1)
+  hold_cash_flow: hold_noi - building_sf * reserve_psf + IF(PERIOD() = 5, hold_noi * (1 + rent_growth) / (exit_cap + cap_drift) * (1 - selling_cost_rate), 0)
+  hold_value: NPV(discount_rate, hold_cash_flow)
+  value_at_stabilisation: IF(hold = 1, hold_value, sale_now)
+  profit_on_cost: value_at_stabilisation / total_cost - 1
+  development_profit: value_at_stabilisation - total_cost
+
+outputs:
+  profit_on_cost:
+    label: Profit on cost (value at stabilisation / total cost − 1)
+    format: percent
+    certainty: { min: 0 }
+    risk: { confidence: 0.95 }
+  development_profit:
+    label: Development profit at stabilisation
+    format: currency
+  development_spread:
+    label: Development yield spread (yield on cost − exit cap rate)
+    format: percent
+    certainty: { min: 0 }
+  yield_on_cost:
+    label: Yield on cost (stabilised NOI / total cost)
+    format: percent
+  total_cost:
+    label: Total development cost
+    format: currency
+
+optimize:
+  objectives:
+    - maximize: { output: development_profit, stat: mean }
+  trials_per_candidate: 5000
+
+meta:
+  created_by: human
+  tags: [template, real-estate, commercial, development, industrial, fetched-data, forecasting, decision]

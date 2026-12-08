@@ -106,6 +106,10 @@ pub const TEMPLATES: &[Template] = &[
         "Beauty: ingredient and FX margin at risk (fetched BLS PPI, ECB rates)"
     ),
     t!(
+        "nail-gel-polish-launch",
+        "Nail: gel polish launch (test market or national, decision tree)"
+    ),
+    t!(
         "product-launch-decision-tree",
         "Product launch decision tree (test market, launch or license)"
     ),

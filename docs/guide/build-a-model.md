@@ -187,6 +187,18 @@ Eight templates model decisions of a beauty brand (skincare, makeup, fragrance, 
 8ball frontier templates/beauty-influencer-marketing-mix.8ball.yaml --points 8
 ```
 
+### Nail-industry templates
+
+Templates for nail polish and gel brands and nail salons, listed under Beauty & cosmetics in the desktop gallery. Each header states the business question, the seed-7 results and where every number comes from: a cited public source (URL and year) or an illustrative assumption; synthetic data say so in the file name.
+
+| Template | Question | Features |
+|---|---|---|
+| `nail-gel-polish-launch` | Launch a gel polish line nationally now, test-market it first, or stop? | `decision_tree` with simulated payoffs per market, LED/UV kit attach rate, listing fees, certainty-equivalent rollback and break-even probabilities |
+
+```sh run
+8ball tree templates/nail-gel-polish-launch.8ball.yaml
+```
+
 ## Fit a distribution to data
 
 When past observations of an uncertain quantity exist, let the data choose the distribution. `8ball fit DATA --column COL`, MCP `fit_distribution` and Python `fit()` rank candidate families by Anderson–Darling (or Kolmogorov–Smirnov, AIC, BIC) and list a kernel density last.

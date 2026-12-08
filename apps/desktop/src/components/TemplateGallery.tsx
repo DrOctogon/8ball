@@ -46,7 +46,7 @@ const CATEGORY_BY_ID: Record<string, Category> = {
 };
 
 export function categoryOf(id: string): Category {
-  return id.startsWith("beauty-") ? "Beauty & cosmetics" : CATEGORY_BY_ID[id] ?? "Other";
+  return id.startsWith("beauty-") || id.startsWith("nail-") ? "Beauty & cosmetics" : CATEGORY_BY_ID[id] ?? "Other";
 }
 
 /** The model's top-level one-line `description:` (plain or quoted), or "". */

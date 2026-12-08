@@ -9,9 +9,9 @@ tasks:
     description: "Write the tutorial and the gallery categories"
     verify: "cargo test -p eightball-cli --test doc_examples; npm run build"
     risk: P3
-    status: in_progress
+    status: done
   - id: 2
     description: "Register, test and document it"
     verify: "cargo test -p eightball-templates -p eightball-cli"
     risk: P3
-    status: in_progress
+    status: done

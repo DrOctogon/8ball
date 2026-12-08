@@ -251,6 +251,7 @@ pub(crate) fn translate(
         top: true,
         ref_as_missing,
         parser: RefCell::new(parser),
+        guard: None,
     };
     e.expr(&tree)?;
     let mut notes = e.notes;
@@ -320,6 +321,9 @@ struct Emitter<'a, 'p> {
     ref_as_missing: bool,
     /// Parses the formula cells [`Emitter::possible`] reads.
     parser: RefCell<&'a mut Parser<'p>>,
+    /// Inside a branch of `IF(X = "lit", …)`: cell X and the texts of X that reach the branch
+    /// (see [`Emitter::if_guard`]).
+    guard: Option<(Key, Vec<String>)>,
 }
 
 pub(crate) fn is_text(v: &Data) -> bool {
@@ -737,6 +741,14 @@ impl Emitter<'_, '_> {
         } else {
             args
         };
+        // IF(X = "-", 0, X) with X text: the texts reaching X's branch read as numbers.
+        let guard = (f == Func::If)
+            .then(|| self.if_guard(args))
+            .flatten()
+            .filter(|g| self.guard_proves(args, g));
+        if let Some(g) = guard {
+            return self.guarded_if(args, g);
+        }
         if f == Func::If
             && let Some(k) = self.display_guard(args)
         {
@@ -1272,6 +1284,11 @@ impl Emitter<'_, '_> {
                 if r.from != r.to {
                     return None;
                 }
+                if let Some((k, texts)) = &self.guard
+                    && *k == (r.sheet, r.from)
+                {
+                    return Some(texts.clone());
+                }
                 let sheet = &self.book.sheets[r.sheet];
                 match (sheet.formulas.get(&r.from), sheet.value(r.from)) {
                     (Some(f), v) if is_text(v) && depth > 0 => {
@@ -1302,6 +1319,92 @@ impl Emitter<'_, '_> {
     fn plain_decimals(&self, n: &Node) -> bool {
         self.possible(n, (self.sheet, self.at), POSSIBLE_DEPTH)
             .is_some_and(|all| all.iter().all(|s| plain_decimal(s)))
+    }
+
+    /// `IF(X = "lit", a, b)`, `IF(X <> "lit", a, b)` or with `"lit" = X`, where X is one cell
+    /// showing text whose possible texts are known: X and, for `a` and `b`, the texts of X
+    /// that reach it (compared as Excel does, ignoring case).
+    fn if_guard(&self, args: &[Node]) -> Option<(Key, [Vec<String>; 2])> {
+        let [Node::CompareKind { kind, left, right }, _, _] = args else {
+            return None;
+        };
+        let equal = match kind {
+            OpCompare::Equal => true,
+            OpCompare::NonEqual => false,
+            _ => return None,
+        };
+        let (x, lit) = match (left.as_ref(), right.as_ref()) {
+            (x, Node::StringKind(lit)) | (Node::StringKind(lit), x) => (x, lit),
+            _ => return None,
+        };
+        let r = self.rect(x)?.ok()?;
+        if r.from != r.to || !self.yields_text(x) {
+            return None;
+        }
+        let texts = self.possible(x, (self.sheet, self.at), POSSIBLE_DEPTH)?;
+        let lit = lit.to_lowercase();
+        let (same, other): (Vec<String>, Vec<String>) =
+            texts.into_iter().partition(|t| t.to_lowercase() == lit);
+        Some((
+            (r.sheet, r.from),
+            if equal { [same, other] } else { [other, same] },
+        ))
+    }
+
+    /// For an `IF` with an [`Emitter::if_guard`]: whether every branch showing text beside a
+    /// number branch reads as a number with `VALUE` given the texts that reach it.
+    fn guard_proves(&mut self, args: &[Node], guard: &(Key, [Vec<String>; 2])) -> bool {
+        let mut needed = false;
+        for i in 1..=2 {
+            if self.yields_text(&args[i]) && !self.yields_text(&args[3 - i]) {
+                let outer = self.guard.replace((guard.0, guard.1[i - 1].clone()));
+                let ok = self.plain_decimals(&args[i]);
+                self.guard = outer;
+                if !ok {
+                    return false;
+                }
+                needed = true;
+            }
+        }
+        needed
+    }
+
+    /// `IF(X = "lit", a, b)` with an [`Emitter::if_guard`] that [`Emitter::guard_proves`]: the
+    /// branch reading X as a number with `VALUE`, the texts of X that reach each branch known.
+    /// That branch is written last (`IF(X = "lit", other, VALUE(X)…)` or with `<>`): the
+    /// engine's `IF` takes an error condition as false, so an error in X reaches `VALUE(X)` and
+    /// stays an error, as in Excel.
+    fn guarded_if(
+        &mut self,
+        args: &[Node],
+        (k, sent): (Key, [Vec<String>; 2]),
+    ) -> Result<(), Reason> {
+        let Node::CompareKind { kind, left, right } = &args[0] else {
+            unreachable!("if_guard: a comparison")
+        };
+        let number = if self.yields_text(&args[1]) && !self.yields_text(&args[2]) {
+            1
+        } else {
+            2
+        };
+        let equal = matches!(kind, OpCompare::Equal) == (number == 2);
+        self.text("IF(");
+        self.operand(left)?;
+        self.text(if equal { " = " } else { " <> " });
+        self.operand(right)?;
+        for i in [3 - number, number] {
+            self.text(", ");
+            let outer = self.guard.replace((k, sent[i - 1].clone()));
+            let done = if i == number {
+                self.number_operand(&args[i])
+            } else {
+                self.expr(&args[i])
+            };
+            self.guard = outer;
+            done?;
+        }
+        self.text(")");
+        Ok(())
     }
 
     /// [`Emitter::rect`] of a node read from cell `at`.

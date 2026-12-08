@@ -132,7 +132,7 @@ fn synthetic_workbooks_reproduce_their_cached_values() {
             "match_index.xlsx" => 3,
             "text.xlsx" => 1,
             "text_functions.xlsx" => 7,
-            "text_lookups.xlsx" => 3,
+            "text_lookups.xlsx" => 4,
             "xlookup.xlsx" => 3,
             "lookups.xlsx" => 4,
             "conditional.xlsx" => 7,
@@ -397,8 +397,8 @@ fn text_switches_fold_and_display_text_imports_as_zero() {
 fn text_lookups_return_text_and_plain_decimal_text_reads_as_a_number() {
     let (model, report, r) = report_of("text_lookups.xlsx");
     let reason = |c: &str| r.get(&format!("Model!{c}")).map(|(_, why)| why.as_str());
-    // B1–B7 convert (their values: synthetic_workbooks_reproduce_their_cached_values).
-    for row in 1..=7 {
+    // B1–B7 and B11–B15 convert (their values: synthetic_workbooks_reproduce_their_cached_values).
+    for row in (1..=7).chain(11..=15) {
         assert_eq!(reason(&format!("B{row}")), None, "B{row}");
     }
     let text = |t: &str| vec![TableCell::Text { text: t.into() }];
@@ -413,6 +413,10 @@ fn text_lookups_return_text_and_plain_decimal_text_reads_as_a_number() {
     assert_eq!(reason("B8"), Some("text used as a number")); // "Q3" is not a number
     assert_eq!(reason("B9"), Some("locale-dependent VALUE")); // "3 " has a space
     assert_eq!(reason("B10"), Some("text lookup key")); // approximate match on text
+    // IF(X="-", 0, X): the guard keeps "-" from VALUE.
+    let x = &report.names["Model!B11"];
+    assert_eq!(f("Model!B13"), format!("IF({x} = \"-\", 0, VALUE({x}))"));
+    assert_eq!(reason("B16"), Some("text used as a number")); // "-" reaches + 1
 }
 
 #[test]

@@ -154,3 +154,38 @@ fn text_table_cells_in_lookups() {
         );
     }
 }
+
+/// e34s05: `IF(x = "-", 0, VALUE(x))` per trial: the unselected branch's VALUE("-") error does
+/// not reach the trials where the guard picks 0; an error in x (an error condition, which IF
+/// takes as false) reaches VALUE(x) when it is the last branch, as the Excel import writes it.
+#[test]
+fn a_guarded_value_error_stays_in_its_branch() {
+    let p = compile(
+        "  t: LEFT(label, 1)\n  f: IF(t = \"-\", 0, VALUE(t))\n  g: IF(\"-\" = t, 0, VALUE(t) + 1)\n",
+    )
+    .unwrap();
+    let cats = std::sync::Arc::new(vec!["-".to_string(), "12".to_string()]);
+    let ids = vec![0, 1, 0, TEXT_ERROR, 1];
+    let mut env = vec![Val::Const(f64::NAN); p.nodes.len()];
+    for &i in &p.order {
+        env[i] = if p.nodes[i].name == "t" {
+            Val::Text {
+                cats: cats.clone(),
+                ids: ids.clone(),
+            }
+        } else {
+            match &p.nodes[i].def {
+                Def::Const(v) => v.clone(),
+                Def::Formula(e) => p.eval(e, &env, ids.len()),
+                _ => Val::Const(f64::NAN),
+            }
+        };
+    }
+    let f = env[p.index_of("f").unwrap()].to_trials(ids.len());
+    assert_eq!(f[..3], [0.0, 12.0, 0.0]);
+    assert!(f[3].is_nan());
+    assert_eq!(f[4], 12.0);
+    let g = env[p.index_of("g").unwrap()].to_trials(ids.len());
+    assert_eq!(g[..3], [0.0, 13.0, 0.0]);
+    assert!(g[3].is_nan());
+}

@@ -1,0 +1,64 @@
+epic_id: e40
+slug: winery-beverage
+title: Winery and functional-beverage templates and tutorials — US decision models for a small-to-mid winery and a functional-beverage brand
+status: in_progress
+scope_ref: specs/product/SCOPE_LATEST.yaml#e40
+wsjf: { score: 3.0 }
+depends_on: [e23, e24, e30, e34, e39]
+# Two halves built in parallel: winery (e40s01-e40s06, this list) and functional beverages
+# (e40s07 onwards, added by the beverage half in its own story files).
+stories:
+  - id: e40s01
+    title: winery-frost-yield-risk — spring frost nights from NASA POWER daily minimum temperature (Napa Valley), yield loss, does frost protection pay
+    bcps: 1
+    delta: ADDED
+    status: in_progress
+    depends_on: []
+  - id: e40s02
+    title: winery-barrel-aging-cash — inventory and cash tied up over three vintages in barrel, release timing decision on a monthly timeline
+    bcps: 1
+    delta: ADDED
+    status: in_progress
+    depends_on: []
+  - id: e40s03
+    title: winery-club-vs-three-tier — DTC wine club (churn, shipments) vs three-tier distribution margins, TTB excise with CBMA credits, optimize the channel mix
+    bcps: 1
+    delta: ADDED
+    status: in_progress
+    depends_on: []
+  - id: e40s04
+    title: winery-vineyard-buy-vs-contract — buy a vineyard or contract grapes over 10 years, NPV with named scenarios
+    bcps: 1
+    delta: ADDED
+    status: in_progress
+    depends_on: []
+  - id: e40s05
+    title: winery-packaging-cost-lock — glass bottle cost risk forecast from the BLS PPI for glass container manufacturing, lock a supply contract or not
+    bcps: 1
+    delta: ADDED
+    status: in_progress
+    depends_on: []
+  - id: e40s06
+    title: Winery tutorial and desktop gallery — docs/guide/tutorial-winery.md (desktop first, CI-checked CLI steps), gallery categories Wine and Beverages with tutorial links
+    bcps: 1
+    delta: ADDED
+    status: in_progress
+    depends_on: [e40s01]
+acceptance:
+  - Each template passes `8ball validate --strict` and runs with `--seed 7` with no warnings and sensible results stated in its header.
+  - Each template is in the registry (CLI, MCP, desktop gallery under Wine or Beverages, Python), covered by a CLI template test, and listed in docs/guide/build-a-model.md.
+  - US market and regulation (TTB federal excise, three-tier distribution); currency and tax rates are editable inputs.
+  - Every number is either cited to a primary public source the author opened and read (URL and access date in the header) or labelled an illustrative assumption; no health claims.
+  - The tutorial's CLI steps run in CI (`sh run` blocks with `# =>` expectations) and its desktop steps use the app's real labels.
+  - Existing templates bit-identical (`8ball run --seed 7 --json` without run id and timing).
+
+design: |
+  One template per story in the style of templates/nail-*.8ball.yaml: a header with the business
+  question, the mechanics, the seed-7 results and where the numbers come from. Winery size: a
+  small-to-mid US winery (5,000-50,000 9-litre cases a year) with an estate vineyard and
+  contracted grapes. Registration: crates/eightball-templates/src/lib.rs (TEMPLATES, DATA for a
+  data file), desktop TemplateGallery categoryOf (winery-* → Wine, beverage-* → Beverages, each
+  with a Tutorial link to its docs/guide page), python/tests/test_api.py parametrization,
+  crates/eightball-cli/tests/winery_templates.rs headline checks, docs/guide/build-a-model.md
+  table. No engine change; the doc-example checker learns `yaml file=NAME` blocks so the
+  tutorial can write a model and run it.

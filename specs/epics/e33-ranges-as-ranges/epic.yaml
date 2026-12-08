@@ -28,7 +28,7 @@ stories:
     title: Re-measure the Ofgem sample and the first sample
     bcps: 1
     delta: MODIFIED
-    status: planned
+    status: done
     depends_on: [e33s03]
 acceptance:
   - Ofgem Supplementary workbook imports under 1 GB peak; the full Ofgem measure under 2 minutes (or an honest statement of what remains).
@@ -69,6 +69,14 @@ design: |
   logical cells skipped as before. Models without such tables do not change at all.
 
 handoff: |
+  Run 3 (2026-12-07, during e34s05; load average 4.7-12, one workbook at a time, nothing else of
+  ours running). Timed re-measure in spike "After e34s05" (e33s04 done; e33s03 still planned):
+  Supplementary alone 87 s / 5.14 GB peak on origin/v2, 80 s / 4.13 GB on feat/e34s05 — under 1 GB
+  NOT met; full Ofgem one at a time 151 s -> 148 s — under 2 minutes NOT met. Memory holders
+  (sample, inferred): the per-cell translation map, the model plus Program::compile re-lexing every
+  formula, the run Plan plus the still-open workbook. Next: e33s03 (release translations and workbook
+  after build, compile once, shared range cell lists as in /tmp/e33/s03-shared-cell-lists.patch).
+
   Run 2 (2026-12-07). The machine was not idle (other processes: headless Chromium, Python builds;
   load average 35–165), so no timing from this run is a result; identity checks are.
 

@@ -16,7 +16,7 @@ stories:
     title: Text keys and text cells in lookups (VLOOKUP/HLOOKUP/MATCH exact and approximate, XLOOKUP)
     bcps: 3
     delta: ADDED
-    status: in-progress
+    status: done
     depends_on: [e34s01]
   - id: e34s03
     title: The importer converts text-valued cells instead of refusing them
@@ -107,6 +107,29 @@ design: |
   models without text outputs. Checked on every template at --seed 7 and on the first-sample measure.
 
 handoff: |
+  Run 4 (e34s05 follow-up, 90 min, branch feat/e34s05 from origin/v2 d99c355). Supervisor
+  decisions (a) plain-decimal text read as a number, (a') IF guards X = "lit", (a'') unreachable
+  branch fold (folded status, refused when the constant is marked uncertain), (b) `{ text: … }`
+  table cells.
+
+  Done
+  - d6c4fd7 (b) TableCell::Text in model/schema/validation/docs; engine INDEX/VLOOKUP/HLOOKUP
+    return text when every returnable cell is text (else E028), MATCH/VLOOKUP/HLOOKUP text keys exact
+    (approximate with a text key is E028; wildcard keys find nothing); importer writes constant text
+    cells of the ranges it returns/matches text from (Note::TextTable). (a) Emitter::possible lists
+    the texts a node can show (≤256, ≤4 cells deep); arithmetic/VALUE on all-plain-decimal text →
+    VALUE(…). Fixture text_lookups.xlsx (LibreOffice), exact values in the value-check test.
+  - 1491359 (a') IF(X = "lit", a, b): per-branch texts; the X-as-number branch is written last so an
+    error in X stays an error (engine IF reads an error condition as false; engine test).
+  - 6a18599 (a'') fold with Reason::UnreachableBranch.
+  - Spike "After e34s05": Ofgem pooled (9) 28.2% → 29.8% (guard +0.3, fold +1.3), all 10: 28.4% →
+    29.1%; 0 mismatches (857,102 numeric, 33,997 text); first sample unchanged; 34 templates
+    identical. 60% not reached.
+
+  Next (ranked, see spike): mixed text/number cells `IF(X="-","-",f(X))` with X a formula (needs a
+  value model decision); single-cell dynamic-array formulas + WORKDAY.INTL (Annex 2); text formula
+  cells in lookup ranges; approximate MATCH with a text key (e27 collation in the engine).
+
   Run 3 (time-boxed, 90 min). Branch feat/e34, rebased onto origin/v2 (c1493ac; e33 merged there
   under new hashes, so the rebase was --onto from 7fdbe48).
 

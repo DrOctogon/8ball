@@ -659,6 +659,92 @@ Remaining blockers after e34 (cells in the 9 workbooks; own / via precedents), r
 
 Plus the Supplementary workbook's time-out (performance, e33s03).
 
+## After e34s05
+
+Three importer rules (supervisor decisions) and text table cells are in: (a) text read as a number
+(arithmetic, `VALUE`) imports as `VALUE(…)` when every text it can show is a plain decimal (`-`,
+digits, one `.`), listed at import from literals, constant cells, `&`, `LEFT`/`RIGHT`/`MID`, IF-like
+branches, `INDEX` ranges of constant text and the formula cells behind them; (a′) in
+`IF(X = "lit", a, b)` only the texts of X the condition sends to a branch count for it
+(`IF(X="-",0,X)` → `IF(x = "-", 0, VALUE(x))`); (a″) an `IF` with a text and a number branch whose
+condition sends every text of a constant text cell X to one branch folds to that branch, reported
+**folded** ("unreachable branch folded: … is the constant text "-""), refused when X is marked
+uncertain; (b) a table cell `{ text: "…" }`: `INDEX`/`VLOOKUP`/`HLOOKUP` return text, exact `MATCH`/
+`VLOOKUP`/`HLOOKUP` take text keys, and the importer writes constant text cells of the lookup ranges
+it reads text from as such cells.
+
+**Method.** Release measure example, `--iterate`, `/usr/bin/time -l`, `timeout 1800`, **one workbook
+at a time** with nothing else of ours running (load average 4.7–12 on this many-core machine from
+other users, much quieter than the 35–165 of "After e33"; times are usable, ±10%). *Before* (base) is
+`origin/v2` (`d99c355`); the shares are also given after (b)+(a) alone (`d6c4fd7`), after the guard
+rule (`1491359`) and after the fold (`6a18599`, final), so each rule's effect is visible.
+
+| Workbook | Cells | Converted | Approximated | Imported: base → (a)+(b) → guard → fold | Folded by (a″) | Handled | Time, peak RSS (base → final) |
+|---|---:|---:|---:|---|---:|---:|---|
+| Annex 2 wholesale cost allowance | 541,893 | 19.0% → 19.0% | 2.0% → 2.0% | 20.9% → 20.9% → 20.9% → 21.0% | 192 | 38.2% → 36.0% | 21 s, 1.36 GB → 23 s, 1.52 GB |
+| Annex 3 network, electricity (v1.25) | 466,914 | 32.2% → 32.2% | 2.5% → 2.5% | 34.7% → 34.7% → 34.7% → 34.7% | 0 | 99.4% → 99.4% | 24 s, 1.51 GB → 25 s, 1.50 GB |
+| Annex 3 network, gas (v1.21) | 46,583 | 0.1% → 0.1% | 16.0% → 16.0% | 16.1% → 16.1% → 16.1% → 16.1% | 0 | 48.9% → 48.9% | 1 s, 0.18 GB → 2 s, 0.20 GB |
+| Annex 4 policy cost allowance (v1.25) | 10,582 | 11.1% → 11.1% | 12.9% → 12.9% | 24.1% → 24.1% → 24.1% → 24.1% | 0 | 56.3% → 56.3% | 0.3 s, 0.06 GB → 0.3 s, 0.06 GB |
+| Annex 5 smart metering and industry charges (v1.22) | 3,334 | 42.3% → 42.3% | 47.3% → 47.3% | 89.6% → 89.6% → 89.6% → 89.6% | 0 | 91.5% → 91.5% | 0.1 s, 0.03 GB → 0.1 s, 0.03 GB |
+| Annex 8 adjustment allowance (v1.14) | 4,868 | 32.2% → 32.2% | 0.7% → 0.7% | 35.4% → 35.4% → 35.4% → 35.4% | 0 | 35.9% → 35.9% | 0.2 s, 0.03 GB → 0.2 s, 0.03 GB |
+| Annex 9 levelisation and levelised cap levels | 33,680 | 44.4% → 48.2% | 45.6% → 49.0% | 90.3% → 90.3% → **97.5%** → **97.5%** | 0 | 92.2% → 99.5% | 1 s, 0.21 GB → 1 s, 0.22 GB |
+| Default tariff cap level | 166,569 | 10.3% → 11.6% | 15.8% → 16.7% | 26.1% → 26.1% → 26.8% → 31.9% | 5,793 | 53.4% → 54.6% | 8 s, 0.70 GB → 9 s, 0.71 GB |
+| Pre-levelised rates model (v1.30) | 164,079 | 10.3% → 11.6% | 14.8% → 15.8% | 25.1% → 25.1% → 25.7% → 31.4% | 6,399 | 56.0% → 57.1% | 8 s, 0.69 GB → 8 s, 0.72 GB |
+| Supplementary workbook: demand and losses (v1.19) | 1,717,444 | 28.6% → 28.6% | 0.0% → 0.0% | 28.6% → (not run) → 28.6% → 28.6% | 0 | 28.6% → 28.6% | **87 s, 5.14 GB → 80 s, 4.13 GB** |
+| **Pooled, 9 workbooks of "After e34" (1,438,502 cells)** | | 21.3% → 21.7% | 6.9% → 7.2% | **28.2% → 28.2% → 28.5% → 29.8%** | 0.9% | 63.7% → 63.3% | |
+| **Pooled, all 10 (3,155,946 cells)** | | 25.2% → 25.4% | 3.1% → 3.3% | **28.4% → 29.1%** (base → final) | 0.4% | 44.6% → 44.4% | 151 s → 148 s in total |
+| Mean of the 9 | | | | 40.3% → 40.3% → 41.2% → 42.4% | | | |
+
+**Values.** 0 mismatches: final, all 10 workbooks: 857,102 of 857,102 imported numeric/date cells
+match to 1e-6 (base 852,455 of 852,455) and 33,997 of 33,997 imported text cells equal the
+workbook's text exactly (base 18,780). First sample (27 workbooks, 7,099 cells): converted 76.7%,
+imported 90.2%, handled 91.3%, unchanged; 6,145 of 6,145 numeric and 145 of 145 text cells match
+(base 141; the rating column `VLOOKUP` and the guard fixture-like cells now import as text).
+
+**Templates.** All 34 `8ball run --seed 7 --json` identical to `origin/v2` (`run_id`,
+`duration_ms`, `started_at_unix_ms` stripped).
+
+**Why so little.** (b) and (a) work where they apply (Annex 2's `INDEX` of quarter labels and
+`VALUE(MID($C10,2,1))` now translate: "locale-dependent VALUE" 30,780 own / 114,912 via is gone), but
+those cells read `MATCH` over dates computed by single-cell dynamic-array formulas
+(`IFS(WEEKDAY(WORKDAY.INTL(…)))`, `cm="1"`), so they are now refused as "array formula (via
+precedents)" (27,552 → 99,372 in Annex 2) or "number to text outside the exact range" instead. Handled
+falls on Annex 2 (38.2% → 36.0%) because text cells that now translate are read by refused cells and
+leave "presentation". The guard rule (a′) adds 0.3 points pooled; the fold (a″) 1.3 more (12,384
+cells folded, all reported as folded, each naming its constant "-" cell).
+
+**e33 targets.** Supplementary workbook alone: **80 s and 4.13 GB peak** (base 87 s, 5.14 GB; the
+gap is run-to-run variation, not a change of ours — a third run of the final build reached 5.2 GB) —
+the "under 1 GB" target is **not met** (4×). Full Ofgem one workbook at a time: **148 s** in total
+(base 151 s; the measure also runs each model once and compares values) — "under 2 minutes" is
+**not met**, by 28 s, 80 s of it the Supplementary workbook. Peak RSS of the others is below 1.6 GB.
+
+**Where Supplementary memory goes** (one macOS `sample` of the final build at 60–65 s, RSS 4.3–5.2
+GB, plus RSS over time: 2.5 GB at 15 s, 3.4 GB at 30 s, 5.2 GB at 60 s; inferred from where the time
+goes, not a heap census): (1) the per-cell translation map (`HashMap<Key, Result<Translation,
+Reason>>`, 1.7 M entries with their piece vectors) held for the whole import — its drop alone is 7%
+of the samples; (2) the model built from it (1.7 M formula strings, names and `_cells` table inputs)
+held alongside while `Program::compile` re-lexes every formula through IronCalc (22% of samples in
+IronCalc's lexer/parser) and `validate` hashes every name; (3) the runner's `Plan` (one value per node per
+block) plus the workbook (calamine values and formula strings), both still alive at run time. A
+future epic: drop the translations and the workbook once the model is built, compile once in the
+measure, and keep formula text out of the plan.
+
+**Target.** The e34 target, above 60% imported on Ofgem, is **not reached**: 29.8% pooled over the
+9 workbooks (28.2% before), 29.1% over all 10, 42.4% per-workbook mean. Annex 5 (89.6%) and Annex 9
+(97.5%) pass it.
+
+Remaining blockers after e34s05 (cells in the 9 workbooks; own / via precedents), ranked:
+
+| Reason | Own | Via precedents | Where, and what would lift it |
+|---|---:|---:|---|
+| text used as a number (`E028`) | 142,214 | 34,313 | default tariff, pre-levelised: mostly `IF(X="-","-",f(X))` with X a *formula* (a cell that is "-" in some states and a number in others: one node cannot be both), and `IF(X="-",0,X)` where X's texts cannot be listed (X reads cells beyond 4 references or non-constant text). Needs a mixed text/number value or a per-trial "display text" convention, not a coercion rule |
+| array formula | 42,026 | 102,217 | Annex 2 single-cell dynamic arrays (`cm="1"`, `IFS`/`WORKDAY.INTL`); now also blocks the Annex 2 cells (a)/(b) unlocked. Importing single-cell array formulas as ordinary formulas (with the existing range refusals) plus `WORKDAY.INTL` would lift most of Annex 2 |
+| text value | 82,285 | 30,069 | Annex 2: text-valued formula cells inside lookup ranges (only constant text cells become `{ text }` cells), per-trial text in ranges |
+| number to text outside the exact range | 18,468 | 57,456 | Annex 2: a formula's number joined into text (newly reached behind the unlocked cells) |
+| text lookup key | 16,416 | 0 | Annex 2: approximate `MATCH` with a text key (exact only in the engine) |
+| others (unsupported construct, range outside an aggregate, engine rejections, `ISBLANK`) | 1,400 | 1,180 | unchanged |
+
 ## Proposed slicing
 
 See `epic.yaml`: import core and report (same-sheet, today's functions) → cross-sheet and naming →

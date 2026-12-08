@@ -1,0 +1,124 @@
+# Winery packaging cost lock: glass is the biggest packaging cost of a bottle of wine. Should a
+# US winery bottling 20,000 cases in the next 12 months lock the price of its glass with a
+# 12-month fixed-price supply contract, at a premium over today's price, or keep buying at
+# market (prices following the producer price index for glass containers)?
+#
+# Mechanics. Glass per case = 12 bottles × today's bottle price × (average index over the next
+# 12 months / latest index) for the part bought at market, or × (1 + premium) for the part under
+# the contract. The index is forecast 12 months ahead from the fetched series; its mean over the
+# horizon drives the year's market price. Other packaging (cork, capsule, label, carton) rises
+# with its own inflation, correlated with glass (both follow energy and freight costs). Budget
+# variance = budget at today's prices − actual cost: positive is under budget. The decision is
+# the share of the glass under contract (0, 25, 50, 75 or 100%); the optimizer looks for the
+# highest expected budget variance whose CVaR 95% (the average of the worst 5% of years) is at
+# least −$22,500.
+#
+# Results (seed 7). Budget at today's prices: 20,000 × ($10.80 glass + $7.50 other) = $366,000.
+# The forecast (damped trend, chosen on a 12-month holdout) puts the glass index's average over
+# the next 12 months about 2.1% above the latest value (P95 about +6.3%); the index rose 3.2% in
+# the last 12 months, 2.0% the year before and 6-11% a year in 2021-2024. Buying all glass at
+# market: budget variance ≈ −$10,000 (P5 ≈ −$21,500, CVaR ≈ −$26,200; under budget in about 2%
+# of trials, because other packaging also inflates). `8ball decision-table MODEL --vars
+# locked_share --output budget_variance` with `--stat mean` and `--stat cvar`: each 25% locked
+# costs about $1,030 in expectation (a 4% premium against an expected 2.1% rise) and raises the
+# CVaR by about $1,000-2,100; all locked ≈ −$14,100 mean, CVaR ≈ −$19,300. `8ball optimize
+# MODEL` locks 50% (mean ≈ −$12,100, CVaR ≈ −$22,000): the cheapest share that keeps the worst
+# years within the floor. Lock half the glass unless the supplier's premium is below the
+# expected rise, in which case lock it all.
+#
+# Data (fetched; the snapshot in data/ runs offline, `8ball data refresh MODEL` fetches again):
+# Producer Price Index by industry: glass container manufacturing (BLS series PCU327213327213,
+# not seasonally adjusted, index June 1982 = 100; series title and base date read on
+# https://data.bls.gov/timeseries/PCU327213327213 on 2026-12-08), monthly 2016-01 … 2026-10,
+# fetched 2026-12-08 from the BLS public API (https://api.bls.gov/; U.S. government public
+# domain) into data/ppi-glass-containers.csv. The latest value, 306.849 for October 2026, is
+# preliminary (BLS revises the latest four months).
+# Illustrative assumptions (not from any data source): cases, the bottle price today ($0.90),
+# other packaging per case ($7.50) and its inflation and correlation with glass, and the 4%
+# contract premium. Replace them with your glass supplier's quote.
+schema: 8ball/v0
+name: Winery packaging cost lock
+description: Glass bottle cost risk from the BLS producer price index for glass containers — lock a 12-month supply contract or buy at market.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4005
+
+data:
+  glass_ppi:
+    source: data/ppi-glass-containers.csv
+    time: date
+    value: ppi_glass
+    fetch: { source: bls, series: PCU327213327213, start_year: 2016, end_year: 2026 }
+    # Frozen example snapshot: no staleness warning (W008). Delete this line in your own
+    # model to be warned when the snapshot is older than twice the source's cadence.
+    max_age_days: 3650
+    units: index Jun 1982=100
+    adjustment: nsa
+
+# Two candidate methods instead of `auto`, to keep the fit quick (fitted once per optimize run).
+forecasts:
+  glass_ppi_path:
+    series: glass_ppi
+    horizon: 12
+    methods: [single_exponential_smoothing, damped_trend]
+    validation: { kind: holdout, size: 12 }
+
+inputs:
+  cases: 20000                    # cases bottled in the next 12 months
+  bottles_per_case: 12
+  bottle_price_now: 0.90          # per 750 ml bottle at the latest index
+  ppi_latest: 306.849             # PCU327213327213, October 2026 (preliminary; last value in the snapshot)
+  other_packaging_now: 7.50       # per case: cork, capsule, label, carton
+  contract_premium: 0.04          # 12-month fixed price over today's price
+
+assumptions:
+  glass_index:
+    label: Average glass container PPI over the next 12 months
+    from_forecast: { forecast: glass_ppi_path, aggregate: mean }
+  other_packaging_inflation:
+    label: Cork, capsule, label and carton inflation over the year
+    dist: { type: triangular, min: 0.0, mode: 0.03, max: 0.08 }
+
+correlations:
+  method: gaussian_copula
+  pairs:
+    - [glass_index, other_packaging_inflation, 0.5]
+
+decisions:
+  locked_share: { type: discrete, values: [0, 0.25, 0.5, 0.75, 1] }
+
+formulas:
+  glass_per_case: bottles_per_case * bottle_price_now * (locked_share * (1 + contract_premium) + (1 - locked_share) * glass_index / ppi_latest)
+  packaging_per_case: glass_per_case + other_packaging_now * (1 + other_packaging_inflation)
+  packaging_cost: cases * packaging_per_case
+  budget: cases * (bottles_per_case * bottle_price_now + other_packaging_now)
+  budget_variance: budget - packaging_cost
+  glass_change: glass_index / ppi_latest - 1
+
+outputs:
+  budget_variance:
+    label: Packaging budget variance, next 12 months (positive = under budget)
+    format: currency
+    certainty: { min: 0 }
+    risk: { confidence: 0.95 }
+  packaging_per_case:
+    label: Packaging cost per case
+    format: currency
+  glass_change:
+    label: Glass price change at market (12-month average vs latest)
+    format: percent
+
+optimize:
+  objectives:
+    - maximize: { output: budget_variance, stat: mean }
+  requirements:
+    - { output: budget_variance, stat: cvar, op: ge, value: -22500 }
+  trials_per_candidate: 5000
+
+meta:
+  created_by: human
+  tags: [template, winery, wine, packaging, inflation, forecasting, fetched-data, risk, optimization]

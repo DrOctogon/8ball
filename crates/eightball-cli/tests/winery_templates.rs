@@ -192,3 +192,19 @@ fn winery_vineyard_buy_vs_contract_keeps_contracting_in_every_scenario() {
         "{means:?}"
     );
 }
+
+#[test]
+fn winery_packaging_cost_lock_locks_half_the_glass() {
+    let run = clean_run("winery-packaging-cost-lock");
+    let variance = mean(&run, "budget_variance");
+    assert!((-12e3..-8e3).contains(&variance), "budget variance {variance}");
+    let rise = mean(&run, "glass_change");
+    assert!((0.01..0.035).contains(&rise), "glass change {rise}");
+    let v = json_of(
+        &["--json", "optimize", "--seed", "7"],
+        &model("winery-packaging-cost-lock"),
+    );
+    let best = &v["candidates"][v["best"].as_u64().unwrap() as usize];
+    assert_eq!(best["decisions"]["locked_share"], 0.5, "{best}");
+    assert!(best["requirements"][0].as_f64().unwrap() >= -22_500.0, "{best}");
+}

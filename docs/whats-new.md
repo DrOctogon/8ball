@@ -2,6 +2,12 @@
 
 User-visible changes per release, in plain language. The full list, with developer detail, is in [CHANGELOG.md](../CHANGELOG.md). All releases so far are unsigned testing prereleases.
 
+## 6.0.0-rc.1
+
+- **Text values.** Formulas can produce text: `&`, `IF` with text branches, `LEFT`/`MID`/`RIGHT`, `UPPER`/`LOWER`/`TRIM`, `TEXT`, `VALUE`, and text keys in lookups. A text output is summarised as how often each value occurs, in the CLI, Python, R, reports and the desktop Results view. Lookup tables can hold text cells (`{ text: "..." }`). See [build a model](guide/build-a-model.md).
+- **Excel import.** Text cells import as text instead of being refused, text that is provably a plain number is read as one, and `XLOOKUP` imports. Ranges read by aggregates become one shared input instead of a list of cells. See [Excel](guide/excel.md).
+- **Desktop.** New views for fitting a distribution to data, the precision of results (bootstrap), scenario discovery, value of information, resampling a series, and turning expert judgement into a distribution. Every capability now has a desktop entry point ([parity table](parity.md)).
+
 ## 5.0.0-rc.1
 
 - **Named scenarios.** Keep variants of a model (a downturn, a price rise) in its `scenarios` section instead of copies of the file. `8ball scenarios` runs them all with the same random numbers and compares them; `run --scenario` runs one. See [named scenarios](guide/decide.md#named-scenarios).

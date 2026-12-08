@@ -1,0 +1,17 @@
+story_id: e40s06
+title: winery-tutorial-and-gallery
+spec: e40s06-tutorial-and-gallery.md
+status: in_progress
+bcps: 1
+risk: P3
+tasks:
+  - id: 1
+    description: "Write the tutorial and the gallery categories"
+    verify: "cargo test -p eightball-cli --test doc_examples; npm run build"
+    risk: P3
+    status: in_progress
+  - id: 2
+    description: "Register, test and document it"
+    verify: "cargo test -p eightball-templates -p eightball-cli"
+    risk: P3
+    status: in_progress

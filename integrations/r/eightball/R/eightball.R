@@ -109,7 +109,15 @@ eb_run <- function(model, trials = NULL, seed = NULL, sampling = NULL, decisions
                                list(...)))))
   raw <- eb_json(text)
   list(outputs = eb_stats_frame(raw$outputs), assumptions = eb_stats_frame(raw$assumptions),
+       text = eb_text_frame(raw$outputs),
        receipt = raw$receipt, warnings = unlist(raw$warnings), raw = raw, json = text)
+}
+
+# Text outputs' category frequencies: one row per output and category (most frequent first).
+eb_text_frame <- function(items) {
+  eb_rbind(unlist(lapply(items, function(o) {
+    lapply(o$text$categories, function(c) list(name = o$name, value = c$value, count = c$count, share = c$share))
+  }), recursive = FALSE))
 }
 
 eb_report <- function(model, file, trials = NULL, seed = NULL, scenario = NULL) {

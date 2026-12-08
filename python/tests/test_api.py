@@ -25,6 +25,20 @@ def test_template_run_and_statistics():
         r["nope"]
 
 
+def test_text_output_reports_category_frequencies():
+    m = eb.Model.from_yaml(
+        "schema: 8ball/v0\nname: t\nassumptions:\n  x: { dist: { type: uniform, min: 0, max: 1 } }\n"
+        "formulas:\n  band: IF(x < 0.5, \"low\", \"high\")\n  y: x * 2\noutputs:\n  band: {}\n  y: {}\n"
+    )
+    r = m.run(trials=2_000, seed=7)
+    band = r["band"]
+    assert [c["value"] for c in band.categories] in (["high", "low"], ["low", "high"])
+    assert sum(c["count"] for c in band.categories) == 2_000
+    assert band.summary == {} and math.isnan(band.mean)
+    assert "text, 2 categories" in repr(band)
+    assert r["y"].categories == []
+
+
 def test_build_validate_and_errors():
     m = eb.Model.from_dict({
         "schema": "8ball/v0", "name": "t",

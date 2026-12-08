@@ -217,7 +217,7 @@ CLI:
 The template agrees with the small model that national now is too risky (its certainty
 equivalent is about −$163,000), and adds the better alternative: launch in one region, go
 national only after a positive read, stop after a negative one (certainty equivalent about
-$84,000). Its header explains the numbers; `8ball run` on the template shows the profit per
+$59,000). Its header explains the numbers; `8ball run` on the template shows the profit per
 kind of market and how often each is delisted.
 
 ```sh run

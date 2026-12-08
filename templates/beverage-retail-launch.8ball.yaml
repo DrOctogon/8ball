@@ -14,7 +14,9 @@
 # stores × slotting − launch marketing − delisting charges. The regional launch (300 stores,
 # 26 weeks to the review) earns its own simulated profit, and its result (velocity cleared the
 # hurdle or not) updates the market probabilities by Bayes' rule; a regional read is a noisy
-# guide to the whole chain (regional taste, store mix, promotions). The six-month wait for the
+# guide to the whole chain (regional taste, store mix, promotions). A negative read is a missed
+# hurdle, so the chain delists the region and its 300 stores cost the pull-back charge
+# ($45k) whatever the brand does next. The six-month wait for the
 # next national category reset is not charged. The tree rolls back with a certainty equivalent
 # (exponential utility, risk tolerance $2,000k). `8ball tree MODEL` shows the policy.
 #
@@ -27,13 +29,13 @@
 # Results (`8ball tree MODEL --seed 7`). Mean two-year profit of the national listing is about
 # $1,068k if the market is strong, $177k if moderate (15% of moderate markets miss the hurdle)
 # and −$1,014k if weak (delisted 92% of the time). The region first is best: expected value
-# ≈ $172k, certainty equivalent ≈ $84k ± 3k; go national after a positive regional read and
-# stop after a negative one. The region alone costs about $47k–$87k. Going national now has an
-# expected value of only ≈ $43k and a certainty equivalent ≈ −$163k: a weak market loses as much
-# as a strong one earns. Not launching is worth 0. The break-even probabilities: national now
-# becomes best if a strong market is likelier than about 44% or a weak one less likely than
-# about 15%; and not launching becomes best if a positive regional read is less likely than about
-# 24%.
+# ≈ $149k, certainty equivalent ≈ $59k ± 3k; go national after a positive regional read and
+# stop after a negative one. The region alone costs about $47k–$87k, or $92k–$132k with the
+# pull-back after a negative read. Going national now has an expected value of only ≈ $43k and a
+# certainty equivalent ≈ −$163k: a weak market loses as much as a strong one earns. Not
+# launching is worth 0. The break-even probabilities: national now becomes best if a strong
+# market is likelier than about 43% or a weak one less likely than about 17%; and not launching
+# becomes best if a positive regional read is less likely than about 34%.
 #
 # Where the numbers come from: every number (prices, costs, store counts, slotting, marketing,
 # the 6-unit hurdle and 26-week review, pull-back charge, velocities, market probabilities and
@@ -94,6 +96,8 @@ formulas:
   regional_strong: regional_stores * velocity_strong * review_weeks * margin_per_can - regional_fixed
   regional_moderate: regional_stores * velocity_moderate * review_weeks * margin_per_can - regional_fixed
   regional_weak: regional_stores * velocity_weak * review_weeks * margin_per_can - regional_fixed
+  # A negative read means the region missed the hurdle at its review: the chain delists it there.
+  regional_pullback: regional_stores * pullback_per_store
   p_positive: prior_strong * positive_if_strong + prior_moderate * positive_if_moderate + prior_weak * positive_if_weak
   strong_if_positive: prior_strong * positive_if_strong / p_positive
   moderate_if_positive: prior_moderate * positive_if_moderate / p_positive
@@ -151,9 +155,9 @@ decision_tree:
     market_if_negative:
       chance:
         branches:
-          - { p: strong_if_negative, child: tested_strong }
-          - { p: moderate_if_negative, child: tested_moderate }
-          - { p: weak_if_negative, child: tested_weak }
+          - { p: strong_if_negative, child: pulled_then_strong }
+          - { p: moderate_if_negative, child: pulled_then_moderate }
+          - { p: weak_if_negative, child: pulled_then_weak }
     positive_stop:
       chance:
         branches:
@@ -163,9 +167,9 @@ decision_tree:
     negative_stop:
       chance:
         branches:
-          - { p: strong_if_negative, child: region_only_strong }
-          - { p: moderate_if_negative, child: region_only_moderate }
-          - { p: weak_if_negative, child: region_only_weak }
+          - { p: strong_if_negative, child: pulled_strong }
+          - { p: moderate_if_negative, child: pulled_moderate }
+          - { p: weak_if_negative, child: pulled_weak }
     strong: { end: { payoff: profit_strong } }
     moderate: { end: { payoff: profit_moderate } }
     weak: { end: { payoff: profit_weak } }
@@ -177,6 +181,13 @@ decision_tree:
     region_only_strong: { end: { payoff: regional_strong } }
     region_only_moderate: { end: { payoff: regional_moderate } }
     region_only_weak: { end: { payoff: regional_weak } }
+    # After a negative read the region is delisted: its pull-back is paid whatever comes next.
+    pulled_then_strong: { end: { payoff: regional_strong - regional_pullback + profit_strong } }
+    pulled_then_moderate: { end: { payoff: regional_moderate - regional_pullback + profit_moderate } }
+    pulled_then_weak: { end: { payoff: regional_weak - regional_pullback + profit_weak } }
+    pulled_strong: { end: { payoff: regional_strong - regional_pullback } }
+    pulled_moderate: { end: { payoff: regional_moderate - regional_pullback } }
+    pulled_weak: { end: { payoff: regional_weak - regional_pullback } }
 
 meta:
   created_by: human

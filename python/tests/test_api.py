@@ -692,6 +692,18 @@ def test_beverage_templates_validate_and_run(template_id, tmp_path):
         m.run(trials=500, seed=7)
 
 
+@pytest.mark.parametrize("template_id", [
+    # Real estate, residential (e41).
+    "re-res-single-family-rental", "re-res-small-multifamily-value-add", "re-res-fix-and-flip",
+    "re-res-build-to-rent", "re-res-rent-vs-buy",
+    # End of real estate, residential.
+])
+def test_real_estate_templates_validate_and_run(template_id, tmp_path):
+    for m in (eb.Model.from_template(template_id), eb.Model.from_template(template_id, write_to=str(tmp_path))):
+        assert m.validate() == []
+        m.run(trials=500, seed=7)
+
+
 FUTURA_XLSX = Path(__file__).resolve().parents[2] / "specs/epics/e15-excel-model-import/spike/fixtures/futura-apartments.xlsx"
 FUTURA_UNCERTAIN = [
     {"cell": "Model!C5", "name": "units_rented", "dist": {"type": "uniform_discrete", "min": 30, "max": 40}},

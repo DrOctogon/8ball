@@ -1,0 +1,136 @@
+# Commercial refinance rate risk: a $17.5M interest-only mortgage on a multi-tenant retail
+# centre matures in 24 months. Will a new loan repay it, and how much equity might the owner
+# have to bring?
+#
+# This model supports one decision under the stated assumptions. It is not investment advice;
+# guidance will be added in a future version of 8ball.
+#
+# Units and conventions: US dollars; rates are decimals a year except the Treasury forecast,
+# which is in percent as FRED publishes it; NOI is the next 12 months' net operating income.
+#
+# Mechanics. NOI grows for two years at a drawn yearly rate. The 10-year Treasury yield at
+# maturity is the forecast of the fetched FRED GS10 series 24 months ahead (its last month). The
+# property's value at maturity = NOI / cap rate, the cap rate = Treasury + a drawn cap spread;
+# the new loan's rate = Treasury + a drawn lender spread, 30-year amortization with monthly
+# payments. The lender lends the lowest of three amounts: LTV 65% of value, the loan whose debt
+# service NOI covers 1.30 times (DSCR), and NOI / 9% (debt yield). Refinance gap = new loan less
+# 1% costs less the balance: negative means the owner must bring that much equity (or extend,
+# sell, or pay down). The output `binding_test` shows which test sizes the loan.
+#
+# Results (seed 7). The Treasury forecast (single exponential smoothing, chosen on a 24-month
+# holdout) is centred on the latest month: median 5.05% at maturity, P5 2.94%, P95 7.06%; new loan
+# rate median 7.21%. The new loan covers the balance in 36.7% of trials; mean gap −$822,000
+# (median −$1.03M). Equity needed: mean $1.57M, P95 $4.82M, CVaR 95% (the average of the worst 5%)
+# $5.52M. LTV sizes the loan in 79% of trials, DSCR in 13%, debt yield in 8%. The tornado puts the
+# Treasury at maturity first (swing about $7.5M), then the cap spread ($2.5M) and NOI growth
+# ($1.7M); the lender spread changes the loan only when DSCR binds. Hand check at today's Treasury
+# and the most likely spreads: NOI $1.9M × 1.02² = $1.98M, cap 4.97% + 2.25% = 7.22%, value
+# $27.4M, LTV loan $17.8M (DSCR would allow about $19.1M, debt yield $22.0M), less 1% = $17.6M:
+# just enough. The median gap is negative because NOI growth and the cap spread are skewed against
+# the owner. Under these assumptions the owner needs about $1.6M of equity on average and $4.8M or
+# more in the worst 5% of trials, or an extension or a sale instead. A Treasury forecast from
+# history cannot see policy changes; the tails (Treasury below 2% or above 8%) are the series' own
+# past volatility.
+#
+# Data (fetched; the snapshot in data/ runs offline, `8ball data refresh MODEL` fetches again):
+# FRED series GS10, Market Yield on U.S. Treasury Securities at 10-Year Constant Maturity, Quoted
+# on an Investment Basis (Board of Governors of the Federal Reserve System; monthly, percent, not
+# seasonally adjusted; title and units read on https://fred.stlouisfed.org/series/GS10 on
+# 2026-12-08), 1953-04 … 2026-11, fetched 2026-12-08 from the public CSV
+# https://fred.stlouisfed.org/graph/fredgraph.csv?id=GS10 into data/fred-gs10.csv; November 2026
+# is 4.97%. Illustrative assumptions: the balance, NOI and its growth, the cap and lender spreads,
+# the lender tests (typical US commercial mortgage terms, not a lender's quote) and costs.
+schema: 8ball/v0
+name: Commercial refinance rate risk
+description: A commercial mortgage matures in 24 months — will a new loan sized by LTV, DSCR and debt yield repay it? The 10-year Treasury at maturity is forecast from the fetched FRED GS10 series; chance of a shortfall and the equity needed.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4102
+
+data:
+  treasury_10y_history:
+    source: data/fred-gs10.csv
+    time: date
+    value: gs10
+    fetch: { source: fred, series: GS10 }
+    # Frozen example snapshot: no staleness warning (W008). Delete this line in your own
+    # model to be warned when the snapshot is older than twice the source's cadence.
+    max_age_days: 3650
+    units: percent
+    adjustment: nsa
+
+forecasts:
+  treasury_10y_path:
+    series: treasury_10y_history
+    horizon: 24
+    methods: [single_exponential_smoothing, damped_trend]
+    validation: { kind: holdout, size: 24 }
+
+inputs:
+  loan_balance: 17500000          # interest-only loan, repaid in full at maturity
+  noi_now: 1900000                # net operating income, next 12 months
+  ltv_max: 0.65                   # new loan: loan-to-value
+  dscr_min: 1.30                  # new loan: NOI / debt service
+  debt_yield_min: 0.09            # new loan: NOI / loan
+  amortization_years: 30          # new loan: monthly payments
+  refinance_cost_rate: 0.01       # fees and closing costs, of the new loan
+
+assumptions:
+  treasury_10y_at_maturity:
+    label: 10-year Treasury yield at maturity, percent (forecast from FRED GS10)
+    from_forecast: { forecast: treasury_10y_path, aggregate: last }
+  noi_growth:
+    label: Yearly NOI growth until maturity
+    dist: { type: triangular, min: -0.05, mode: 0.02, max: 0.04 }
+  loan_spread:
+    label: New loan's spread over the 10-year Treasury
+    dist: { type: triangular, min: 0.015, mode: 0.02, max: 0.03 }
+  cap_spread:
+    label: Cap rate's spread over the 10-year Treasury at maturity
+    dist: { type: triangular, min: 0.015, mode: 0.0225, max: 0.035 }
+
+formulas:
+  treasury: treasury_10y_at_maturity / 100
+  noi_at_maturity: noi_now * (1 + noi_growth) ^ 2
+  cap_rate: treasury + cap_spread
+  value_at_maturity: noi_at_maturity / cap_rate
+  loan_rate: treasury + loan_spread
+  loan_constant: 12 * PMT(loan_rate / 12, amortization_years * 12, -1)
+  ltv_loan: ltv_max * value_at_maturity
+  dscr_loan: noi_at_maturity / (dscr_min * loan_constant)
+  debt_yield_loan: noi_at_maturity / debt_yield_min
+  new_loan: MIN(ltv_loan, dscr_loan, debt_yield_loan)
+  # Positive: cash out; negative: the owner must bring this much equity to repay the old loan.
+  refinance_gap: new_loan * (1 - refinance_cost_rate) - loan_balance
+  equity_needed: MAX(0, -refinance_gap)
+  binding_test: IF(new_loan = ltv_loan, "LTV", IF(new_loan = dscr_loan, "DSCR", "debt yield"))
+  dscr_at_new_loan: noi_at_maturity / (new_loan * loan_constant)
+
+outputs:
+  refinance_gap:
+    label: New loan proceeds less the balance due (negative = equity needed)
+    format: currency
+    certainty: { min: 0 }
+  equity_needed:
+    label: Equity needed to repay the maturing loan
+    format: currency
+    risk: { confidence: 0.95, tail: upper }
+  binding_test:
+    label: Test that sizes the new loan
+  loan_rate:
+    label: New loan interest rate
+    format: percent
+  value_at_maturity:
+    label: Property value at maturity (NOI / cap rate)
+    format: currency
+  dscr_at_new_loan:
+    label: DSCR of the new loan (NOI / debt service)
+    format: number
+
+meta:
+  created_by: human
+  tags: [template, real-estate, commercial, refinance, interest-rates, fetched-data, forecasting, risk]

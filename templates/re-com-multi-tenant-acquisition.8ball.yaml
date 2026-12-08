@@ -1,0 +1,236 @@
+# Commercial multi-tenant acquisition: should an investor buy a 60,000 sf, five-tenant
+# light-industrial (flex) building for $12.5M with a fixed-rate loan, hold it 7 years and sell?
+#
+# This model supports one decision under the stated assumptions. It is not investment advice;
+# guidance will be added in a future version of 8ball.
+#
+# Units and conventions: US dollars; yearly periods, year 0 is the purchase and year 7 the sale;
+# rents in $ per rentable square foot (sf) per year, triple net (tenants reimburse taxes,
+# insurance and maintenance, so the landlord bears only its own costs and those of vacant space);
+# rates are decimals a year (0.05 = 5%); cash flows at the end of each year; before income tax.
+#
+# Mechanics. Each lease runs at its contract rent (3% yearly step-ups) to its expiry (end of
+# years 1-5), then the tenant renews (a yes/no draw, 65%) or leaves; either way the space is
+# re-let at the market rent of that year on a 7-year lease (longer than the hold), and a tenant
+# that leaves leaves its space empty for 2-12 months (most likely 6). Leasing costs (new tenant
+# $15/sf, renewal $5/sf, today's dollars) and the landlord's operating costs on empty space are
+# paid in the year after expiry. NOI = rent × (1 − credit loss) − own costs − vacant-space costs;
+# cash flow before debt also pays leasing costs and a $0.20/sf capital reserve. The loan is sized
+# at purchase by the lowest of three lender tests on underwritten NOI (in-place rent less a 5%
+# vacancy allowance less own costs): loan-to-value (LTV) 65%, debt service coverage (DSCR) 1.25
+# at a 30-year amortizing monthly payment, and debt yield (NOI / loan) 9%. Rate = 10-year Treasury
+# + 1.90% spread = 6.87%. Sale at the end of year 7 at the exit cap rate on the buyer's year-8 NOI
+# (year-7 rent stepped up 3%, less a 5% allowance and own costs), less 2% selling costs and the
+# loan balance. Outputs: levered IRR of the equity's cash flows, the lowest yearly DSCR, the
+# equity multiple, NOI and taxable income by year. Tax: the building (80% of the purchase cost;
+# land is not depreciable) is depreciated straight line over 39 years (nonresidential real
+# property under MACRS, IRS Publication 946, https://www.irs.gov/publications/p946, read
+# 2026-12-08: 39 years, straight line, mid-month convention; the full-year rate is 2.564%).
+# The model takes a full year (1/39) every year, ignoring the mid-month convention (the first
+# year is smaller: 2.033% for a building placed in service in March, Pub 946's example), and
+# taxable income = NOI − interest − depreciation (leasing costs and reserves are capitalised and
+# left out); income tax, the tax on the sale and depreciation recapture are not modelled, so
+# every return is before tax. `8ball scenarios MODEL` runs base, recession and rate shock with
+# the same random numbers.
+#
+# Results (seed 7; `8ball scenarios MODEL --seed 7` for the scenarios). The loan is $7.93M, sized
+# by the DSCR test (LTV would allow $8.13M, debt yield $8.67M); going-in cap rate 6.24%
+# (underwritten NOI $780,550 / $12.5M), below the loan constant of 7.88%, so leverage lowers the
+# return (negative leverage). Equity $4.84M. Base: levered IRR mean 6.7% (P5 3.4%, P95 9.7%),
+# chance of loss (IRR < 0) 0.04%; lowest DSCR mean 1.18 (P5 0.94), at least 1.0 in 89.9% of
+# trials (a shortfall comes in year 2 when tenant A, 30% of the space, leaves); equity multiple
+# 1.54. Recession: IRR mean −1.0%, chance of loss 63%, lowest DSCR mean 0.99 (at least 1.0 in
+# 51%). Rate shock (Treasury +1.5 points, loan $6.85M at 8.37%, the same debt service, equity
+# $5.91M): IRR mean 2.5%, chance of loss 7.2%, DSCR unchanged. Tornado on levered IRR: exit cap
+# rate swing 3.8 points, rent growth 2.4, tenant A's renewal 1.1. Hand check: year-1 NOI
+# $869,000 rent less about 1.2% credit loss less $45,000 own costs ≈ $813,900 (model $813,862);
+# year-1 interest ≈ 6.87% of $7.93M ≈ $542,000; depreciation $12.5M × 1.015 × 0.8 / 39 =
+# $260,256. At this price the base case earns about 1.7 points over the 10-year Treasury for
+# taking the property's risk, depends most on the exit cap rate, and beats 10% in fewer than 5%
+# of trials (P95 9.7%).
+#
+# Where the numbers come from. 10-year Treasury 4.97%: FRED series GS10 (Market Yield on U.S.
+# Treasury Securities at 10-Year Constant Maturity, monthly, percent, not seasonally adjusted;
+# Board of Governors of the Federal Reserve System), November 2026, from the snapshot
+# data/fred-gs10.csv fetched 2026-12-08 from https://fred.stlouisfed.org/graph/fredgraph.csv?id=GS10
+# (used by re-com-refinance-rate-risk). The 39-year recovery period: IRS Publication 946 (above).
+# Illustrative assumptions, not from any survey or sale: the price, rent roll, market rent and
+# its growth, renewal probability, downtime, leasing costs, own and vacant-space costs, reserve,
+# credit loss, the loan spread and lender tests (typical of US commercial mortgage terms, not a
+# lender's quote), cap rates, closing and selling costs and the building share. Replace them
+# with the rent roll, a broker's opinion of value and a lender's term sheet.
+schema: 8ball/v0
+name: Commercial multi-tenant acquisition
+description: Buy a five-tenant light-industrial building with leverage and hold it 7 years — levered IRR and DSCR with lease rollover, renewals, downtime, credit loss and the exit cap rate; scenarios base, recession and rate shock.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4101
+
+timeline: { periods: 8, start: 0 }   # years 0 (purchase) to 7 (sale)
+
+inputs:
+  price: 12500000                 # purchase price
+  closing_cost_rate: 0.015        # of the price, paid at purchase
+  selling_cost_rate: 0.02         # of the sale price
+  # Rent roll: rentable square feet (sf), contract rent per sf per year (triple net: tenants pay
+  # taxes, insurance and maintenance) and the year the lease ends (end of that year).
+  sf_a: 18000
+  rent_psf_a: 14.00
+  expiry_a: 1
+  sf_b: 12000
+  rent_psf_b: 15.00
+  expiry_b: 2
+  sf_c: 10000
+  rent_psf_c: 13.50
+  expiry_c: 3
+  sf_d: 12000
+  rent_psf_d: 14.50
+  expiry_d: 4
+  sf_e: 8000
+  rent_psf_e: 16.00
+  expiry_e: 5
+  rent_bump: 0.03                 # yearly step-up in every lease
+  market_rent_now: 15.00          # per sf per year, triple net, for a new lease today
+  renewal_probability: 0.65       # chance a tenant renews at expiry
+  downtime_likely_months: 6       # most likely months vacant after a tenant leaves
+  downtime_max_months: 12
+  leasing_cost_new_psf: 15.00     # new tenant: improvements, commissions, free rent (today's $)
+  leasing_cost_renewal_psf: 5.00  # renewing tenant (today's $)
+  nonrecoverable_psf: 0.75        # landlord's own costs per sf per year (management, admin)
+  vacant_opex_psf: 4.50           # taxes, insurance, maintenance the landlord pays on vacant space
+  reserve_psf: 0.20               # capital reserve per sf per year
+  expense_growth: 0.03
+  # Loan: fixed rate, monthly payments, amortizing; sized at purchase by the lowest of three tests.
+  treasury_10y: 0.0497            # FRED GS10, November 2026 (see the header)
+  loan_spread: 0.019              # lender's spread over the 10-year Treasury
+  amortization_years: 30
+  loan_fee_rate: 0.01             # of the loan
+  ltv_max: 0.65                   # loan-to-value
+  dscr_min: 1.25                  # debt service coverage ratio at sizing
+  debt_yield_min: 0.09            # underwritten NOI / loan
+  lender_vacancy_rate: 0.05       # lender's vacancy and credit allowance on in-place rent
+  buyer_vacancy_rate: 0.05        # exit buyer's allowance on the year-8 rent
+  # US tax depreciation (not in the cash flows; see the header).
+  building_share: 0.80            # of the purchase cost; land is not depreciable
+  recovery_years: 39              # nonresidential real property, straight line
+
+assumptions:
+  rent_growth:
+    label: Yearly market rent growth over the hold
+    dist: { type: triangular, min: 0.0, mode: 0.025, max: 0.045 }
+  credit_loss:
+    label: Rent lost to tenant defaults in the year (share of rent)
+    dist: { type: triangular, min: 0.0, mode: 0.005, max: 0.03 }
+    per_period: true
+  exit_cap:
+    label: Cap rate at sale (year-8 NOI / price)
+    dist: { type: triangular, min: 0.0625, mode: 0.07, max: 0.08 }
+  renew_a: { label: Tenant A renews, dist: { type: yes_no, p: renewal_probability } }
+  renew_b: { label: Tenant B renews, dist: { type: yes_no, p: renewal_probability } }
+  renew_c: { label: Tenant C renews, dist: { type: yes_no, p: renewal_probability } }
+  renew_d: { label: Tenant D renews, dist: { type: yes_no, p: renewal_probability } }
+  renew_e: { label: Tenant E renews, dist: { type: yes_no, p: renewal_probability } }
+  downtime_a: { label: Months vacant if tenant A leaves, dist: { type: triangular, min: 2, mode: downtime_likely_months, max: downtime_max_months } }
+  downtime_b: { label: Months vacant if tenant B leaves, dist: { type: triangular, min: 2, mode: downtime_likely_months, max: downtime_max_months } }
+  downtime_c: { label: Months vacant if tenant C leaves, dist: { type: triangular, min: 2, mode: downtime_likely_months, max: downtime_max_months } }
+  downtime_d: { label: Months vacant if tenant D leaves, dist: { type: triangular, min: 2, mode: downtime_likely_months, max: downtime_max_months } }
+  downtime_e: { label: Months vacant if tenant E leaves, dist: { type: triangular, min: 2, mode: downtime_likely_months, max: downtime_max_months } }
+
+formulas:
+  year: PERIOD() - 1
+  grow: (1 + expense_growth) ^ (year - 1)
+  # Each lease runs at its contract rent to expiry, then at the market rent of that year (renewal
+  # or new tenant, a 7-year lease that outlasts the hold); a tenant that leaves leaves the space
+  # empty for the downtime months of the following year.
+  vacant_sf_a: IF(year = expiry_a + 1, (1 - renew_a) * downtime_a / 12 * sf_a, 0)
+  vacant_sf_b: IF(year = expiry_b + 1, (1 - renew_b) * downtime_b / 12 * sf_b, 0)
+  vacant_sf_c: IF(year = expiry_c + 1, (1 - renew_c) * downtime_c / 12 * sf_c, 0)
+  vacant_sf_d: IF(year = expiry_d + 1, (1 - renew_d) * downtime_d / 12 * sf_d, 0)
+  vacant_sf_e: IF(year = expiry_e + 1, (1 - renew_e) * downtime_e / 12 * sf_e, 0)
+  rent_a: IF(year = 0, 0, IF(year <= expiry_a, sf_a * rent_psf_a * (1 + rent_bump) ^ (year - 1), (sf_a - vacant_sf_a) * market_rent_now * (1 + rent_growth) ^ expiry_a * (1 + rent_bump) ^ (year - expiry_a - 1)))
+  rent_b: IF(year = 0, 0, IF(year <= expiry_b, sf_b * rent_psf_b * (1 + rent_bump) ^ (year - 1), (sf_b - vacant_sf_b) * market_rent_now * (1 + rent_growth) ^ expiry_b * (1 + rent_bump) ^ (year - expiry_b - 1)))
+  rent_c: IF(year = 0, 0, IF(year <= expiry_c, sf_c * rent_psf_c * (1 + rent_bump) ^ (year - 1), (sf_c - vacant_sf_c) * market_rent_now * (1 + rent_growth) ^ expiry_c * (1 + rent_bump) ^ (year - expiry_c - 1)))
+  rent_d: IF(year = 0, 0, IF(year <= expiry_d, sf_d * rent_psf_d * (1 + rent_bump) ^ (year - 1), (sf_d - vacant_sf_d) * market_rent_now * (1 + rent_growth) ^ expiry_d * (1 + rent_bump) ^ (year - expiry_d - 1)))
+  rent_e: IF(year = 0, 0, IF(year <= expiry_e, sf_e * rent_psf_e * (1 + rent_bump) ^ (year - 1), (sf_e - vacant_sf_e) * market_rent_now * (1 + rent_growth) ^ expiry_e * (1 + rent_bump) ^ (year - expiry_e - 1)))
+  leasing_a: IF(year = expiry_a + 1, sf_a * (renew_a * leasing_cost_renewal_psf + (1 - renew_a) * leasing_cost_new_psf) * grow, 0)
+  leasing_b: IF(year = expiry_b + 1, sf_b * (renew_b * leasing_cost_renewal_psf + (1 - renew_b) * leasing_cost_new_psf) * grow, 0)
+  leasing_c: IF(year = expiry_c + 1, sf_c * (renew_c * leasing_cost_renewal_psf + (1 - renew_c) * leasing_cost_new_psf) * grow, 0)
+  leasing_d: IF(year = expiry_d + 1, sf_d * (renew_d * leasing_cost_renewal_psf + (1 - renew_d) * leasing_cost_new_psf) * grow, 0)
+  leasing_e: IF(year = expiry_e + 1, sf_e * (renew_e * leasing_cost_renewal_psf + (1 - renew_e) * leasing_cost_new_psf) * grow, 0)
+  total_sf: sf_a + sf_b + sf_c + sf_d + sf_e
+  rent: rent_a + rent_b + rent_c + rent_d + rent_e
+  vacant_sf: vacant_sf_a + vacant_sf_b + vacant_sf_c + vacant_sf_d + vacant_sf_e
+  leasing_cost: leasing_a + leasing_b + leasing_c + leasing_d + leasing_e
+  noi: IF(year = 0, 0, rent * (1 - credit_loss) - (total_sf * nonrecoverable_psf + vacant_sf * vacant_opex_psf) * grow)
+  cash_flow_before_debt: IF(year = 0, 0, noi - leasing_cost - total_sf * reserve_psf * grow)
+  # Loan sizing on in-place rent at purchase.
+  in_place_rent: sf_a * rent_psf_a + sf_b * rent_psf_b + sf_c * rent_psf_c + sf_d * rent_psf_d + sf_e * rent_psf_e
+  underwritten_noi: in_place_rent * (1 - lender_vacancy_rate) - total_sf * nonrecoverable_psf
+  loan_rate: treasury_10y + loan_spread
+  loan_constant: 12 * PMT(loan_rate / 12, amortization_years * 12, -1)
+  loan: MIN(ltv_max * price, underwritten_noi / (dscr_min * loan_constant), underwritten_noi / debt_yield_min)
+  debt_service: IF(year = 0, 0, loan * loan_constant)
+  equity: price * (1 + closing_cost_rate) - loan * (1 - loan_fee_rate)
+  # Sale at the end of year 7 at the exit cap on the buyer's year-8 NOI; the loan is repaid.
+  loan_balance: PV(loan_rate / 12, amortization_years * 12 - year * 12, -loan * loan_constant / 12)
+  sale_value: IF(year = 7, (rent * (1 + rent_bump) * (1 - buyer_vacancy_rate) - total_sf * nonrecoverable_psf * grow * (1 + expense_growth)) / exit_cap, 0)
+  sale_net: IF(year = 7, sale_value * (1 - selling_cost_rate) - loan_balance, 0)
+  levered_cash_flow: IF(year = 0, -equity, cash_flow_before_debt - debt_service + sale_net)
+  levered_irr: IRR(levered_cash_flow)
+  equity_multiple: SUMIFS(levered_cash_flow, year, ">=1") / equity
+  dscr: IF(year = 0, 0, noi / (loan * loan_constant))
+  min_dscr: MINIFS(dscr, year, ">=1")
+  # Tax: straight-line depreciation of the building over 39 years, a full year every year.
+  depreciation_per_year: price * (1 + closing_cost_rate) * building_share / recovery_years
+  interest: IF(year = 0, 0, debt_service - (PREV(loan_balance, loan) - loan_balance))
+  taxable_income: IF(year = 0, 0, noi - interest - depreciation_per_year)
+
+outputs:
+  levered_irr:
+    label: Levered IRR (equity, before income tax)
+    format: percent
+    certainty: { min: 0 }
+    risk: { confidence: 0.95 }
+  min_dscr:
+    label: Lowest yearly DSCR over the hold (NOI / debt service)
+    format: number
+    certainty: { min: 1.0 }
+  equity_multiple:
+    label: Equity multiple (cash back / equity in)
+    format: number
+  noi:
+    label: Net operating income by year
+    format: currency
+  taxable_income:
+    label: Taxable income by year (NOI − interest − depreciation; see the header)
+    format: currency
+
+scenarios:
+  recession:
+    description: Rents fall, fewer tenants renew, space stays empty longer, more defaults and a higher exit cap rate.
+    inputs:
+      renewal_probability: 0.5
+      downtime_likely_months: 9
+      downtime_max_months: 18
+    assumptions:
+      rent_growth:
+        dist: { type: triangular, min: -0.03, mode: 0.0, max: 0.02 }
+      credit_loss:
+        params: { mode: 0.01, max: 0.05 }
+      exit_cap:
+        dist: { type: triangular, min: 0.07, mode: 0.0775, max: 0.09 }
+  rate_shock:
+    description: The 10-year Treasury is 1.5 points higher when the loan is fixed, and cap rates rise with it.
+    inputs:
+      treasury_10y: 0.0647
+    assumptions:
+      exit_cap:
+        dist: { type: triangular, min: 0.07, mode: 0.0775, max: 0.0875 }
+
+meta:
+  created_by: human
+  tags: [template, real-estate, commercial, acquisition, irr, dscr, timeline, scenarios]

@@ -133,9 +133,9 @@ How to read them:
 - **Certainty 76%**: in about three years out of four the machines save more than they cost.
 - **Mean $32,000**: on average a year of protection is worth $32,000 more than it costs. This is
   the number that adds up over the machines' life.
-- **P5 −$16,500 and P95 $103,600**: in the worst 5% of years protection costs up to about $16,500
-  more than it saves (a year with no frost loses at most the $28,000 cost); in the best 5% it
-  saves more than $100,000. The downside is small and capped, the upside large.
+- **P5 −$16,500 and P95 $103,600**: in the worst 5% of years protection costs more than about
+  $16,500 beyond what it saves, but never more than its $28,000 yearly cost (a year with no frost);
+  in the best 5% it saves more than $100,000. The downside is small and capped, the upside large.
 - The sensitivity printed under the statistics (**Sensitivity**, contribution to variance) gives
   about 98% to `frost_loss_share`.
 

@@ -1,0 +1,142 @@
+# Nail gel reformulation for an ingredient restriction: a gel polish brand must replace an
+# ingredient (here a photoinitiator) that a regulation will no longer allow in its market from a
+# known date. When should production switch to the reformulated gel, and is it worth paying for
+# accelerated stability testing? Switch too early and every bottle costs more and may sell less
+# (salons and consumers notice changes in cure and finish); too late and old-formula stock is
+# written off at the date, and if the new formula is not ready there is no gel to sell: retailers
+# and distributors delist the line, and part of the listing does not come back.
+#
+# The motivating case: Commission Regulation (EU) 2025/877 of 12 May 2025, amending Regulation
+# (EC) No 1223/2009 on cosmetic products (Official Journal L series, 13.5.2025;
+# https://eur-lex.europa.eu/eli/reg/2025/877/oj), adds 'Trimethylbenzoyl Diphenylphosphine
+# Oxide' (TPO; CAS No 75980-60-8) to Annex II (substances prohibited in cosmetic products, entry
+# 1731) and deletes entry 311 of Annex III, which allowed it for professional use in artificial
+# nail systems up to 5%. It applies from 1 September 2025. (Checked against the EUR-Lex text on
+# 2026-12-07.) This template is a business model only: it makes no safety or medical claim, and
+# it does not interpret transition, stock or enforcement rules; confirm those for your products
+# and markets with regulatory counsel. The same structure fits any ingredient restriction with an
+# application date.
+#
+# Mechanics (monthly, 24 months from today; the restriction applies from month 12, so months
+# 12-24 need the new formula). The new formula is ready after development and stability testing
+# (uncertain; accelerated testing costs more and shortens the stability phase). Production
+# switches at the planned month or when the formula is ready, whichever is later. Distribution
+# holds cover_months of old stock, which sells through before the new gel reaches the shelf;
+# old stock left when the restriction applies is written off. Months from the date until the
+# new gel is on the shelf are a gap with no sales; each gap month a share of the listings is
+# lost for good. New-formula bottles cost more and sell at an uncertain acceptance rate.
+# `8ball optimize MODEL` searches the planned switch month and the testing choice.
+#
+# Results (seed 7, EUR). Initial plan (switch in month 6, standard testing): the formula is
+# ready after 10 months on average, so production switches then and about 58,000 old bottles
+# are written off at the date on average; P(supply gap) ≈ 9%; 24-month contribution after
+# reformulation costs ≈ €3.57M. `8ball optimize` picks accelerated testing and a planned switch in
+# month 9 (≈ €3.67M): the formula is ready after about 7.8 months, no trial has a supply gap and
+# write-offs fall to about 10,700 bottles, well worth the €60,000 extra. Planning the switch
+# earlier than the formula can be ready changes nothing; with accelerated testing, waiting
+# until month 9 saves the new formula's extra cost on a few months of production while the old
+# stock still clears before the date (`8ball decision-table MODEL --vars
+# switch_month,testing --output total_contribution`).
+#
+# Where the numbers come from: the regulation facts above are from the cited EUR-Lex text. Every
+# other number (volumes, prices, costs, development and testing times, delisting, acceptance,
+# the 12 months until the date) is an illustrative assumption for a mid-size professional gel
+# brand selling in the EU; none is taken from a market study.
+schema: 8ball/v0
+name: Nail gel reformulation for an ingredient restriction
+description: When to switch a gel polish to a reformulated version before an ingredient restriction applies (EU TPO case) — testing time, write-offs, supply gap and delisting.
+units:
+  currency: EUR
+
+settings:
+  trials: 4000
+  sampling: latin_hypercube
+  seed: 3906
+
+timeline: { periods: 24, start: 1 }   # months from today
+
+inputs:
+  restriction_month: 12          # first month the old formula may not be sold (illustrative)
+  monthly_units: 40000           # gel bottles a month in the affected market
+  wholesale_price: 6.00          # per bottle to distributors and salons' suppliers
+  old_unit_cost: 1.60
+  cover_months: 3                # old stock held in distribution when production switches
+  disposal_cost: 0.30            # per written-off bottle
+  development_cost: 120000       # lab work, alternative photoinitiator screening, cure tests
+  testing_cost: 60000            # stability and compatibility testing, standard plan
+  accelerated_extra_cost: 60000  # extra rigs, parallel batches, outside lab
+  accelerated_factor: 0.5        # accelerated testing takes this share of the standard time
+  relabel_cost: 30000            # artwork, ingredient list, product information file update
+
+assumptions:
+  development_months:
+    label: Months to a candidate formula that cures and wears like the old one
+    dist: { type: triangular, min: 3, mode: 5, max: 9 }
+  stability_months:
+    label: Months of stability and compatibility testing (standard plan)
+    dist: { type: triangular, min: 3, mode: 4, max: 6 }
+  new_cost_increase:
+    label: Extra cost per bottle of the new formula
+    dist: { type: triangular, min: 0.10, mode: 0.25, max: 0.50 }
+  acceptance:
+    label: New-formula sales relative to the old formula
+    dist: { type: beta_pert, min: 0.85, mode: 0.95, max: 1.02 }
+  delist_rate:
+    label: Share of listings lost for good per month without saleable product
+    dist: { type: triangular, min: 0.10, mode: 0.25, max: 0.40 }
+
+decisions:
+  switch_month:
+    type: integer
+    min: 3
+    max: 12
+    initial: 6
+  testing:
+    type: categorical
+    values: [standard, accelerated]
+
+formulas:
+  accelerated: IF(testing = 2, 1, 0)
+  ready_month: development_months + stability_months * IF(accelerated = 1, accelerated_factor, 1)
+  production_switch: MAX(switch_month, ROUNDUP(ready_month, 0))
+  # Old stock sells through before the new gel is on the shelf, but never past the date.
+  new_on_shelf: IF(production_switch <= restriction_month, MIN(production_switch + cover_months, restriction_month), production_switch)
+  gap_months: new_on_shelf - MIN(new_on_shelf, restriction_month)
+  written_off_units: monthly_units * IF(production_switch <= restriction_month, MAX(0, production_switch + cover_months - restriction_month), cover_months)
+  selling_old: IF(AND(PERIOD() < new_on_shelf, PERIOD() < restriction_month), 1, 0)
+  selling_new: IF(PERIOD() >= new_on_shelf, 1, 0)
+  in_gap: 1 - selling_old - selling_new
+  listed_share: PREV(listed_share, 1) * (1 - delist_rate * in_gap)
+  old_units: selling_old * monthly_units
+  new_units: selling_new * monthly_units * acceptance * listed_share
+  contribution: old_units * (wholesale_price - old_unit_cost) + new_units * (wholesale_price - old_unit_cost - new_cost_increase)
+  project_cost: development_cost + testing_cost + accelerated * accelerated_extra_cost + relabel_cost + written_off_units * (old_unit_cost + disposal_cost)
+  total_contribution: SUM(contribution) - project_cost
+  supply_gap: IF(gap_months > 0, 1, 0)
+  listings_kept: INDEX(listed_share, 24)
+
+outputs:
+  total_contribution:
+    label: 24-month contribution after reformulation, testing and write-offs
+    format: currency
+    risk: { confidence: 0.95 }
+  ready_month:
+    label: Month the new formula is ready
+  supply_gap:
+    label: Months without saleable gel after the date (1 = any)
+    certainty: { max: 0 }
+  gap_months:
+    label: Months without saleable gel after the date
+  written_off_units:
+    label: Old-formula bottles written off at the date
+  listings_kept:
+    label: Share of listings kept at month 24
+    format: percent
+
+optimize:
+  objectives:
+    - maximize: { output: total_contribution, stat: mean }
+
+meta:
+  created_by: human
+  tags: [template, nail, beauty, regulatory, reformulation, timeline, optimization]

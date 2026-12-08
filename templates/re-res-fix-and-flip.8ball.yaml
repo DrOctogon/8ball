@@ -1,0 +1,102 @@
+# Residential real estate: fix and flip. A house needs a $60,000 rehab and should sell for
+# about $400,000 when finished (the after-repair value). What is the most the flipper should
+# offer, so that the expected profit is at least $25,000 and the chance of a loss stays under
+# 20%?
+#
+# This model supports one decision under the stated assumptions. It is not investment advice;
+# guidance will be added in a future version of 8ball.
+#
+# Units and conventions: US dollars, nominal; rates are decimals (a year for the loan rate);
+# holding time in months. Profit is before income tax (a flipper's gain is usually ordinary
+# income; there is no depreciation on property held for sale).
+#
+# Mechanics. The flipper buys at the offer price with a hard-money loan for a share of the
+# price and all of the rehab budget (interest only, points paid up front), pays closing costs,
+# then the rehab costs the budget times an overrun drawn per trial. The house is held for a
+# number of months drawn per trial (rehab plus listing and closing; longer when the overrun is
+# large: they are correlated 0.5), paying loan interest, property tax, insurance and
+# utilities each month. The sale price is the after-repair value times a market change drawn
+# per trial, less selling costs. The decision is the offer price: `8ball decision-table MODEL
+# --vars offer_price --output profit --points 7` lists the mean profit of each offer and
+# `--output loss` its chance of loss (the mean of a 0/1 output); the maximum offer is the
+# highest one that meets both requirements.
+#
+# Results (seed 7). `8ball run` evaluates the first offer, $200,000: mean profit ≈ $75,200
+# (P5 ≈ $40,400, P95 ≈ $109,600), no losses, cash invested ≈ $48,100. The decision table (mean
+# profit; chance of loss): $200k $75.2k, 0%; $210k $64.3k, 0.2%; $220k $53.4k, 0.7%; $230k
+# $42.5k, 2.1%; $240k $31.6k, 6.8%; $250k $20.7k, 16%; $260k $9.8k, 31%. Each $10,000 more on
+# the offer costs about $10,900 of profit (the price, its closing costs and the financing on
+# it). Maximum offer under the two requirements: $240,000 ($250,000 misses the $25,000 mean).
+# Hand check at $240,000 with no overrun, 6 months and no market change: sale 400,000 × 0.93 =
+# 372,000; costs 244,800 + 60,000 rehab + 264,000 loan × (0.02 + 0.055) = 19,800 + 4,200
+# carrying = 328,800; profit 43,200 (the mean is lower: overrun and delay average more).
+#
+# Data: none fetched. Every number is an illustrative assumption: the after-repair value, rehab
+# budget and overrun, holding months, loan terms (hard-money loans typically charge points and
+# a double-digit rate), closing and selling costs, carrying costs and the market change. The
+# common "70% rule" (offer at most 70% of the after-repair value less repairs: 0.7 × 400,000 −
+# 60,000 = $220,000) is a rule of thumb, shown for comparison only. Replace the numbers with
+# comparable sales, contractor bids and a lender quote.
+schema: 8ball/v0
+name: "Real estate: fix and flip"
+description: Buy, rehab and resell a house — profit and chance of loss for each offer price, with rehab overrun, holding time and sale-price risk.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4103
+
+inputs:
+  after_repair_value: 400000
+  rehab_budget: 60000
+  purchase_loan_share: 0.85         # of the offer price; the lender also funds the rehab budget
+  loan_rate: 0.11                   # a year, interest only
+  loan_points: 0.02                 # of the loan, paid at closing
+  buy_closing_rate: 0.02            # of the offer price
+  selling_cost_rate: 0.07           # commission, transfer tax and concessions
+  carrying_per_month: 700           # property tax, insurance, utilities
+
+assumptions:
+  rehab_overrun:
+    label: Rehab cost overrun (share of budget)
+    dist: { type: beta_pert, min: -0.05, mode: 0.10, max: 0.60 }
+  holding_months:
+    label: Months from purchase to sale closing
+    dist: { type: beta_pert, min: 4, mode: 6, max: 12 }
+  market_change:
+    label: Sale price relative to the after-repair value
+    dist: { type: normal, mean: 0, sd: 0.05 }
+
+correlations:
+  pairs: [[rehab_overrun, holding_months, 0.5]]
+
+decisions:
+  offer_price: { type: discrete, values: [200000, 210000, 220000, 230000, 240000, 250000, 260000] }
+
+formulas:
+  loan: offer_price * purchase_loan_share + rehab_budget
+  rehab_cost: rehab_budget * (1 + rehab_overrun)
+  financing_cost: loan * (loan_points + loan_rate * holding_months / 12)
+  sale_net: after_repair_value * (1 + market_change) * (1 - selling_cost_rate)
+  total_cost: offer_price * (1 + buy_closing_rate) + rehab_cost + financing_cost + carrying_per_month * holding_months
+  profit: sale_net - total_cost
+  cash_invested: offer_price * (1 - purchase_loan_share + buy_closing_rate) + loan * loan_points + rehab_cost - rehab_budget
+  loss: IF(profit < 0, 1, 0)
+
+outputs:
+  profit:
+    label: Profit before income tax
+    format: currency
+    certainty: { max: 0 }
+    risk: { confidence: 0.95 }
+  loss:
+    label: Loss (1 = the flip loses money; its mean is the chance of loss)
+  cash_invested:
+    label: Cash invested (down payment, closing costs, points, overrun)
+    format: currency
+
+meta:
+  created_by: human
+  tags: [template, real-estate, residential, fix-and-flip, decision-table, optimization]

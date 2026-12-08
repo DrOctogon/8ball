@@ -1,0 +1,177 @@
+# Residential real estate: rent vs buy for a household. Buy a $400,000 home with 20% down and
+# a 30-year mortgage, or keep renting a similar home for $2,300 a month and invest the down
+# payment and every month's difference? Which leaves more wealth after N years, and after how
+# many years does buying break even?
+#
+# This model supports one decision under the stated assumptions. It is not investment advice;
+# guidance will be added in a future version of 8ball.
+#
+# Units and conventions: US dollars, nominal; rates are decimals a year; a yearly timeline of
+# 11 periods, year 0 (purchase, period 1) to year 10. Wealth is counted at the end of each
+# year: the buyer's is the home's value less selling costs and the loan balance; the renter's
+# is the investment account. Income tax is left out: the mortgage interest deduction only helps
+# a household that itemizes, and a sale gain on a main home up to $250,000 ($500,000 for a
+# married couple) is excluded (IRS Publication 523); the investment return is an after-tax
+# return.
+#
+# Mechanics. Buying costs the down payment and closing costs in year 0, then each year the
+# mortgage payment, property tax, insurance and maintenance (growing with cost inflation and
+# the home's value). Renting costs the rent (growing by a rent growth drawn per trial) and
+# renter's insurance. Whichever costs less in a year, the difference is invested by that
+# household; the renter also invests the buyer's year-0 cash. Investments earn a yearly return
+# drawn each year; the home's value changes each year by a change drawn from 30 years of the
+# FHFA US house price index. Outputs: buy minus rent wealth in the last year and the number of
+# years in which buying is behind (with steady progress, the break-even year; 11 = not within
+# 10 years).
+#
+# Results (`8ball run MODEL --seed 7`): owning costs about $9,100 more than renting in year 1
+# (payment 12 × 2,174 = 26,090 on $320,000 at 7.21%, plus property tax, maintenance and
+# insurance about 10,600, against 27,800 of rent and renter's insurance). Year 0 starts
+# $36,000 behind (closing costs and the selling costs of an immediate sale). After 10 years
+# buying is ahead by ≈ $49,000 on average (median ≈ $52,000, P5 ≈ −$146,000, P95 ≈
+# +$235,000), ahead in 69% of trials; median break-even year 6 (P5 year 2, P95 not within 10
+# years). Under these assumptions buying pays for a household that stays about 6 years or
+# more, with a wide spread driven by house prices and investment returns.
+#
+# Data (fetched 2026-12-08 from FRED, https://fred.stlouisfed.org/; snapshots in data/):
+# - MORTGAGE30US, 30-Year Fixed Rate Mortgage Average in the United States (Freddie Mac
+#   Primary Mortgage Market Survey, weekly, percent; https://fred.stlouisfed.org/series/
+#   MORTGAGE30US, FRED tag "copyrighted: citation required"), in data/mortgage-rate-30y.csv:
+#   the latest value, 7.21% (week of 2026-12-03), is the mortgage rate (PMMS is the rate for
+#   an owner-occupied, conforming loan with 20% down, the case modelled here).
+# - USSTHPI, All-Transactions House Price Index for the United States (FHFA, quarterly;
+#   https://fred.stlouisfed.org/series/USSTHPI, public domain, citation requested), in
+#   data/fhfa-house-price-index.csv: the 30 third-quarter to third-quarter changes 1996-2026
+#   (mean 4.6%, standard deviation 5.0%) drawn one per year, independently (a real decade is
+#   more persistent).
+# Illustrative assumptions (not from any data source): price, rent, down payment, closing and
+# selling costs, property tax, insurance, maintenance, cost inflation, rent growth and the
+# investment return. Replace them with your listing, your lease and your own return
+# expectation.
+schema: 8ball/v0
+name: "Real estate: rent vs buy"
+description: Buy a home or rent and invest the difference over 10 years — wealth difference, chance buying comes out ahead and the break-even year.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4105
+
+timeline: { periods: 11, start: 0 }   # years 0 (purchase) to 10
+
+data:
+  mortgage_rate_history:
+    source: data/mortgage-rate-30y.csv
+    time: date
+    value: mortgage_rate
+    fetch: { source: fred, series: MORTGAGE30US }
+    # Frozen example snapshot: no staleness warning (W008). Delete this line in your own
+    # model to be warned when the snapshot is older than twice the source's cadence.
+    max_age_days: 3650
+    units: percent
+    adjustment: nsa
+  house_price_index:
+    source: data/fhfa-house-price-index.csv
+    time: date
+    value: hpi
+    fetch: { source: fred, series: USSTHPI }
+    max_age_days: 3650
+    units: index 1980Q1=100
+    adjustment: nsa
+
+inputs:
+  price: 400000
+  down_payment_rate: 0.20
+  closing_cost_rate: 0.03
+  mortgage_rate: 0.0721             # MORTGAGE30US, week of 2026-12-03
+  loan_term_years: 30
+  property_tax_rate: 0.011          # of the home's value
+  insurance: 2000                   # homeowner's, per year, year 1
+  maintenance_rate: 0.01            # of the home's value, per year
+  cost_inflation: 0.03
+  selling_cost_rate: 0.06
+  monthly_rent: 2300                # year 1
+  renters_insurance: 200            # per year
+
+assumptions:
+  rent_growth:
+    label: Rent growth per year (one draw per trial)
+    dist: { type: triangular, min: 0.01, mode: 0.03, max: 0.05 }
+  investment_growth:
+    label: After-tax growth factor of investments in the year (1.06 = +6%)
+    dist: { type: lognormal, mean: 1.06, sd: 0.12 }
+    per_period: true
+  appreciation:
+    label: Home value change in the year (FHFA HPI, a year from 1997-2026)
+    per_period: true
+    dist:
+      type: custom
+      entries:
+        - { value: 0.0385, weight: 1 }
+        - { value: 0.0519, weight: 1 }
+        - { value: 0.0508, weight: 1 }
+        - { value: 0.0655, weight: 1 }
+        - { value: 0.0743, weight: 1 }
+        - { value: 0.0651, weight: 1 }
+        - { value: 0.0551, weight: 1 }
+        - { value: 0.1107, weight: 1 }
+        - { value: 0.1111, weight: 1 }
+        - { value: 0.0581, weight: 1 }
+        - { value: 0.0020, weight: 1 }
+        - { value: -0.0660, weight: 1 }
+        - { value: -0.0534, weight: 1 }
+        - { value: -0.0190, weight: 1 }
+        - { value: -0.0447, weight: 1 }
+        - { value: 0.0027, weight: 1 }
+        - { value: 0.0428, weight: 1 }
+        - { value: 0.0507, weight: 1 }
+        - { value: 0.0503, weight: 1 }
+        - { value: 0.0547, weight: 1 }
+        - { value: 0.0534, weight: 1 }
+        - { value: 0.0539, weight: 1 }
+        - { value: 0.0448, weight: 1 }
+        - { value: 0.0491, weight: 1 }
+        - { value: 0.1662, weight: 1 }
+        - { value: 0.1576, weight: 1 }
+        - { value: 0.0405, weight: 1 }
+        - { value: 0.0484, weight: 1 }
+        - { value: 0.0338, weight: 1 }
+        - { value: 0.0293, weight: 1 }
+
+formulas:
+  year: PERIOD() - 1
+  loan: price * (1 - down_payment_rate)
+  annual_payment: 12 * PMT(mortgage_rate / 12, 12 * loan_term_years, -loan)
+  home_value: PREV(home_value, price) * IF(year = 0, 1, 1 + appreciation)
+  loan_balance: IF(year = 0, loan, -FV(mortgage_rate / 12, 12 * year, -annual_payment / 12, loan))
+  owner_cost: IF(year = 0, price * (down_payment_rate + closing_cost_rate), annual_payment + home_value * (property_tax_rate + maintenance_rate) + insurance * (1 + cost_inflation) ^ (year - 1))
+  renter_cost: IF(year = 0, 0, 12 * monthly_rent * (1 + rent_growth) ^ (year - 1) + renters_insurance)
+  # Each household invests what it saves against the other in the year.
+  renter_savings: PREV(renter_savings, 0) * IF(year = 0, 1, investment_growth) + IF(owner_cost > renter_cost, owner_cost - renter_cost, 0)
+  owner_savings: PREV(owner_savings, 0) * IF(year = 0, 1, investment_growth) + IF(renter_cost > owner_cost, renter_cost - owner_cost, 0)
+  buy_wealth: home_value * (1 - selling_cost_rate) - loan_balance + owner_savings
+  buy_minus_rent: buy_wealth - renter_savings
+  years_buying_behind: COUNTIF(buy_minus_rent, "<0")
+  wealth_difference: INDEX(buy_minus_rent, 11)
+  year_1_cost_gap: INDEX(owner_cost, 2) - INDEX(renter_cost, 2)
+
+outputs:
+  wealth_difference:
+    label: Buy minus rent wealth after 10 years (positive = buying is ahead)
+    format: currency
+    certainty: { min: 0 }
+    risk: { confidence: 0.95 }
+  years_buying_behind:
+    label: Years (of 0-10) in which buying is behind; the break-even year (11 = not within 10 years)
+  year_1_cost_gap:
+    label: Year-1 owner cost minus rent
+    format: currency
+  buy_minus_rent:
+    label: Buy minus rent wealth by year
+    format: currency
+
+meta:
+  created_by: human
+  tags: [template, real-estate, residential, household, rent-vs-buy, timeline, fetched-data]

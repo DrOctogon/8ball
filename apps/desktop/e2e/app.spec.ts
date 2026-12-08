@@ -1268,7 +1268,7 @@ test("template gallery searches, filters by category and opens a template", asyn
   const total = await cards.count();
   expect(total).toBeGreaterThanOrEqual(23);
   const futura = gallery.locator('.template-card[data-template="futura-apartments"]');
-  await expect(futura).toContainText("Getting started");
+  await expect(futura).toContainText("Real estate");
   await expect(futura).toContainText("Should you buy the Futura Apartments complex?");
   await expect(gallery.locator('.template-card[data-template="nail-salon-unit-economics"]')).toContainText("Beauty & cosmetics");
   expect(serious(await new AxeBuilder({ page }).include(".gallery-dialog").analyze())).toEqual([]);
@@ -1284,6 +1284,13 @@ test("template gallery searches, filters by category and opens a template", asyn
   await expect(cards).toHaveCount(5);
   await expect(gallery.locator('.template-card[data-template="beverage-retail-launch"]')).toContainText("Beverages");
   await expect(gallery.getByRole("link", { name: "Tutorial" })).toHaveAttribute("href", /docs\/guide\/tutorial-beverage\.md$/);
+  // Real estate: Futura Apartments and the re-* templates, with the real estate tutorials page.
+  await gallery.getByRole("group", { name: "Category" }).getByRole("button", { name: "Real estate", exact: true }).click();
+  await expect(gallery.locator('.template-card[data-template="futura-apartments"]')).toBeVisible();
+  await expect(gallery.locator('.template-card[data-template="re-res-single-family-rental"]')).toContainText("Real estate");
+  await expect(gallery.locator('.template-card[data-template="re-res-rent-vs-buy"]')).toBeVisible();
+  await expect(gallery.getByRole("link", { name: "Tutorial" })).toHaveAttribute("href", /docs\/guide\/tutorial-real-estate\.md$/);
+  expect(serious(await new AxeBuilder({ page }).include(".gallery-dialog").analyze())).toEqual([]);
   // Category filter.
   await gallery.getByRole("group", { name: "Category" }).getByRole("button", { name: "Pricing & revenue" }).click();
   await expect(gallery.getByRole("group", { name: "Category" }).getByRole("button", { name: "Pricing & revenue" })).toHaveAttribute("aria-pressed", "true");

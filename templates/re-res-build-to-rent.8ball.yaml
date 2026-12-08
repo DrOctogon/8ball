@@ -1,0 +1,171 @@
+# Residential real estate: build to rent. A developer can build 20 rental townhomes on a $1.0M
+# lot for a budget of $250,000 a unit. Does the stabilised project earn enough over its cost,
+# given construction cost and time risk and the lease-up?
+#
+# This model supports one decision under the stated assumptions. It is not investment advice;
+# guidance will be added in a future version of 8ball.
+#
+# Units and conventions: US dollars, nominal; rates are decimals a year; rents per unit per
+# month; construction and lease-up in months. Results are before income tax, at
+# stabilisation (the project valued as if sold then).
+#
+# Mechanics. Total cost = land + the construction budget + escalation + construction-loan
+# interest + lease-up carry. Escalation: the materials share of the budget, half of it bought
+# after the start on average, moves with a yearly change in the US producer price index for
+# residential construction inputs drawn from its history, scaled to the construction time.
+# Construction takes a number of months drawn per trial; the construction loan funds a share
+# of the cost and is on average 55% drawn while building. Lease-up takes a number of months
+# drawn per trial, at full interest with on average half of the stabilised NOI coming in. The
+# stabilised NOI is rent × units × 12 × (1 − vacancy) × (1 − operating-cost ratio); the value
+# is NOI over a market cap rate drawn per trial. Outputs: the development profit (value less
+# selling costs less total cost), yield on cost (NOI / total cost) and the development spread
+# (yield on cost minus the cap rate; developers commonly ask for 1 to 2 points).
+#
+# Results (`8ball run MODEL --seed 7`): total cost ≈ $6.36M (land 1.0 + budget 5.0 +
+# escalation, construction interest and lease-up carry ≈ 0.36); stabilised NOI ≈ $384,000
+# (20 × 12 × 2,600 × (1 − 8.1% mean vacancy) × 0.67); yield on cost ≈ 6.0% (P5 5.9%, P95
+# 6.2%); development profit ≈ +$140,000 (P5 ≈ −$437,000, P95 ≈ +$777,000) with a 37% chance
+# of a loss; spread over the cap rate ≈ 0.3 points, at least 1 point in under 1% of trials.
+# The cap rate carries about 90% of the profit's variance, the PPI escalation most of the
+# cost's. Under these assumptions the project does not clear a usual 1-point development
+# spread: renegotiate the land or the budget, or wait for lower cap rates.
+#
+# Data (fetched 2026-12-08 from FRED, https://fred.stlouisfed.org/; snapshots in data/, run
+# offline, `8ball data refresh MODEL` fetches again):
+# - WPUIP2311001, Producer Price Index by Commodity: Inputs to Industries: Net Inputs to
+#   Residential Construction, Goods (U.S. Bureau of Labor Statistics, monthly, index June 1986
+#   = 100, not seasonally adjusted; https://fred.stlouisfed.org/series/WPUIP2311001, public
+#   domain, citation requested), in data/ppi-residential-construction-inputs.csv. The 26
+#   October-to-October changes 2001-2026 (mean 3.7%, from −3.75% in 2009 to +18.9% in 2021;
+#   October 2026 = 355.005, the same value as September 2026 in the snapshot) are the
+#   escalation distribution. (The BLS API had reached its daily request limit, so the series
+#   was fetched from FRED's copy of the BLS data.)
+# - RRVRUSQ156N, Rental Vacancy Rate in the United States (U.S. Census Bureau, quarterly;
+#   https://fred.stlouisfed.org/series/RRVRUSQ156N), in data/rental-vacancy-rate.csv:
+#   stabilised vacancy drawn between its 10-year low (5.6%), latest value (7.6%, 2026 Q3) and
+#   record (11.1%), a national rate used as a proxy for one project.
+# Illustrative assumptions (not from any data source): units, land, budget, materials share,
+# construction and lease-up months, loan share and rate, rent, operating-cost ratio, cap rate
+# and selling costs. Replace them with a contractor's bid, a market study and a lender term
+# sheet.
+schema: 8ball/v0
+name: "Real estate: build to rent"
+description: Build 20 rental townhomes — development profit, yield on cost and spread over the cap rate, with construction cost (BLS PPI history), time and lease-up risk.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4104
+
+data:
+  construction_ppi:
+    source: data/ppi-residential-construction-inputs.csv
+    time: date
+    value: ppi_residential_construction
+    fetch: { source: fred, series: WPUIP2311001 }
+    # Frozen example snapshot: no staleness warning (W008). Delete this line in your own
+    # model to be warned when the snapshot is older than twice the source's cadence.
+    max_age_days: 3650
+    units: index Jun 1986=100
+    adjustment: nsa
+  rental_vacancy_history:
+    source: data/rental-vacancy-rate.csv
+    time: date
+    value: rental_vacancy
+    fetch: { source: fred, series: RRVRUSQ156N }
+    max_age_days: 3650
+    units: percent
+    adjustment: nsa
+
+inputs:
+  units_count: 20
+  land_cost: 1000000
+  budget_per_unit: 250000           # hard and soft costs, excluding land and financing
+  materials_share: 0.45             # of the budget, priced at purchase
+  loan_share: 0.65                  # of land and budget
+  loan_rate: 0.085                  # a year, construction and lease-up
+  average_draw: 0.55                # average share of the loan outstanding while building
+  monthly_rent: 2600                # per unit
+  operating_cost_ratio: 0.33        # of collected rent: tax, insurance, repairs, management
+  selling_cost_rate: 0.03
+
+assumptions:
+  construction_months:
+    label: Construction time (months)
+    dist: { type: beta_pert, min: 12, mode: 14, max: 22 }
+  lease_up_months:
+    label: Lease-up to stabilisation (months)
+    dist: { type: beta_pert, min: 3, mode: 6, max: 12 }
+  ppi_change:
+    label: Yearly change of the residential construction inputs PPI (a year from 2001-2026)
+    dist:
+      type: custom
+      entries:
+        - { value: 0.0000, weight: 1 }
+        - { value: 0.0021, weight: 1 }
+        - { value: 0.0354, weight: 1 }
+        - { value: 0.0676, weight: 1 }
+        - { value: 0.0665, weight: 1 }
+        - { value: 0.0420, weight: 1 }
+        - { value: 0.0219, weight: 1 }
+        - { value: 0.0806, weight: 1 }
+        - { value: -0.0375, weight: 1 }
+        - { value: 0.0412, weight: 1 }
+        - { value: 0.0598, weight: 1 }
+        - { value: 0.0245, weight: 1 }
+        - { value: 0.0115, weight: 1 }
+        - { value: 0.0156, weight: 1 }
+        - { value: -0.0359, weight: 1 }
+        - { value: 0.0058, weight: 1 }
+        - { value: 0.0433, weight: 1 }
+        - { value: 0.0719, weight: 1 }
+        - { value: -0.0215, weight: 1 }
+        - { value: 0.0189, weight: 1 }
+        - { value: 0.1889, weight: 1 }
+        - { value: 0.1448, weight: 1 }
+        - { value: -0.0117, weight: 1 }
+        - { value: 0.0081, weight: 1 }
+        - { value: 0.0282, weight: 1 }
+        - { value: 0.0985, weight: 1 }
+  vacancy:
+    label: Stabilised vacancy and credit loss
+    dist: { type: triangular, min: 0.056, mode: 0.076, max: 0.111 }
+  cap_rate:
+    label: Market cap rate at stabilisation
+    dist: { type: triangular, min: 0.050, mode: 0.0575, max: 0.065 }
+
+formulas:
+  budget: units_count * budget_per_unit
+  escalation: budget * materials_share * 0.5 * ppi_change * construction_months / 12
+  loan: loan_share * (land_cost + budget + escalation)
+  construction_interest: loan * average_draw * loan_rate * construction_months / 12
+  noi: units_count * 12 * monthly_rent * (1 - vacancy) * (1 - operating_cost_ratio)
+  lease_up_carry: (loan * loan_rate - noi / 2) * lease_up_months / 12
+  total_cost: land_cost + budget + escalation + construction_interest + lease_up_carry
+  stabilised_value: noi / cap_rate
+  development_profit: stabilised_value * (1 - selling_cost_rate) - total_cost
+  yield_on_cost: noi / total_cost
+  development_spread: yield_on_cost - cap_rate
+
+outputs:
+  development_profit:
+    label: Development profit at stabilisation (chance of loss = certainty below 0)
+    format: currency
+    certainty: { max: 0 }
+    risk: { confidence: 0.95 }
+  yield_on_cost:
+    label: Yield on cost (stabilised NOI / total cost)
+    format: percent
+  development_spread:
+    label: Yield on cost minus the cap rate
+    format: percent
+    certainty: { min: 0.01 }
+  total_cost:
+    label: Total cost to stabilisation
+    format: currency
+
+meta:
+  created_by: human
+  tags: [template, real-estate, residential, build-to-rent, development, construction, fetched-data]

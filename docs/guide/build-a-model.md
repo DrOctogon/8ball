@@ -240,6 +240,25 @@ Templates for US functional drink brands (kombucha, electrolyte drinks, adaptoge
 8ball optimize templates/beverage-kombucha-shelf-life.8ball.yaml
 ```
 
+### Real estate templates
+
+US real estate decision models, listed under Real estate in the desktop gallery (with `futura-apartments`). Each header states the question, units and conventions, the seed-7 results and where every number comes from: a FRED series fetched into `templates/data` (series ID, URL and access date) or an illustrative assumption. US tax depreciation (27.5-year straight line for residential rental property) and lending terms are editable inputs. These models support one decision under the stated assumptions; they are not investment advice, and guidance will be added in a future version of 8ball. Step by step: [real estate tutorials](tutorial-real-estate.md).
+
+<!-- Real estate templates, residential (e41). -->
+| Template | Question | Features |
+|---|---|---|
+| `re-res-single-family-rental` | Buy a $350,000 house with 25% down and rent it out for 10 years? | yearly timeline, mortgage rate around the latest Freddie Mac PMMS (FRED MORTGAGE30US), appreciation drawn per year from FHFA HPI yearly changes (USSTHPI), vacancy from the Census rental vacancy rate (RRVRUSQ156N); after-tax IRR with 27.5-year depreciation and recapture, cash on cash, NPV, chance of loss; recession and rate-shock `scenarios:` with common random numbers |
+| `re-res-small-multifamily-value-add` | Renovate an 8-unit building, then sell at stabilisation or refinance and hold to year 10? | renovation overrun and rent uplift, per-year vacancy, cap rate at refinance and exit, refinance sized by loan-to-value and debt service coverage; IRR of each path and the NPV of holding minus selling |
+| `re-res-fix-and-flip` | What is the most to offer for a house needing a $60,000 rehab? | rehab overrun correlated with holding months, hard-money interest and points, sale-price risk; `decision-table` over the offer price for mean profit and chance of loss |
+| `re-res-build-to-rent` | Does a 20-townhome build-to-rent project earn enough over its cost? | construction cost escalation drawn from yearly changes of the BLS PPI for residential construction inputs (WPUIP2311001, via FRED), construction and lease-up time, cap rate; development profit, yield on cost and the spread over the cap rate |
+| `re-res-rent-vs-buy` | Should a household buy a $400,000 home or rent and invest the difference? | yearly timeline, mortgage at the latest PMMS rate, FHFA appreciation per year, investment returns per year; wealth difference after 10 years, chance buying is ahead, break-even year |
+
+```sh run
+8ball scenarios templates/re-res-single-family-rental.8ball.yaml --trials 1000
+8ball decision-table templates/re-res-fix-and-flip.8ball.yaml --vars offer_price --output loss --points 7
+```
+<!-- End of real estate templates, residential. -->
+
 ## Fit a distribution to data
 
 When past observations of an uncertain quantity exist, let the data choose the distribution. `8ball fit DATA --column COL`, MCP `fit_distribution` and Python `fit()` rank candidate families by Anderson–Darling (or Kolmogorov–Smirnov, AIC, BIC) and list a kernel density last.

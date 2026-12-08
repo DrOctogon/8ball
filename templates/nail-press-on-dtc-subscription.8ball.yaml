@@ -1,0 +1,110 @@
+# Press-on nails, direct-to-consumer subscription: is $60,000 a month of paid social acquisition
+# for a press-on nail subscription worth it over 24 months, what is one acquired customer worth
+# against what it costs to acquire, and when does the programme pay back?
+#
+# Mechanics (monthly timeline, 24 months). Ad spend buys first orders at an uncertain
+# acquisition cost (CAC). A first order is an intro set at a discount; a share of first-order
+# customers convert to a monthly subscription, and subscribers churn at a monthly rate. Press-on
+# nails come in sizes, so some first orders are returned for fit (refund plus return shipping);
+# subscribers have their sizes on file, so their return rate is a fraction of that. Monthly
+# contribution = first-order margin + subscription margin − ad spend. Cohort value: one acquired
+# customer's 24-month margin (the first order plus conversion × the subscription margin of the
+# months the customer is still subscribed), against CAC.
+#
+# Checks. With the modes (CAC $45, conversion 35%, churn 12%), the subscription margin is
+# 24 × 0.97 − 7.50 − 4% × (24 + 6) ≈ $14.58 a month and a subscriber stays
+# (1 − 0.88^24) / 0.12 ≈ 7.9 of the 24 months, so a customer is worth about
+# 18.43 − 8 − 10% × 25 + 0.35 × 7.9 × 14.58 ≈ $48, barely above CAC.
+# Results (seed 7): cohort value per customer is about $47 (90% between $32 and $65) and
+# LTV/CAC about 1.1 (P(LTV/CAC ≥ 3), the common rule of thumb, is about 0%). The 24-month
+# cumulative contribution is about −$190,000 (P(positive) ≈ 26%): customers acquired late have
+# not yet paid back, and the programme is under water for about 22 of the 24 months on average.
+# CAC carries about half of the variance, then conversion and churn: cut acquisition cost or
+# raise conversion before scaling the budget.
+#
+# Where the numbers come from: every number (prices, costs, CAC, conversion, churn, return
+# rates, ad budget) is an illustrative assumption for a small US DTC beauty brand; none is taken
+# from a market study.
+schema: 8ball/v0
+name: Press-on nails DTC subscription
+description: Paid acquisition for a press-on nail subscription over 24 months — CAC, conversion, churn, sizing returns, cohort value and payback.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 3903
+
+timeline: { periods: 24, start: 1 }   # months
+
+inputs:
+  ad_spend: 60000             # paid social and creators, per month
+  intro_price: 19             # first set, discounted
+  intro_cost: 8               # set, sizing kit, packaging, outbound shipping
+  subscription_price: 24      # per monthly set
+  subscription_cost: 7.50     # set, packaging, outbound shipping
+  payment_fee_rate: 0.03
+  return_shipping: 6          # prepaid return label and handling
+  repeat_return_factor: 0.4   # subscribers' return rate as a share of the first-order rate
+  discount_rate: 0.12         # annual
+
+assumptions:
+  cac:
+    label: Paid acquisition cost per first order
+    dist: { type: lognormal, mean: 45, sd: 10 }
+  conversion:
+    label: First-order customers who subscribe
+    dist: { type: beta_pert, min: 0.20, mode: 0.35, max: 0.50 }
+  churn:
+    label: Subscribers lost each month
+    dist: { type: beta_pert, min: 0.08, mode: 0.12, max: 0.20 }
+  fit_return_rate:
+    label: First orders returned for sizing fit
+    dist: { type: beta_pert, min: 0.05, mode: 0.10, max: 0.18 }
+
+correlations:
+  method: iman_conover
+  pairs:
+    - [conversion, churn, -0.3]   # customers who like the fit both subscribe and stay
+
+formulas:
+  monthly_rate: (1 + discount_rate) ^ (1 / 12) - 1
+  new_customers: ad_spend / cac
+  first_order_margin: intro_price * (1 - payment_fee_rate) - intro_cost - fit_return_rate * (intro_price + return_shipping)
+  subscription_margin: subscription_price * (1 - payment_fee_rate) - subscription_cost - repeat_return_factor * fit_return_rate * (subscription_price + return_shipping)
+  # Subscribers billed this month: last month's, less churn, plus this month's conversions.
+  subscribers: PREV(subscribers, 0) * (1 - churn) + new_customers * conversion
+  contribution: new_customers * first_order_margin + subscribers * subscription_margin - ad_spend
+  cumulative_contribution: PREV(cumulative_contribution, 0) + contribution
+  underwater: IF(cumulative_contribution < 0, 1, 0)
+  months_underwater: SUM(underwater)
+  npv: NPV(monthly_rate, contribution)
+  # One customer acquired in month 1: still subscribed in month k with probability (1 − churn)^(k−1).
+  survivor_margin: conversion * (1 - churn) ^ (PERIOD() - 1) * subscription_margin
+  cohort_value: first_order_margin + SUM(survivor_margin)
+  ltv_to_cac: cohort_value / cac
+
+outputs:
+  cumulative_contribution:
+    label: Cumulative contribution after ad spend
+    format: currency
+    certainty: { min: 0 }
+  npv:
+    label: NPV of the 24-month programme
+    format: currency
+    risk: { confidence: 0.95 }
+  cohort_value:
+    label: 24-month margin of one acquired customer
+    format: currency
+  ltv_to_cac:
+    label: Customer value over acquisition cost
+    certainty: { min: 3 }
+  months_underwater:
+    label: Months with cumulative contribution below zero (24 = not paid back)
+  subscribers:
+    label: Active subscribers
+
+meta:
+  created_by: human
+  tags: [template, nail, beauty, dtc, subscription, timeline, correlations]

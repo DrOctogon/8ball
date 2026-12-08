@@ -90,3 +90,16 @@ fn nail_salon_unit_economics_favours_commission_and_a_40_dollar_gel() {
     let best = &v["candidates"][v["best"].as_u64().unwrap() as usize];
     assert_eq!(best["decisions"]["gel_price"], 40.0, "{best}");
 }
+
+#[test]
+fn nail_press_on_dtc_subscription_barely_covers_its_cac() {
+    let run = clean_run("nail-press-on-dtc-subscription");
+    let ltv = mean(&run, "cohort_value");
+    // The header's hand check with the modes gives about $48.
+    assert!((42.0..52.0).contains(&ltv), "cohort value {ltv}");
+    let ratio = mean(&run, "ltv_to_cac");
+    assert!((1.0..1.2).contains(&ratio), "LTV/CAC {ratio}");
+    let cumulative = output(&run, "cumulative_contribution");
+    let m = cumulative["summary"]["mean"].as_f64().unwrap();
+    assert!((-250e3..-130e3).contains(&m), "cumulative contribution {m}");
+}

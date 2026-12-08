@@ -294,7 +294,7 @@ For agents, the MCP prompt `enrich_model` (arguments `model_path`, optional `goa
 
 ### Templates
 
-Seven templates show the patterns. Each ships its snapshot and metadata in `templates/data`, so it runs offline and gives the same results for its seed; `8ball data refresh` fetches the data again. Their entries set `max_age_days: 3650` so the frozen example snapshots do not warn as stale (`W008`); remove it in your own copy.
+Eight templates show the patterns. Each ships its snapshot and metadata in `templates/data`, so it runs offline and gives the same results for its seed; `8ball data refresh` fetches the data again. Their entries set `max_age_days: 3650` so the frozen example snapshots do not warn as stale (`W008`); remove it in your own copy.
 
 | Template | Source and pattern | Snapshot (fetched 2026-12-04 unless stated) |
 |---|---|---|
@@ -305,3 +305,4 @@ Seven templates show the patterns. Each ships its snapshot and metadata in `temp
 | `beauty-ingredient-cost-risk` | `bls` PPI for flavor and perfume materials (WPU061403997, not seasonally adjusted) and `fx` EUR/USD (monthly means), both forecast 12 months and correlated; gross margin at risk (VaR/CVaR) of a fragranced body-care brand, with a forward and fixed-price-contract hedge chosen under a CVaR floor | `ppi-fragrance-materials.csv`: BLS monthly 2018-01 … 2026-10 (106 months); EUR/USD shares `eur-usd.csv` with `fx-exposed-cash-flow` |
 | `winery-frost-yield-risk` | `nasa_power` daily minimum temperature (T2M_MIN); frost nights (≤ 0 °C) in March-April per season, counted from the snapshot (checked by `crates/eightball-cli/tests/winery_templates.rs`), as an empirical distribution drawn per year | `napa-daily-min-temperature.csv`: NASA POWER T2M_MIN at 38.30, −122.29 (Napa), daily 1996-01-01 … 2025-12-31 (10,958 values), fetched 2026-12-08 |
 | `winery-packaging-cost-lock` | `bls` PPI for glass container manufacturing (PCU327213327213, not seasonally adjusted) forecast 12 months; glass budget variance with a fixed-price-contract share chosen under a CVaR floor | `ppi-glass-containers.csv`: BLS monthly 2016-01 … 2026-10 (130 months), fetched 2026-12-08 |
+| `beverage-ingredient-cost-risk` | `bls` PPI for aluminum cans and can components (WPU103103) and refined sugar products (WPU0253), both not seasonally adjusted, forecast 12 months; gross profit at risk (VaR/CVaR) of a drink brand, with can contract and sugar forward shares chosen under a CVaR floor | `ppi-aluminum-cans.csv` and `ppi-refined-sugar.csv`: BLS monthly 2018-01 … 2026-10 (106 months each), fetched 2026-12-08 |

@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
-import type { Template } from "../api";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { isTauri, type Template } from "../api";
+import { GUIDE } from "./Help";
 import { Modal } from "./Modal";
 
 export const CATEGORIES = [
@@ -10,6 +12,8 @@ export const CATEGORIES = [
   "Forecasting & data",
   "Quality & process",
   "Beauty & cosmetics",
+  "Wine",
+  "Beverages",
   "Decision analysis",
   "Other",
 ] as const;
@@ -46,8 +50,17 @@ const CATEGORY_BY_ID: Record<string, Category> = {
 };
 
 export function categoryOf(id: string): Category {
-  return id.startsWith("beauty-") || id.startsWith("nail-") ? "Beauty & cosmetics" : CATEGORY_BY_ID[id] ?? "Other";
+  if (id.startsWith("beauty-") || id.startsWith("nail-")) return "Beauty & cosmetics";
+  if (id.startsWith("winery-")) return "Wine";
+  if (id.startsWith("beverage-")) return "Beverages";
+  return CATEGORY_BY_ID[id] ?? "Other";
 }
+
+/** Step-by-step docs/guide tutorials for a category. */
+export const TUTORIAL_BY_CATEGORY: Partial<Record<Category, string>> = {
+  Wine: "tutorial-winery.md",
+  Beverages: "tutorial-beverage.md",
+};
 
 /** The model's top-level one-line `description:` (plain or quoted), or "". */
 export function describeTemplate(text: string): string {
@@ -68,6 +81,7 @@ export function TemplateGallery({ templates, initialCategory, onOpen, onBlank, o
   const [category, setCategory] = useState<Category | null>(initialCategory ?? null);
   const items = useMemo(() => templates.map((t) => ({ t, category: categoryOf(t.id), description: describeTemplate(t.text) })), [templates]);
   const present = CATEGORIES.filter((c) => items.some((i) => i.category === c));
+  const tutorial = category && TUTORIAL_BY_CATEGORY[category];
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = items.filter(
     (i) => (!category || i.category === category) && words.every((w) => `${i.t.name} ${i.description} ${i.category}`.toLowerCase().includes(w)),
@@ -85,6 +99,23 @@ export function TemplateGallery({ templates, initialCategory, onOpen, onBlank, o
               <button key={c} className={`chip ${category === c ? "active" : ""}`} aria-pressed={category === c} onClick={() => setCategory(c)}>{c}</button>
             ))}
           </div>
+          {tutorial && (
+            <p className="muted">
+              Step by step for {category}:{" "}
+              <a
+                href={GUIDE + tutorial}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => {
+                  if (!isTauri) return;
+                  e.preventDefault();
+                  void openUrl(GUIDE + tutorial);
+                }}
+              >
+                Tutorial
+              </a>
+            </p>
+          )}
         </div>
         <ul className="template-list" aria-label="Templates">
           {shown.map(({ t, category: c, description }) => (

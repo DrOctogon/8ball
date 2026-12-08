@@ -1,0 +1,12 @@
+story_id: e41s07
+title: Residential deal memo example
+spec: e41s07-residential-deal-memo.md
+status: implemented
+bcps: 1
+risk: P3
+tasks:
+  - id: 1
+    description: "Write the page with CI-checked command blocks"
+    verify: "cargo test -p eightball-cli --test doc_examples"
+    risk: P3
+    status: done

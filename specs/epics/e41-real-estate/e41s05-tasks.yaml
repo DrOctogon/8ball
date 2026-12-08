@@ -1,0 +1,17 @@
+story_id: e41s05
+title: re-res-rent-vs-buy
+spec: e41s05-rent-vs-buy.md
+status: implemented
+bcps: 1
+risk: P3
+tasks:
+  - id: 1
+    description: "Write the template and sanity-check its seed-7 results"
+    verify: "8ball validate --strict; 8ball run --seed 7"
+    risk: P3
+    status: done
+  - id: 2
+    description: "Register, test and document it"
+    verify: "cargo test -p eightball-templates -p eightball-cli"
+    risk: P3
+    status: done

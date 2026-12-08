@@ -1,0 +1,88 @@
+epic_id: e41
+slug: real-estate
+title: Real estate templates, tutorials and examples — US residential and commercial decision models
+status: in_progress
+scope_ref: specs/product/SCOPE_LATEST.yaml#e41
+wsjf: { score: 3.0 }
+depends_on: [e23, e28, e30, e40]
+# Two halves built in parallel: residential (e41s01-e41s07, this list) and commercial (added by
+# the commercial half; its registration entries are in COMMERCIAL-REGISTRATION.md).
+stories:
+  # Real estate, residential.
+  - id: e41s01
+    title: re-res-single-family-rental — buy and rent out a house for 10 years; after-tax IRR with 27.5-year depreciation, cash on cash, NPV, chance of loss; base, recession and rate-shock scenarios (FRED MORTGAGE30US, USSTHPI, RRVRUSQ156N)
+    bcps: 1
+    delta: ADDED
+    status: implemented
+    depends_on: []
+  - id: e41s02
+    title: re-res-small-multifamily-value-add — renovate, rent uplift, refinance (LTV and DSCR sizing), hold vs sell
+    bcps: 1
+    delta: ADDED
+    status: implemented
+    depends_on: []
+  - id: e41s03
+    title: re-res-fix-and-flip — rehab overrun, holding months, sale price; decision table on the maximum offer
+    bcps: 1
+    delta: ADDED
+    status: implemented
+    depends_on: []
+  - id: e41s04
+    title: re-res-build-to-rent — construction cost (BLS PPI WPUIP2311001 history) and time risk, lease-up, stabilised value, development spread
+    bcps: 1
+    delta: ADDED
+    status: implemented
+    depends_on: []
+  - id: e41s05
+    title: re-res-rent-vs-buy — household buy vs rent and invest the difference over 10 years; break-even year
+    bcps: 1
+    delta: ADDED
+    status: implemented
+    depends_on: []
+  - id: e41s06
+    title: Residential tutorial and Real estate gallery category — docs/guide/tutorial-real-estate-residential.md (desktop first, CI-checked CLI steps), docs/guide/tutorial-real-estate.md index, gallery category Real estate (re-* and futura-apartments) with a Tutorial link
+    bcps: 1
+    delta: ADDED
+    status: implemented
+    depends_on: [e41s01]
+  - id: e41s07
+    title: Residential deal memo example — `8ball report templates/re-res-single-family-rental.8ball.yaml --pdf` and the scenario PDF, documented in the tutorial and run in CI
+    bcps: 1
+    delta: ADDED
+    status: implemented
+    depends_on: [e41s01, e41s06]
+  # End of real estate, residential.
+acceptance:
+  - Each template passes `8ball validate --strict` and runs with `--seed 7` with no warnings and sanity-checked results stated in its header (with a hand check).
+  - Each template is in the registry (CLI, MCP, desktop gallery under Real estate, Python), covered by a CLI template test, and listed in docs/guide/build-a-model.md.
+  - US market; tax depreciation (27.5-year residential straight line) and lending terms are editable inputs.
+  - Every number is either from a primary public series the author opened (FRED/Census/BLS; series ID, URL and access date in the header; snapshotted in templates/data with .meta.json) or labelled an illustrative assumption.
+  - Every template header and tutorial carries the note "This model supports one decision under the stated assumptions. It is not investment advice; guidance will be added in a future version of 8ball."
+  - The tutorial's CLI steps run in CI (`sh run` blocks with `# =>` expectations) and its desktop steps use the app's real labels.
+  - Existing templates bit-identical (`8ball run --seed 7 --json` without run id and timing).
+  - Independent reviewer pass before merge.
+
+design: |
+  One template per story in the style of templates/winery-*.8ball.yaml: a header with the question,
+  the not-investment-advice note, units and conventions, mechanics, seed-7 results with a hand
+  check, and where the numbers come from. Yearly timelines use `timeline: { periods: 11, start: 0 }`
+  with `year: PERIOD() - 1` (year 0 = purchase), IRR/NPV over the per-period cash flow (NPV times
+  1 + rate to value year 0 today). Data: FRED keyless CSV via the `fred` connector (`8ball data
+  refresh`), snapshots with metadata in templates/data, `max_age_days: 3650`; historical yearly
+  changes enter as `custom` distributions whose entries the CLI test recomputes from the
+  snapshots. Case-Shiller (CSUSHPINSA) is tagged "copyrighted: pre-approval required" on FRED,
+  so the public-domain FHFA index USSTHPI is used for appreciation. WPUIP2311001 came from FRED
+  because the BLS API had hit its daily limit. Registration: crates/eightball-templates/src/lib.rs
+  (TEMPLATES and DATA, residential block), desktop TemplateGallery categoryOf (re-* and
+  futura-apartments → Real estate, Tutorial link → tutorial-real-estate.md, which lists both
+  halves' tutorials), python/tests/test_api.py, crates/eightball-cli/tests/real_estate_templates.rs,
+  docs/guide/build-a-model.md table. No engine change.
+
+handoff: |
+  Residential half on feat/e41-residential (2026-12-08). Done: five templates, four FRED snapshots,
+  registration, CLI template tests, Python parametrization, gallery category and Playwright
+  assertions, tutorial and index page, docs, changelog. The parent merges the commercial half's
+  entries (COMMERCIAL-REGISTRATION.md) into the delimited residential blocks' neighbours and the
+  index page; the gallery Playwright card assertions name residential ids only. Pending: the
+  independent reviewer pass (re-check every cited value against FRED, the seed-7 headlines and
+  the tax mechanics in re-res-single-family-rental).

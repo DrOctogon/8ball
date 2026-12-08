@@ -417,6 +417,35 @@ fn text_lookups_return_text_and_plain_decimal_text_reads_as_a_number() {
     let x = &report.names["Model!B11"];
     assert_eq!(f("Model!B13"), format!("IF({x} = \"-\", 0, VALUE({x}))"));
     assert_eq!(reason("B16"), Some("text used as a number")); // "-" reaches + 1
+    // IF(X="-", "-", X*2) with X the constant "-" (directly, or through =J1): folded.
+    for c in ["B17", "B18"] {
+        assert_eq!(
+            r[&format!("Model!{c}")],
+            (
+                Status::Folded,
+                "unreachable branch folded: Model!J1 is the constant text \"-\"".to_string()
+            ),
+            "{c}"
+        );
+    }
+    assert_eq!(f("Model!B17"), "\"-\"");
+}
+
+#[test]
+fn an_unreachable_branch_of_a_marked_cell_is_refused() {
+    let path = fixture("text_lookups.xlsx");
+    // B11 (=J1) reads J1, so J1 can be marked.
+    let mut o = options(&["Model!B17".parse().unwrap(), "Model!B11".parse().unwrap()]);
+    o.uncertain = vec![
+        "Model!J1=dash:{type: uniform, min: 0, max: 1}"
+            .parse()
+            .unwrap(),
+    ];
+    let (_, report) = import(&path, &o).unwrap();
+    // Not imported: refused, and then presentation as a text cell nothing imported reads.
+    assert!(!report.names.contains_key("Model!B17"));
+    let e = report.cells.iter().find(|e| e.cell == "Model!B17").unwrap();
+    assert_eq!(e.status, Status::Presentation, "{e:?}");
 }
 
 #[test]

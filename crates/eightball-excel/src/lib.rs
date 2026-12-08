@@ -283,6 +283,13 @@ pub enum Reason {
         /// The boolean input that replaces the comparison.
         input: String,
     },
+    /// `IF(X = "lit", a, b)` with a text and a number branch, where X is a constant text cell
+    /// (`Sheet!A1`, or reached through reference-only formulas) that the condition always sends
+    /// to one branch: folded to that branch.
+    UnreachableBranch {
+        cell: String,
+        text: String,
+    },
     /// A lookup of a constant text key, folded to the cell it finds (`Sheet!A1`).
     TextLookup {
         key: String,
@@ -370,6 +377,12 @@ impl fmt::Display for Reason {
                 write!(
                     f,
                     "text switch {cell} ({text:?}) folded to boolean input {input}"
+                )
+            }
+            Reason::UnreachableBranch { cell, text } => {
+                write!(
+                    f,
+                    "unreachable branch folded: {cell} is the constant text {text:?}"
                 )
             }
             Reason::TextLookup { key, cell } => {

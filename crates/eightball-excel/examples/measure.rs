@@ -104,6 +104,7 @@ fn group(r: &Reason) -> String {
     match r {
         Reason::TextSwitch { .. } => "text switch folded".into(),
         Reason::TextLookup { .. } => "constant text key lookup folded".into(),
+        Reason::UnreachableBranch { .. } => "unreachable branch folded".into(),
         Reason::TextCriterion { .. } => "text criterion folded".into(),
         r => r.to_string(),
     }

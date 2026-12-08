@@ -262,6 +262,17 @@ fn build(
                 reason: r.clone(),
                 cycle: vec![],
             },
+            // A branch unreachable for the constant text the marks make uncertain may be reached.
+            Some((_, Ok(t)))
+                if t.notes.iter().any(
+                    |n| matches!(n, Note::UnreachableBranch { cell, .. } if marks.names.contains_key(cell)),
+                ) =>
+            {
+                State::Refused {
+                    reason: Reason::TextAsNumber,
+                    cycle: vec![],
+                }
+            }
             // A number written as text that the marks make uncertain may leave the exact range.
             Some((_, Ok(t)))
                 if t.notes
@@ -694,6 +705,10 @@ fn build(
                             Note::TextCriterion(c) => Reason::TextCriterion {
                                 criterion: c.clone(),
                             },
+                            Note::UnreachableBranch { cell, text } => Reason::UnreachableBranch {
+                                cell: display(book, *cell),
+                                text: text.clone(),
+                            },
                             Note::NumberAsText(_) | Note::TextTable(_) => {
                                 unreachable!("filtered out")
                             }
@@ -780,7 +795,10 @@ fn note_status(n: &Note) -> Status {
         Note::NotAvailable | Note::RefAsMissing | Note::DisplayText | Note::UnsortedAsExact => {
             Status::Approximated
         }
-        Note::Switch(..) | Note::TextLookup { .. } | Note::TextCriterion(_) => Status::Folded,
+        Note::Switch(..)
+        | Note::TextLookup { .. }
+        | Note::TextCriterion(_)
+        | Note::UnreachableBranch { .. } => Status::Folded,
         Note::NumberAsText(_) | Note::TextTable(_) => unreachable!("not reported"),
     }
 }

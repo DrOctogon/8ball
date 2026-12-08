@@ -27,7 +27,7 @@ workbook per feature:
 - text_lookups.xlsx  text in lookups and text read as a number (e34s05): INDEX of constant text
                     cells, MATCH with a text key, VLOOKUP returning a text column, VALUE of MID and
                     arithmetic on RIGHT of text whose every value is a plain decimal, IF(X="-",0,X)
-                    guards; refused: text that is not one, VALUE of text with a space, approximate
+                    guards, an IF folded to its only reachable branch; refused: text that is not one, VALUE of text with a space, approximate
                     text MATCH, an IF whose guard lets "-" through to arithmetic
 - xlookup.xlsx      XLOOKUP (e34s02) as INDEX/MATCH: number, constant text and per-trial keys, the
                     not-found argument, a horizontal range; refused match modes, wildcards, sizes
@@ -313,6 +313,9 @@ def text_lookups():
         ("Guarded number", '=IF(B12="-",0,B12)*2'),
         ("Guard reversed", '=IF("-"<>B12,B12+1,0)'),
         ("Unguarded dash", '=IF(B11="x",0,B11)+1'),
+        # IF(X="-","-",X*2) with X the constant "-": only the text branch is reachable (folded).
+        ("Dash or doubled", '=IF(J1="-","-",J1*2)'),
+        ("Dash via copy", '=IF(B11="-","-",B11*2)'),
     ])
     return wb
 

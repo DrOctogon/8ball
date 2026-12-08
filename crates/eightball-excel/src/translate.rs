@@ -75,6 +75,9 @@ pub(crate) enum Note {
     TextCriterion(String),
     /// A constant cell whose number is written as text; refused if the cell is marked uncertain.
     NumberAsText(Key),
+    /// An IF folded to its only reachable branch: the constant text cell its condition reads
+    /// (refused if the cell is marked uncertain) and that cell's text.
+    UnreachableBranch { cell: Key, text: String },
     /// A lookup table ([`Piece::Table`]) whose constant text cells are text cells: a lookup
     /// returns or matches text from it. Not reported.
     TextTable(Rect),
@@ -749,6 +752,19 @@ impl Emitter<'_, '_> {
         if let Some(g) = guard {
             return self.guarded_if(args, g);
         }
+        // IF(X = "-", "-", X * 2) with X the constant text "-": only one branch is reachable.
+        if f == Func::If
+            && let Some((k, sent)) = self.if_guard(args)
+            && self.yields_text(&args[1]) != self.yields_text(&args[2])
+            && let Some(live) = [1, 2].into_iter().find(|&i| sent[2 - i].is_empty())
+            && let Some((cell, text)) = self.constant_source(k, POSSIBLE_DEPTH)
+        {
+            self.notes.push(Note::UnreachableBranch { cell, text });
+            let outer = self.guard.replace((k, sent[live - 1].clone()));
+            let done = self.expr(&args[live]);
+            self.guard = outer;
+            return done;
+        }
         if f == Func::If
             && let Some(k) = self.display_guard(args)
         {
@@ -1405,6 +1421,27 @@ impl Emitter<'_, '_> {
         }
         self.text(")");
         Ok(())
+    }
+
+    /// The constant text cell that cell `k` is, or shows through formulas that are one
+    /// reference (`=Sheet!A1`), up to `depth` of them; with its text.
+    fn constant_source(&self, k: Key, depth: usize) -> Option<(Key, String)> {
+        let sheet = &self.book.sheets[k.0];
+        let Some(f) = sheet.formulas.get(&k.1) else {
+            return match sheet.value(k.1) {
+                Data::String(t) => Some((k, t.clone())),
+                _ => None,
+            };
+        };
+        if depth == 0 || sheet.special.contains_key(&k.1) {
+            return None;
+        }
+        let tree = parse_cell(self.book, &mut self.parser.borrow_mut(), k.0, k.1, f).ok()?;
+        let r = match &tree {
+            Node::ReferenceKind { .. } => reference(&tree, k.1)?.ok()?,
+            _ => return None,
+        };
+        self.constant_source((r.sheet, r.from), depth - 1)
     }
 
     /// [`Emitter::rect`] of a node read from cell `at`.

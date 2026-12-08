@@ -103,3 +103,22 @@ fn nail_press_on_dtc_subscription_barely_covers_its_cac() {
     let m = cumulative["summary"]["mean"].as_f64().unwrap();
     assert!((-250e3..-130e3).contains(&m), "cumulative contribution {m}");
 }
+
+#[test]
+fn nail_shade_seasonality_inventory_forecasts_spring_and_raises_the_trend_buy() {
+    let run = clean_run("nail-shade-seasonality-inventory");
+    let demand = mean(&run, "core_demand");
+    assert!((40e3..45e3).contains(&demand), "core demand {demand}");
+    let profit = mean(&run, "profit");
+    assert!((160e3..185e3).contains(&profit), "profit {profit}");
+    let v = json_of(
+        &["--json", "optimize", "--seed", "7"],
+        &model("nail-shade-seasonality-inventory"),
+    );
+    let best = &v["candidates"][v["best"].as_u64().unwrap() as usize];
+    let core = best["decisions"]["core_order"].as_f64().unwrap();
+    let trend = best["decisions"]["trend_order"].as_f64().unwrap();
+    assert!((33e3..=40e3).contains(&core), "{best}");
+    assert!((12e3..=17e3).contains(&trend), "{best}");
+    assert!(best["requirements"][0].as_f64().unwrap() <= 0.2, "{best}");
+}

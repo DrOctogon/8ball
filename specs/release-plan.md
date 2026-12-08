@@ -172,10 +172,20 @@ Scope: [SCOPE_v5.yaml](product/SCOPE_v5.yaml). Previous scope: [SCOPE_v4.yaml](p
 ## v6 (approved 2026-12-06; released as draft 6.0.0-rc.1)
 
 All three epics are in one draft (`6.0.0-rc.1`) instead of two, because e34 finished alongside e33 and e35.
-Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_v5.yaml](product/SCOPE_v5.yaml).
+Scope: [SCOPE_v6.yaml](product/SCOPE_v6.yaml). Previous scope: [SCOPE_v5.yaml](product/SCOPE_v5.yaml).
 
 | Order | Epic | WSJF | Status |
 |---|---|---|---|
 | 1 | e33 ranges as ranges (model format, engine, importer memory) | 3.0 | implemented in part (2026-12-07; memory target not met, e33s03 planned), merged into `v2`; released in draft `6.0.0-rc.1` |
 | 2 | e35 remaining desktop views (fit, discover, bootstrap, VOI, resample, elicit) | 2.0 | implemented (2026-12-07), merged into `v2`; released in draft `6.0.0-rc.1` |
 | 3 | e34 text values (categorical text in the engine, text functions, text import) | 2.6 | implemented (2026-12-07; Ofgem 60% target not met), merged into `v2`; released in draft `6.0.0-rc.1` |
+
+## v7 (draft scope, 2026-12-08; e39 approved by user request)
+Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_v6.yaml](product/SCOPE_v6.yaml).
+
+| Order | Epic | WSJF | Status |
+|---|---|---|---|
+| 1 | e39 nail-industry templates (cosmetics) | 3.2 | approved — **rc.1 after e39** |
+| 2 | e36 mixed-type cells | 2.6 | proposed |
+| 3 | e37 array formulas and WORKDAY.INTL | 2.4 | proposed |
+| 4 | e38 lean importer (memory and time targets) | 2.0 | proposed — **rc.2 after e36 + e37 + e38** |

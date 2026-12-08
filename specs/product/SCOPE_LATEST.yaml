@@ -1,50 +1,56 @@
-feature_name: v6 — ranges as ranges, text values, and the remaining desktop views
-status: approved (2026-12-06; user "go" on all three candidates)
-target: v6 (after draft 5.0.0-rc.1; unsigned prereleases only, D22)
-updated: "2026-12-06"
-slicing_note: Every story is vertical (model format, engine, importer, CLI, MCP, Python, R, desktop) and checked against a reference.
-source: v5 results — Ofgem import 26.9% (formula cells with text results are the first blocker; LEFT, VALUE, XLOOKUP, array formulas next), largest workbook 8 GB peak (ranges expanded to cell lists), six desktop views marked gap in specs/parity.yaml
+feature_name: v7 — nail-industry templates, mixed-type cells, array formulas and a lean importer
+status: draft (2026-12-08); e39 approved by user request, e36-e38 awaiting approval
+target: v7 (after draft 6.0.0-rc.1; unsigned prereleases only, D22)
+updated: "2026-12-08"
+slicing_note: Every story is vertical and checked against a reference (LibreOffice, hand-solved cases, or published data).
+source: user request (nail-industry templates); v6 results — Ofgem import 29.8% (mixed text/number cells ~176k, array formulas + WORKDAY.INTL ~144k), Supplementary workbook ~4 GB peak (spike 'After e34s05' memory holders)
 
 core_value: >
-  Import the large, text-heavy spreadsheets analysts actually use within ordinary memory, and finish the
-  desktop app so every analysis has a view.
+  Give nail-industry teams ready-made decision models, and import the remaining large spreadsheet
+  patterns exactly, in ordinary memory.
 
 in_scope:
-  - id: e33
-    item: Ranges as ranges — a range (vector or 2-D table) is a first-class value in the model format and engine, stored once and shared by every formula that reads it; aggregates, lookups and conditional aggregates take range values; the importer emits ranges instead of cell lists and releases workbook data after building; report formula text generated on demand
-    wsjf: 3.0
-    success: Ofgem Supplementary workbook imports under 1 GB peak and the full Ofgem measure under 2 minutes; existing models bit-identical; importer shares and values identical.
-  - id: e34
-    item: Text values — formula cells may produce text; the engine carries per-trial text as interned categorical values (no per-trial string allocation), with comparisons, IF/CHOOSE branches, text lookups (exact and approximate), concatenation and LEFT/RIGHT/MID/LEN/UPPER/LOWER/TRIM/TEXT/VALUE; text outputs are summarised as category frequencies; the importer converts text-valued cells instead of refusing them; XLOOKUP if it falls out cheaply
+  - id: e39
+    item: Nail-industry templates (cosmetics) — decision models for nail polish and gel brands and nail salons, in the style of the beauty-* templates, each with a business question in its header, realistic ranges with sourced or clearly labelled synthetic data, and the same registration, gallery and test coverage as other templates
+    wsjf: 3.2
+    candidates:
+      - nail-gel-polish-launch (new gel line - demand uncertainty, UV/LED kit attach rate, retailer listing fees, go/no-go decision tree)
+      - nail-salon-unit-economics (chairs, technician utilisation and commission, service mix manicure/pedicure/gel/acrylic/nail art, rent, product cost per service, break-even)
+      - nail-press-on-dtc-subscription (press-on nails DTC - CAC, churn, subscription cohort value, returns/sizing fit risk)
+      - nail-shade-seasonality-inventory (polish shade assortment by season, trend shades vs core, markdown risk, forecast from weekly sales)
+      - nail-salon-expansion-scenarios (second location / franchise - named scenarios with common random numbers, ramp-up, staffing risk)
+      - nail-reformulation-compliance (reformulating gel polish to remove a restricted ingredient, e.g. the EU ban on TPO in nail products - reformulation cost, timeline, delisting risk; regulatory facts cited to the primary source)
+    success: Each template validates --strict, runs, appears in the desktop gallery and template lists, is covered by the template tests, and states its data sources; all existing templates bit-identical.
+  - id: e36
+    item: Mixed-type cells — a node whose value is text in some trials and a number in others (tagged per-trial value), so cells like IF(X="-","-",f(X)) import exactly; numeric statistics computed over numeric trials with the text share reported alongside
     wsjf: 2.6
-    depends_on: e33
-    success: Ofgem imported share above 60% with zero value mismatches (text values compared exactly); existing models bit-identical; text functions match LibreOffice.
-  - id: e35
-    item: Desktop views for the remaining gaps in specs/parity.yaml — distribution fit, scenario discovery, bootstrap, value of information, data resampling, AI-assisted elicitation (local or configured LLM only, as on the CLI)
+    success: Ofgem 'text used as a number' refusals mostly gone with 0 mismatches; existing models bit-identical; output summaries state how many trials were text.
+  - id: e37
+    item: Array formulas and WORKDAY.INTL — single-cell array formulas whose result is a scalar import as ordinary formulas; fixed-size multi-cell array formulas import per cell where element-wise; WORKDAY.INTL/NETWORKDAYS.INTL with weekend codes; LEFT-of-number and other newly reached functions as measured
+    wsjf: 2.4
+    success: Annex 2 imports above 60%; Ofgem pooled above 60% together with e36, 0 mismatches.
+  - id: e38
+    item: Lean importer — release per-cell translation state and the workbook as nodes are built, compile formulas once (no re-lexing), stream the sheet XML; report formula text generated on demand
     wsjf: 2.0
-    success: specs/parity.yaml has no desktop gap entries; each view has a Playwright test with axe checks.
+    success: Supplementary workbook under 1 GB peak and full Ofgem under 2 minutes on an idle machine; outputs byte-identical.
 
 release_cadence: >
-  Draft prereleases v6.0.0-rc.N (unsigned, D22) with the throwaway-tag dry run: rc.1 after e33 + e35, rc.2 after e34.
+  rc.1 after e39 (templates, as soon as they are ready); rc.2 after e36 + e37 + e38.
 
 out_of_scope:
   - item: Stable releases, signing, notarization
     why: D22.
-  - item: VBA/macros, pivot tables, Power Query, INDIRECT/OFFSET with computed addresses
-    why: Not formula cells, or addresses unknown until run time; reported as unsupported.
-  - item: Dynamic array spilling beyond fixed-size array formulas
-    why: Spill size depends on data; revisit after e33 if the measure shows demand.
-  - item: macOS native end-to-end in CI; TimesFM, Granite TTM, Kronos; hosted services; multi-writer editing
-    why: Unchanged from v5.
+  - item: VBA/macros, pivot tables, Power Query, INDIRECT/OFFSET with computed addresses, spilling dynamic arrays
+    why: Unchanged from v6.
+  - item: Medical or safety claims about nail products
+    why: Templates model business decisions; regulatory facts are cited to primary sources, not interpreted.
 
 constraints:
-  - Core stays pure Rust and offline; Python libraries are oracles only; new dependencies pass deny.toml and MSRV 1.89.
-  - Existing models keep bit-identical results (all templates at --seed 7, before and after each epic).
-  - Every capability reachable from every surface or recorded in specs/parity.yaml with a reason (CI-checked).
-  - The importer never produces silently wrong values.
-  - Numeric statistics are unchanged by e34; text outputs get their own summary.
+  - Core stays pure Rust and offline; new dependencies pass deny.toml and MSRV 1.89.
+  - Existing models keep bit-identical results; the importer never produces silently wrong values.
+  - Template data come from primary public sources with licence notes, or are labelled synthetic.
 
 references:
-  - specs/product/SCOPE_v5.yaml
-  - specs/epics/e15-excel-model-import/spike.md ("After e29s04" redesign note, "After e28" blockers)
-  - specs/parity.yaml
+  - specs/product/SCOPE_v6.yaml
+  - specs/epics/e15-excel-model-import/spike.md ('After e34s05')
+  - templates/beauty-*.8ball.yaml (style)

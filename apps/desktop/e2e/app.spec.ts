@@ -144,6 +144,26 @@ test("an output that declares risk shows VaR and CVaR", async ({ page }) => {
   await expect(panel).toContainText("at least the VaR");
 });
 
+test("a text output shows its category frequencies", async ({ page }) => {
+  await open(page);
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
+  await page.keyboard.insertText(
+    'schema: 8ball/v0\nname: banded\nsettings: { trials: 4000, seed: 3 }\nassumptions:\n  x:\n    dist: { type: uniform, min: 0, max: 1 }\nformulas:\n  band: IF(x < 0.25, "low", "high")\noutputs:\n  band: {}\n',
+  );
+  await expect(page.locator(".model-name")).toHaveText("banded");
+  await page.getByRole("button", { name: "▶ Run" }).click();
+  const table = page.getByRole("table", { name: "Text output frequencies" });
+  await expect(table).toBeVisible({ timeout: 30_000 });
+  const rows = table.locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).locator("td").first()).toHaveText("high");
+  const share = parseFloat(await rows.nth(0).locator("td").nth(2).innerText());
+  expect(Math.abs(share - 75)).toBeLessThan(3);
+  expect(serious(await new AxeBuilder({ page }).include(".text-frequencies").analyze())).toEqual([]);
+});
+
 test("a per-period output that declares risk shows max drawdown", async ({ page }) => {
   await open(page);
   await page.getByRole("tab", { name: "YAML" }).click();

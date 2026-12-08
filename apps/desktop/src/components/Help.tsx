@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { isTauri } from "../api";
 
-const GUIDE = "https://github.com/DrOctogon/8ball/blob/main/docs/guide/";
+export const GUIDE = "https://github.com/DrOctogon/8ball/blob/main/docs/guide/";
 
 /** Short plain-language explanations of the terms analysts meet in the app. */
 export const GLOSSARY = {

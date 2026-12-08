@@ -100,3 +100,57 @@ fn per_trial_text_values() {
     assert!(len[2].is_nan());
     assert_eq!(len[3], 1.0);
 }
+
+/// e34s05: `{ text: … }` table cells returned by INDEX/VLOOKUP/HLOOKUP and matched by text keys.
+#[test]
+fn text_table_cells_in_lookups() {
+    let yaml = "schema: 8ball/v0\nname: t\ninputs:\n  key: b\n  bands:\n    - [0, { text: Small }]\n    - [100, { text: Large }]\n  names: [[{ text: a }, { text: B }, { text: c }]]\nformulas:\n  k: 1\n  band: VLOOKUP(k, bands, 2)\n  first: INDEX(names, 1, k)\n  at: MATCH(key, names, 0)\n  row: HLOOKUP(\"B\", names, 1, FALSE)\n  limit: VLOOKUP(\"large\", bands, 1, FALSE)\n";
+    let p = Program::compile(&from_yaml_str(yaml).unwrap()).unwrap();
+    let ks = [50.0, 150.0, -1.0, 2.0];
+    let mut env = vec![Val::Const(f64::NAN); p.nodes.len()];
+    for &i in &p.order {
+        env[i] = if p.nodes[i].name == "k" {
+            Val::Trials(ks.to_vec())
+        } else {
+            match &p.nodes[i].def {
+                Def::Const(v) => v.clone(),
+                Def::Formula(e) => p.eval(e, &env, ks.len()),
+                _ => Val::Const(f64::NAN),
+            }
+        };
+    }
+    let text = |name: &str| -> Vec<Option<String>> {
+        let Val::Text { cats, ids } = &env[p.index_of(name).unwrap()] else {
+            panic!("{name} is not text")
+        };
+        let ids = if ids.len() == 1 {
+            vec![ids[0]; ks.len()]
+        } else {
+            ids.clone()
+        };
+        ids.iter()
+            .map(|&id| (id != TEXT_ERROR).then(|| cats[id as usize].clone()))
+            .collect()
+    };
+    let s = |v: &str| Some(v.to_string());
+    assert_eq!(text("band"), [s("Small"), s("Large"), None, s("Small")]);
+    assert_eq!(text("first"), [None, None, None, s("B")]);
+    assert_eq!(text("row"), [s("B"), s("B"), s("B"), s("B")]);
+    assert_eq!(env[p.index_of("at").unwrap()].at(0), 2.0);
+    // The key column holds numbers: a text key finds nothing (#N/A).
+    assert!(env[p.index_of("limit").unwrap()].at(0).is_nan());
+
+    for (f, code) in [
+        ("MATCH(key, names, 1)", "E028"), // approximate match on a text key
+        ("VLOOKUP(\"x\", bands, 2)", "E028"), // approximate by default
+        ("INDEX(bands, 1, k)", "E028"),   // numbers and text returnable
+        ("VLOOKUP(1, bands, 2) + 1", "E028"), // text in arithmetic
+    ] {
+        let y = yaml.replace("  k: 1\n", &format!("  k: 1\n  f: {f}\n"));
+        let e = Program::compile(&from_yaml_str(&y).unwrap()).unwrap_err();
+        assert!(
+            e.iter().any(|d| d.code == code && d.path == "formulas.f"),
+            "{f}: {e:?}"
+        );
+    }
+}

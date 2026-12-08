@@ -251,6 +251,7 @@ impl Program {
                     let path = format!("inputs.{name}.{r}.{c}");
                     args.push(match cell {
                         TableCell::Number(x) => Expr::Num(*x),
+                        TableCell::Text { text } => Expr::Text(text.clone()),
                         TableCell::Node(n) => match program.index_of(n) {
                             Some(i) if program.nodes[i].shape == Shape::Scalar => Expr::Node(i),
                             Some(_) => {
@@ -720,6 +721,9 @@ impl Program {
             Expr::Text(_) | Expr::Bin(BinOp::Concat, ..) => true,
             Expr::Node(i) => self.nodes[*i].shape == Shape::Text,
             Expr::Call(f, _) if crate::text::is_text_func(*f) => crate::text::returns_text(*f),
+            Expr::Call(f @ (Func::Index | Func::Vlookup | Func::Hlookup), args) => self
+                .returned_cells(*f, args)
+                .is_some_and(|cells| cells.iter().any(|c| self.yields_text(c))),
             Expr::Call(f, args) => branches(*f, args).any(|a| self.yields_text(a)),
             _ => false,
         }
@@ -790,6 +794,9 @@ impl Program {
                 }
                 true
             }
+            Expr::Call(f @ (Func::Index | Func::Match | Func::Vlookup | Func::Hlookup), args) => {
+                self.lookup_ty(*f, args)?
+            }
             Expr::Call(f, args) if crate::text::is_text_func(*f) => {
                 for (k, a) in args.iter().enumerate() {
                     if k == 0 || *f == Func::Concatenate {
@@ -823,6 +830,71 @@ impl Program {
                 text
             }
         })
+    }
+
+    /// The cells INDEX, VLOOKUP or HLOOKUP can return from a table with node references or text
+    /// cells (`TABLE(columns, cells…)`): the column (VLOOKUP, INDEX) or row (HLOOKUP) a literal
+    /// index picks, else every cell. `None` for other tables.
+    fn returned_cells<'e>(&'e self, f: Func, args: &'e [Expr]) -> Option<Vec<&'e Expr>> {
+        let table = if f == Func::Index { 0 } else { 1 };
+        let Some(Expr::Node(k)) = args.get(table) else {
+            return None;
+        };
+        let Def::Formula(Expr::Call(Func::Table, cells)) = &self.nodes[*k].def else {
+            return None;
+        };
+        let cols = (cells[0].num().unwrap_or(1.0) as usize).max(1);
+        let body = &cells[1..];
+        let index = args.get(2).and_then(Expr::num);
+        let returned = crate::text::returned(f, args.len(), body.len() / cols, cols, index);
+        Some(
+            body.iter()
+                .enumerate()
+                .filter(|(i, _)| returned(*i))
+                .map(|(_, c)| c)
+                .collect(),
+        )
+    }
+
+    /// INDEX, MATCH, VLOOKUP and HLOOKUP: the key of MATCH/VLOOKUP/HLOOKUP may be text (exact
+    /// match only), the other arguments are numbers; the result is text when every cell the
+    /// lookup can return is text, a number when none is (else E028).
+    fn lookup_ty(&self, f: Func, args: &[Expr]) -> Result<bool, LowerError> {
+        let mixed = |message: String| LowerError {
+            code: "E028",
+            message,
+        };
+        let table = if f == Func::Index { 0 } else { 1 };
+        for (k, a) in args.iter().enumerate() {
+            if k == table {
+                continue;
+            }
+            if k == 0 && f != Func::Index {
+                let exact = if f == Func::Match { 2 } else { 3 };
+                if self.ty(a)? && args.get(exact).and_then(Expr::num) != Some(0.0) {
+                    return Err(mixed(format!(
+                        "mixed types: {} with a text key needs exact match (0 or FALSE)",
+                        f.name()
+                    )));
+                }
+            } else {
+                self.number(a)?;
+            }
+        }
+        if f == Func::Match {
+            return Ok(false);
+        }
+        let Some(cells) = self.returned_cells(f, args) else {
+            return Ok(false);
+        };
+        let text = cells.iter().filter(|c| self.yields_text(c)).count();
+        if text > 0 && text < cells.len() {
+            return Err(mixed(format!(
+                "mixed types: {} can return a text cell or a number from its table; a value is text or a number in every trial",
+                f.name()
+            )));
+        }
+        Ok(text > 0)
     }
 
     /// E028 unless `e` is a number.
@@ -1166,7 +1238,12 @@ impl Program {
                 if crate::text::is_text_func(*f) {
                     return crate::text::call(*f, &vals, n);
                 }
-                if vals.iter().any(|v| matches!(v, Val::Text { .. })) {
+                if matches!(f, Func::Index | Func::Match | Func::Vlookup | Func::Hlookup)
+                    && vals.iter().any(has_text)
+                {
+                    return crate::text::lookup(*f, &vals, n);
+                }
+                if *f != Func::Table && vals.iter().any(|v| matches!(v, Val::Text { .. })) {
                     return crate::text::select(*f, &vals, n);
                 }
                 call(*f, &vals, n)
@@ -1321,7 +1398,7 @@ fn range_len(v: &Val) -> usize {
 
 /// Cell `i` (row-major) of a range argument in trial `t`.
 #[inline]
-fn range_at(v: &Val, i: usize, t: usize) -> f64 {
+pub(crate) fn range_at(v: &Val, i: usize, t: usize) -> f64 {
     match v {
         Val::Const(_) | Val::Trials(_) | Val::Text { .. } => v.at(t),
         Val::List(l) => l[i],
@@ -1334,12 +1411,21 @@ fn range_at(v: &Val, i: usize, t: usize) -> f64 {
     }
 }
 
+/// Whether a value is text or a table with a text cell.
+fn has_text(v: &Val) -> bool {
+    match v {
+        Val::Text { .. } => true,
+        Val::RefTable { cells, .. } => cells.iter().any(|c| matches!(c, Val::Text { .. })),
+        _ => false,
+    }
+}
+
 fn is_table(v: &Val) -> bool {
     matches!(v, Val::Table(_) | Val::RefTable { .. })
 }
 
 /// (rows, columns) of a range: a list or per-period row is one column.
-fn range_dims(v: &Val) -> (usize, usize) {
+pub(crate) fn range_dims(v: &Val) -> (usize, usize) {
     match v {
         Val::Table(rows) => (rows.len(), rows.first().map_or(0, Vec::len)),
         Val::RefTable { cols, cells } => (cells.len() / (*cols).max(1), *cols),

@@ -31,6 +31,7 @@ const SYNTHETIC: &[&str] = &[
     "refused.xlsx",
     "text.xlsx",
     "text_functions.xlsx",
+    "text_lookups.xlsx",
     "xlookup.xlsx",
     "lookups.xlsx",
     "shared.xlsx",
@@ -130,7 +131,8 @@ fn synthetic_workbooks_reproduce_their_cached_values() {
             "refused.xlsx" => 12,
             "match_index.xlsx" => 3,
             "text.xlsx" => 1,
-            "text_functions.xlsx" => 8,
+            "text_functions.xlsx" => 7,
+            "text_lookups.xlsx" => 3,
             "xlookup.xlsx" => 3,
             "lookups.xlsx" => 4,
             "conditional.xlsx" => 7,
@@ -392,6 +394,28 @@ fn text_switches_fold_and_display_text_imports_as_zero() {
 }
 
 #[test]
+fn text_lookups_return_text_and_plain_decimal_text_reads_as_a_number() {
+    let (model, report, r) = report_of("text_lookups.xlsx");
+    let reason = |c: &str| r.get(&format!("Model!{c}")).map(|(_, why)| why.as_str());
+    // B1–B7 convert (their values: synthetic_workbooks_reproduce_their_cached_values).
+    for row in 1..=7 {
+        assert_eq!(reason(&format!("B{row}")), None, "B{row}");
+    }
+    let text = |t: &str| vec![TableCell::Text { text: t.into() }];
+    let InputValue::RefTable(labels) = &model.inputs[&report.names["Model!D1:D4"]] else {
+        panic!("not a table with text cells")
+    };
+    assert_eq!(labels[..2], [text("Q1 2023"), text("Q2 2023")]);
+    let f = |c: &str| model.formulas[&report.names[c]].as_str();
+    assert_eq!(f("Model!B3"), "VALUE(MID(label_b2, 2, 1))");
+    assert_eq!(f("Model!B4"), "VALUE(RIGHT(label_b2, 4)) - 2000");
+    assert_eq!(f("Model!B5"), "MATCH(label_b2, quarter_number_2, 0)");
+    assert_eq!(reason("B8"), Some("text used as a number")); // "Q3" is not a number
+    assert_eq!(reason("B9"), Some("locale-dependent VALUE")); // "3 " has a space
+    assert_eq!(reason("B10"), Some("text lookup key")); // approximate match on text
+}
+
+#[test]
 fn text_functions_convert_and_uncertain_text_is_refused() {
     let (model, _, r) = report_of("text_functions.xlsx");
     let reason = |c: &str| r.get(&format!("Model!{c}")).map(|(_, why)| why.as_str());
@@ -405,7 +429,8 @@ fn text_functions_convert_and_uncertain_text_is_refused() {
     assert_eq!(reason("B28"), outside); // 0.0001
     assert_eq!(reason("B29"), outside); // a formula's number
     assert_eq!(reason("B30"), Some("locale-dependent VALUE")); // "$1,200"
-    assert_eq!(reason("B31"), Some("locale-dependent VALUE")); // text computed per trial
+    // VALUE of RIGHT(constant): every value it can take is a plain decimal (e34s05).
+    assert_eq!(reason("B31"), None);
     assert_eq!(reason("B36"), None); // VALUE of RIGHT of a constant: known at import
 }
 
@@ -457,6 +482,7 @@ fn lookup_tables_become_table_inputs() {
             "{c}"
         );
     };
+    let f = |n: &str| model.formulas[n].as_str();
     // One table input per range, named from its defined name, its label or its address.
     let tables: Vec<&str> = model
         .inputs
@@ -466,26 +492,28 @@ fn lookup_tables_become_table_inputs() {
         .collect();
     assert_eq!(
         tables,
-        [
-            "discount_by_size",
-            "spread_table",
-            "tables_e10_f13",
-            "tables_h20_l21"
-        ]
+        ["discount_by_size", "tables_e10_f13", "tables_h20_l21"]
     );
     assert_eq!(report.names["Tables!A2:C6"], "spread_table");
-    // The text rating column, which no imported lookup returns, holds 0.
+    // The text rating column, which B17 returns, holds text cells (e34s05).
+    let rating = |k: f64, v: f64, t: &str| {
+        vec![
+            TableCell::Number(k),
+            TableCell::Number(v),
+            TableCell::Text { text: t.into() },
+        ]
+    };
     assert_eq!(
         model.inputs["spread_table"],
-        InputValue::Table(vec![
-            vec![0.0, 0.1, 0.0],
-            vec![1.5, 0.05, 0.0],
-            vec![3.0, 0.03, 0.0],
-            vec![5.0, 0.02, 0.0],
-            vec![8.5, 0.01, 0.0],
+        InputValue::RefTable(vec![
+            rating(0.0, 0.1, "D"),
+            rating(1.5, 0.05, "B"),
+            rating(3.0, 0.03, "BBB"),
+            rating(5.0, 0.02, "A"),
+            rating(8.5, 0.01, "AAA"),
         ])
     );
-    let f = |n: &str| model.formulas[n].as_str();
+    assert_eq!(f("rating"), "VLOOKUP(coverage, spread_table, 3)");
     assert_eq!(f("spread"), "VLOOKUP(coverage, spread_table, 2)");
     assert_eq!(f("spread_exact"), "VLOOKUP(5, spread_table, 2, FALSE)");
     assert_eq!(
@@ -562,7 +590,7 @@ fn lookup_tables_become_table_inputs() {
     let ref_tables: Vec<(&str, &InputValue)> = model
         .inputs
         .iter()
-        .filter(|(_, v)| matches!(v, InputValue::RefTable(_)))
+        .filter(|(n, v)| matches!(v, InputValue::RefTable(_)) && *n != "spread_table")
         .map(|(n, v)| (n.as_str(), v))
         .collect();
     let n = |s: &str| TableCell::Node(s.into());
@@ -598,14 +626,9 @@ fn lookup_tables_become_table_inputs() {
         f("formula_column_across"),
         "HLOOKUP(10, tables_d, 3, FALSE)"
     );
-    for c in ["B16", "B23", "B24", "B25"] {
+    for c in ["B16", "B17", "B23", "B24", "B25"] {
         assert!(!r.contains_key(&format!("Model!{c}")), "{c} is converted");
     }
-    is(
-        "B17",
-        Status::Presentation,
-        "text not read by an imported cell",
-    );
 }
 
 #[test]

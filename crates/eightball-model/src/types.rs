@@ -267,8 +267,9 @@ pub enum InputValue {
     Vector(Vec<f64>),
     /// Rows of numbers (all the same length), e.g. a lookup table for VLOOKUP/HLOOKUP.
     Table(Vec<Vec<f64>>),
-    /// A lookup table whose cells are numbers or names of other nodes (formulas, inputs,
-    /// assumptions, decisions), read per trial: rows of the same length.
+    /// A lookup table whose cells are numbers, names of other nodes (formulas, inputs,
+    /// assumptions, decisions), read per trial, or text (`{ text: "…" }`): rows of the same
+    /// length.
     RefTable(Vec<Vec<TableCell>>),
     Text(String),
 }
@@ -280,6 +281,11 @@ pub enum TableCell {
     Number(f64),
     /// Name of a node whose value fills the cell.
     Node(String),
+    /// A text constant (`{ text: "Q1 2024" }`), returned or matched by INDEX, MATCH, VLOOKUP
+    /// and HLOOKUP; a plain string is a node name.
+    Text {
+        text: String,
+    },
 }
 
 /// A distribution parameter: a literal number or an expression over other nodes.

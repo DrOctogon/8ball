@@ -12,7 +12,7 @@ A deterministic input constant.
 - : 
 - : 
 - :  — Rows of numbers (all the same length), e.g. a lookup table for VLOOKUP/HLOOKUP.
-- :  — A lookup table whose cells are numbers or names of other nodes (formulas, inputs, assumptions, decisions), read per trial: rows of the same length.
+- :  — A lookup table whose cells are numbers, names of other nodes (formulas, inputs, assumptions, decisions), read per trial, or text (`{ text: "…" }`): rows of the same length.
 - : 
 
 ### `TableCell`
@@ -21,6 +21,9 @@ A cell of a [`InputValue::RefTable`].
 
 - : 
 - :  — Name of a node whose value fills the cell.
+- `text` (string) — A text constant (`{ text: "Q1 2024" }`), returned or matched by INDEX, MATCH, VLOOKUP and HLOOKUP; a plain string is a node name.
+
+Text cells: `MATCH`, `VLOOKUP` and `HLOOKUP` with a text key find the first text cell equal to it, ignoring case, with exact match only (`0` or `FALSE`; approximate match with a text key is error `E028`, and a key containing `*`, `?` or `~` finds nothing). A lookup whose returnable cells (the column or row a literal index picks, else every cell) are all text returns text; numbers and text among them is `E028`. Aggregates over a table read a text cell as an error.
 
 ## Validation codes
 
@@ -43,13 +46,18 @@ inputs:
   price: 12
   regions: [10, 20, 30]
   rates: [[0, 0.1], [100, 0.2]]
+  bands:
+    - [0, { text: small }]
+    - [100, { text: large }]
 assumptions:
   units: { dist: { type: uniform, min: 0, max: 200 } }
 formulas:
   rate: VLOOKUP(units, rates, 2)
   revenue: price * units * (1 - rate) + SUM(regions)
+  band: VLOOKUP(units, bands, 2)
 outputs:
   revenue: {}
+  band: {}
 ```
 
 See also: lookup tables in the [model format](../../../specs/tech-architecture/model-format.md#formula-language).

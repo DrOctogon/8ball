@@ -75,6 +75,9 @@ pub(crate) enum Note {
     TextCriterion(String),
     /// A constant cell whose number is written as text; refused if the cell is marked uncertain.
     NumberAsText(Key),
+    /// A lookup table ([`Piece::Table`]) whose constant text cells are text cells: a lookup
+    /// returns or matches text from it. Not reported.
+    TextTable(Rect),
 }
 
 #[derive(Debug, Clone)]
@@ -236,8 +239,38 @@ pub(crate) fn translate(
     formula: &str,
     ref_as_missing: bool,
 ) -> Result<Translation, Reason> {
-    // A shared-formula child is parsed as its master's formula at the master cell; its relative
-    // references then resolve from `at`, without rewriting the text.
+    let tree = parse_cell(book, parser, sheet, at, formula)?;
+    let mut e = Emitter {
+        book,
+        names,
+        sheet,
+        at,
+        out: Vec::new(),
+        notes: Vec::new(),
+        folded: RefCell::new(Vec::new()),
+        top: true,
+        ref_as_missing,
+        parser: RefCell::new(parser),
+    };
+    e.expr(&tree)?;
+    let mut notes = e.notes;
+    notes.extend(e.folded.into_inner());
+    Ok(Translation {
+        pieces: e.out,
+        notes,
+    })
+}
+
+/// The parse tree of cell `at`'s `formula`. A shared-formula child is parsed as its master's
+/// formula at the master cell; its relative references then resolve from `at`, without
+/// rewriting the text.
+fn parse_cell(
+    book: &Book,
+    parser: &mut Parser,
+    sheet: usize,
+    at: Pos,
+    formula: &str,
+) -> Result<Node, Reason> {
     let s = &book.sheets[sheet];
     let (formula, written_at) = match s
         .shared
@@ -255,28 +288,24 @@ pub(crate) fn translate(
         column: written_at.1 as i32 + 1,
         row: written_at.0 as i32 + 1,
     };
-    let tree = parser.parse(formula, &ctx);
-    let mut e = Emitter {
-        book,
-        names,
-        sheet,
-        at,
-        out: Vec::new(),
-        notes: Vec::new(),
-        folded: RefCell::new(Vec::new()),
-        top: true,
-        ref_as_missing,
-    };
-    e.expr(&tree)?;
-    let mut notes = e.notes;
-    notes.extend(e.folded.into_inner());
-    Ok(Translation {
-        pieces: e.out,
-        notes,
-    })
+    Ok(parser.parse(formula, &ctx))
 }
 
-struct Emitter<'a> {
+/// Text Excel and the engine read as the same number in every locale: an optional `-`, digits
+/// and at most one `.`, nothing else (no sign `+`, separators, currency, `%`, exponent or space).
+fn plain_decimal(s: &str) -> bool {
+    let b = s.strip_prefix('-').unwrap_or(s);
+    let (int, frac) = b.split_once('.').unwrap_or((b, ""));
+    !(int.is_empty() && frac.is_empty())
+        && int.bytes().chain(frac.bytes()).all(|c| c.is_ascii_digit())
+}
+
+/// The most distinct texts [`Emitter::possible`] enumerates before giving up.
+const MAX_POSSIBLE: usize = 256;
+/// How many formula cells deep [`Emitter::possible`] follows references.
+const POSSIBLE_DEPTH: usize = 4;
+
+struct Emitter<'a, 'p> {
     book: &'a Book,
     names: &'a Names,
     sheet: usize,
@@ -289,6 +318,8 @@ struct Emitter<'a> {
     top: bool,
     /// `#REF!` imports as NaN instead of refusing the cell.
     ref_as_missing: bool,
+    /// Parses the formula cells [`Emitter::possible`] reads.
+    parser: RefCell<&'a mut Parser<'p>>,
 }
 
 pub(crate) fn is_text(v: &Data) -> bool {
@@ -373,7 +404,7 @@ enum Member {
     Text,
 }
 
-impl Emitter<'_> {
+impl Emitter<'_, '_> {
     fn text(&mut self, s: impl Into<Cow<'static, str>>) {
         self.out.push(Piece::Text(s.into()));
     }
@@ -448,6 +479,13 @@ impl Emitter<'_> {
         self.operand(l)?;
         self.text(format!(" {op} "));
         self.operand(r)
+    }
+
+    /// Arithmetic `op`: text operands as in [`Emitter::number_operand`].
+    fn arithmetic(&mut self, op: &str, l: &Node, r: &Node) -> Result<(), Reason> {
+        self.number_operand(l)?;
+        self.text(format!(" {op} "));
+        self.number_operand(r)
     }
 
     /// The cells a node refers to, if it is a reference (or a defined name for one).
@@ -571,16 +609,16 @@ impl Emitter<'_> {
                     OpSum::Add => "+",
                     OpSum::Minus => "-",
                 };
-                self.binary(op, left, right)?;
+                self.arithmetic(op, left, right)?;
             }
             Node::OpProductKind { kind, left, right } => {
                 let op = match kind {
                     OpProduct::Times => "*",
                     OpProduct::Divide => "/",
                 };
-                self.binary(op, left, right)?;
+                self.arithmetic(op, left, right)?;
             }
-            Node::OpPowerKind { left, right } => self.binary("^", left, right)?,
+            Node::OpPowerKind { left, right } => self.arithmetic("^", left, right)?,
             Node::CompareKind { kind, left, right } => {
                 if let Some(switch) = self.switch(kind, left, right) {
                     return switch;
@@ -598,10 +636,10 @@ impl Emitter<'_> {
             Node::UnaryKind { kind, right } => match kind {
                 OpUnary::Minus => {
                     self.text("-");
-                    self.operand(right)?;
+                    self.number_operand(right)?;
                 }
                 OpUnary::Percentage => {
-                    self.operand(right)?;
+                    self.number_operand(right)?;
                     self.text("%");
                 }
             },
@@ -713,6 +751,7 @@ impl Emitter<'_> {
             match self.konst(&args[0]) {
                 Some(Ok(Konst::Text(t))) if plain_number(&t).is_some() => {}
                 Some(Err(e)) => return Err(e),
+                _ if self.plain_decimals(&args[0]) => {}
                 _ => return Err(Reason::LocaleValue),
             }
         }
@@ -1014,9 +1053,16 @@ impl Emitter<'_> {
             .filter(|p| self.book.sheets[r.sheet].formulas.contains_key(p))
             .map(|p| (r.sheet, p))
             .collect();
+        // A returned column (row) of constant text cells: the lookup returns text.
+        let constant = |i: usize, j: usize| {
+            !self.book.sheets[r.sheet].formulas.contains_key(&at(i, j))
+                && matches!(value(i, j), Data::String(_))
+        };
+        let text = index.is_some() && read.len() == 2 && (0..lines).all(|i| constant(i, read[1]));
         for i in 0..lines {
             for &j in &read {
                 match value(i, j) {
+                    _ if text && j == read[1] => {}
                     v if is_text(v) => return Err(Reason::TextValue),
                     Data::Error(calamine::CellErrorType::Ref) => {
                         return Err(Reason::BrokenReference);
@@ -1055,6 +1101,9 @@ impl Emitter<'_> {
             }
             self.notes.push(Note::UnsortedAsExact);
             exact = true;
+        }
+        if text {
+            self.notes.push(Note::TextTable(r));
         }
         self.text(format!("{}(", f.name()));
         self.expr(&args[0])?;
@@ -1127,6 +1176,154 @@ impl Emitter<'_> {
                 }
             }
         }))
+    }
+
+    /// Every text `n` (read from cell `at`) can show, when the import can list them: literals,
+    /// constant cells (a number as `&` writes it, blank as ""), `&`, LEFT/RIGHT/MID with literal
+    /// counts, the branches of IF/IFS/CHOOSE/IFERROR/IFNA, every cell of an INDEX range of
+    /// constants, and formula cells showing text through their own formulas (up to
+    /// [`POSSIBLE_DEPTH`] cells deep). Errors are left out: Excel and the engine both propagate
+    /// them. `None` when a value is unknown or there are more than [`MAX_POSSIBLE`].
+    fn possible(&self, n: &Node, at: Key, depth: usize) -> Option<Vec<String>> {
+        let literal = |n: &Node| match n {
+            Node::NumberKind(v) if *v >= 0.0 => Some(v.trunc() as usize),
+            _ => None,
+        };
+        let mut out: Vec<String> = match n {
+            Node::StringKind(t) => vec![t.clone()],
+            Node::NumberKind(v) => vec![general_text(*v)?],
+            Node::OpConcatenateKind { left, right } => {
+                let (l, r) = (
+                    self.possible(left, at, depth)?,
+                    self.possible(right, at, depth)?,
+                );
+                if l.len() * r.len() > MAX_POSSIBLE {
+                    return None;
+                }
+                l.iter()
+                    .flat_map(|a| r.iter().map(move |b| format!("{a}{b}")))
+                    .collect()
+            }
+            Node::FunctionKind { kind, args } => {
+                let f = kind.to_localized_name(get_default_language());
+                match (f.as_str(), args.as_slice()) {
+                    ("LEFT" | "RIGHT", [t, rest @ ..]) if rest.len() <= 1 => {
+                        let k = rest.first().map_or(Some(1), literal)?;
+                        self.possible(t, at, depth)?
+                            .into_iter()
+                            .map(|s| {
+                                let len = s.chars().count();
+                                let skip = if f == "LEFT" {
+                                    0
+                                } else {
+                                    len.saturating_sub(k)
+                                };
+                                s.chars().skip(skip).take(k).collect()
+                            })
+                            .collect()
+                    }
+                    ("MID", [t, start, k]) => {
+                        let (start, k) = (literal(start).filter(|s| *s >= 1)?, literal(k)?);
+                        self.possible(t, at, depth)?
+                            .into_iter()
+                            .map(|s| s.chars().skip(start - 1).take(k).collect())
+                            .collect()
+                    }
+                    ("IF" | "CHOOSE" | "IFS" | "IFERROR" | "IFNA", _) => {
+                        let mut all = Vec::new();
+                        for (i, a) in args.iter().enumerate() {
+                            let branch = match f.as_str() {
+                                "IF" | "CHOOSE" => i >= 1,
+                                "IFS" => i % 2 == 1,
+                                _ => true,
+                            };
+                            if branch {
+                                all.extend(self.possible(a, at, depth)?);
+                            }
+                        }
+                        if f == "IF" && args.len() < 3 {
+                            return None; // FALSE, a logical
+                        }
+                        all
+                    }
+                    ("INDEX", [range, ..]) => {
+                        let r = self.rect_at(range, at.1)?.ok()?;
+                        let sheet = &self.book.sheets[r.sheet];
+                        let mut all = Vec::new();
+                        for row in r.from.0..=r.to.0.min(sheet.max.0) {
+                            for col in r.from.1..=r.to.1.min(sheet.max.1) {
+                                match sheet.value((row, col)) {
+                                    Data::String(t)
+                                        if !sheet.formulas.contains_key(&(row, col)) =>
+                                    {
+                                        all.push(t.clone());
+                                    }
+                                    _ => return None,
+                                }
+                            }
+                        }
+                        all
+                    }
+                    _ => return None,
+                }
+            }
+            n => {
+                let r = self.rect_at(n, at.1)?.ok()?;
+                if r.from != r.to {
+                    return None;
+                }
+                let sheet = &self.book.sheets[r.sheet];
+                match (sheet.formulas.get(&r.from), sheet.value(r.from)) {
+                    (Some(f), v) if is_text(v) && depth > 0 => {
+                        let tree = parse_cell(
+                            self.book,
+                            &mut self.parser.borrow_mut(),
+                            r.sheet,
+                            r.from,
+                            f,
+                        )
+                        .ok()?;
+                        self.possible(&tree, (r.sheet, r.from), depth - 1)?
+                    }
+                    (Some(_), _) => return None,
+                    (None, Data::String(t)) => vec![t.clone()],
+                    (None, Data::Empty) => vec![String::new()],
+                    (None, v) => vec![general_text(number_of(v)?)?],
+                }
+            }
+        };
+        out.sort_unstable();
+        out.dedup();
+        (out.len() <= MAX_POSSIBLE).then_some(out)
+    }
+
+    /// Whether every text `n` can show is a [`plain_decimal`], so Excel's reading of it as a
+    /// number is the engine's `VALUE` in every locale.
+    fn plain_decimals(&self, n: &Node) -> bool {
+        self.possible(n, (self.sheet, self.at), POSSIBLE_DEPTH)
+            .is_some_and(|all| all.iter().all(|s| plain_decimal(s)))
+    }
+
+    /// [`Emitter::rect`] of a node read from cell `at`.
+    fn rect_at(&self, n: &Node, at: Pos) -> Option<Result<Rect, Reason>> {
+        match n {
+            Node::NamedVariableKind { .. } | Node::DefinedNameKind(_) => self.rect(n),
+            Node::ImplicitIntersection { child, .. } => self.rect_at(child, at),
+            _ => reference(n, at),
+        }
+    }
+
+    /// An operand of arithmetic: text that is a plain decimal in every case (see
+    /// [`Emitter::possible`]) is read as a number with `VALUE`, as Excel converts it; other text
+    /// is left to the engine, which refuses it (`E028`).
+    fn number_operand(&mut self, n: &Node) -> Result<(), Reason> {
+        if self.yields_text(n) && self.plain_decimals(n) {
+            self.text("VALUE(");
+            self.expr(n)?;
+            self.text(")");
+            return Ok(());
+        }
+        self.operand(n)
     }
 
     /// A conditional aggregate's criterion: constant ([`Crit`]) or compared per trial (an
@@ -1722,6 +1919,25 @@ impl Emitter<'_> {
         }
         let (r, kind) = self.match_range(args)?;
         let cells = self.line(r);
+        if self.yields_text(&args[0]) {
+            // A text key: exact match on a line of constant text cells, as a text table.
+            let c = self.clip(r).ok_or(Reason::TextLookupKey)?;
+            if kind != 0.0
+                || c != r
+                || !cells
+                    .iter()
+                    .all(|&k| matches!(self.range_cell(k), Ok(Cell::Text(_))))
+            {
+                return Err(Reason::TextLookupKey);
+            }
+            self.notes.push(Note::TextTable(c));
+            self.text("MATCH(");
+            self.expr(&args[0])?;
+            self.text(", ");
+            self.out.push(Piece::Table(c, vec![]));
+            self.text(", 0)");
+            return Ok(());
+        }
         for &k in &cells {
             match self.range_cell(k)? {
                 Cell::Number(_) | Cell::Formula { quotes: false } => {}
@@ -1827,7 +2043,12 @@ impl Emitter<'_> {
             }
         }
         let reachable = |axis: usize, i: u32| reach[axis].as_ref().is_none_or(|r| r[i as usize]);
-        for row in c.from.0..=c.to.0 {
+        // Every cell constant text: a table of text cells, and INDEX returns text.
+        let text = (c.from.0..=c.to.0).all(|row| {
+            (c.from.1..=c.to.1)
+                .all(|col| matches!(self.range_cell((r.sheet, (row, col))), Ok(Cell::Text(_))))
+        });
+        for row in (c.from.0..=c.to.0).filter(|_| !text) {
             for col in c.from.1..=c.to.1 {
                 match self.range_cell((r.sheet, (row, col)))? {
                     Cell::Number(_) | Cell::Blank | Cell::Formula { quotes: false } => {}
@@ -1836,6 +2057,9 @@ impl Emitter<'_> {
                     _ => return Err(Reason::UncertainCriteria),
                 }
             }
+        }
+        if text {
+            self.notes.push(Note::TextTable(c));
         }
         self.text("INDEX(");
         let refs = self.formula_cells(c);

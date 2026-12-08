@@ -20,3 +20,5 @@ The Python examples assume the local `eightball` extension was installed with `m
 [Tutorial: should a winery pay for frost protection?](tutorial-winery.md) builds a small decision model from scratch in the desktop app (with the same steps on the command line), runs it, reads certainty and percentiles, runs a tornado chart and compares the result with a full template.
 
 [Tutorial: a functional drink launch, go or no-go](tutorial-beverage.md) builds and judges a small retail-launch model the same way, in the desktop app and on the command line.
+
+[Tutorial: should you buy a house to rent out?](tutorial-real-estate-residential.md) builds a 10-year rental model with a yearly timeline, reads IRR, NPV and the chance of loss, compares a recession and a rate shock and writes a PDF deal memo; all real estate tutorials are on the [real estate tutorials](tutorial-real-estate.md) page.

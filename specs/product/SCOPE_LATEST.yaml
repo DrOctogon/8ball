@@ -31,6 +31,13 @@ in_scope:
       - winery-vineyard-buy-vs-contract (buy a vineyard or contract grapes over 10 years, scenarios)
       - winery-packaging-cost-lock (glass bottle cost from the BLS PPI, lock a supply contract)
     success: Each template validates --strict, runs, appears in the desktop gallery (Wine, Beverages) and template lists, is covered by the template tests, and cites only numbers read from the primary source (others illustrative); the tutorials pass the doc-example checker; all existing templates bit-identical.
+  - id: e40
+    item: Winery and functional beverage templates and tutorials (user request) — ten templates (winery-*, beverage-*), two tutorials, Wine and Beverages gallery categories
+    status: implemented (2026-12-08), merged into v2
+  - id: e41
+    item: Real estate templates, tutorials and examples, residential and commercial (user request) — US market; residential (single-family rental, small multifamily value-add, fix-and-flip, build-to-rent development, household rent vs buy) and commercial (office lease renew vs relocate, multi-tenant acquisition, development pro forma, refinancing under rate risk, deal portfolio selection); a residential and a commercial step-by-step tutorial with scenarios (base, recession, rate shock), sensitivity and the decision; a worked deal-memo report example for one residential and one commercial deal; Real estate gallery category with tutorial links
+    constraints: primary public data only (FRED, Census, BLS) with URL and access date, everything else labelled illustrative; no investment advice — each template and tutorial notes that guidance will be added in a future version; independent reviewer pass before merge; existing templates bit-identical
+    status: approved (2026-12-08)
   - id: e36
     item: Mixed-type cells — a node whose value is text in some trials and a number in others (tagged per-trial value), so cells like IF(X="-","-",f(X)) import exactly; numeric statistics computed over numeric trials with the text share reported alongside
     wsjf: 2.6
@@ -64,3 +71,6 @@ references:
   - specs/product/SCOPE_v6.yaml
   - specs/epics/e15-excel-model-import/spike.md ('After e34s05')
   - templates/beauty-*.8ball.yaml (style)
+
+future:
+  - Investment guidance for the real estate templates (user note, 2026-12-08): to be added in a future version.

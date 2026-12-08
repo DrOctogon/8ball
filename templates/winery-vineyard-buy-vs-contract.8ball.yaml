@@ -1,0 +1,127 @@
+# Winery vineyard buy vs contract: a winery needs 150 tons a year of Cabernet Sauvignon grapes.
+# Should it buy a planted 45-acre vineyard and farm it, or keep buying the grapes on contract,
+# over the next 10 years?
+#
+# Mechanics (yearly, 10 years). Contract: the winery pays the market price per ton for the tons
+# it needs; the market price moves each year by a trend (one draw per trial) plus a yearly shock.
+# Buy: the winery pays the land and closing costs up front, then farming cost per acre (rising
+# with cost inflation), property tax and a replanting reserve every year; the yield per acre is
+# drawn each year (weather, disease). Surplus tons are sold in bulk below market, a shortfall is
+# bought at a premium over market. After 10 years the vineyard is valued at the purchase price
+# grown by land appreciation (one draw per trial), less selling costs. The output is the NPV of
+# buying minus contracting at 8% a year: positive means buying is cheaper.
+# `8ball scenarios MODEL` runs the base case and each named scenario with the same seed and the
+# same random numbers (common random numbers): a grape glut (falling prices), a grape shortage
+# (rising prices) and flat land values.
+#
+# Results (`8ball scenarios MODEL --seed 7`). Base: NPV of buying minus contracting ≈ −$3.95M
+# (P5 ≈ −$6.6M, P95 ≈ −$1.2M); buying is cheaper in about 1% of trials. Grape glut ≈ −$5.67M
+# (0%), grape shortage ≈ −$2.44M (about 9%), flat land values ≈ −$5.75M (0%). Owning does save
+# cash every year (the owned grapes cost about $5,400 a ton in year 1 and $6,700 in year 10
+# before the land, against a market price of $7,500 now and about $8,900 in year 10), but the
+# $13.5M of land earns only that saving (about 2.6% of its price) plus its appreciation, less
+# than the 8% the winery asks of its capital. Hand check: about $350,000 a year of savings is
+# worth about $2.4M over 10 years at 8%, the sale (about $16M) about $7.5M today, against $13.8M
+# paid. Buying breaks even only if the land appreciates by about 7% a year (with appreciation
+# fixed at 6.5% the mean NPV is about −$0.37M, at 7% about +$0.17M). Keep contracting, unless
+# the vineyard is bought as a land investment or to secure fruit that cannot be contracted.
+#
+# Where the numbers come from: every number is an illustrative assumption for a premium North
+# Coast California vineyard, not taken from a survey or a sale: the tons needed, acres, the land
+# price per planted acre, closing and selling costs, farming cost, property tax rate, replanting
+# reserve, yields, the grape price ($7,500/ton; not checked against the USDA NASS Grape Crush
+# Report, whose PDF could not be retrieved on 2026-12-08) and its trend and shocks, bulk and
+# spot price factors, land appreciation and the discount rate. Replace them with an appraisal,
+# a farming budget and your grower contracts. Income taxes and depreciation are left out.
+schema: 8ball/v0
+name: Winery vineyard buy vs contract
+description: Buy and farm a vineyard or contract the grapes over 10 years — NPV with grape-price, yield and land-value uncertainty and named scenarios.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4004
+
+timeline: { periods: 10, start: 1 }   # years
+
+inputs:
+  tons_needed: 150
+  grape_price_now: 7500           # per ton, this year's contract price
+  acres: 45
+  price_per_acre: 300000          # planted, producing vineyard
+  closing_cost_rate: 0.02
+  selling_cost_rate: 0.05
+  farming_cost_per_acre: 14000    # per year, this year's costs
+  cost_inflation: 0.03
+  property_tax_rate: 0.011        # of the purchase price
+  replant_reserve_per_acre: 1000  # per year
+  bulk_price_factor: 0.85         # surplus tons sold below market
+  spot_price_factor: 1.10         # shortfall bought above market
+  discount_rate: 0.08
+
+assumptions:
+  grape_price_trend:
+    label: Yearly trend of the grape price (one draw per trial)
+    dist: { type: triangular, min: -0.02, mode: 0.02, max: 0.05 }
+  grape_price_shock:
+    label: Grape price change in the year beyond the trend
+    dist: { type: normal, mean: 0, sd: 0.06 }
+    per_period: true
+  yield_per_acre:
+    label: Tons per acre in the year
+    dist: { type: beta_pert, min: 2.6, mode: 3.5, max: 4.2 }
+    per_period: true
+  land_appreciation:
+    label: Yearly land value change over the 10 years
+    dist: { type: triangular, min: -0.02, mode: 0.03, max: 0.06 }
+
+formulas:
+  market_price: PREV(market_price, grape_price_now) * (1 + grape_price_trend + grape_price_shock)
+  contract_cost: tons_needed * market_price
+  tons_grown: acres * yield_per_acre
+  surplus_value: IF(tons_grown > tons_needed, (tons_grown - tons_needed) * market_price * bulk_price_factor, 0)
+  shortfall_cost: IF(tons_grown < tons_needed, (tons_needed - tons_grown) * market_price * spot_price_factor, 0)
+  land_cost: acres * price_per_acre
+  farming_cost: acres * (farming_cost_per_acre * (1 + cost_inflation) ^ PERIOD() + replant_reserve_per_acre) + land_cost * property_tax_rate
+  own_cost: farming_cost + shortfall_cost - surplus_value
+  sale_value: land_cost * (1 + land_appreciation) ^ 10 * (1 - selling_cost_rate)
+  # Yearly saving from owning (positive = owning is cheaper that year), the sale in year 10.
+  saving: contract_cost - own_cost + IF(PERIOD() = 10, sale_value, 0)
+  npv_buy_minus_contract: NPV(discount_rate, saving) - land_cost * (1 + closing_cost_rate)
+  cost_per_ton_owned: own_cost / tons_needed
+
+outputs:
+  npv_buy_minus_contract:
+    label: NPV of buying minus contracting (positive = buy)
+    format: currency
+    certainty: { min: 0 }
+    risk: { confidence: 0.95 }
+  market_price:
+    label: Market grape price per ton
+    format: currency
+  cost_per_ton_owned:
+    label: Owned vineyard's cash cost per ton needed (before land)
+    format: currency
+
+scenarios:
+  grape_glut:
+    description: Plantings outrun demand; grape prices fall for years.
+    assumptions:
+      grape_price_trend:
+        dist: { type: triangular, min: -0.06, mode: -0.03, max: 0.0 }
+  grape_shortage:
+    description: Vineyards are pulled out and demand grows; grape prices rise faster.
+    assumptions:
+      grape_price_trend:
+        dist: { type: triangular, min: 0.02, mode: 0.05, max: 0.08 }
+  flat_land:
+    description: Vineyard land values stop rising.
+    assumptions:
+      land_appreciation:
+        dist: { type: triangular, min: -0.03, mode: 0.0, max: 0.02 }
+
+meta:
+  created_by: human
+  tags: [template, winery, wine, vineyard, npv, timeline, scenarios]

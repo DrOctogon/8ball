@@ -108,7 +108,10 @@ fn winery_barrel_aging_cash_releases_at_24_months() {
     let peak = mean(&run, "peak_cash_tied_up");
     assert!((2.1e6..2.3e6).contains(&peak), "peak cash {peak}");
     let inventory = mean(&run, "peak_inventory_at_cost");
-    assert!((2.3e6..2.55e6).contains(&inventory), "peak inventory {inventory}");
+    assert!(
+        (2.3e6..2.55e6).contains(&inventory),
+        "peak inventory {inventory}"
+    );
     let v = json_of(
         &["--json", "optimize", "--seed", "7"],
         &model("winery-barrel-aging-cash"),
@@ -121,7 +124,10 @@ fn winery_barrel_aging_cash_releases_at_24_months() {
 fn winery_club_vs_three_tier_sells_45_percent_direct() {
     let run = clean_run("winery-club-vs-three-tier");
     let first = mean(&run, "contribution");
-    assert!((1.0e6..1.12e6).contains(&first), "contribution at 10% direct {first}");
+    assert!(
+        (1.0e6..1.12e6).contains(&first),
+        "contribution at 10% direct {first}"
+    );
     let v = json_of(
         &["--json", "optimize", "--seed", "7"],
         &model("winery-club-vs-three-tier"),
@@ -166,7 +172,10 @@ fn winery_vineyard_buy_vs_contract_keeps_contracting_in_every_scenario() {
         .iter()
         .map(|r| r["label"].as_str().unwrap())
         .collect();
-    assert_eq!(labels, ["base", "grape_glut", "grape_shortage", "flat_land"]);
+    assert_eq!(
+        labels,
+        ["base", "grape_glut", "grape_shortage", "flat_land"]
+    );
     let npv = v["comparison"]["outputs"]
         .as_array()
         .unwrap()
@@ -197,7 +206,10 @@ fn winery_vineyard_buy_vs_contract_keeps_contracting_in_every_scenario() {
 fn winery_packaging_cost_lock_locks_half_the_glass() {
     let run = clean_run("winery-packaging-cost-lock");
     let variance = mean(&run, "budget_variance");
-    assert!((-12e3..-8e3).contains(&variance), "budget variance {variance}");
+    assert!(
+        (-12e3..-8e3).contains(&variance),
+        "budget variance {variance}"
+    );
     let rise = mean(&run, "glass_change");
     assert!((0.01..0.035).contains(&rise), "glass change {rise}");
     let v = json_of(
@@ -206,5 +218,8 @@ fn winery_packaging_cost_lock_locks_half_the_glass() {
     );
     let best = &v["candidates"][v["best"].as_u64().unwrap() as usize];
     assert_eq!(best["decisions"]["locked_share"], 0.5, "{best}");
-    assert!(best["requirements"][0].as_f64().unwrap() >= -22_500.0, "{best}");
+    assert!(
+        best["requirements"][0].as_f64().unwrap() >= -22_500.0,
+        "{best}"
+    );
 }

@@ -146,6 +146,10 @@ pub const TEMPLATES: &[Template] = &[
         "Wine: buy a vineyard or contract grapes (scenarios)"
     ),
     t!(
+        "winery-packaging-cost-lock",
+        "Wine: lock the glass bottle price or buy at market (BLS PPI)"
+    ),
+    t!(
         "product-launch-decision-tree",
         "Product launch decision tree (test market, launch or license)"
     ),
@@ -249,6 +253,14 @@ pub const DATA: &[(&str, &str)] = &[
     (
         "data/napa-daily-min-temperature.csv.meta.json",
         include_str!("../../../templates/data/napa-daily-min-temperature.csv.meta.json"),
+    ),
+    (
+        "data/ppi-glass-containers.csv",
+        include_str!("../../../templates/data/ppi-glass-containers.csv"),
+    ),
+    (
+        "data/ppi-glass-containers.csv.meta.json",
+        include_str!("../../../templates/data/ppi-glass-containers.csv.meta.json"),
     ),
     (
         "data/us-retail-holidays.csv",

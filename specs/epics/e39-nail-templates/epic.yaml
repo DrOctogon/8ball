@@ -1,0 +1,59 @@
+epic_id: e39
+slug: nail-templates
+title: Nail-industry templates (cosmetics) — decision models for gel and polish brands and nail salons
+status: in-progress
+scope_ref: specs/product/SCOPE_LATEST.yaml#e39
+wsjf: { score: 3.2 }
+depends_on: [e23, e24, e30, e34]
+stories:
+  - id: e39s01
+    title: nail-gel-polish-launch — new gel line, LED/UV kit attach, listing fees, test-market vs national decision tree
+    bcps: 1
+    delta: ADDED
+    status: planned
+    depends_on: []
+  - id: e39s02
+    title: nail-salon-unit-economics — chairs, technician utilisation, commission vs booth rent, service mix, break-even, gel price decision
+    bcps: 1
+    delta: ADDED
+    status: planned
+    depends_on: []
+  - id: e39s03
+    title: nail-press-on-dtc-subscription — CAC, conversion, churn, 24-month cohort value, sizing returns
+    bcps: 1
+    delta: ADDED
+    status: planned
+    depends_on: []
+  - id: e39s04
+    title: nail-shade-seasonality-inventory — core vs trend shades, forecast from synthetic weekly sales, markdowns, reorder decision
+    bcps: 1
+    delta: ADDED
+    status: planned
+    depends_on: []
+  - id: e39s05
+    title: nail-salon-expansion-scenarios — second location ramp-up, staffing risk, named scenarios with common random numbers
+    bcps: 1
+    delta: ADDED
+    status: planned
+    depends_on: []
+  - id: e39s06
+    title: nail-reformulation-compliance — remove a restricted ingredient (EU TPO case), testing time, sell-through, when to switch
+    bcps: 1
+    delta: ADDED
+    status: planned
+    depends_on: []
+acceptance:
+  - Each template passes `8ball validate --strict` and runs with `--seed 7` with no warnings and sensible results stated in its header.
+  - Each template is in the registry (CLI, MCP, desktop gallery under Beauty & cosmetics, Python), covered by a CLI template test, and listed in docs/guide/build-a-model.md.
+  - Every number is either cited to a primary public source checked by the author (URL and year in the header) or stated as an illustrative assumption; synthetic data say so in the file name and the template.
+  - Existing templates bit-identical (`8ball run --seed 7 --json` without run id and timing).
+  - No medical or safety claims; regulatory facts cited to the primary source or phrased generally.
+
+design: |
+  One template per story, in the style of templates/beauty-*.8ball.yaml: a header with the
+  business question, the mechanics, the checks and where the numbers come from; inputs and
+  assumptions with labels and ranges; outputs with certainty/risk where they answer the question.
+  Registration: crates/eightball-templates/src/lib.rs (TEMPLATES, DATA for a data file), desktop
+  TemplateGallery categoryOf (nail-* joins Beauty & cosmetics, the nail industry being a cosmetics
+  segment), python/tests/test_api.py beauty parametrization, crates/eightball-cli/tests/nail_templates.rs
+  headline checks, docs/guide/build-a-model.md table. No engine change.

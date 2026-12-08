@@ -1,0 +1,17 @@
+story_id: e39s05
+title: nail-salon-expansion-scenarios
+spec: e39s05-salon-expansion-scenarios.md
+status: planned
+bcps: 1
+risk: P3
+tasks:
+  - id: 1
+    description: "Write the template and sanity-check its seed-7 results"
+    verify: "8ball validate --strict; 8ball run --seed 7"
+    risk: P3
+    status: planned
+  - id: 2
+    description: "Register, test and document it"
+    verify: "cargo test -p eightball-templates -p eightball-cli"
+    risk: P3
+    status: planned

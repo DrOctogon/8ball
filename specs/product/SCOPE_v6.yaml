@@ -1,0 +1,50 @@
+feature_name: v6 — ranges as ranges, text values, and the remaining desktop views
+status: approved (2026-12-06; user "go" on all three candidates)
+target: v6 (after draft 5.0.0-rc.1; unsigned prereleases only, D22)
+updated: "2026-12-06"
+slicing_note: Every story is vertical (model format, engine, importer, CLI, MCP, Python, R, desktop) and checked against a reference.
+source: v5 results — Ofgem import 26.9% (formula cells with text results are the first blocker; LEFT, VALUE, XLOOKUP, array formulas next), largest workbook 8 GB peak (ranges expanded to cell lists), six desktop views marked gap in specs/parity.yaml
+
+core_value: >
+  Import the large, text-heavy spreadsheets analysts actually use within ordinary memory, and finish the
+  desktop app so every analysis has a view.
+
+in_scope:
+  - id: e33
+    item: Ranges as ranges — a range (vector or 2-D table) is a first-class value in the model format and engine, stored once and shared by every formula that reads it; aggregates, lookups and conditional aggregates take range values; the importer emits ranges instead of cell lists and releases workbook data after building; report formula text generated on demand
+    wsjf: 3.0
+    success: Ofgem Supplementary workbook imports under 1 GB peak and the full Ofgem measure under 2 minutes; existing models bit-identical; importer shares and values identical.
+  - id: e34
+    item: Text values — formula cells may produce text; the engine carries per-trial text as interned categorical values (no per-trial string allocation), with comparisons, IF/CHOOSE branches, text lookups (exact and approximate), concatenation and LEFT/RIGHT/MID/LEN/UPPER/LOWER/TRIM/TEXT/VALUE; text outputs are summarised as category frequencies; the importer converts text-valued cells instead of refusing them; XLOOKUP if it falls out cheaply
+    wsjf: 2.6
+    depends_on: e33
+    success: Ofgem imported share above 60% with zero value mismatches (text values compared exactly); existing models bit-identical; text functions match LibreOffice.
+  - id: e35
+    item: Desktop views for the remaining gaps in specs/parity.yaml — distribution fit, scenario discovery, bootstrap, value of information, data resampling, AI-assisted elicitation (local or configured LLM only, as on the CLI)
+    wsjf: 2.0
+    success: specs/parity.yaml has no desktop gap entries; each view has a Playwright test with axe checks.
+
+release_cadence: >
+  Draft prereleases v6.0.0-rc.N (unsigned, D22) with the throwaway-tag dry run: rc.1 after e33 + e35, rc.2 after e34.
+
+out_of_scope:
+  - item: Stable releases, signing, notarization
+    why: D22.
+  - item: VBA/macros, pivot tables, Power Query, INDIRECT/OFFSET with computed addresses
+    why: Not formula cells, or addresses unknown until run time; reported as unsupported.
+  - item: Dynamic array spilling beyond fixed-size array formulas
+    why: Spill size depends on data; revisit after e33 if the measure shows demand.
+  - item: macOS native end-to-end in CI; TimesFM, Granite TTM, Kronos; hosted services; multi-writer editing
+    why: Unchanged from v5.
+
+constraints:
+  - Core stays pure Rust and offline; Python libraries are oracles only; new dependencies pass deny.toml and MSRV 1.89.
+  - Existing models keep bit-identical results (all templates at --seed 7, before and after each epic).
+  - Every capability reachable from every surface or recorded in specs/parity.yaml with a reason (CI-checked).
+  - The importer never produces silently wrong values.
+  - Numeric statistics are unchanged by e34; text outputs get their own summary.
+
+references:
+  - specs/product/SCOPE_v5.yaml
+  - specs/epics/e15-excel-model-import/spike.md ("After e29s04" redesign note, "After e28" blockers)
+  - specs/parity.yaml

@@ -26,8 +26,9 @@ workbook per feature:
                     outside General's exact range or not constant, VALUE of locale text
 - text_lookups.xlsx  text in lookups and text read as a number (e34s05): INDEX of constant text
                     cells, MATCH with a text key, VLOOKUP returning a text column, VALUE of MID and
-                    arithmetic on RIGHT of text whose every value is a plain decimal; refused:
-                    text that is not one, VALUE of text with a space, approximate text MATCH
+                    arithmetic on RIGHT of text whose every value is a plain decimal, IF(X="-",0,X)
+                    guards; refused: text that is not one, VALUE of text with a space, approximate
+                    text MATCH, an IF whose guard lets "-" through to arithmetic
 - xlookup.xlsx      XLOOKUP (e34s02) as INDEX/MATCH: number, constant text and per-trial keys, the
                     not-found argument, a horizontal range; refused match modes, wildcards, sizes
 - lookups.xlsx      VLOOKUP approximate and exact (empty 4th argument), HLOOKUP, one table used by
@@ -293,6 +294,7 @@ def text_lookups():
             [("Q1 2023", 1, 10, "Low"), ("Q2 2023", 2, 20, "Mid"), ("Q3 2023", 3, 30, "High"),
              ("Q4 2023", 4, 40, "Top")], 1):
         ws[f"D{r}"], ws[f"E{r}"], ws[f"G{r}"], ws[f"H{r}"] = label, key, band_key, band
+    ws["J1"], ws["J2"] = "-", "12"
     rows(ws, 1, [
         ("Quarter number", "=1+2"),
         ("Label", "=INDEX(D1:D4,MATCH(B1,E1:E4,1))"),
@@ -304,6 +306,13 @@ def text_lookups():
         ("Label as number", "=LEFT(B2,2)*1"),
         ("Spaced value", "=VALUE(MID(B2,2,2))"),
         ("Approximate text key", "=MATCH(B2,D1:D4,1)"),
+        # IF(X="-",0,X): the texts of X reaching X's branch are plain decimals.
+        ("Dash copy", "=J1"),
+        ("Number copy", "=J2"),
+        ("Guarded dash", '=IF(B11="-",0,B11)'),
+        ("Guarded number", '=IF(B12="-",0,B12)*2'),
+        ("Guard reversed", '=IF("-"<>B12,B12+1,0)'),
+        ("Unguarded dash", '=IF(B11="x",0,B11)+1'),
     ])
     return wb
 

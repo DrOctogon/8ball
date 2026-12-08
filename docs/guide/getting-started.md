@@ -14,3 +14,7 @@ export PATH="$PWD/target/debug:$PATH"
 ```
 
 The Python examples assume the local `eightball` extension was installed with `maturin develop`; see [CONTRIBUTING.md](../../CONTRIBUTING.md).
+
+## Next: a step-by-step tutorial
+
+[Tutorial: should a winery pay for frost protection?](tutorial-winery.md) builds a small decision model from scratch in the desktop app (with the same steps on the command line), runs it, reads certainty and percentiles, runs a tornado chart and compares the result with a full template.

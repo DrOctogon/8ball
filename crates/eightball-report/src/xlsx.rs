@@ -141,6 +141,12 @@ fn output_statistics(o: &OutputResult) -> Vec<(String, f64, bool)> {
         .into_iter()
         .map(|(k, v, units)| (k.to_string(), v, units))
         .collect();
+    // A text output: the share of trials per category, most frequent first.
+    if let Some(t) = &o.text {
+        for c in &t.categories {
+            rows.push((format!("Share \"{}\"", c.value), c.share, false));
+        }
+    }
     if let Some(c) = &o.certainty {
         rows.push(("Certainty".into(), c.certainty, false));
         rows.push(("Certainty minimum".into(), c.min.unwrap_or(f64::NAN), true));

@@ -528,3 +528,35 @@ fn scenario_report_reads_back_with_every_compared_statistic() {
         Data::Float(bear_run.outputs[0].summary.as_ref().unwrap().mean)
     );
 }
+
+#[test]
+fn text_outputs_show_category_frequencies() {
+    use calamine::{Data, Reader, Xlsx, open_workbook_from_rs};
+    let m = io::from_yaml_str("schema: 8ball/v0\nname: t\nassumptions:\n  x: { dist: { type: uniform, min: 0, max: 1 } }\nformulas:\n  band: IF(x < 0.5, \"a<b\", \"high\")\noutputs:\n  band: {}\n  x: {}\n").unwrap();
+    let r = run(
+        &m,
+        &RunOptions {
+            trials: Some(2_000),
+            seed: Some(1),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let html = eightball_report::render(&m, &r, "now");
+    assert!(html.contains("<h3>Categories</h3>") && html.contains("<td>a&lt;b</td>"));
+    let pdf = eightball_report::render_pdf(&m, &r, "now");
+    assert!(pdf.starts_with(b"%PDF-1."));
+    let bytes = eightball_report::render_xlsx(&m, &r, "now").unwrap();
+    let mut wb: Xlsx<_> = open_workbook_from_rs(std::io::Cursor::new(bytes)).unwrap();
+    let outputs = wb.worksheet_range("Outputs").unwrap();
+    let share: f64 = outputs
+        .rows()
+        .filter(|row| matches!(&row[0], Data::String(s) if s.starts_with("Share \"")))
+        .flat_map(|row| row[1..].iter())
+        .filter_map(|c| match c {
+            Data::Float(v) => Some(*v),
+            _ => None,
+        })
+        .sum();
+    assert!((share - 1.0).abs() < 1e-9, "shares sum to {share}");
+}

@@ -241,6 +241,22 @@ fn statistic_rows(o: &OutputResult, format: Option<OutputFormat>) -> Vec<(String
     rows
 }
 
+/// A text output's category frequencies, most frequent first: `(value, "count (share%)")`,
+/// unescaped. Empty for a numeric output.
+fn category_rows(o: &OutputResult) -> Vec<(String, String)> {
+    o.text.as_ref().map_or_else(Vec::new, |t| {
+        t.categories
+            .iter()
+            .map(|c| {
+                (
+                    c.value.clone(),
+                    format!("{} ({:.1}%)", c.count, c.share * 100.0),
+                )
+            })
+            .collect()
+    })
+}
+
 /// Assumption rows: name, description, distribution.
 fn assumption_rows(model: &Model) -> Vec<[String; 3]> {
     model
@@ -401,6 +417,14 @@ pub fn render(model: &Model, result: &SimResult, generated_at: &str) -> String {
             h.push_str("<h3>Statistics</h3><table><tbody>");
             for (k, v) in rows {
                 let _ = write!(h, r#"<tr><td>{k}</td><td class="n">{v}</td></tr>"#);
+            }
+            h.push_str("</tbody></table>");
+        }
+        let categories = category_rows(o);
+        if !categories.is_empty() {
+            h.push_str(r#"<h3>Categories</h3><table><thead><tr><th>Value</th><th class="n">Trials (share)</th></tr></thead><tbody>"#);
+            for (k, v) in categories {
+                let _ = write!(h, r#"<tr><td>{}</td><td class="n">{v}</td></tr>"#, esc(&k));
             }
             h.push_str("</tbody></table>");
         }

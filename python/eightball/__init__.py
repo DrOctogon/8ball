@@ -126,7 +126,16 @@ class OutputStats:
     def sensitivity(self) -> List[dict]:
         return self.raw.get("sensitivity", [])
 
+    @property
+    def categories(self) -> List[dict]:
+        """A text output's category frequencies (``value``, ``count``, ``share``; most frequent
+        first); empty for a numeric output, which has ``summary`` instead."""
+        return (self.raw.get("text") or {}).get("categories", [])
+
     def __repr__(self) -> str:
+        if self.raw.get("text") is not None:
+            top = ", ".join(f"{c['value']!r} {c['share']:.1%}" for c in self.categories[:3])
+            return f"<{self.name}: text, {len(self.categories)} categories ({top})>"
         return f"<{self.name}: mean {self.mean:.6g}, std {self.std:.6g}>"
 
 

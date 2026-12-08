@@ -36,6 +36,17 @@ test_that("futura-apartments runs end to end with ~90% certainty of profit", {
   expect_true(file.size(html) > 1000)
 })
 
+test_that("text outputs report category frequencies", {
+  skip_if_no_8ball()
+  m <- paste0("schema: 8ball/v0\nname: t\nassumptions:\n  x: { dist: { type: uniform, min: 0, max: 1 } }\n",
+              "formulas:\n  band: IF(x < 0.5, \"low\", \"high\")\noutputs:\n  band: {}\n")
+  r <- eb_run(m, trials = 2000, seed = 7)
+  expect_setequal(r$text$value, c("low", "high"))
+  expect_equal(sum(r$text$count), 2000)
+  expect_true(all(r$text$name == "band"))
+  expect_true(is.null(r$outputs$mean) || is.na(r$outputs$mean[r$outputs$name == "band"]))
+})
+
 test_that("CLI errors are surfaced", {
   skip_if_no_8ball()
   bad <- "schema: 8ball/v0\nname: bad\nformulas:\n  y: zz\noutputs:\n  y: {}\n"

@@ -36,7 +36,7 @@ eb_forecast(c(112, 118, 132, 129, 121, 135, 148, 148), horizon = 3)
 
 | Function | CLI | Returns |
 |---|---|---|
-| `eb_run(model, trials, seed, sampling, decisions, scenario, ...)` | `run` | `outputs` and `assumptions` data frames (summary, P0–P100, certainty, VaR/CVaR), `receipt`, `warnings`, `raw`, `json` |
+| `eb_run(model, trials, seed, sampling, decisions, scenario, ...)` | `run` | `outputs` and `assumptions` data frames (summary, P0–P100, certainty, VaR/CVaR), `text` (text outputs' category frequencies: `name`, `value`, `count`, `share`), `receipt`, `warnings`, `raw`, `json` |
 | `eb_report(model, file, trials, seed, scenario)` | `report` | path of the report: PDF for `.pdf`, workbook for `.xlsx`, HTML otherwise |
 | `eb_scenarios(model, trials, seed, sampling, decisions, pdf, xlsx)` | `scenarios` | `comparison` data frame (output, stat, scenario, value, delta from the base, std_error, beyond_error), `scenarios` (name, description, overrides), `seed`, `raw`, `json` |
 | `eb_diff(old, new)` | `diff` | data frame of changes (kind, path, section, name, summary, detail), `counts` attribute |

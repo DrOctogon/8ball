@@ -13,8 +13,9 @@ use crate::font::{Font, LIBERATION_SANS};
 use eightball_store::ScenarioComparison;
 
 use crate::{
-    FORECAST_COLUMNS, assumption_rows, certainty_sentence, drawdown_sentence, forecast_table, num,
-    plain, reproducibility_text, risk_sentence, sampling_label, stat_label, statistic_rows,
+    FORECAST_COLUMNS, assumption_rows, category_rows, certainty_sentence, drawdown_sentence,
+    forecast_table, num, plain, reproducibility_text, risk_sentence, sampling_label, stat_label,
+    statistic_rows,
 };
 
 /// Subset tag + PostScript name (the tag marks the embedded font as a subset).
@@ -380,6 +381,14 @@ fn output_section(l: &mut Layout, model: &Model, o: &OutputResult) {
     if !stats.is_empty() {
         l.subheading("Statistics");
         l.table(None, &stats, &[170.0, 110.0], &[false, true], BODY);
+    }
+    let categories: Vec<Vec<String>> = category_rows(o)
+        .into_iter()
+        .map(|(k, v)| vec![k, v])
+        .collect();
+    if !categories.is_empty() {
+        l.subheading("Categories");
+        l.table(None, &categories, &[170.0, 110.0], &[false, true], BODY);
     }
     if let Some(c) = &o.capability {
         let f = |v: Option<f64>| v.map_or("—".into(), |x| format!("{x:.3}"));

@@ -5,6 +5,7 @@ The guide is organised by task. Each page moves the matching sections of the for
 | Task | Page |
 |---|---|
 | Build and run from source | [Getting started](getting-started.md) |
+| Learn step by step: a winery frost-protection decision, desktop and CLI | [Tutorial: winery](tutorial-winery.md) |
 | Distributions, price paths, spreadsheet functions, encrypted files, templates | [Build a model](build-a-model.md) |
 | Public data sources, monitoring metrics | [Data](data.md) |
 | Panels, backtests, interval coverage, hierarchies, GARCH | [Forecast](forecast.md) |

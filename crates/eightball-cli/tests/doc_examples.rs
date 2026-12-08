@@ -11,6 +11,8 @@
 //!   arguments naming files under `crates/` or `specs/` (test fixtures) are read from the repository.
 //! - ```csv file=NAME, ```json file=NAME — written as NAME into the page's temp directory before
 //!   its commands run.
+//! - ```yaml file=NAME — a full model written as NAME into the page's temp directory (a tutorial
+//!   builds it up block by block; a later block may overwrite it); `8ball validate --strict` must pass.
 //!
 //! Every page also gets the model-reference coverage check: each top-level property of the model
 //! JSON schema has a page in docs/reference/model/.
@@ -215,6 +217,22 @@ fn check_page(markdown: &str, dir: &Path) -> Vec<String> {
             ("sh", "run") => check_commands(dir, &body),
             ("csv" | "json", m) if m.starts_with("file=") => {
                 std::fs::write(dir.join(&m[5..]), &body).map_err(|e| e.to_string())
+            }
+            ("yaml", m) if m.starts_with("file=") => {
+                let path = dir.join(&m[5..]);
+                std::fs::write(&path, &body)
+                    .map_err(|e| e.to_string())
+                    .and_then(|()| {
+                        run_8ball(
+                            dir,
+                            &[
+                                "validate".into(),
+                                "--strict".into(),
+                                path.display().to_string(),
+                            ],
+                        )
+                    })
+                    .map(|_| ())
             }
             ("yaml" | "sh", _) => Err(format!(
                 "unmarked block `{info}`: use yaml, yaml snippet, yaml skip REASON, sh run or sh norun REASON"

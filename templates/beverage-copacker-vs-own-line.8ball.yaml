@@ -14,11 +14,11 @@
 # to capacity × the uptime it achieves, the overflow at the co-packer's fee. NPV at 9%;
 # `npv_saving` = NPV of co-packer cost − NPV of own-line cost (positive: buy the line).
 #
-# Checks. With the modes (year-1 volume 6M cans, growth 15%, uptime 75%) volume is 6.0, 6.9,
-# 7.9, 9.1 and 10.5M cans; 4 flavours at 1.5M a year and a 250k MOQ run 6 times a year, no
-# surplus. The own line saves 0.20 − 0.07 = $0.13 a can less $450k fixed: 6M × 0.13 − 450k =
-# $330k in year 1; from year 4 it is full at 12M × 75% = 9M cans and the rest goes to the
-# co-packer. Discounted, those savings and the $660k resale come to about $2.5M against $2.2M of
+# Checks. With central values (year-1 volume at its mean of 6M cans, growth and uptime at their
+# modes of 15% and 75%) volume is 6.0, 6.9, 7.9, 9.1 and 10.5M cans; 4 flavours at 1.5M a year
+# and a 250k MOQ run 6 times a year, no surplus. The own line saves 0.20 − 0.07 = $0.13 a can
+# less $450k fixed: 6M × 0.13 − 450k = $330k in year 1; from year 4 it is full at
+# 12M × 75% = 9M cans and the rest goes to the co-packer. Discounted, those savings and the $660k resale come to about $2.5M against $2.2M of
 # capex (≈ +$0.3M). Break-even volume, where a year's saving pays the fixed cost and the capex
 # annuity net of resale: (450k + (2.2M − 0.66M / 1.09^5) × 0.2571) / 0.13 ≈ 7.0M cans a year.
 # An independent numpy simulation of the same mechanics gives a mean of about $119k and

@@ -434,7 +434,11 @@ fn xlookup_imports_as_index_match() {
     for c in ["B2", "B4", "B5", "B6", "B7"] {
         assert_eq!(reason(c), None, "{c}");
     }
-    assert!(reason("B3").unwrap().starts_with("lookup of constant text key")); // folded
+    assert!(
+        reason("B3")
+            .unwrap()
+            .starts_with("lookup of constant text key")
+    ); // folded
     let per_trial = &model.formulas[&report.names["Model!B4"]];
     assert!(per_trial.starts_with("IFNA(CHOOSE(MATCH("), "{per_trial}");
     let unsupported = Some("function XLOOKUP is not supported");

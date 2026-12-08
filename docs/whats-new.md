@@ -2,7 +2,7 @@
 
 User-visible changes per release, in plain language. The full list, with developer detail, is in [CHANGELOG.md](../CHANGELOG.md). All releases so far are unsigned testing prereleases.
 
-## Unreleased
+## 7.0.0-rc.1
 
 - **Nail-industry templates.** Six ready-made models for gel and polish brands and nail salons: a gel polish launch decision tree, salon unit economics (commission or booth rent, gel price), a press-on nail subscription, a seasonal shade order from a sales forecast, a second-location decision with scenarios, and when to switch to a reformulated gel before an ingredient restriction applies. In the desktop gallery under Beauty & cosmetics. See [nail-industry templates](guide/build-a-model.md#nail-industry-templates).
 

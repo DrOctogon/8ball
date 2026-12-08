@@ -185,7 +185,7 @@ Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_v6
 
 | Order | Epic | WSJF | Status |
 |---|---|---|---|
-| 1 | e39 nail-industry templates (cosmetics) | 3.2 | approved — **rc.1 after e39** |
+| 1 | e39 nail-industry templates (cosmetics) | 3.2 | implemented (2026-12-08), merged into `v2`; released in draft `7.0.0-rc.1` |
 | 2 | e36 mixed-type cells | 2.6 | proposed |
 | 3 | e37 array formulas and WORKDAY.INTL | 2.4 | proposed |
 | 4 | e38 lean importer (memory and time targets) | 2.0 | proposed — **rc.2 after e36 + e37 + e38** |

@@ -4,6 +4,10 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ## [Unreleased]
 
+## [6.0.0-rc.1] - 2026-12-07
+
+First draft of v6, published as an unsigned testing prerelease: ranges as ranges (e33), text values (e34) and the remaining desktop views (e35). Known limits: Excel import of the Ofgem sample reaches 29.8% of formula cells (target 60%; mixed text/number cells and array formulas remain), and importing its largest workbook still peaks near 4 GB and takes over 2 minutes in total (targets 1 GB and 2 minutes).
+
 ### Added
 
 - Desktop views for the last parity gaps (e35), each calling the same engine as the CLI and MCP, with an empty state, a `?` help that links its guide section, and a Playwright test with axe checks: **Results → Fit to data** (`8ball fit`; the chosen fit becomes an assumption's distribution), and **Assistant → Expert judgement to a distribution** (`8ball elicit`: low, likely and high without an LLM, or words through the local or configured LLM; the drawer says how to connect one when none is), **Data → Resample** (`8ball data resample`, with Export CSV…), **Decisions → Value of information** (`8ball voi`), **Decisions → Scenario discovery** (`8ball discover`), **Results → Precision (bootstrap)** (`8ball bootstrap`).

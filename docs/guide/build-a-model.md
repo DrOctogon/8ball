@@ -198,6 +198,7 @@ Templates for nail polish and gel brands and nail salons, listed under Beauty & 
 | `nail-press-on-dtc-subscription` | Is $60k a month of paid acquisition for a press-on nail subscription worth it, and what is a customer worth against CAC? | monthly timeline with `PREV`, subscriber stock and churn, sizing-fit returns, correlated conversion and churn, cohort value with `PERIOD()`, LTV/CAC certainty, payback months |
 | `nail-shade-seasonality-inventory` | How many core and limited-edition trend shade bottles to order for spring? | forecast from synthetic weekly sales (`resample` to monthly means, seasonal methods, holdout), `from_forecast` with `aggregate: mean`, carry-over and markdowns, CMA-ES over two orders with a fill-rate chance requirement |
 | `nail-salon-expansion-scenarios` | Open a second salon, and how much do a slow ramp, a technician shortage or franchising change the answer? | 60-month timeline with ramp-up and per-month staffing draws, payback months, named `scenarios:` run with common random numbers (`8ball scenarios`) |
+| `nail-reformulation-compliance` | When to switch a gel polish to a reformulated version before an ingredient restriction applies, and is accelerated testing worth it? | the EU TPO restriction (Commission Regulation (EU) 2025/877) as the cited case; monthly timeline with development and stability time, old-stock write-off, supply gap and lasting delisting with `PREV`; grid over switch month × testing plan |
 
 ```sh run
 8ball tree templates/nail-gel-polish-launch.8ball.yaml

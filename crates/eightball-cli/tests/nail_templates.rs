@@ -166,3 +166,20 @@ fn nail_salon_expansion_scenarios_rank_staffing_risk_worst() {
         "{means:?}"
     );
 }
+
+#[test]
+fn nail_reformulation_compliance_pays_for_accelerated_testing() {
+    let run = clean_run("nail-reformulation-compliance");
+    let ready = mean(&run, "ready_month");
+    // Means of the triangular development (5.67) and stability (4.33) months.
+    assert!((ready - 10.0).abs() < 0.01, "ready month {ready}");
+    let total = mean(&run, "total_contribution");
+    assert!((3.4e6..3.7e6).contains(&total), "contribution {total}");
+    let v = json_of(
+        &["--json", "optimize", "--seed", "7"],
+        &model("nail-reformulation-compliance"),
+    );
+    let best = &v["candidates"][v["best"].as_u64().unwrap() as usize];
+    assert_eq!(best["decisions"]["testing"], 2.0, "{best}");
+    assert!(best["objectives"][0].as_f64().unwrap() > total, "{best}");
+}

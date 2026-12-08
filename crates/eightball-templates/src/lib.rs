@@ -126,6 +126,10 @@ pub const TEMPLATES: &[Template] = &[
         "Nail: second salon location (scenarios)"
     ),
     t!(
+        "nail-reformulation-compliance",
+        "Nail: gel reformulation for an ingredient restriction (EU TPO case)"
+    ),
+    t!(
         "product-launch-decision-tree",
         "Product launch decision tree (test market, launch or license)"
     ),

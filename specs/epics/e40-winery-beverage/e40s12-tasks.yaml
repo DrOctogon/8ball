@@ -1,0 +1,17 @@
+story_id: e40s12
+title: functional beverage tutorial
+spec: e40s12-beverage-tutorial.md
+status: done
+bcps: 1
+risk: P3
+tasks:
+  - id: 1
+    description: "Let doc examples write and validate ```yaml file=NAME blocks"
+    verify: "cargo test -p eightball-cli --test doc_examples"
+    risk: P3
+    status: done
+  - id: 2
+    description: "Write the tutorial, link it, changelog and what's new"
+    verify: "cargo test -p eightball-cli --test doc_examples"
+    risk: P3
+    status: done

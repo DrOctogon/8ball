@@ -223,6 +223,23 @@ Templates for a small-to-mid US winery (5,000-50,000 cases a year, an estate vin
 8ball scenarios templates/winery-vineyard-buy-vs-contract.8ball.yaml --trials 1000
 ```
 
+### Functional beverage templates
+
+Templates for US functional drink brands (kombucha, electrolyte drinks, adaptogen sparkling drinks). Each header states the business question, the seed-7 results and where every number comes from: a cited public source (URL and access date) or an illustrative assumption. The models make no health or efficacy claims: functional ingredients appear only as costs and product attributes. A step-by-step walk-through is in the [functional beverage tutorial](tutorial-beverage.md).
+
+| Template | Question | Features |
+|---|---|---|
+| `beverage-retail-launch` | Take a national grocery listing now, launch in one region first, or not launch? | `decision_tree` with simulated two-year profits per market, slotting fees per store, velocity (units per store per week) and delisting below a hurdle at a 26-week review, Bayes update from the regional read, certainty-equivalent rollback |
+| `beverage-copacker-vs-own-line` | Keep paying a co-packer per can, or buy an own canning line, over five years? | yearly timeline with `PERIOD()`, co-packer MOQ surplus per flavour, own-line capex, resale, fixed cost, capacity and uptime with overflow to the co-packer, NPV saving with `certainty` and CVaR; break-even volume checked by hand in the header |
+| `beverage-kombucha-shelf-life` | What best-by date should a raw kombucha carry, given unsold-at-date write-offs, cold-chain excursions and lots that reach 0.5% ABV? | the TTB 0.5% ABV threshold (ttb.gov/kombucha) as the cited rule; weekly timeline with `per_period` draws per lot (`yes_no` excursion, crossing draw), withdrawn-lot cost, grid over the code with a chance requirement on withdrawn lots |
+| `beverage-ingredient-cost-risk` | How much gross profit is at risk from aluminium can, sugar and functional-ingredient prices, and how much to lock in? | fetched BLS PPI WPU103103 (aluminum cans and can components) and WPU0253 (refined sugar products) forecast 12 months; illustrative functional-ingredient inflation; VaR/CVaR; 5 × 5 grid of can contract and sugar forward shares under a CVaR floor |
+| `beverage-dtc-subscription` | Is $40k a month of paid acquisition for a monthly drink case subscription worth it, and what is a customer worth against CAC? | monthly timeline with `PREV`, subscriber stock and churn, uncertain shipping per case and transit damage, correlated conversion and churn, cohort value with `PERIOD()`, LTV/CAC certainty, payback months |
+
+```sh run
+8ball tree templates/beverage-retail-launch.8ball.yaml
+8ball optimize templates/beverage-kombucha-shelf-life.8ball.yaml
+```
+
 ## Fit a distribution to data
 
 When past observations of an uncertain quantity exist, let the data choose the distribution. `8ball fit DATA --column COL`, MCP `fit_distribution` and Python `fit()` rank candidate families by Anderson–Darling (or Kolmogorov–Smirnov, AIC, BIC) and list a kernel density last.

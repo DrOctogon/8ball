@@ -354,6 +354,18 @@ fn checker_fails_on_broken_examples() {
         ),
         Vec::<String>::new()
     );
+    // A YAML file block is a full model written before the commands; an invalid one fails.
+    assert_eq!(
+        page(
+            "```yaml file=m.8ball.yaml\nschema: 8ball/v0\nname: ok\nassumptions: { a: { dist: { type: uniform, min: 1, max: 2 } } }\nformulas: { b: a * 2 }\noutputs: { b: {} }\n```\n\
+             ```sh run\n8ball run m.8ball.yaml --trials 100\n# => b\n```\n"
+        ),
+        Vec::<String>::new()
+    );
+    let e = page(
+        "```yaml file=bad.8ball.yaml\nschema: 8ball/v0\nname: x\nassumptions:\n  a: { dist: { type: normal, mean: 1, sd: -2 } }\noutputs: { a: {} }\n```\n",
+    );
+    assert!(e.len() == 1 && e[0].contains("E005"), "{e:?}");
     // An invalid model (negative sd) fails validation.
     let e = page(
         "```yaml\nschema: 8ball/v0\nname: x\nassumptions:\n  a: { dist: { type: normal, mean: 1, sd: -2 } }\noutputs: { a: {} }\n```\n",

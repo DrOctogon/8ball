@@ -1,0 +1,17 @@
+story_id: e40s07
+title: beverage-retail-launch
+spec: e40s07-beverage-retail-launch.md
+status: done
+bcps: 1
+risk: P3
+tasks:
+  - id: 1
+    description: "Write the template and sanity-check its seed-7 results"
+    verify: "8ball validate --strict; 8ball run --seed 7; 8ball tree --seed 7"
+    risk: P3
+    status: done
+  - id: 2
+    description: "Register, test and document it"
+    verify: "cargo test -p eightball-templates -p eightball-cli --test beverage_templates"
+    risk: P3
+    status: done

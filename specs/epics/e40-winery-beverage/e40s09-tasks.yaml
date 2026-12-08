@@ -1,0 +1,17 @@
+story_id: e40s09
+title: beverage-kombucha-shelf-life
+spec: e40s09-beverage-kombucha-shelf-life.md
+status: done
+bcps: 1
+risk: P2
+tasks:
+  - id: 1
+    description: "Write the template and sanity-check its seed-7 results"
+    verify: "8ball validate --strict; 8ball run --seed 7; 8ball optimize --seed 7"
+    risk: P2
+    status: done
+  - id: 2
+    description: "Register, test and document it"
+    verify: "cargo test -p eightball-templates -p eightball-cli --test beverage_templates"
+    risk: P2
+    status: done

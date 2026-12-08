@@ -114,6 +114,10 @@ pub const TEMPLATES: &[Template] = &[
         "Nail: salon unit economics (commission or booth rent, gel price)"
     ),
     t!(
+        "nail-press-on-dtc-subscription",
+        "Nail: press-on DTC subscription (CAC, churn, cohort value)"
+    ),
+    t!(
         "product-launch-decision-tree",
         "Product launch decision tree (test market, launch or license)"
     ),

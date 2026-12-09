@@ -24,3 +24,5 @@ The Python examples assume the local `eightball` extension was installed with `m
 [Tutorial: should you buy a house to rent out?](tutorial-real-estate-residential.md) builds a 10-year rental model with a yearly timeline, reads IRR, NPV and the chance of loss, compares a recession and a rate shock and writes a PDF deal memo; all real estate tutorials are on the [real estate tutorials](tutorial-real-estate.md) page.
 
 [Tutorial: should you buy a multi-tenant commercial building?](tutorial-real-estate-commercial.md) builds a small leveraged acquisition model, reads the levered IRR, DSCR and chance of a loss, compares a base case with a recession and a rate shock, and writes a deal memo as a PDF.
+
+[Decision analysis](decision-analysis.md) lists short tutorials on decision methods (decision trees and the value of information first), each with a `da-*` template.

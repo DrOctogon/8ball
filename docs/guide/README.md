@@ -9,6 +9,7 @@ The guide is organised by task. Each page moves the matching sections of the for
 | Step-by-step: a functional drink launch, go or no-go (desktop and CLI) | [Functional beverage tutorial](tutorial-beverage.md) |
 | Step-by-step: should you buy a house to rent out? IRR, scenarios and a deal memo (desktop and CLI) | [Real estate tutorials](tutorial-real-estate.md): [residential](tutorial-real-estate-residential.md) |
 | Step-by-step: buy a multi-tenant commercial building — levered IRR, DSCR, scenarios and a deal memo (desktop and CLI) | [Commercial real estate tutorial](tutorial-real-estate-commercial.md) |
+| Decision trees, value of information, risk attitude, staged decisions, portfolios, sensitivity and scenarios | [Decision analysis](decision-analysis.md) |
 | Distributions, price paths, spreadsheet functions, encrypted files, templates | [Build a model](build-a-model.md) |
 | Public data sources, monitoring metrics | [Data](data.md) |
 | Panels, backtests, interval coverage, hierarchies, GARCH | [Forecast](forecast.md) |

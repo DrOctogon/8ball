@@ -39,8 +39,8 @@
 # return (negative leverage). Equity $4.84M. Base: levered IRR mean 6.7% (P5 3.4%, P95 9.7%),
 # chance of loss (IRR < 0) 0.04%; lowest DSCR mean 1.18 (P5 0.94), at least 1.0 in 89.9% of
 # trials (a shortfall comes in year 2 when tenant A, 30% of the space, leaves); equity multiple
-# 1.54. Recession: IRR mean −1.0%, chance of loss 63%, lowest DSCR mean 0.99 (at least 1.0 in
-# 51%). Rate shock (Treasury +1.5 points, loan $6.85M at 8.37%, the same debt service, equity
+# 1.54. Recession: IRR mean −0.7%, chance of loss 59%, lowest DSCR mean 1.07 (at least 1.0 in
+# 72%). Rate shock (Treasury +1.5 points, loan $6.85M at 8.37%, the same debt service, equity
 # $5.91M): IRR mean 2.5%, chance of loss 7.2%, DSCR unchanged. Tornado on levered IRR: exit cap
 # rate swing 3.8 points, rent growth 2.4, tenant A's renewal 1.1. Hand check: year-1 NOI
 # $869,000 rent less about 1.2% credit loss less $45,000 own costs ≈ $813,900 (model $813,862);
@@ -97,7 +97,7 @@ inputs:
   market_rent_now: 15.00          # per sf per year, triple net, for a new lease today
   renewal_probability: 0.65       # chance a tenant renews at expiry
   downtime_likely_months: 6       # most likely months vacant after a tenant leaves
-  downtime_max_months: 12
+  downtime_max_months: 12          # at most 12: the empty months fall in the year after expiry
   leasing_cost_new_psf: 15.00     # new tenant: improvements, commissions, free rent (today's $)
   leasing_cost_renewal_psf: 5.00  # renewing tenant (today's $)
   nonrecoverable_psf: 0.75        # landlord's own costs per sf per year (management, admin)
@@ -215,7 +215,7 @@ scenarios:
     inputs:
       renewal_probability: 0.5
       downtime_likely_months: 9
-      downtime_max_months: 18
+      downtime_max_months: 12
     assumptions:
       rent_growth:
         dist: { type: triangular, min: -0.03, mode: 0.0, max: 0.02 }

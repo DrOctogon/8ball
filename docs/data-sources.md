@@ -294,7 +294,7 @@ For agents, the MCP prompt `enrich_model` (arguments `model_path`, optional `goa
 
 ### Templates
 
-Twelve templates show the patterns. Each ships its snapshot and metadata in `templates/data`, so it runs offline and gives the same results for its seed; `8ball data refresh` fetches the data again. Their entries set `max_age_days: 3650` so the frozen example snapshots do not warn as stale (`W008`); remove it in your own copy.
+Fourteen templates show the patterns. Each ships its snapshot and metadata in `templates/data`, so it runs offline and gives the same results for its seed; `8ball data refresh` fetches the data again. Their entries set `max_age_days: 3650` so the frozen example snapshots do not warn as stale (`W008`); remove it in your own copy.
 
 | Template | Source and pattern | Snapshot (fetched 2026-12-04 unless stated) |
 |---|---|---|
@@ -309,3 +309,5 @@ Twelve templates show the patterns. Each ships its snapshot and metadata in `tem
 | `re-res-single-family-rental` | `fred` MORTGAGE30US (Freddie Mac PMMS), USSTHPI (FHFA all-transactions house price index) and RRVRUSQ156N (Census rental vacancy rate); the latest rate centres the mortgage rate, the 1997-2026 third-quarter yearly HPI changes are an empirical distribution drawn per year, the vacancy range is the rate's 10-year low, latest value and record (all checked against the snapshots by `crates/eightball-cli/tests/real_estate_templates.rs`) | `mortgage-rate-30y.csv`: weekly 1971-04-02 … 2026-12-03; `fhfa-house-price-index.csv`: quarterly 1975 Q1 … 2026 Q3; `rental-vacancy-rate.csv`: quarterly 1956 Q1 … 2026 Q3; all fetched 2026-12-08 without a key (FRED CSV) |
 | `re-res-small-multifamily-value-add`, `re-res-rent-vs-buy` | the same FRED snapshots: rental vacancy (value-add), the latest PMMS rate and FHFA yearly changes (rent vs buy) | as above |
 | `re-res-build-to-rent` | `fred` WPUIP2311001, BLS PPI for net inputs to residential construction (goods), not seasonally adjusted; the 2001-2026 October-to-October changes are an empirical distribution of cost escalation; plus the rental vacancy snapshot | `ppi-residential-construction-inputs.csv`: monthly 1986-06 … 2026-10, fetched 2026-12-08 from FRED (the BLS API's daily limit had been reached) |
+| `re-com-industrial-development` | `fred` PCU236221236221, BLS PPI for new warehouse building construction, not seasonally adjusted, forecast 12 months (damped trend, chosen on a 12-month holdout); hard-cost escalation is the forecast's 12-month mean over the latest value | `fred-ppi-warehouse-construction.csv`: monthly 2004-12 … 2026-10, fetched 2026-12-08 |
+| `re-com-refinance-rate-risk` | `fred` GS10, 10-year Treasury constant maturity (monthly average, percent), forecast 24 months (single exponential smoothing, chosen on a 24-month holdout); the last forecast month is the Treasury at the loan's maturity | `fred-gs10.csv`: monthly 1953-04 … 2026-11, fetched 2026-12-08 |

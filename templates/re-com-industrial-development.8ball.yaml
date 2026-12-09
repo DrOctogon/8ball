@@ -24,12 +24,12 @@
 # Results (seed 7; a plain run sells). Escalation mean 3.9% (P5 1.1%, P95 7.3%); the index rose
 # 5.5% in the 12 months to October 2026 (237.470 to 250.628). Total cost mean $18.47M (P5
 # $17.64M, P95 $19.47M); stabilised NOI about $1.15M; yield on cost 6.22% against an exit cap of
-# about 5.83%: development spread mean 0.30% (30 basis points; positive in 76% of trials), a thin
+# about 5.92%: development spread mean 0.30% (30 basis points; positive in 76% of trials), a thin
 # margin for the risks of building and leasing. Sell: profit on cost mean 3.2%
 # (P5 −8.8%, P95 15.5%), a profit in 67% of trials, development profit mean $578,000. `8ball
 # decision-table MODEL --vars hold --output development_profit --seed 7`: sell $578,000, hold
 # $694,000 (profit on cost 3.9%, a profit in 67%); `8ball optimize MODEL --seed 7` picks hold.
-# Holding wins by little, because the initial yield at the exit cap (about 5.8%) plus rent growth
+# Holding wins by little, because the initial yield at the exit cap (about 5.9%) plus rent growth
 # (2.7% a year on average) is more than the 7.5% required return, even after the cap rate drifts.
 # Hand check: land $2.4M + hard $11.4M × 1.039 × 1.053 + soft $2.05M + leasing $0.48M =
 # $17.40M; interest on 60% of it at 7.25% for (0.55 × 12.7 + 10.0) months / 12 ≈ $1.07M; total

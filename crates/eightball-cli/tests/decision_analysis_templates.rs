@@ -51,7 +51,10 @@ fn output<'a>(run: &'a Value, name: &str) -> &'a Value {
 
 /// The template with `from` replaced by `to`, written to a scratch file.
 fn variant(id: &str, from: &str, to: &str) -> PathBuf {
-    let text = std::fs::read_to_string(model(id)).unwrap();
+    // Windows checkouts have CRLF line ends; `from` may span lines.
+    let text = std::fs::read_to_string(model(id))
+        .unwrap()
+        .replace("\r\n", "\n");
     assert!(text.contains(from), "{id}: {from}");
     let dir = std::env::temp_dir().join(format!("8ball-da-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

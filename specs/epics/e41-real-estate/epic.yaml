@@ -52,6 +52,48 @@ stories:
     status: implemented
     depends_on: [e41s01, e41s06]
   # End of real estate, residential.
+  - id: e41s08
+    title: re-com-office-lease-renew-vs-relocate — tenant's view, renewal rent against new space with TI allowance, free rent, moving and downtime; NPV of occupancy cost
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: []
+  - id: e41s09
+    title: re-com-multi-tenant-acquisition — rent roll with rollover, renewal probability, downtime, credit loss, exit cap; levered IRR, DSCR; scenarios base, recession, rate shock
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: []
+  - id: e41s10
+    title: re-com-industrial-development — land, hard and soft costs with overrun and PPI escalation (FRED PCU236221236221), construction loan interest, lease-up; sell at stabilisation or hold
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: []
+  - id: e41s11
+    title: re-com-refinance-rate-risk — maturing loan, NOI and 10-year Treasury (FRED GS10) paths, LTV/DSCR/debt-yield sizing; chance of a shortfall and equity needed
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: []
+  - id: e41s12
+    title: re-com-deal-portfolio — six deals under an equity budget and a CVaR limit, grid optimization
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: []
+  - id: e41s13
+    title: Commercial tutorial — docs/guide/tutorial-real-estate-commercial.md, desktop first with CI-checked CLI steps
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: [e41s09]
+  - id: e41s14
+    title: Commercial deal memo example and template tests — `8ball report ... --pdf` in the tutorial (CI), crates/eightball-cli/tests/real_estate_commercial_templates.rs
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: [e41s09, e41s13]
 acceptance:
   - Each template passes `8ball validate --strict` and runs with `--seed 7` with no warnings and sanity-checked results stated in its header (with a hand check).
   - Each template is in the registry (CLI, MCP, desktop gallery under Real estate, Python), covered by a CLI template test, and listed in docs/guide/build-a-model.md.

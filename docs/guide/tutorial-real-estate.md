@@ -12,5 +12,10 @@ compares a recession and a rate shock, makes the decision and then opens the ful
   rental: IRR, NPV and the chance of loss, a tornado chart, recession and rate-shock scenarios, the
   decision, and a PDF deal memo from the `re-res-single-family-rental` template.
 <!-- End of real estate tutorials, residential. -->
+- [Should you buy a multi-tenant commercial building?](tutorial-real-estate-commercial.md) — a
+  leveraged acquisition: levered IRR, the lowest DSCR and the chance of a loss, a tornado chart,
+  recession and rate-shock scenarios, the decision, and a PDF deal memo from the
+  `re-com-multi-tenant-acquisition` template. For offices, development, refinancing and a deal
+  portfolio, see the other `re-com-*` templates.
 
 The templates themselves are listed in [Build a model](build-a-model.md#real-estate-templates).

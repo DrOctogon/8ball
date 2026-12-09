@@ -1,7 +1,7 @@
 story_id: e42s06
 title: index page, gallery category and registration
 spec: e42s06-index-gallery-registration.md
-status: in_progress
+status: done
 bcps: 1
 risk: P3
 tasks:
@@ -9,9 +9,9 @@ tasks:
     description: "Index page, registry, gallery category and Tutorial link"
     verify: "cargo test -p eightball-templates; npm run build"
     risk: P3
-    status: in_progress
+    status: done
   - id: 2
     description: "Tests (Rust, Python, Playwright) and docs"
     verify: "cargo test -p eightball-cli --test decision_analysis_templates; pytest python/tests/test_api.py -k decision_analysis"
     risk: P3
-    status: in_progress
+    status: done

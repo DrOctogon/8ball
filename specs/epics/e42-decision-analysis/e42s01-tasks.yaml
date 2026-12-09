@@ -1,7 +1,7 @@
 story_id: e42s01
 title: da-market-test-value and the decision-tree tutorial
 spec: e42s01-market-test-value.md
-status: in_progress
+status: done
 bcps: 1
 risk: P3
 tasks:
@@ -9,9 +9,9 @@ tasks:
     description: "Template with header hand check"
     verify: "8ball validate --strict templates/da-market-test-value.8ball.yaml"
     risk: P3
-    status: in_progress
+    status: done
   - id: 2
     description: "Tutorial and headline test"
     verify: "cargo test -p eightball-cli --test decision_analysis_templates --test doc_examples"
     risk: P3
-    status: in_progress
+    status: done

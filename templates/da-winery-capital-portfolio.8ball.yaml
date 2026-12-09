@@ -1,0 +1,99 @@
+# Decision analysis D: choosing a portfolio of projects under a budget. A winery has $1.75 million
+# of capital this year and four projects: a tasting room, a bottling line, frost fans and a wine
+# club app. Each has a cost and an uncertain present value of its future cash flows, so an
+# uncertain net present value (NPV = present value − cost). The tasting room and the
+# app both live on visitor traffic, so their NPVs move together; the frost fans pay off in frost
+# years, when the bottling line has less wine to bottle, so those two move in opposite
+# directions. Which projects should it fund? `8ball optimize` picks the set with the highest
+# mean NPV within the budget and with the average of the worst 5% of outcomes (CVaR) at least
+# $100k. Tutorial: docs/guide/tutorial-da-portfolio.md.
+#
+# Hand check ($ thousands; present values, hence NPVs, are normal with the means and standard
+# deviations below, joined
+# by a Gaussian copula with rank correlations 0.6 and −0.5, which for normal NPVs are ordinary
+# correlations of 2 sin(π × 0.6 / 6) ≈ 0.618 and 2 sin(−π × 0.5 / 6) ≈ −0.518).
+#
+#   project        cost   mean PV   mean NPV   sd
+#   tasting room   1,000   1,560      560      450
+#   bottling line    700   1,060      360       90
+#   frost fans       450     700      250      160
+#   club app         300     450      150      130
+#
+# Ranking by mean NPV and funding down the list until the money runs out takes the tasting room
+# and the bottling line (cost 1,700): mean 920, sd √(450² + 90²) ≈ 458.9. For a normal NPV the
+# worst-5% average is mean − 2.063 × sd, here ≈ −26.6: in the worst 5% of outcomes the pair
+# loses money on average. The best mean within the budget is the tasting room, frost fans and
+# app (cost 1,750): mean 960, sd √(450² + 160² + 130² + 2 × 0.618 × 450 × 130) ≈ 563.3, worst-5%
+# average ≈ −201.9. With the worst-5% average required to be at least 100, the best set is the
+# bottling line, frost fans and app (cost 1,450): mean 760, sd √(90² + 160² + 130² − 2 × 0.518 ×
+# 90 × 160) ≈ 188.9, worst-5% average ≈ 370.3. It gives up 200 of mean NPV (and leaves 300 of the
+# budget unspent) for a much safer result. Every other set within the budget either has a lower
+# mean or fails the floor (all 16 sets are listed in the tutorial).
+#
+# `8ball run` evaluates the decisions' initial values: the ranking's pick (tasting room and
+# bottling line).
+#
+# Where the numbers come from: every number (costs, NPV means, spreads and correlations, the
+# budget and the risk floor) is an illustrative assumption, not data. Replace them with your own.
+schema: 8ball/v0
+name: "Decision analysis: winery capital projects under a budget (portfolio)"
+description: Tasting room, bottling line, frost fans or club app within a $1.75M budget? Optimize mean NPV under the budget and a downside-risk floor, against ranking by mean NPV.
+units:
+  currency: USD thousands
+
+settings:
+  trials: 5000
+  seed: 42
+
+inputs:
+  cost_tasting_room: 1000
+  cost_bottling_line: 700
+  cost_frost_fans: 450
+  cost_club_app: 300
+
+assumptions:
+  pv_tasting_room:
+    label: Present value of the tasting room's cash flows ($k)
+    dist: { type: normal, mean: 1560, sd: 450 }
+  pv_bottling_line:
+    label: Present value of the bottling line's savings ($k)
+    dist: { type: normal, mean: 1060, sd: 90 }
+  pv_frost_fans:
+    label: Present value of the crop the frost fans save ($k)
+    dist: { type: normal, mean: 700, sd: 160 }
+  pv_club_app:
+    label: Present value of the club app's extra sales ($k)
+    dist: { type: normal, mean: 450, sd: 130 }
+
+correlations:
+  method: gaussian_copula
+  pairs:
+    - [pv_tasting_room, pv_club_app, 0.6]      # both live on visitor traffic
+    - [pv_bottling_line, pv_frost_fans, -0.5]  # frost years: fans pay, less wine to bottle
+
+decisions:
+  # 1 = fund the project. The initial values are the ranking's pick.
+  fund_tasting_room: { type: integer, min: 0, max: 1, initial: 1 }
+  fund_bottling_line: { type: integer, min: 0, max: 1, initial: 1 }
+  fund_frost_fans: { type: integer, min: 0, max: 1, initial: 0 }
+  fund_club_app: { type: integer, min: 0, max: 1, initial: 0 }
+
+formulas:
+  portfolio_npv: fund_tasting_room * (pv_tasting_room - cost_tasting_room) + fund_bottling_line * (pv_bottling_line - cost_bottling_line) + fund_frost_fans * (pv_frost_fans - cost_frost_fans) + fund_club_app * (pv_club_app - cost_club_app)
+
+outputs:
+  portfolio_npv:
+    label: NPV of the funded projects ($k)
+    format: currency
+    certainty: { min: 0 }
+    risk: { confidence: 0.95 }
+
+optimize:
+  objectives:
+    - { maximize: { output: portfolio_npv, stat: mean } }
+  constraints:
+    # The capital budget, $1,750k, over the costs above.
+    - "1000 * fund_tasting_room + 700 * fund_bottling_line + 450 * fund_frost_fans + 300 * fund_club_app <= 1750"
+  requirements:
+    - { output: portfolio_npv, stat: cvar, op: ge, value: 100 }
+  trials_per_candidate: 5000

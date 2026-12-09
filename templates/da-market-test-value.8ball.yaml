@@ -1,0 +1,95 @@
+# Decision analysis A: is a market test worth paying for? A beverage brand can launch its new
+# sparkling tea nationally now, not launch, or first pay for an 8-week market test in two cities
+# and decide after seeing the result. The national market turns out strong or weak; the test is
+# a noisy read of it. `8ball tree` rolls the tree back to the best policy and reports the expected
+# value of perfect information (EVPI); rolling it back with `test_cost: 0` gives the value of the
+# test's imperfect information, the most the test is worth paying for. Tutorial:
+# docs/guide/tutorial-da-decision-trees.md.
+#
+# Hand check ($ thousands). Launch now: 0.4 × 2,000 + 0.6 × (−1,000) = 200, better than not
+# launching (0). With perfect information you would launch only into a strong market:
+# 0.4 × 2,000 = 800, so EVPI = 800 − 200 = 600. The test reads positive with probability
+# 0.4 × 0.8 + 0.6 × 0.2 = 0.44. After a positive read launching is worth
+# (0.32 × 2,000 − 0.12 × 1,000) / 0.44 = 520 / 0.44 ≈ 1,181.8, so launch; after a negative read it
+# is worth (0.08 × 2,000 − 0.48 × 1,000) / 0.56 ≈ −571.4, so do not launch. Before paying for it
+# the test is worth 0.44 × 1,181.8 + 0.56 × 0 = 520: the value of its imperfect information is
+# 520 − 200 = 320, below the EVPI of 600 as it must be (no test is worth more than knowing the
+# answer). At a cost of 150 testing is worth 520 − 150 = 370 against 200 for launching now, so:
+# test, launch if positive, stop if negative. The break-even test cost is 320: with `test_cost: 0`
+# the tree is worth 520, 320 more than launching now.
+#
+# Reading `8ball tree`: value 370 with the policy above. Its EVPI table is the value of knowing
+# one chance node's outcome before the first decision, measured against this tree's best plan
+# (370). It treats the launch-now market (`market`) and the market after a test as separate
+# uncertainties, so its `market` line (0.4 × 2,000 + 0.6 × 370 − 370 = 652) is not the EVPI of
+# 600 above; the tutorial's launch-or-not tree (no test) prints 600. Its break-even line for
+# `market` says launching now would beat the test plan only if its chance of a strong market
+# were above about 0.457 (3,000 p − 1,000 = 370; the sweep leaves the test's reads unchanged).
+#
+# Where the numbers come from: every number (profits, probabilities, the test's accuracy and
+# cost) is an illustrative assumption, not data. Replace them with your own.
+schema: 8ball/v0
+name: "Decision analysis: is a market test worth it? (beverage launch)"
+description: Launch a sparkling tea nationally now, not at all, or after a paid market test? Decision tree, EVPI, the value of the test's imperfect information and its break-even cost.
+units:
+  currency: USD thousands
+
+inputs:
+  profit_strong: 2000         # two-year profit of a national launch into a strong market
+  profit_weak: -1000          # ... into a weak market (slotting, marketing and write-offs lost)
+  prior_strong: 0.4           # chance the market is strong, before any test
+  positive_if_strong: 0.8     # chance the test reads positive when the market is strong
+  positive_if_weak: 0.2       # chance the test reads positive when the market is weak (false positive)
+  test_cost: 150              # two-city, 8-week market test
+
+formulas:
+  p_positive: prior_strong * positive_if_strong + (1 - prior_strong) * positive_if_weak
+  strong_if_positive: prior_strong * positive_if_strong / p_positive
+  strong_if_negative: prior_strong * (1 - positive_if_strong) / (1 - p_positive)
+
+decision_tree:
+  root: plan
+  criterion: expected_value
+  nodes:
+    plan:
+      decision:
+        options:
+          market test first: test
+          launch now: market
+          do not launch: nothing
+    market:
+      chance:
+        branches:
+          - { p: prior_strong, child: strong }
+          - { p: 1 - prior_strong, child: weak }
+    test:
+      chance:
+        branches:
+          - { p: p_positive, child: after_positive }
+          - { p: 1 - p_positive, child: after_negative }
+    after_positive:
+      decision:
+        options:
+          launch: market_if_positive
+          do not launch: tested_nothing
+    after_negative:
+      decision:
+        options:
+          launch: market_if_negative
+          do not launch: tested_nothing
+    market_if_positive:
+      chance:
+        branches:
+          - { p: strong_if_positive, child: tested_strong }
+          - { p: 1 - strong_if_positive, child: tested_weak }
+    market_if_negative:
+      chance:
+        branches:
+          - { p: strong_if_negative, child: tested_strong }
+          - { p: 1 - strong_if_negative, child: tested_weak }
+    strong: { end: { payoff: profit_strong } }
+    weak: { end: { payoff: profit_weak } }
+    nothing: { end: { payoff: 0 } }
+    tested_strong: { end: { payoff: profit_strong - test_cost } }
+    tested_weak: { end: { payoff: profit_weak - test_cost } }
+    tested_nothing: { end: { payoff: -test_cost } }

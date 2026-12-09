@@ -1,0 +1,107 @@
+# Decision analysis B: risk attitude and certainty equivalents. A winery needs 200 tons of
+# Cabernet Sauvignon grapes for next vintage. It can sign a fixed-price contract with a grower
+# now at $2,200 a ton, buy everything on the spot market at harvest, or contract half and buy
+# half on the spot market. The spot price depends on the harvest: a glut ($1,500 a ton), a normal
+# year ($2,000) or a short crop ($3,000). The spot market is cheaper on average but can be much
+# dearer. The tree rolls back with a certainty equivalent: the sure profit the winery would
+# accept instead of the gamble, given its risk tolerance R (here $500k). Tutorial:
+# docs/guide/tutorial-da-risk-attitude.md.
+#
+# Hand check ($ thousands). Profit = 900 (the vintage's margin before grapes) − grape cost.
+# Contract: 900 − 200 × 2.2 = 460 in every year. Spot: 900 − 200 × (1.5, 2.0, 3.0) = 600, 500 or
+# 300 with probabilities 0.3, 0.5 and 0.2: expected value 180 + 250 + 60 = 490. Half: 900 − 220 −
+# 100 × (1.5, 2.0, 3.0) = 530, 480 or 380: expected value 475. On expected value the spot market
+# wins by 30. The certainty equivalent of the spot market with risk tolerance R is
+# −R ln(0.3 e^(−600/R) + 0.5 e^(−500/R) + 0.2 e^(−300/R)), and likewise for half and half:
+#
+#   risk tolerance R     75      150      500     1000
+#   spot market       406.96   448.17   478.48   484.39
+#   half and half     454.08   465.09   472.20   473.62
+#   fixed contract    460.00   460.00   460.00   460.00
+#   best              contract  half     spot     spot
+#
+# The choice flips from the contract to half and half at R ≈ 102.1 and from half and half to the
+# spot market at R ≈ 301.1 (the spot market alone matches the contract at R ≈ 204.2). A
+# certainty equivalent is never above the expected value and approaches it as R grows.
+# `8ball tree` at R = 500: spot market, value 478.48, expected value 490.
+#
+# Risk tolerance in words: R is roughly the largest amount for which the winery would take a
+# 50-50 bet of winning R or losing R/2. A winery for which a $300k swing in a vintage's profit
+# is serious has a small R; a group that can absorb it has a large R.
+#
+# The `spot_price` assumption draws the same three prices so that `8ball run` shows each
+# option's profit distribution; the tree reads the exact prices.
+#
+# Where the numbers come from: every number (prices, probabilities, tonnage, margin and risk
+# tolerance) is an illustrative assumption, not data. Replace them with your own.
+schema: 8ball/v0
+name: "Decision analysis: grape contract or spot market (risk attitude)"
+description: Fixed grape contract, spot market or half of each? Expected value against certainty equivalents, and how the choice flips with risk tolerance.
+units:
+  currency: USD thousands
+
+inputs:
+  tons_needed: 200
+  margin_before_grapes: 900     # the vintage's margin before paying for grapes ($k)
+  contract_price: 2.2           # $k a ton, fixed now
+  spot_price_glut: 1.5          # $k a ton at harvest
+  spot_price_normal: 2.0
+  spot_price_short: 3.0
+  p_glut: 0.3
+  p_normal: 0.5
+  p_short: 0.2
+
+assumptions:
+  spot_price:
+    label: Spot price of Cabernet Sauvignon grapes at harvest ($k a ton)
+    dist:
+      type: custom
+      entries:
+        - { value: 1.5, weight: 0.3 }
+        - { value: 2.0, weight: 0.5 }
+        - { value: 3.0, weight: 0.2 }
+
+formulas:
+  contract_profit: margin_before_grapes - tons_needed * contract_price
+  spot_profit: margin_before_grapes - tons_needed * spot_price
+  half_profit: margin_before_grapes - tons_needed * (contract_price + spot_price) / 2
+  spot_profit_glut: margin_before_grapes - tons_needed * spot_price_glut
+  spot_profit_normal: margin_before_grapes - tons_needed * spot_price_normal
+  spot_profit_short: margin_before_grapes - tons_needed * spot_price_short
+  half_profit_glut: margin_before_grapes - tons_needed * (contract_price + spot_price_glut) / 2
+  half_profit_normal: margin_before_grapes - tons_needed * (contract_price + spot_price_normal) / 2
+  half_profit_short: margin_before_grapes - tons_needed * (contract_price + spot_price_short) / 2
+
+outputs:
+  spot_profit: { label: Vintage profit buying on the spot market ($k), format: currency }
+  half_profit: { label: Vintage profit with half on contract ($k), format: currency }
+
+decision_tree:
+  root: buy
+  criterion: { certainty_equivalent: { risk_tolerance: 500 } }
+  nodes:
+    buy:
+      decision:
+        options:
+          fixed contract: contract
+          spot market: spot
+          half and half: half
+    contract: { end: { payoff: contract_profit } }
+    spot:
+      chance:
+        branches:
+          - { p: p_glut, child: spot_glut }
+          - { p: p_normal, child: spot_normal }
+          - { p: p_short, child: spot_short }
+    half:
+      chance:
+        branches:
+          - { p: p_glut, child: half_glut }
+          - { p: p_normal, child: half_normal }
+          - { p: p_short, child: half_short }
+    spot_glut: { end: { payoff: spot_profit_glut } }
+    spot_normal: { end: { payoff: spot_profit_normal } }
+    spot_short: { end: { payoff: spot_profit_short } }
+    half_glut: { end: { payoff: half_profit_glut } }
+    half_normal: { end: { payoff: half_profit_normal } }
+    half_short: { end: { payoff: half_profit_short } }

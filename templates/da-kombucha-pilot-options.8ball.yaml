@@ -1,0 +1,150 @@
+# Decision analysis C: staged decisions and the value of waiting to learn. A kombucha brand can
+# launch nationally now, or run a pilot in one region first. At month 6 the pilot's sales read
+# good or poor, and the brand chooses: go national, extend the pilot to a second region, or stop.
+# If it extends, a second read at month 12 (more data, so more accurate) decides between national
+# and stop. Waiting costs money (the pilot and the extension) and some profit (a strong market is
+# entered later), but it lets the brand stop before a weak market costs a national launch. The
+# tree rolls back the best plan at every stage; the value of the option is what the staged plan
+# is worth beyond committing now. Tutorial: docs/guide/tutorial-da-staged-decisions.md.
+#
+# Hand check ($ thousands). National now: 0.35 × 3,000 + 0.65 × (−1,200) = 270. Month 6 read:
+# good with probability 0.35 × 0.75 + 0.65 × 0.25 = 0.425; a strong market's chance becomes
+# 0.2625 / 0.425 ≈ 0.618 after a good read and 0.0875 / 0.575 ≈ 0.152 after a poor one. After a
+# good read, national at month 6 is worth 0.618 × 2,800 − 0.382 × 1,200 − 150 ≈ 1,120.6, more
+# than extending (≈ 1,049.4) or stopping (−150). After a poor read, national is worth ≈ −741.3,
+# stopping −150, and extending ≈ −95.7: at month 12 the second read is good with probability
+# 0.152 × 0.9 + 0.848 × 0.1 ≈ 0.222, after which a strong market's chance is ≈ 0.618 and
+# national is worth 0.618 × 2,600 − 0.382 × 1,200 − 350 ≈ 797.1; after a poor second read the
+# brand stops (−350). So: pilot; national after a good first read; after a poor one extend, then
+# national if the second read is good, stop if not. The pilot plan is worth
+# 0.425 × 1,120.6 + 0.575 × (−95.7) = 421.25 against 270 for committing now: the option to learn
+# and stop is worth 151.25. Perfect information would be worth 0.35 × 3,000 − 270 = 780 against
+# committing now; the pilot captures about a fifth of it.
+#
+# Where the numbers come from: every number (profits, probabilities, the reads' accuracy and the
+# pilot's costs) is an illustrative assumption, not data. Replace them with your own.
+schema: 8ball/v0
+name: "Decision analysis: kombucha pilot with expand-or-stop options (staged decisions)"
+description: Launch kombucha nationally now or pilot one region, deciding at months 6 and 12 to go national, extend or stop? A staged decision tree with learning and the value of the option.
+units:
+  currency: USD thousands
+
+inputs:
+  # Profit of a national launch, by when it starts and how strong the market is (two years).
+  national_now_strong: 3000
+  national_now_weak: -1200
+  national_m6_strong: 2800     # six months later into a strong market: some profit lost
+  national_m6_weak: -1200
+  national_m12_strong: 2600
+  national_m12_weak: -1200
+  pilot_cost: 150              # net cost of the one-region pilot (months 0-6)
+  extension_cost: 200          # net cost of extending to a second region (months 6-12)
+  prior_strong: 0.35
+  accuracy_m6: 0.75            # chance the month-6 read is right (good if strong, poor if weak)
+  accuracy_m12: 0.9            # chance the month-12 read is right
+
+formulas:
+  # Bayes' rule after each read; the two reads are independent given the market.
+  p_good_m6: prior_strong * accuracy_m6 + (1 - prior_strong) * (1 - accuracy_m6)
+  strong_after_good: prior_strong * accuracy_m6 / p_good_m6
+  strong_after_poor: prior_strong * (1 - accuracy_m6) / (1 - p_good_m6)
+  p_good_m12_after_good: strong_after_good * accuracy_m12 + (1 - strong_after_good) * (1 - accuracy_m12)
+  p_good_m12_after_poor: strong_after_poor * accuracy_m12 + (1 - strong_after_poor) * (1 - accuracy_m12)
+  strong_after_good_good: strong_after_good * accuracy_m12 / p_good_m12_after_good
+  strong_after_good_poor: strong_after_good * (1 - accuracy_m12) / (1 - p_good_m12_after_good)
+  strong_after_poor_good: strong_after_poor * accuracy_m12 / p_good_m12_after_poor
+  strong_after_poor_poor: strong_after_poor * (1 - accuracy_m12) / (1 - p_good_m12_after_poor)
+
+decision_tree:
+  root: start
+  criterion: expected_value
+  nodes:
+    start:
+      decision:
+        options:
+          pilot one region: read_m6
+          national now: market_now
+          do not launch: nothing
+    market_now:
+      chance:
+        branches:
+          - { p: prior_strong, child: now_strong }
+          - { p: 1 - prior_strong, child: now_weak }
+    read_m6:
+      chance:
+        branches:
+          - { p: p_good_m6, child: month6_good }
+          - { p: 1 - p_good_m6, child: month6_poor }
+    month6_good:
+      decision:
+        options:
+          go national: m6_market_good
+          extend to a second region: read_m12_after_good
+          stop: stop_m6
+    month6_poor:
+      decision:
+        options:
+          go national: m6_market_poor
+          extend to a second region: read_m12_after_poor
+          stop: stop_m6
+    m6_market_good:
+      chance:
+        branches:
+          - { p: strong_after_good, child: m6_strong }
+          - { p: 1 - strong_after_good, child: m6_weak }
+    m6_market_poor:
+      chance:
+        branches:
+          - { p: strong_after_poor, child: m6_strong }
+          - { p: 1 - strong_after_poor, child: m6_weak }
+    read_m12_after_good:
+      chance:
+        branches:
+          - { p: p_good_m12_after_good, child: month12_good_good }
+          - { p: 1 - p_good_m12_after_good, child: month12_good_poor }
+    read_m12_after_poor:
+      chance:
+        branches:
+          - { p: p_good_m12_after_poor, child: month12_poor_good }
+          - { p: 1 - p_good_m12_after_poor, child: month12_poor_poor }
+    month12_good_good:
+      decision:
+        options: { go national: m12_market_gg, stop: stop_m12 }
+    month12_good_poor:
+      decision:
+        options: { go national: m12_market_gp, stop: stop_m12 }
+    month12_poor_good:
+      decision:
+        options: { go national: m12_market_pg, stop: stop_m12 }
+    month12_poor_poor:
+      decision:
+        options: { go national: m12_market_pp, stop: stop_m12 }
+    m12_market_gg:
+      chance:
+        branches:
+          - { p: strong_after_good_good, child: m12_strong }
+          - { p: 1 - strong_after_good_good, child: m12_weak }
+    m12_market_gp:
+      chance:
+        branches:
+          - { p: strong_after_good_poor, child: m12_strong }
+          - { p: 1 - strong_after_good_poor, child: m12_weak }
+    m12_market_pg:
+      chance:
+        branches:
+          - { p: strong_after_poor_good, child: m12_strong }
+          - { p: 1 - strong_after_poor_good, child: m12_weak }
+    m12_market_pp:
+      chance:
+        branches:
+          - { p: strong_after_poor_poor, child: m12_strong }
+          - { p: 1 - strong_after_poor_poor, child: m12_weak }
+    now_strong: { end: { payoff: national_now_strong } }
+    now_weak: { end: { payoff: national_now_weak } }
+    nothing: { end: { payoff: 0 } }
+    m6_strong: { end: { payoff: national_m6_strong - pilot_cost } }
+    m6_weak: { end: { payoff: national_m6_weak - pilot_cost } }
+    stop_m6: { end: { payoff: -pilot_cost } }
+    m12_strong: { end: { payoff: national_m12_strong - pilot_cost - extension_cost } }
+    m12_weak: { end: { payoff: national_m12_weak - pilot_cost - extension_cost } }
+    stop_m12: { end: { payoff: -pilot_cost - extension_cost } }

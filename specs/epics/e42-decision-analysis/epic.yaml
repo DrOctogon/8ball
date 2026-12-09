@@ -43,3 +43,15 @@ stories:
     delta: ADDED
     status: in_progress
     depends_on: [e42s01, e42s02, e42s03, e42s04, e42s05]
+# HANDOFF (time budget reached):
+# - Done: the five da-* templates with hand checks (A-E), registration (registry, gallery category
+#   'Decision analysis' for da-* with a Tutorial link to docs/guide/decision-analysis.md, Rust test
+#   decision_analysis_templates.rs, Python test, Playwright gallery assertions), the index page,
+#   tutorial A (tutorial-da-decision-trees.md), build-a-model table, guide README, getting started,
+#   CHANGELOG, what's new, README.
+# - Remaining: tutorials B-E (tutorial-da-risk-attitude.md, tutorial-da-staged-decisions.md,
+#   tutorial-da-portfolio.md, tutorial-da-scenarios.md), each building the idea step by step in
+#   ```yaml file= blocks then opening its template; then replace the index's "not written yet"
+#   paragraph with links. The template headers already carry each method's explanation and hand
+#   check. Playwright gallery spec edited but not run here (needs /tmp/8ball-pw.lock); Python test
+#   added but not run (needs /tmp/8ball-py.lock and a maturin build).

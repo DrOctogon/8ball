@@ -276,6 +276,18 @@ Templates for US commercial property: a tenant's lease decision, a leveraged mul
 8ball optimize templates/re-com-deal-portfolio.8ball.yaml
 ```
 
+### Decision analysis templates
+
+One template per decision method, with winery and beverage examples; tutorials and an overview are in [Decision analysis](decision-analysis.md). Every number is an illustrative assumption, and each header checks the headline numbers by hand.
+
+| Template | Question | Features |
+|---|---|---|
+| `da-market-test-value` | Should a beverage brand pay for a market test before a national launch? | `decision_tree` with Bayes-updated probabilities after the test's read, EVPI, value of the test's imperfect information and its break-even cost |
+| `da-grape-contract-risk-attitude` | Fixed grape contract, spot market or half of each? | `decision_tree` rolled back with a certainty equivalent (exponential utility); the choice flips with risk tolerance at R ≈ 102 and R ≈ 301 |
+| `da-kombucha-pilot-options` | Launch a kombucha nationally now, or pilot one region and decide at months 6 and 12? | staged `decision_tree` with two Bayes-updated reads; value of the option to learn and stop against committing now |
+| `da-winery-capital-portfolio` | Which of four winery capital projects to fund within a budget? | 0/1 decisions, correlated normal present values (Gaussian copula), budget constraint, CVaR floor; optimizer pick against ranking by mean NPV |
+| `da-sensitivity-and-scenarios` | What shelf price and how many cases for a new rosé, and when does it lose money? | tornado, two-way decision table, scenario discovery, named scenarios with common random numbers, report |
+
 ## Fit a distribution to data
 
 When past observations of an uncertain quantity exist, let the data choose the distribution. `8ball fit DATA --column COL`, MCP `fit_distribution` and Python `fit()` rank candidate families by Anderson–Darling (or Kolmogorov–Smirnov, AIC, BIC) and list a kernel density last.

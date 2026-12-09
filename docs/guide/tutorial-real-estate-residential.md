@@ -63,8 +63,9 @@ Assumptions are the numbers you do not know; each one gets a distribution. All t
 - `rent_growth`: the yearly rent increase, **0.01**, **0.03**, **0.05** (illustrative).
 - `appreciation`: the average yearly change of the house's value over the ten years. In the
   FHFA US house price index (FRED series USSTHPI, https://fred.stlouisfed.org/series/USSTHPI,
-  read on 2026-12-08) the ten-year averages since 1975 ranged from 0.1% a year (2006-2016) to
-  7.8% (1975-1985), with a median of 4.5%: **0.001**, **0.045**, **0.078**.
+  read on 2026-12-08) the ten-year averages since 1975, third quarter to third quarter, ranged
+  from 0.1% a year (2006-2016) to 7.8% (1975-1985), with a median of 4.4%: **0.001**, **0.044**,
+  **0.078**.
 
 **Desktop.** Under **Assumptions** press **+ Assumption**, type `vacancy` and press Enter. The
 **Define assumption vacancy** panel opens: choose **Triangular**, enter **Minimum** `0.056`,
@@ -117,7 +118,7 @@ assumptions:
     dist: { type: triangular, min: 0.01, mode: 0.03, max: 0.05 }
   appreciation:
     label: Average house value change per year over 10 years
-    dist: { type: triangular, min: 0.001, mode: 0.045, max: 0.078 }
+    dist: { type: triangular, min: 0.001, mode: 0.044, max: 0.078 }
 formulas:
   year: PERIOD() - 1
   loan: price - down_payment
@@ -181,24 +182,24 @@ same results.
 ```sh run
 8ball run --seed 7 rental-house.8ball.yaml
 # => irr — IRR on the cash put in, 10 years
-# => certainty P(0 ≤ x ≤ +inf) = 40.10%
-# => certainty P(-inf ≤ x ≤ 0) = 4.30%
+# => certainty P(0 ≤ x ≤ +inf) = 38.80%
+# => certainty P(-inf ≤ x ≤ 0) = 4.80%
 ```
 
 ## 6. Read the results
 
 **Desktop.** Open **Results → Distribution** and pick an output from the tabs at the top.
 
-- **irr**: mean **6.8%**, **P5** 0.2%, **P95** 12.4%. Half the trials earn more than 7.2% a year
+- **irr**: mean **6.7%**, **P5** 0.2%, **P95** 12.3%. Half the trials earn more than 7.1% a year
   on the $98,000 put in, one in twenty less than 0.2%.
-- **npv**: the **From** field holds `0` and the certainty is **40.10%**: in 40% of trials the deal
-  earns more than the 8% you ask; the mean NPV is about **−$7,500**. The IRR and the NPV say the
+- **npv**: the **From** field holds `0` and the certainty is **38.80%**: in 39% of trials the deal
+  earns more than the 8% you ask; the mean NPV is about **−$8,200**. The IRR and the NPV say the
   same thing: on average the house earns a little less than 8%.
-- **profit**: the **to** field holds `0`, so the certainty is the **chance of loss**, **4.30%**:
-  in about one trial in 23 you get back less cash than you put in.
+- **profit**: the **to** field holds `0`, so the certainty is the **chance of loss**, **4.80%**:
+  in about one trial in 21 you get back less cash than you put in.
 - **cash_flow**: the **By period** table shows the years: about −$7,100 in year 1 (the mortgage
   payment of about $23,000 is more than the net operating income of about $16,000), shrinking as
-  the rent grows, then about +$268,000 in year 10 with the sale. This deal is a bet on the
+  the rent grows, then about +$267,000 in year 10 with the sale. This deal is a bet on the
   house's value, not on its rent.
 
 ## 7. Find the assumption that matters: the tornado
@@ -212,10 +213,10 @@ others at their median, and shows how far each output swings.
 
 ```sh run
 8ball tornado rental-house.8ball.yaml
-# => appreciation                  0.0170        0.1115        0.0945
+# => appreciation                  0.0164        0.1111        0.0946
 ```
 
-Appreciation moves the IRR from 1.7% to 11.2%; rent growth by about 1 point and vacancy by less
+Appreciation moves the IRR from 1.6% to 11.1%; rent growth by about 1 point and vacancy by less
 than half a point. Before buying, research the local house market more than the rent.
 
 ## 8. Compare a recession and a rate shock
@@ -234,25 +235,25 @@ their overrides. Press **Compare scenarios**.
 ```sh run
 8ball scenarios --seed 7 rental-house.8ball.yaml
 # => Rental house · 3 runs with common random numbers: seed 7, 1000 trials each
-# => certainty                            40.1%           0.0% (-40.1%) *          14.6% (-25.5%) *
+# => certainty                            38.8%           0.0% (-38.8%) *          13.9% (-24.9%) *
 ```
 
 | | base | recession | rate shock |
 |---|---|---|---|
-| mean IRR | 6.8% | −7.0% | 3.5% |
-| chance NPV ≥ 0 | 40% | 0% | 15% |
-| chance of loss | 4.3% | 96% | 20% |
+| mean IRR | 6.7% | −7.0% | 3.4% |
+| chance NPV ≥ 0 | 39% | 0% | 14% |
+| chance of loss | 4.8% | 96% | 21% |
 
 In a decade like 2006-2016 this house almost surely loses money; two more points on the
 mortgage halve the IRR.
 
 ## 9. Make the decision
 
-Under these assumptions, do not buy at $350,000: the expected IRR (6.8%) is below the 8% you ask
-of your money, the NPV is positive in only 40% of trials, and the deal depends on house prices
+Under these assumptions, do not buy at $350,000: the expected IRR (6.7%) is below the 8% you ask
+of your money, the NPV is positive in only 39% of trials, and the deal depends on house prices
 rising. It would come close at a lower price: at the same rent with 25% down, each $10,000 off
-the price adds about a third of a point of IRR and about $3,300 of NPV; at $330,000 (down
-payment $82,500) the mean NPV is about −$800 and positive in 49% of trials. Try it: change
+the price adds about a third of a point of IRR and about $3,400 of NPV; at $330,000 (down
+payment $82,500) the mean NPV is about −$1,500 and positive in 46.5% of trials. Try it: change
 `price` and `down_payment`, run again and read the certainty of `npv`.
 
 ## 10. Open the full template and write a deal memo

@@ -704,6 +704,18 @@ def test_real_estate_templates_validate_and_run(template_id, tmp_path):
         m.run(trials=500, seed=7)
 
 
+@pytest.mark.parametrize("template_id, sources", [
+    ("re-com-office-lease-renew-vs-relocate", 0), ("re-com-multi-tenant-acquisition", 0),
+    ("re-com-industrial-development", 1), ("re-com-refinance-rate-risk", 1),
+    ("re-com-deal-portfolio", 0),
+])
+def test_commercial_real_estate_templates_validate_and_run(template_id, sources, tmp_path):
+    for m in (eb.Model.from_template(template_id), eb.Model.from_template(template_id, write_to=str(tmp_path))):
+        assert m.validate() == []
+        r = m.run(trials=500, seed=7)
+        assert len(r.attribution) == sources
+
+
 FUTURA_XLSX = Path(__file__).resolve().parents[2] / "specs/epics/e15-excel-model-import/spike/fixtures/futura-apartments.xlsx"
 FUTURA_UNCERTAIN = [
     {"cell": "Model!C5", "name": "units_rented", "dist": {"type": "uniform_discrete", "min": 30, "max": 40}},

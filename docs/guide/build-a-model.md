@@ -259,6 +259,23 @@ US real estate decision models, listed under Real estate in the desktop gallery 
 ```
 <!-- End of real estate templates, residential. -->
 
+### Commercial real estate templates
+
+Templates for US commercial property: a tenant's lease decision, a leveraged multi-tenant acquisition, a warehouse development, a refinancing under interest-rate risk and the choice among several deals. Each header states the business question, units and conventions, the seed-7 results and where every number comes from: a primary public source the author opened (FRED series with URL and access date, IRS Publication 946 for the 39-year depreciation) or an illustrative assumption (cap rates, market rents and construction costs are illustrative). Lending terms (LTV, DSCR, debt yield) and the depreciation period are inputs. The models support one decision under the stated assumptions; they are not investment advice, and guidance will be added in a future version of 8ball. Step by step: [Tutorial: should you buy a multi-tenant commercial building?](tutorial-real-estate-commercial.md).
+
+| Template | Question | Features |
+|---|---|---|
+| `re-com-office-lease-renew-vs-relocate` | A tenant's office lease expires: renew at the landlord's offer, or move to new space with an improvement allowance and free rent? | 10-year timeline, `NPV` of occupancy cost for each option, build-out overage over the allowance, moving, overlap rent and lost work days; saving with `certainty` and CVaR |
+| `re-com-multi-tenant-acquisition` | Buy a five-tenant light-industrial building with a fixed-rate loan and hold it 7 years? | rent roll with lease rollover, `yes_no` renewals, downtime, leasing costs, per-year credit loss, exit cap rate; loan sized by the lowest of LTV, DSCR and debt yield (`PMT`, `PV`); levered `IRR`, lowest DSCR (`MINIFS`), taxable income with 39-year straight-line depreciation; `scenarios:` base, recession, rate shock |
+| `re-com-industrial-development` | Build a 120,000 sf warehouse, and sell it at stabilisation or hold it 5 years? | hard-cost escalation forecast from the fetched PPI for new warehouse building construction (FRED PCU236221236221), overrun, construction loan interest over construction and lease-up time, profit on cost and the development yield spread; sell-or-hold decision with `decision-table` and `optimize` |
+| `re-com-refinance-rate-risk` | Will a new loan repay a $17.5M mortgage maturing in 24 months, and how much equity might be needed? | 10-year Treasury at maturity forecast from the fetched FRED GS10 series, cap and lender spreads, new loan sized by LTV, DSCR and debt yield (text output names the binding test); chance of a shortfall, equity needed with upper-tail VaR/CVaR |
+| `re-com-deal-portfolio` | Which of six deals to take with $18M of equity and a CVaR 95% floor of −$4.8M? | six 0/1 decisions with a shared market factor and deal-specific risk; `optimize` checks all 64 combinations (grid) under a budget constraint and a CVaR requirement |
+
+```sh run
+8ball scenarios templates/re-com-multi-tenant-acquisition.8ball.yaml --trials 1000
+8ball optimize templates/re-com-deal-portfolio.8ball.yaml
+```
+
 ## Fit a distribution to data
 
 When past observations of an uncertain quantity exist, let the data choose the distribution. `8ball fit DATA --column COL`, MCP `fit_distribution` and Python `fit()` rank candidate families by Anderson–Darling (or Kolmogorov–Smirnov, AIC, BIC) and list a kernel density last.

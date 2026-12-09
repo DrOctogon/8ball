@@ -191,6 +191,27 @@ pub const TEMPLATES: &[Template] = &[
         "Real estate: rent vs buy for a household (break-even year)"
     ),
     // End of real estate, residential.
+    // Real estate, commercial (e41).
+    t!(
+        "re-com-office-lease-renew-vs-relocate",
+        "Real estate: office lease renew or relocate (tenant's occupancy cost)"
+    ),
+    t!(
+        "re-com-multi-tenant-acquisition",
+        "Real estate: multi-tenant acquisition (levered IRR, DSCR, scenarios)"
+    ),
+    t!(
+        "re-com-industrial-development",
+        "Real estate: warehouse development, sell or hold (fetched PPI)"
+    ),
+    t!(
+        "re-com-refinance-rate-risk",
+        "Real estate: refinance a maturing loan under rate risk (FRED GS10)"
+    ),
+    t!(
+        "re-com-deal-portfolio",
+        "Real estate: choose deals under an equity budget and a CVaR limit"
+    ),
     t!(
         "product-launch-decision-tree",
         "Product launch decision tree (test market, launch or license)"
@@ -354,6 +375,23 @@ pub const DATA: &[(&str, &str)] = &[
         include_str!("../../../templates/data/ppi-residential-construction-inputs.csv.meta.json"),
     ),
     // End of real estate, residential.
+    // Real estate, commercial (e41).
+    (
+        "data/fred-gs10.csv",
+        include_str!("../../../templates/data/fred-gs10.csv"),
+    ),
+    (
+        "data/fred-gs10.csv.meta.json",
+        include_str!("../../../templates/data/fred-gs10.csv.meta.json"),
+    ),
+    (
+        "data/fred-ppi-warehouse-construction.csv",
+        include_str!("../../../templates/data/fred-ppi-warehouse-construction.csv"),
+    ),
+    (
+        "data/fred-ppi-warehouse-construction.csv.meta.json",
+        include_str!("../../../templates/data/fred-ppi-warehouse-construction.csv.meta.json"),
+    ),
     (
         "data/us-retail-holidays.csv",
         include_str!("../../../templates/data/us-retail-holidays.csv"),

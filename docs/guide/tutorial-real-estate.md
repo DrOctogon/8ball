@@ -4,8 +4,9 @@ Step-by-step tutorials for the US real estate templates (the **Real estate** cat
 desktop template gallery). Each builds a small model from scratch, runs it, reads the results,
 compares a recession and a rate shock, makes the decision and then opens the full template.
 
-> These models support one decision under the stated assumptions. They are not investment
-> advice; guidance will be added in a future version of 8ball.
+> Each tutorial's model, and each template, carries the note: "This model supports one decision
+> under the stated assumptions. It is not investment advice; guidance will be added in a future
+> version of 8ball."
 
 <!-- Real estate tutorials, residential (e41). -->
 - [Should you buy a house to rent out?](tutorial-real-estate-residential.md) — a single-family

@@ -21,7 +21,8 @@
 # set income_tax_rate to 0 for a pre-tax view). Year 10: the house is sold at its value less
 # selling costs; the loan balance is repaid; the gain up to the depreciation taken is taxed at
 # 25% (unrecaptured section 1250 gain, a maximum rate), the rest at the 15% long-term capital
-# gains rate. The 3.8% net investment income tax, state income tax and loan fees are left out.
+# gains rate; a loss on the sale saves tax at the marginal rate. The house is bought in January
+# and sold in December of year 10. The 3.8% net investment income tax, state income tax and loan fees are left out.
 # The house value changes each year by a yearly change drawn from 30 years of the FHFA US house
 # price index (one historical year per draw, independently each year: a real decade is more
 # persistent, so the spread of 10-year outcomes is understated).
@@ -198,8 +199,9 @@ formulas:
   income_tax: (noi - interest - depreciation) * income_tax_rate
   sale_net: house_value * (1 - selling_cost_rate)
   sale_gain: sale_net - (cost_basis - accumulated_depreciation)
-  # Gain up to the depreciation taken at the recapture rate, the rest at the capital gains rate.
-  sale_tax: IF(sale_gain <= accumulated_depreciation, sale_gain * IF(sale_gain > 0, recapture_tax_rate, capital_gains_tax_rate), accumulated_depreciation * recapture_tax_rate + (sale_gain - accumulated_depreciation) * capital_gains_tax_rate)
+  # Gain up to the depreciation taken at the recapture rate, the rest at the capital gains rate;
+  # a loss (section 1231) offsets ordinary income.
+  sale_tax: IF(sale_gain <= accumulated_depreciation, sale_gain * IF(sale_gain > 0, recapture_tax_rate, income_tax_rate), accumulated_depreciation * recapture_tax_rate + (sale_gain - accumulated_depreciation) * capital_gains_tax_rate)
   pre_tax_cash_flow: IF(year = 0, -equity_invested, noi - debt_service + IF(year = hold_years, sale_net - loan_balance, 0))
   after_tax_cash_flow: pre_tax_cash_flow - income_tax - IF(year = hold_years, sale_tax, 0)
   irr: IRR(after_tax_cash_flow)

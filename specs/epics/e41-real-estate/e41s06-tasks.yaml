@@ -10,3 +10,8 @@ tasks:
     verify: "cargo test -p eightball-cli --test doc_examples"
     risk: P3
     status: done
+  - id: 2
+    description: "Real estate gallery category with the Tutorial link; Playwright gallery test"
+    verify: "npm run build; npx playwright test -g 'template gallery'"
+    risk: P3
+    status: done

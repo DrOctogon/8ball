@@ -81,7 +81,11 @@ design: |
 handoff: |
   Residential half on feat/e41-residential (2026-12-08). Done: five templates, four FRED snapshots,
   registration, CLI template tests, Python parametrization, gallery category and Playwright
-  assertions, tutorial and index page, docs, changelog. The parent merges the commercial half's
+  assertions, tutorial and index page, docs, changelog. Checked on the branch: cargo fmt --check,
+  clippy -D warnings, cargo test -p eightball-templates -p eightball-cli (doc examples included),
+  `8ball validate --strict templates/*.8ball.yaml`, npm run build, the gallery Playwright test and
+  the Python template tests (winery, beverage, real estate); the 50 existing templates' seed-7
+  run JSON is identical before and after (without run id and timing). The parent merges the commercial half's
   entries (COMMERCIAL-REGISTRATION.md) into the delimited residential blocks' neighbours and the
   index page; the gallery Playwright card assertions name residential ids only. Pending: the
   independent reviewer pass (re-check every cited value against FRED, the seed-7 headlines and

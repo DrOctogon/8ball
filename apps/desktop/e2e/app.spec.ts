@@ -1292,6 +1292,12 @@ test("template gallery searches, filters by category and opens a template", asyn
   await expect(gallery.locator('.template-card[data-template="re-res-single-family-rental"]')).toContainText("Real estate");
   await expect(gallery.locator('.template-card[data-template="re-res-rent-vs-buy"]')).toBeVisible();
   await expect(gallery.getByRole("link", { name: "Tutorial" })).toHaveAttribute("href", /docs\/guide\/tutorial-real-estate\.md$/);
+  // Decision analysis: the two product-launch trees and the five da-* templates, with the index of the tutorials.
+  await gallery.getByRole("group", { name: "Category" }).getByRole("button", { name: "Decision analysis", exact: true }).click();
+  await expect(cards).toHaveCount(7);
+  await expect(gallery.locator('.template-card[data-template="da-market-test-value"]')).toContainText("Decision analysis");
+  await expect(gallery.locator('.template-card[data-template="da-sensitivity-and-scenarios"]')).toBeVisible();
+  await expect(gallery.getByRole("link", { name: "Tutorial" })).toHaveAttribute("href", /docs\/guide\/decision-analysis\.md$/);
   expect(serious(await new AxeBuilder({ page }).include(".gallery-dialog").analyze())).toEqual([]);
   // Category filter.
   await gallery.getByRole("group", { name: "Category" }).getByRole("button", { name: "Pricing & revenue" }).click();

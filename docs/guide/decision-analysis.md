@@ -8,7 +8,7 @@ checks its headline numbers by hand.
 | Method | The question | Who it is for | Template | Time |
 |---|---|---|---|---|
 | A. [Decision trees and the value of information](tutorial-da-decision-trees.md) | Should a beverage brand pay for a market test before a national launch? | Anyone deciding whether research, a pilot or a test is worth its cost | `da-market-test-value` | 15 min |
-| B. Risk attitude and certainty equivalents | Fixed grape contract or the spot market? | Owners and finance leads for whom a bad year is more than an average | `da-grape-contract-risk-attitude` | 15-20 min |
+| B. [Risk attitude and certainty equivalents](tutorial-da-risk-attitude.md) | Fixed grape contract or the spot market? | Owners and finance leads for whom a bad year is more than an average | `da-grape-contract-risk-attitude` | 15-20 min |
 | C. Staged decisions and options | Pilot a kombucha in one region, with expand-or-stop decisions at months 6 and 12, or commit now? | Teams planning a launch or investment that can be staged | `da-kombucha-pilot-options` | 15-20 min |
 | D. Portfolio selection under a budget | Which of four capital projects should a winery fund? | Anyone ranking projects against a budget | `da-winery-capital-portfolio` | 15-20 min |
 | E. Sensitivity and scenarios | Which unknowns matter, when does a rosé launch lose money, and how to report it? | Anyone presenting a model's answer to a decision-maker | `da-sensitivity-and-scenarios` | 15-20 min |

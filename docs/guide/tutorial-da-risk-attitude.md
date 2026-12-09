@@ -251,8 +251,8 @@ Between those risk tolerances the answer changes twice:
   both worth about 470.26.
 
 So the question to bring to the owner is not "what is R exactly?" but "is a 50-50 bet of winning
-100 or losing 50 acceptable? And of winning 300 or losing 150?" Yes to neither: contract. Yes to
-the first only: half and half. Yes to both: the spot market. The spot market alone would match
+100 or losing 50 acceptable? And of winning 300 or losing 150?" Roughly: yes to neither, the
+contract; yes to the first only, half and half; yes to both, the spot market. The spot market alone would match
 the contract at R ≈ 204.2, but by then half and half is already better than both.
 
 > Side note: a break-even R solves CE(option A, R) = CE(option B, R); for half and half against
@@ -267,7 +267,7 @@ that a simulation shows each option's profit distribution.
 **Desktop.** Press **Templates**, choose **Decision analysis** and open **Decision analysis:
 grape contract or spot market (risk attitude)**; then **Decisions → Tree**. Change **Risk
 tolerance** to 75 or 150 and the tree rolls back again; the **Criterion** list switches between
-**Certainty equivalent (exponential utility)** and expected value.
+**Certainty equivalent (exponential utility)** and **Expected value**.
 
 **Command line.**
 

@@ -127,7 +127,8 @@ show both tables.
 Scenario discovery looks through the simulated trials for the simplest ranges of the unknowns in
 which the outcome of interest (here a loss) is concentrated.
 
-**Desktop.** **Decisions → Scenario discovery**: **Output** `profit`, **below** 0.
+**Desktop.** **Decisions → Scenario discovery**: **Outcome** `profit`, **below**, 0, then
+**Find scenarios**.
 
 ```sh run
 8ball discover --output profit --below 0 rose.8ball.yaml
@@ -231,8 +232,8 @@ outputs above:
 
 > **Rosé launch: recommendation.** Launch at $24 a bottle with 2,000 cases. Expected profit about
 > $30,000; an 82% chance of making money; in the worst 5% of outcomes a loss of $27,000 or more.
-> Demand is the biggest unknown, then the cost per case. The launch loses money mainly when demand
-> at $24 is below about 1,360 cases and the cost is above $85 a case. A cool summer would cut the
+> Demand is the biggest unknown, then the cost per case. Half of the losses come when demand at $24
+> is below about 1,360 cases and the cost is above $85 a case. A cool summer would cut the
 > expected profit to about $8,000; a glass shortage would take it to break-even. If a loss must be
 > less likely, make 1,500 cases: the chance of a loss falls from 18% to 12% and the expected profit
 > to about $19,000.

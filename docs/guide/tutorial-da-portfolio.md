@@ -147,7 +147,8 @@ optimize:
 The answer is now the bottling line, the frost fans and the app (cost 1,450): mean about 759,
 worst-5% average about 305. It gives up about 197 of mean NPV against the best-mean set, and
 leaves 300 of the budget unspent, for a result that stays well above zero even in a bad year.
-Every set with the tasting room fails the floor: its spread alone pulls the worst 5% below zero.
+Every set within the budget that includes the tasting room fails the floor: its spread alone
+pulls the worst 5% below zero.
 Sets marked `[infeasible]` with `NaN` are over budget and are not simulated.
 
 ## 4. Why correlation matters

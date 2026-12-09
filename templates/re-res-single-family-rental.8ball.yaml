@@ -17,12 +17,16 @@
 # straight line (US residential rental property, IRS Publication 527/946) with the mid-month
 # convention in the first and last year; taxable income = NOI − mortgage interest −
 # depreciation, taxed at the owner's marginal rate (a loss saves tax the same year: this
-# assumes the owner can use it, for example under the $25,000 active-participation allowance;
-# set income_tax_rate to 0 for a pre-tax view). Year 10: the house is sold at its value less
-# selling costs; the loan balance is repaid; the gain up to the depreciation taken is taxed at
-# 25% (unrecaptured section 1250 gain, a maximum rate), the rest at the 15% long-term capital
-# gains rate; a loss on the sale saves tax at the marginal rate. The house is bought in January
-# and sold in December of year 10. The 3.8% net investment income tax, state income tax and loan fees are left out.
+# assumes the owner can use it, for example under the $25,000 active-participation allowance,
+# which phases out between $100,000 and $150,000 of modified adjusted gross income (IRS
+# Publication 925); otherwise the losses are carried forward to the sale; set income_tax_rate
+# to 0 for a pre-tax view). Year 10: the house is sold at its value less selling costs; the
+# loan balance is repaid; the gain up to the depreciation taken is taxed at 25% (unrecaptured
+# section 1250 gain, taxed at the owner's ordinary rate but at most 25%; the model uses the 25%
+# maximum), the rest at the 15% long-term capital gains rate; a loss on the sale (a net section
+# 1231 loss, an ordinary loss) saves tax at the marginal rate. The house is bought in January
+# and sold in December of year 10. The 3.8% net investment income tax, state income tax and
+# loan fees are left out.
 # The house value changes each year by a yearly change drawn from 30 years of the FHFA US house
 # price index (one historical year per draw, independently each year: a real decade is more
 # persistent, so the spread of 10-year outcomes is understated).
@@ -56,7 +60,7 @@
 # - USSTHPI, All-Transactions House Price Index for the United States (FHFA, quarterly, index
 #   1980 Q1 = 100, not seasonally adjusted; https://fred.stlouisfed.org/series/USSTHPI, public
 #   domain, citation requested), in data/fhfa-house-price-index.csv. The 30 third-quarter to
-#   third-quarter changes 1996-2026 (mean 4.6% a year, standard deviation 5.0%; 2026 Q3 =
+#   third-quarter changes 1996-2026 (mean 4.6% a year, standard deviation 5.1%; 2026 Q3 =
 #   723.22) are the appreciation distribution below. (The S&P Case-Shiller index on FRED is
 #   copyrighted with pre-approval required, so it is not redistributed here.)
 # - RRVRUSQ156N, Rental Vacancy Rate in the United States (U.S. Census Bureau, Housing

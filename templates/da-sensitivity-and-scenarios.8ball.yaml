@@ -1,0 +1,76 @@
+# Decision analysis E: sensitivity and scenario discipline on a compact model. A winery plans a
+# new rosé for grocery and restaurant accounts through a distributor. It sets the shelf price
+# and how many cases to make before it knows demand, the price response or its cost per case.
+# Unsold cases go to a closeout buyer at $60 a case. The questions a decision-maker asks, and
+# the command that answers each: which unknown matters most (`8ball tornado`), which price and
+# volume (`8ball decision-table`), when does it lose money (`8ball discover`), what if the summer
+# is cool or glass is short (`8ball scenarios`), and the one-page answer (`8ball report`).
+# Tutorial: docs/guide/tutorial-da-scenarios.md.
+#
+# Mechanics. Demand in cases at the $24 reference shelf price is uncertain; at another price it
+# scales by (price / 24) raised to the price elasticity. The winery receives half the shelf
+# price (the distributor's and retailer's margins). Profit = cases sold × shelf price × 12
+# bottles × 0.5 + unsold cases × 60 − cases made × cost per case − 60,000 launch marketing.
+#
+# Hand check at the most likely values (demand 1,800 cases, cost $85 a case) with the initial
+# decisions (shelf price $24, 2,000 cases): 1,800 × 24 × 12 × 0.5 = 259,200 for the wine sold,
+# plus 200 × 60 = 12,000 for the closeout, less 2,000 × 85 = 170,000 and 60,000 of marketing:
+# profit $41,200. If demand is at its minimum (800 cases) and cost at its maximum ($110),
+# 115,200 + 72,000 − 220,000 − 60,000 = −$92,800: the launch can lose money.
+#
+# Where the numbers come from: every number (demand, elasticity, costs, the distributor's share,
+# closeout price and marketing, and the scenarios) is an illustrative assumption, not data.
+# Replace them with your own.
+schema: 8ball/v0
+name: "Decision analysis: rosé launch sensitivity and scenarios"
+description: Shelf price and cases for a new rosé? Tornado, two-way decision table, scenario discovery, named scenarios and a report on one compact model.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  seed: 11
+
+inputs:
+  reference_price: 24          # $ a bottle on the shelf, where demand is stated
+  winery_share_of_shelf_price: 0.5
+  closeout_price_per_case: 60
+  launch_marketing: 60000
+
+assumptions:
+  demand_cases:
+    label: Cases the market would buy at the $24 reference shelf price
+    dist: { type: triangular, min: 800, mode: 1800, max: 3000 }
+  price_elasticity:
+    label: Price elasticity of demand (−2.5 = 1% higher price, about 2.5% fewer cases)
+    dist: { type: uniform, min: -3.5, max: -2.0 }
+  cost_per_case:
+    label: Cost per case of 12 bottles (grapes, glass, labour, $)
+    dist: { type: triangular, min: 70, mode: 85, max: 110 }
+
+decisions:
+  shelf_price: { type: continuous, min: 18, max: 30, step: 3, initial: 24 }
+  cases_made: { type: integer, min: 1000, max: 3000, step: 500, initial: 2000 }
+
+formulas:
+  demand_at_price: demand_cases * (shelf_price / reference_price) ^ price_elasticity
+  cases_sold: MIN(demand_at_price, cases_made)
+  profit: cases_sold * shelf_price * 12 * winery_share_of_shelf_price + (cases_made - cases_sold) * closeout_price_per_case - cases_made * cost_per_case - launch_marketing
+
+outputs:
+  profit:
+    label: Profit of the rosé launch ($)
+    format: currency
+    certainty: { min: 0 }
+
+scenarios:
+  cool_summer:
+    description: A cool, wet summer cuts rosé demand by about a fifth.
+    assumptions:
+      demand_cases:
+        dist: { type: triangular, min: 640, mode: 1440, max: 2400 }
+  glass_shortage:
+    description: A glass shortage raises the cost per case by about $15.
+    assumptions:
+      cost_per_case:
+        dist: { type: triangular, min: 85, mode: 100, max: 125 }

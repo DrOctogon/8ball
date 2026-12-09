@@ -1,0 +1,45 @@
+epic_id: e42
+slug: decision-analysis
+title: Decision analysis tutorials and templates — one tutorial per method with a matching `da-*` template (winery and beverage examples) and a 'Decision analysis' index page
+status: in_progress
+scope_ref: specs/product/SCOPE_LATEST.yaml#e42
+depends_on: [e40]
+# Every number in the da-* templates is an illustrative assumption, labelled so in each header,
+# with a hand check of the headline numbers. Existing templates stay bit-identical.
+stories:
+  - id: e42s01
+    title: A — da-market-test-value + tutorial-da-decision-trees.md (decision tree, EVPI, value of imperfect information, break-even test cost)
+    bcps: 1
+    delta: ADDED
+    status: in_progress
+    depends_on: []
+  - id: e42s02
+    title: B — da-grape-contract-risk-attitude + tutorial-da-risk-attitude.md (expected value vs certainty equivalent, flips with risk tolerance)
+    bcps: 1
+    delta: ADDED
+    status: in_progress
+    depends_on: []
+  - id: e42s03
+    title: C — da-kombucha-pilot-options + tutorial-da-staged-decisions.md (staged tree with learning, value of the option vs committing now)
+    bcps: 1
+    delta: ADDED
+    status: in_progress
+    depends_on: []
+  - id: e42s04
+    title: D — da-winery-capital-portfolio + tutorial-da-portfolio.md (optimize under a capital budget and a CVaR floor vs ranking by mean NPV)
+    bcps: 1
+    delta: ADDED
+    status: in_progress
+    depends_on: []
+  - id: e42s05
+    title: E — da-sensitivity-and-scenarios + tutorial-da-scenarios.md (tornado, two-way decision table, scenario discovery, named scenarios, report)
+    bcps: 1
+    delta: ADDED
+    status: in_progress
+    depends_on: []
+  - id: e42s06
+    title: Index page docs/guide/decision-analysis.md, gallery category 'Decision analysis' (da-*) with Tutorial link, registration, tests, docs
+    bcps: 1
+    delta: ADDED
+    status: in_progress
+    depends_on: [e42s01, e42s02, e42s03, e42s04, e42s05]

@@ -1,0 +1,17 @@
+story_id: e42s04
+title: da-winery-capital-portfolio and the portfolio tutorial
+spec: e42s04-winery-capital-portfolio.md
+status: in_progress
+bcps: 1
+risk: P3
+tasks:
+  - id: 1
+    description: "Template with header hand check"
+    verify: "8ball validate --strict templates/da-winery-capital-portfolio.8ball.yaml"
+    risk: P3
+    status: in_progress
+  - id: 2
+    description: "Tutorial and headline test"
+    verify: "cargo test -p eightball-cli --test decision_analysis_templates --test doc_examples"
+    risk: P3
+    status: in_progress

@@ -1286,7 +1286,9 @@ test("template gallery searches, filters by category and opens a template", asyn
   await expect(gallery.getByRole("link", { name: "Tutorial" })).toHaveAttribute("href", /docs\/guide\/tutorial-beverage\.md$/);
   // Real estate: Futura Apartments and the re-* templates, with the real estate tutorials page.
   await gallery.getByRole("group", { name: "Category" }).getByRole("button", { name: "Real estate", exact: true }).click();
+  await expect(cards).toHaveCount(11);
   await expect(gallery.locator('.template-card[data-template="futura-apartments"]')).toBeVisible();
+  await expect(gallery.locator('.template-card[data-template="re-com-multi-tenant-acquisition"]')).toContainText("Real estate");
   await expect(gallery.locator('.template-card[data-template="re-res-single-family-rental"]')).toContainText("Real estate");
   await expect(gallery.locator('.template-card[data-template="re-res-rent-vs-buy"]')).toBeVisible();
   await expect(gallery.getByRole("link", { name: "Tutorial" })).toHaveAttribute("href", /docs\/guide\/tutorial-real-estate\.md$/);

@@ -2,7 +2,7 @@
 
 User-visible changes per release, in plain language. The full list, with developer detail, is in [CHANGELOG.md](../CHANGELOG.md). All releases so far are unsigned testing prereleases.
 
-## Unreleased
+## 7.0.0-rc.2
 
 - **Decision analysis templates.** Five worked examples of decision methods for a winery and a beverage brand: whether a market test is worth its cost (decision tree and value of information), a grape contract against the spot market (risk attitude), a kombucha pilot with expand-or-stop decisions (staged decisions), choosing capital projects under a budget (portfolio) and sensitivity and scenarios for a rosé launch. In the desktop gallery under Decision analysis, with an [overview](guide/decision-analysis.md) and a 15-20 minute step-by-step tutorial for each: [decision trees](guide/tutorial-da-decision-trees.md), [risk attitude](guide/tutorial-da-risk-attitude.md), [staged decisions](guide/tutorial-da-staged-decisions.md), [portfolio](guide/tutorial-da-portfolio.md) and [sensitivity and scenarios](guide/tutorial-da-scenarios.md).
 - **Winery templates and a tutorial.** Five ready-made models for a small-to-mid US winery: whether frost protection pays (frost nights from NASA weather data for Napa), the cash tied up by barrel aging and when to release, wine club against three-tier distribution (with federal excise and small-producer credits), buying a vineyard against contracting grapes, and locking the price of glass bottles. In the desktop gallery under the new Wine category, with a link to a step-by-step [tutorial](guide/tutorial-winery.md) that builds a frost-protection model from scratch. See [winery templates](guide/build-a-model.md#winery-templates).

@@ -1,5 +1,5 @@
 project: 8ball
-phase: v7 draft 7.0.0-rc.1 (e39 nail templates); e36-e38 awaiting approval
+phase: v7 draft 7.0.0-rc.2 (e39-e42 templates and tutorials); e36-e38 awaiting approval
 updated: 2026-12-05
 active_epic: null
 active_story: null
@@ -16,7 +16,8 @@ handoff:
   v5: "e28 SUMIFS family, MATCH/2-D INDEX, IFNA, date functions (Ofgem imported 20.0% -> 26.9%, target 60% missed: text-valued formulas out of scope); e29 importer hot paths + engine memory (100k formulas x 10k trials 7.0 s / 143 MB; full Ofgem 210 s, Supplementary 8 GB peak: 2 min / 1 GB targets missed, need ranges kept as ranges); e30 scenarios + diff; e31 parity registry + R 8 -> 35 functions; e32 guide by task, reference pages, doc examples in CI. PRs #58-#65."
   v6: "e33 shared range inputs (aggregates take tables; AND/OR/XOR fix), e34 text values (engine, outputs, import, {text} table cells, provable text-to-number, IF guard and constant fold), e35 six desktop views. Ofgem imported 26.9% -> 29.8% (0 mismatches across 857k numeric + 34k text cells); 60% target missed (mixed text/number cells, array formulas). Supplementary ~4 GB peak, full Ofgem 2 min 28 s: e33 targets missed (top holders in spike 'After e34s05'). PRs #67-#72."
   v7: "e39 six nail-industry templates (gel launch tree, salon unit economics w/ BLS OEWS 39-5092, press-on DTC, shade seasonality w/ synthetic sales, expansion scenarios, TPO reformulation per Regulation (EU) 2025/877). PRs #74-#75."
-  next_skill: user approval of e36-e38 (mixed-type cells, array formulas, lean importer)
+  v7_rc2: "e40 winery + functional beverage (10 templates, 2 tutorials), e41 real estate residential + commercial (10 templates, 2 tutorials + index, deal memos; FHFA HPI instead of copyrighted Case-Shiller; not investment advice, guidance in a future version), e42 decision analysis (5 da-* templates, 5 tutorials + index). Each independently reviewed. PRs #77-#80. Open question: value-add template prices exits on current-year NOI (stated) vs forward NOI convention."
+  next_skill: user approval of e36-e38; answer on value-add exit NOI convention
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
   - docs/reference/MonteCarloSimulationinCrystal_Ball_7.3_UK.pdf

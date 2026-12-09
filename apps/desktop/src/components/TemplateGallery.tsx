@@ -55,6 +55,7 @@ export function categoryOf(id: string): Category {
   if (id.startsWith("winery-")) return "Wine";
   if (id.startsWith("beverage-")) return "Beverages";
   if (id.startsWith("re-")) return "Real estate";
+  if (id.startsWith("da-")) return "Decision analysis";
   return CATEGORY_BY_ID[id] ?? "Other";
 }
 
@@ -63,6 +64,7 @@ export const TUTORIAL_BY_CATEGORY: Partial<Record<Category, string>> = {
   Wine: "tutorial-winery.md",
   Beverages: "tutorial-beverage.md",
   "Real estate": "tutorial-real-estate.md",
+  "Decision analysis": "decision-analysis.md",
 };
 
 /** The model's top-level one-line `description:` (plain or quoted), or "". */

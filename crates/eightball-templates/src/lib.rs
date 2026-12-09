@@ -220,6 +220,26 @@ pub const TEMPLATES: &[Template] = &[
         "product-launch-decision-tree-simulated",
         "Product launch decision tree (simulated profits, risk-averse)"
     ),
+    t!(
+        "da-market-test-value",
+        "Decision analysis: is a market test worth it? (decision tree, EVPI)"
+    ),
+    t!(
+        "da-grape-contract-risk-attitude",
+        "Decision analysis: grape contract or spot market (risk attitude)"
+    ),
+    t!(
+        "da-kombucha-pilot-options",
+        "Decision analysis: kombucha pilot with expand-or-stop options (staged)"
+    ),
+    t!(
+        "da-winery-capital-portfolio",
+        "Decision analysis: winery capital projects under a budget (portfolio)"
+    ),
+    t!(
+        "da-sensitivity-and-scenarios",
+        "Decision analysis: rosé launch sensitivity and scenarios"
+    ),
 ];
 
 /// Data files the templates reference, by path relative to the template, with the snapshot

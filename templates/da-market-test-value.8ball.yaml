@@ -21,8 +21,9 @@
 # Reading `8ball tree`: value 370 with the policy above. Its EVPI table is the value of knowing
 # one chance node's outcome before the first decision, measured against this tree's best plan
 # (370). It treats the launch-now market (`market`) and the market after a test as separate
-# uncertainties, so its `market` line (0.4 × 2,000 + 0.6 × 370 − 370 = 652) is not the EVPI of
-# 600 above; the tutorial's launch-or-not tree (no test) prints 600. Its break-even line for
+# uncertainties: told the launch-now market is weak, it would still run the test, as if that
+# market could differ. So its `market` line (0.4 × 2,000 + 0.6 × 370 − 370 = 652) is not the EVPI
+# of 600 above; the tutorial's launch-or-not tree (no test) prints 600. Its break-even line for
 # `market` says launching now would beat the test plan only if its chance of a strong market
 # were above about 0.457 (3,000 p − 1,000 = 370; the sweep leaves the test's reads unchanged).
 #

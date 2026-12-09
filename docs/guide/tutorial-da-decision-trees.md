@@ -110,9 +110,11 @@ must be: a test that is right 80% of the time is worth less than knowing.
 Two things to read with care in the tree's output:
 
 - **EVPI table.** The template's EVPI lines are measured against its best plan (370), and the tree
-  treats the launch-now market and the market after a test as separate uncertainties; its
-  `market` line (652) is therefore not the EVPI of 600 from step 2. Use the launch-or-not tree for
-  EVPI, as you did.
+  treats the launch-now market (`market`) and the market after a test as separate uncertainties.
+  Its `market` line asks: told the launch-now market is strong, launch now (2,000); told it is
+  weak, still run the test as if its market could differ (370). That gives
+  0.4 × 2,000 + 0.6 × 370 − 370 = 652, not the EVPI of 600 from step 2. Use the launch-or-not
+  tree for EVPI, as you did.
 - **Break-even lines.** `P(market → strong)` sweeps only the launch-now branch: launching now would
   beat the test plan only if a strong market's chance were above about 0.457 with the test's reads
   unchanged.

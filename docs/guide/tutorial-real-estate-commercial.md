@@ -316,8 +316,8 @@ Scenarios → Compare scenarios**.
 ```
 
 Base: levered IRR mean 6.7% (P5 3.4%), chance of a loss 0.04%, lowest DSCR mean 1.18 (at least 1.0
-in 90% of trials; the low years come when the largest tenant leaves). Recession: IRR mean −1.0%, a
-loss in 63% of trials. Rate shock: IRR mean 2.5%. Like your model, the template says the deal
+in 90% of trials; the low years come when the largest tenant leaves). Recession: IRR mean −0.7%, a
+loss in 59% of trials. Rate shock: IRR mean 2.5%. Like your model, the template says the deal
 depends on the exit cap rate (the largest bar of its tornado) and earns little over the cost of
 its debt at this price.
 

@@ -11,12 +11,12 @@ checks its headline numbers by hand.
 | B. [Risk attitude and certainty equivalents](tutorial-da-risk-attitude.md) | Fixed grape contract or the spot market? | Owners and finance leads for whom a bad year is more than an average | `da-grape-contract-risk-attitude` | 15-20 min |
 | C. [Staged decisions and options](tutorial-da-staged-decisions.md) | Pilot a kombucha in one region, with expand-or-stop decisions at months 6 and 12, or commit now? | Teams planning a launch or investment that can be staged | `da-kombucha-pilot-options` | 15-20 min |
 | D. [Portfolio selection under a budget](tutorial-da-portfolio.md) | Which of four capital projects should a winery fund? | Anyone ranking projects against a budget | `da-winery-capital-portfolio` | 15-20 min |
-| E. Sensitivity and scenarios | Which unknowns matter, when does a rosé launch lose money, and how to report it? | Anyone presenting a model's answer to a decision-maker | `da-sensitivity-and-scenarios` | 15-20 min |
+| E. [Sensitivity and scenarios](tutorial-da-scenarios.md) | Which unknowns matter, when does a rosé launch lose money, and how to report it? | Anyone presenting a model's answer to a decision-maker | `da-sensitivity-and-scenarios` | 15-20 min |
 
 Start with A if decision trees are new to you. The method reference is [Decide](decide.md).
 
-Tutorials B to E are not written yet; their templates are complete and their headers explain the
-method and the hand check. Open them with `8ball tree`, `8ball optimize` or `8ball run`:
+Each tutorial builds its example step by step and ends by opening its template. To try the
+templates straight away, open them with `8ball tree`, `8ball optimize` or `8ball tornado`:
 
 ```sh run
 8ball tree templates/da-grape-contract-risk-attitude.8ball.yaml

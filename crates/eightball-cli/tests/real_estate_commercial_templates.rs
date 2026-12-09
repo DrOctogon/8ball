@@ -62,7 +62,7 @@ fn certainty(run: &Value, name: &str) -> f64 {
 /// The note every commercial template carries.
 fn assert_not_advice(id: &str) {
     let text = std::fs::read_to_string(model(id)).unwrap();
-    let flat = text.replace("\n# ", " ");
+    let flat = text.replace("\r\n", "\n").replace("\n# ", " ");
     assert!(
         flat.contains(
             "This model supports one decision under the stated assumptions. It is not investment \

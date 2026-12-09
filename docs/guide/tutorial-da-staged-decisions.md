@@ -139,8 +139,10 @@ about −741.3, so the brand stops and loses only the pilot's 150.
 > Side note: P(good) = 0.35 × 0.75 + 0.65 × 0.25 = 0.425; P(strong | good) = 0.2625 / 0.425 ≈
 > 0.618; value = 0.425 × 1,120.6 + 0.575 × (−150) = 390.
 
-The 120 difference is the value of the option to stop. It comes from one thing: cutting the
-loss in a weak market from 1,200 to 150. The pilot pays for itself while it costs less than 270:
+The 120 difference is the value of the option to stop. In a weak market the read is poor three
+times in four, and the brand then loses the pilot's 150 instead of 1,200. Against that, it pays
+for the pilot in every market, earns 200 less in a strong one and misses a strong market after a
+wrong poor read; the avoided losses outweigh these costs by 120. The pilot pays for itself while it costs less than 270:
 a free pilot would make the plan worth 540, which is 270 more than committing now.
 
 ## 3. When waiting is not worth it
@@ -226,7 +228,7 @@ with a month-12 read that is right 90% of the time, then national (2,600 in a st
 year later) or stop.
 
 **Desktop.** Press **Templates**, choose **Decision analysis** and open **Decision analysis:
-kombucha pilot with expand-or-stop options (staged decisions)**; then **Decisions → Tree**. The
+kombucha pilot with expand-or-stop options (staged)**; then **Decisions → Tree**. The
 outlined tree highlights the optimal path and marks the chosen option at every decision with ★.
 
 **Command line.**
@@ -246,8 +248,9 @@ national if the second read is good and stop if not. It is worth 421.25:
 - After a good first read nothing changes: going national now (about 1,120.6) beats extending
   (about 1,049.4), because the market already looks strong and waiting costs profit.
 - After a poor first read, extending is worth about −95.7 against −150 for stopping. A poor read
-  is wrong sometimes, and the second read finds the strong market in about 13% of all cases
-  (the `P(reach)` of `month12_poor_good`, 0.1275), where national is still worth about 797.1.
+  is wrong sometimes: the second read comes back good in about 13% of all cases (the `P(reach)`
+  of `month12_poor_good`, 0.1275), a strong market's chance is then back to about 62% and
+  national is worth about 797.1.
 
 ## 5. The value of the option
 

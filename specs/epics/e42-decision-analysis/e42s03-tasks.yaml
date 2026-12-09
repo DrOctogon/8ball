@@ -1,7 +1,7 @@
 story_id: e42s03
 title: da-kombucha-pilot-options and the staged-decisions tutorial
 spec: e42s03-kombucha-pilot-options.md
-status: in_progress
+status: done
 bcps: 1
 risk: P3
 tasks:
@@ -9,9 +9,9 @@ tasks:
     description: "Template with header hand check"
     verify: "8ball validate --strict templates/da-kombucha-pilot-options.8ball.yaml"
     risk: P3
-    status: in_progress
+    status: done
   - id: 2
     description: "Tutorial and headline test"
     verify: "cargo test -p eightball-cli --test decision_analysis_templates --test doc_examples"
     risk: P3
-    status: in_progress
+    status: done

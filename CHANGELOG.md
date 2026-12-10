@@ -4,6 +4,11 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ## [Unreleased]
 
+### Added
+
+- Wine club templates (e43), listed in the template registry (CLI, MCP `list_templates`, desktop gallery under Wine, Python `Model.from_template`), in docs/guide/build-a-model.md and covered by `crates/eightball-cli/tests/wine_club_templates.rs`: `winery-club-growth-ltv` (60-month club with first-year and tenured member pools, shipment months with card declines and summer heat holds, member lifetime value and payback), `winery-club-design` (discount × shipments a year × skips; Pareto front of 5-year NPV against members at year 5; P5 risk view), `winery-club-retention-spend` (onboarding, events and outreach with diminishing returns and uncertain effects; optimal spend; value of information), `winery-club-tiers` (3/6/12-bottle tiers, downgrades instead of cancellations, tier mix) and `winery-club-acquisition-mix` (tasting room, events, online ads and referrals with cost per member, capacity and churn under a budget). Every behavioural number is an illustrative assumption; each header has a hand check of its headline numbers. Existing templates are unchanged.
+- docs/guide/tutorial-wine-club.md: a step-by-step tutorial (desktop first, CI-checked CLI steps) that builds a club growth model and walks through the five templates, the Pareto front, the 5th-percentile risk view and the value of information.
+
 ### Changed
 
 - `re-res-small-multifamily-value-add` now prices its sales on forward NOI, the standard convention: the value at the end of year t is year t+1's NOI over the cap rate (year-3 NOI for the year-2 sale and the refinance appraisal, year-11 NOI for the year-10 exit; the timeline still ends at year 10). Each year's vacancy draw now applies to the next year. Seed-7 headline numbers changed: IRR selling at year 2 6.1% → 9.7% (chance of loss 29% → 19%), IRR refinancing and holding 11.1% → 11.6%, NPV of holding minus selling +$68,000 → +$57,000 (positive in 80% → 77% of trials); stabilised NOI ($84,700) and the coverage-limited refinance loan ($866,000) are unchanged.

@@ -2,6 +2,10 @@
 
 User-visible changes per release, in plain language. The full list, with developer detail, is in [CHANGELOG.md](../CHANGELOG.md). All releases so far are unsigned testing prereleases.
 
+## Unreleased
+
+- **Wine club templates and a tutorial.** Five ready-made five-year models of a winery's wine club: how big the club gets and what one new member is worth (with higher churn in a member's first year, card declines and summer heat holds), the club design (discount, shipments a year, skipping) with the trade-off between club value and club size, how much to spend on keeping members, offering a smaller tier instead of a cancellation, and where to spend the sign-up budget. In the desktop gallery under Wine, with a step-by-step [tutorial](guide/tutorial-wine-club.md) that also shows the 5th-percentile risk view and which effect to measure first. Every behavioural number is an illustrative assumption. See [wine club templates](guide/build-a-model.md#wine-club-templates).
+
 ## 7.0.0-rc.2
 
 - **Decision analysis templates.** Five worked examples of decision methods for a winery and a beverage brand: whether a market test is worth its cost (decision tree and value of information), a grape contract against the spot market (risk attitude), a kombucha pilot with expand-or-stop decisions (staged decisions), choosing capital projects under a budget (portfolio) and sensitivity and scenarios for a rosé launch. In the desktop gallery under Decision analysis, with an [overview](guide/decision-analysis.md) and a 15-20 minute step-by-step tutorial for each: [decision trees](guide/tutorial-da-decision-trees.md), [risk attitude](guide/tutorial-da-risk-attitude.md), [staged decisions](guide/tutorial-da-staged-decisions.md), [portfolio](guide/tutorial-da-portfolio.md) and [sensitivity and scenarios](guide/tutorial-da-scenarios.md).

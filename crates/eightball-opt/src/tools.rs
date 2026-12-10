@@ -106,6 +106,27 @@ pub fn decision_table(
             s.output
         ));
     }
+    // The statistic would otherwise fall back silently (median, or a threshold of 0) and a
+    // percent such as 5 would read as the maximum.
+    match s.stat {
+        eightball_model::StatKind::Percentile if !s.p.is_some_and(|p| p > 0.0 && p < 1.0) => {
+            return Err(match s.p {
+                Some(p) => format!(
+                    "percentile needs p between 0 and 1, for example 0.05 for the 5th percentile (got {p})"
+                ),
+                None => {
+                    "percentile needs p between 0 and 1, for example 0.05 for the 5th percentile"
+                        .into()
+                }
+            });
+        }
+        eightball_model::StatKind::ProbAbove | eightball_model::StatKind::ProbBelow
+            if s.threshold.is_none() =>
+        {
+            return Err("prob_above and prob_below need a threshold".into());
+        }
+        _ => {}
+    }
     let cols = values.get(1).cloned().unwrap_or_else(|| vec![f64::NAN]);
     let mut cells = Vec::new();
     let (mut best, mut best_value) = (BTreeMap::new(), f64::NAN);

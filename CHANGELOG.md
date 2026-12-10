@@ -13,6 +13,10 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 - `re-res-small-multifamily-value-add` now prices its sales on forward NOI, the standard convention: the value at the end of year t is year t+1's NOI over the cap rate (year-3 NOI for the year-2 sale and the refinance appraisal, year-11 NOI for the year-10 exit; the timeline still ends at year 10). Each year's vacancy draw now applies to the next year. Seed-7 headline numbers changed: IRR selling at year 2 6.1% → 9.7% (chance of loss 29% → 19%), IRR refinancing and holding 11.1% → 11.6%, NPV of holding minus selling +$68,000 → +$57,000 (positive in 80% → 77% of trials); stabilised NOI ($84,700) and the coverage-limited refinance loan ($866,000) are unchanged.
 
+### Fixed
+
+- Decision tables (CLI `decision-table`, MCP, Python, R, desktop) refuse a percentile without `p` strictly between 0 and 1 and a `prob_above`/`prob_below` without `threshold`. Before, `--p 5` silently gave the maximum, a missing `p` the median and a missing threshold 0.
+
 ## [7.0.0-rc.2] - 2026-12-09
 
 Second draft of v7, published as an unsigned testing prerelease: winery and functional beverage templates and tutorials (e40), real estate templates, tutorials and deal memos for residential and commercial property (e41), and decision analysis tutorials and templates (e42). Each was checked by an independent review that re-verified every cited figure against its primary source and recomputed every result. The real estate templates are not investment advice; guidance will be added in a future version. Mixed-type cells, array formulas and the lean importer (e36-e38) are still awaiting approval.

@@ -1,20 +1,20 @@
-# Installing 8ball v7.0.0-rc.2 (draft v7)
+# Installing 8ball v7.0.0-rc.3 (draft v7)
 
-`v7.0.0-rc.2` is the second draft of v7, published as an unsigned testing prerelease; features and file formats may still change: [https://github.com/DrOctogon/8ball/releases/tag/v7.0.0-rc.2](https://github.com/DrOctogon/8ball/releases/tag/v7.0.0-rc.2).
+`v7.0.0-rc.3` is the third draft of v7, published as an unsigned testing prerelease; features and file formats may still change: [https://github.com/DrOctogon/8ball/releases/tag/v7.0.0-rc.3](https://github.com/DrOctogon/8ball/releases/tag/v7.0.0-rc.3).
 
 ## Desktop installers
 
 Download from the release page:
 
 - macOS: `.dmg` (Apple Silicon or Intel) or `.app.tar.gz`
-- Windows: `.msi` or setup `.exe` (the MSI reports version 6.99.2, because MSI versions cannot carry `-rc.2`; it upgrades over the earlier drafts (6.99.1, 5.99.1, 4.99.1, 3.99.x, 2.99.x, 1.99.1, 0.99.1))
+- Windows: `.msi` or setup `.exe` (the MSI reports version 6.99.3, because MSI versions cannot carry `-rc.3`; it upgrades over the earlier drafts (6.99.2, 6.99.1, 5.99.1, 4.99.1, 3.99.x, 2.99.x, 1.99.1, 0.99.1))
 - Linux: `.AppImage`, `.deb` or `.rpm`
 
 Release-candidate artifacts are unsigned unless the release says otherwise. On macOS, Control-click the app and choose **Open** if Gatekeeper blocks it. On Windows, use **More info → Run anyway** only after verifying that the artifact came from the project's release page.
 
 ## CLI archive
 
-Download `8ball-7.0.0-rc.2-<platform>` (`linux-x86_64`, `macos-aarch64`, `macos-x86_64` or `windows-x86_64`) from the release page, extract it, and place `8ball` (`8ball.exe` on Windows) on `PATH`.
+Download `8ball-7.0.0-rc.3-<platform>` (`linux-x86_64`, `macos-aarch64`, `macos-x86_64` or `windows-x86_64`) from the release page, extract it, and place `8ball` (`8ball.exe` on Windows) on `PATH`.
 
 Verify it:
 
@@ -55,7 +55,7 @@ npm run tauri build
 Install a wheel from the release page (abi3, Python ≥ 3.9; Linux wheels need glibc ≥ 2.28):
 
 ```sh
-pip install eightball-7.0.0rc2-<tag>.whl
+pip install eightball-7.0.0rc3-<tag>.whl
 ```
 
 Or build and install from source:

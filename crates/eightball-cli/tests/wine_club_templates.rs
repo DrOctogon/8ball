@@ -254,3 +254,182 @@ fn winery_club_acquisition_mix_skips_online_ads() {
     );
     assert!((3.1e6..3.35e6).contains(&club), "{club}");
 }
+
+fn stat<'a>(scenarios: &'a Value, output: &str, stat: &str) -> &'a Vec<Value> {
+    let out = scenarios["comparison"]["outputs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["output"] == output)
+        .unwrap();
+    out["stats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["stat"] == stat)
+        .unwrap()["values"]
+        .as_array()
+        .unwrap()
+}
+
+#[test]
+fn winery_club_loyalty_points_status_tiers_beat_no_programme() {
+    let id = "winery-club-loyalty-points";
+    // A plain run is no programme: no points owed and no gain.
+    let run = clean_run(id);
+    assert_eq!(mean(&run, "gain_vs_no_programme"), 0.0);
+    assert_eq!(mean(&run, "points_liability"), 0.0);
+    let v = json_of(&["--json", "scenarios", "--seed", "7"], &model(id));
+    let names: Vec<&str> = v["scenarios"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "base",
+            "flat_points",
+            "anniversary_bonus",
+            "status_tiers",
+            "expiring_points"
+        ]
+    );
+    let f =
+        |values: &Vec<Value>| -> Vec<f64> { values.iter().map(|x| x.as_f64().unwrap()).collect() };
+    let club = f(stat(&v, "club_value", "mean"));
+    let gain = f(stat(&v, "gain_vs_no_programme", "mean"));
+    let beats = f(stat(&v, "gain_vs_no_programme", "certainty"));
+    let p5 = f(stat(&v, "club_value", "p5"));
+    let liability = f(stat(&v, "points_liability", "mean"));
+    assert!((2.6e6..2.8e6).contains(&club[0]), "{club:?}");
+    assert!((40e3..100e3).contains(&gain[1]), "flat {gain:?}");
+    assert!((20e3..80e3).contains(&gain[2]), "anniversary {gain:?}");
+    assert!((140e3..220e3).contains(&gain[3]), "tiers {gain:?}");
+    assert!((-90e3..-25e3).contains(&gain[4]), "expiring {gain:?}");
+    assert!(
+        beats[0] == 0.0 && beats[3] > 0.88 && beats[4] < 0.25,
+        "{beats:?}"
+    );
+    // Silver and Gold has the best 5th percentile too.
+    assert!((0..5).all(|i| i == 3 || p5[3] > p5[i]), "{p5:?}");
+    assert!((4e3..8e3).contains(&liability[3]), "{liability:?}");
+    for i in 1..5 {
+        assert!(
+            (gain[i] - (club[i] - club[0])).abs() < 1e-6 * club[0],
+            "{i}"
+        );
+    }
+    // The decision gives the same club values as the scenarios (same seed, trials, sampling).
+    for (stat_args, values) in [
+        (vec!["--stat", "mean"], &club),
+        (vec!["--stat", "percentile", "--p", "0.05"], &p5),
+    ] {
+        let mut args = vec![
+            "--json",
+            "decision-table",
+            "--vars",
+            "choose_programme",
+            "--output",
+            "club_value",
+            "--seed",
+            "7",
+        ];
+        args.extend(stat_args);
+        let t = json_of(&args, &model(id));
+        assert_eq!(t["best"], json!({ "choose_programme": 3.0 }));
+        for (i, value) in values.iter().enumerate() {
+            let cell = t["cells"][i][0].as_f64().unwrap();
+            assert!((cell - value).abs() < 1e-6, "{i}: {cell} {value}");
+        }
+    }
+    let voi = json_of(
+        &["--json", "voi", "--output", "club_value", "--seed", "7"],
+        &model(id),
+    );
+    assert_eq!(voi["evppi"][0]["assumption"], "gold_cut", "{voi}");
+    let evpi = voi["evpi"].as_f64().unwrap();
+    assert!((2e3..12e3).contains(&evpi), "EVPI {evpi}");
+}
+
+/// The loyalty template's terminal value at month 60 (V from the margin net of points, the
+/// first-year correction with the graduation month's margin, less the programme's fixed cost for
+/// ever) equals running the month-60 cohorts off with no new joins, for the anniversary bonus
+/// (the design with different first-year, graduation and tenured margins) and flat points.
+#[test]
+fn winery_club_loyalty_points_terminal_value_closed_form_matches_a_run_off() {
+    let r = 1.1_f64.powf(1.0 / 12.0) - 1.0;
+    let g = (360.0 * 0.85 * 0.97 - 25.0 - 8.0 - 95.0) / 12.0;
+    let spend = (306.0 + 120.0) / 12.0;
+    let cost = 0.8 * 95.0 / 360.0; // 20% breakage, wine at production cost
+    let fixed = 12_000.0 / 12.0;
+    let joins = 75.0;
+    let annuity_12 = (1.0 - (1.0 + r).powi(-12)) / r;
+    // (first-year churn, anniversary bonus, the header's closed form at month 60); tenured churn
+    // 18% × 0.92 for both.
+    for (first_year_churn, bonus, expected) in [
+        (0.4 * 0.94 * 0.9, 30.0, 1_903_048.79),
+        (0.4 * 0.94, 0.0, 1_905_462.64),
+    ] {
+        let (sn, st) = (
+            (1.0_f64 - first_year_churn).powf(1.0 / 12.0),
+            (1.0_f64 - 0.18 * 0.92).powf(1.0 / 12.0),
+        );
+        let survival = |age: i32| {
+            if age <= 12 {
+                sn.powi(age)
+            } else {
+                sn.powi(12) * st.powi(age - 12)
+            }
+        };
+        // Month t: first-year members, graduates (age 12) and tenured members (today's 3,000 and
+        // cohorts aged 12 or more) from one cohort for each month 1..=60.
+        let pools = |t: i32| {
+            let cohort = |j: i32| (t - j, joins * survival(t - j));
+            let first: f64 = (1..=t.min(60))
+                .map(cohort)
+                .filter(|c| c.0 < 12)
+                .map(|c| c.1)
+                .sum();
+            let grads: f64 = (1..=t.min(60))
+                .map(cohort)
+                .filter(|c| c.0 == 12)
+                .map(|c| c.1)
+                .sum();
+            let tenured = 3_000.0 * st.powi(t)
+                + (1..=t.min(60))
+                    .map(cohort)
+                    .filter(|c| c.0 >= 12)
+                    .map(|c| c.1)
+                    .sum::<f64>();
+            (first, grads, tenured)
+        };
+        // After month 60: margin, points earned (redeemed 3 months later) and the fixed cost.
+        let run_off: f64 = (61..=3_000)
+            .map(|t| {
+                let (first, grads, tenured) = pools(t);
+                let points =
+                    (first + tenured) * 0.05 * spend + bonus * (grads + (tenured - grads) / 12.0);
+                ((first + tenured) * g - fixed) / (1.0 + r).powi(t - 60)
+                    - points * cost / (1.0 + r).powi(t + 3 - 60)
+            })
+            .sum();
+        let at_earning = cost / (1.0 + r).powi(3);
+        let g_n = g - 0.05 * spend * at_earning;
+        let g_t = g - (0.05 * spend + bonus / 12.0) * at_earning;
+        let g_grad = g - (0.05 * spend + bonus) * at_earning;
+        let v_n = g_n * sn / (1.0 + r - sn);
+        let v_t = g_t * st / (1.0 + r - st);
+        let (first, _, tenured) = pools(60);
+        let closed = tenured * v_t
+            + first * v_n
+            + joins * sn.powi(12) * annuity_12 * (v_t - v_n + g_grad - g_n)
+            - fixed / r;
+        assert!(
+            (closed - run_off).abs() < 1e-6 * run_off,
+            "{closed} {run_off}"
+        );
+        assert!((closed - expected).abs() < 0.01, "{closed}");
+    }
+}

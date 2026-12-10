@@ -677,7 +677,7 @@ def test_nail_templates_validate_and_run(template_id, tmp_path):
     "winery-packaging-cost-lock",
     # Wine club retention and growth (e43).
     "winery-club-growth-ltv", "winery-club-design", "winery-club-retention-spend",
-    "winery-club-tiers", "winery-club-acquisition-mix",
+    "winery-club-tiers", "winery-club-acquisition-mix", "winery-club-loyalty-points",
 ])
 def test_winery_templates_validate_and_run(template_id, tmp_path):
     for m in (eb.Model.from_template(template_id), eb.Model.from_template(template_id, write_to=str(tmp_path))):

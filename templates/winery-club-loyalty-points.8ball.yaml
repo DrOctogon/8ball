@@ -1,0 +1,266 @@
+# Wine club loyalty points: the US winery of winery-club-growth-ltv (3,000 club members,
+# tasting-room sign-ups, $168.82 a club case) could give its members points they redeem for its
+# wine. Which design, if any, adds most to the club's value: flat points, flat points with an
+# anniversary bonus, Silver and Gold status, or points that expire? How likely is each to beat no
+# programme, what does it owe in points at year 5, and which effect is worth measuring first?
+#
+# Mechanics (monthly, 60 months: the two pools of winery-club-growth-ltv, the year's margin spread
+# evenly over the months and booked on the members at each month's end). Points are dollars of
+# wine at shelf price ($360 a case), earned on what a member spends: $306 a year of club wine (a
+# case at 15% off) and $120 a year in the tasting room, $426. Redeemed points are paid in wine,
+# which costs the winery its production cost, $95 per $360 of points (0.2639; the wine goes out in
+# a club shipment, no extra shipping or compliance). A share of the points is never redeemed
+# (breakage); the rest is redeemed 3 months after it is earned (a shipment later), whether or not
+# the member is still in the club. A programme costs $12,000 a year (software, statements, staff
+# time) and cuts churn: first-year churn × (1 − first-year cut), tenured churn × (1 − tenured
+# cut). The designs are the scenarios: no programme (the base run); flat_points, 5% back for
+# everyone; anniversary_bonus, flat points plus $30 of points (a bottle) at each membership
+# anniversary and a further cut in first-year churn (the bonus at month 12 of tenure is a reason
+# to stay through the first year): each month's graduates get it as they move to the tenured
+# pool, and 1/12 of last month's tenured members who stay get a later anniversary's (shortcut:
+# spread evenly over the year, $5,781 less club value at the modes than each cohort's own
+# anniversaries); status_tiers, Silver (first year) earns 5% and Gold (after the first year)
+# 7.5%, with a further cut in tenured churn; expiring_points, flat points that expire 12 months
+# after they are earned, so the points members forget lapse (higher breakage; those who redeem do
+# so at 3 months, before expiry) and the churn cuts are halved. NPV at 10% a year (illustrative),
+# r = 1.1^(1/12) − 1 a month.
+#
+# Club value = 5-year NPV + terminal value − points liability, valued today. Terminal value as in
+# winery-club-growth-ltv with each member's monthly margin net of the points it earns, each
+# point's cost taken back 3 months to when it is earned: g = $168.82 / 12 − points a month ×
+# redeemed share × 0.2639 / (1 + r)^3, V = g × s / (1 + r − s) with the programme's stay rates,
+# plus joins × stay_new^12 × A × (V_t − V_n + g_grad − g_n) for the 12 cohorts still in their
+# first year (g_grad: the graduation month, tenured points and the first-anniversary bonus;
+# A = 11.40), less the programme's fixed cost for ever after month 60, $1,000 / r = $125,405 at
+# month 60, $77,867 today. The club's own fixed cost is left out after month 60 as in the other
+# club templates (it is the same with or without a programme); the programme's is not, as leaving
+# it out would favour every programme. Points liability at month 60: points earned in months 58
+# to 60, not yet redeemed or expired, × redeemed share × 0.2639, a cash obligation at month 60
+# (not discounted for the wait of up to 3 months; not an accounting figure); club value subtracts
+# it ÷ 1.1^5 and it is reported on its own. Gain over no programme = club value less the same
+# trial's club value without a programme; its certainty is the chance of beating no programme.
+#
+# Choosing a design: scenarios set the input `programme` (0 none, 1 flat, 2 anniversary, 3 Silver
+# and Gold, 4 expiring), so a plain run, in the desktop app too, has no programme. `8ball voi` and
+# `8ball decision-table` need a decision, so the decision `choose_programme` repeats the choice:
+# above 0 it wins; at 0, its value in plain runs and scenarios, `programme` decides.
+#
+# Hand check (assumptions at their modes: join rate 3%, churn 40% and 18%, cuts 6% and 8%, a
+# further 10% with the anniversary bonus and 5% with Gold, breakage 20% and 40% when points
+# expire). Flat points: 5% × $426 = $21.30 of points a year, $4.50 of wine at cost with 80%
+# redeemed; churn 40% × 0.94 = 37.6% and 18% × 0.92 = 16.56%; g = $13.70 a month, V_n = $283.24,
+# V_t = $588.17; at month 60 731.7 first-year and 2,823.9 tenured members: 2,823.9 × $588.17 +
+# 731.7 × $283.24 + 46.8 × 11.40 × $304.93 − $125,405 = $1,905,463 at month 60, $1,183,142
+# today; NPV $1,539,643; liability $3,991.90 ($2,479 today); club value $2,720,307. All designs:
+#   design               club value   gain over none   5-year NPV   members   liability
+#   no programme         $2,703,035                    $1,565,444     3,335          $0
+#   flat_points          $2,720,307      +$17,272      $1,539,643     3,556      $3,992
+#   anniversary_bonus    $2,677,776      −$25,259      $1,502,093     3,671      $9,599
+#   status_tiers         $2,789,731      +$86,696      $1,547,924     3,645      $5,725
+#   expiring_points      $2,625,290      −$77,745      $1,515,269     3,444      $2,901
+# A separate script with every monthly cohort and the members of month 60 run off month by month
+# to month 3,000 gives the same club values to within $0.00001.
+#
+# Results (seed 7, `8ball scenarios MODEL --seed 7`, the same random numbers in every run):
+#   design               club value   P5 club value   gain over none   beats none   members
+#   no programme            $2.69M          $2.06M                                    3,355
+#   flat_points             $2.76M          $2.09M          +$67,500        71.2%       3,624
+#   anniversary_bonus       $2.74M          $2.07M          +$47,800        62.9%       3,770
+#   status_tiers            $2.87M          $2.19M         +$177,900        92.3%       3,745
+#   expiring_points         $2.63M          $2.00M          −$55,400        14.6%       3,487
+# The gains are larger than at the modes because the cuts and churn have means above their modes
+# (at the means flat points gain $65,442, close to the simulated mean). Silver and Gold is best
+# on the mean and on the 5th percentile and beats no programme in 92.3% of trials (its gain's P5
+# ≈ −$25,600); points owed at year 5 ≈ $5,750. The anniversary bonus keeps the most members but
+# pays a bottle a year to every member past the first year for a cut in first-year churn only.
+# Points that expire save some wine, but with the churn cuts halved they lose to no programme. If
+# the programme's fixed cost stopped at year 5, each programme would gain $77,867 more. `8ball
+# decision-table MODEL --vars choose_programme --output club_value --seed 7` gives the same club
+# values. `8ball voi MODEL --output club_value --seed 7`: EVPI ≈ $5,600, Gold's further cut
+# ≈ $590 (11%), the tenured cut ≈ $45, the rest $0. Gold's effect is the one to measure first,
+# but the choice hardly depends on any of them: launch Silver and Gold and track tenured churn.
+#
+# Where the numbers come from: every number is an illustrative assumption, not from a study, a
+# survey or a vendor benchmark: the tasting-room spend, points rates, anniversary bonus, breakage,
+# redemption lag, expiry, programme cost and every churn cut, and the join rate, churn and costs of
+# winery-club-growth-ltv. Loyalty, rebate and free-product promotions for alcohol are regulated by
+# the states and some restrict them: check your state's rules before launching; this model does
+# not check legality. The points liability is a cash obligation for planning, not an accounting or
+# revenue-recognition figure.
+schema: 8ball/v0
+name: Wine club loyalty points
+description: Should a 20,000-case US winery give its club members loyalty points redeemed for wine — flat points, an anniversary bonus, Silver and Gold status or expiring points? Club value (5-year NPV plus the members left at year 5, less the points still owed) for each design against no programme, with common random numbers, and which uncertain effect to measure first.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4307
+
+timeline: { periods: 60, start: 1 }   # months
+
+inputs:
+  starting_members: 3000          # club members today, all past their first year
+  visitors_per_month: 2500
+  shelf_price_per_bottle: 30
+  club_discount: 0.15
+  cases_per_member: 1             # four shipments of three bottles a year
+  shipping_subsidy: 25            # per case
+  compliance_per_case: 8
+  card_fee_rate: 0.03
+  production_cost: 95             # per case
+  acquisition_cost: 100           # per new member
+  club_fixed: 60000               # a year
+  discount_rate: 0.10             # annual
+  # The programme: 0 none, 1 flat points, 2 anniversary bonus, 3 Silver and Gold, 4 expiring points.
+  programme: 0
+  tasting_room_spend: 120         # a year per member in the tasting room, earns points too
+  points_rate: 0.05               # points worth 5% of spend (at shelf price), first-year (Silver) rate
+  gold_points_rate: 0.075         # tenured members' (Gold) rate with Silver and Gold
+  anniversary_points: 30          # points worth a $30 bottle at each membership anniversary
+  expiring_effect_share: 0.5      # share of the churn cuts left when points expire after 12 months
+  programme_fixed: 12000          # a year: points software, statements, staff time
+
+assumptions:
+  join_rate:
+    label: Share of tasting-room visitors who join the club
+    dist: { type: triangular, min: 0.02, mode: 0.03, max: 0.045 }
+  first_year_churn:
+    label: Share of new members who leave within their first 12 months, no programme
+    dist: { type: triangular, min: 0.30, mode: 0.40, max: 0.55 }
+  tenured_churn:
+    label: Share of members past their first year who leave each year, no programme
+    dist: { type: triangular, min: 0.12, mode: 0.18, max: 0.26 }
+  first_year_cut:
+    label: Cut in first-year churn from earning points (5% back)
+    dist: { type: triangular, min: 0, mode: 0.06, max: 0.15 }
+  tenured_cut:
+    label: Cut in tenured churn from earning points (5% back)
+    dist: { type: triangular, min: 0, mode: 0.08, max: 0.20 }
+  anniversary_cut:
+    label: Further cut in first-year churn from the anniversary bonus
+    dist: { type: triangular, min: 0, mode: 0.10, max: 0.25 }
+  gold_cut:
+    label: Further cut in tenured churn from Gold status
+    dist: { type: triangular, min: 0, mode: 0.05, max: 0.15 }
+  breakage:
+    label: Share of points never redeemed
+    dist: { type: triangular, min: 0.10, mode: 0.20, max: 0.35 }
+  breakage_expiring:
+    label: Share of points never redeemed when they expire after 12 months
+    dist: { type: triangular, min: 0.25, mode: 0.40, max: 0.55 }
+
+decisions:
+  # For `8ball voi` and `8ball decision-table`; plain runs and scenarios take 0 and use `programme`.
+  choose_programme: { type: discrete, values: [0, 1, 2, 3, 4] }
+
+formulas:
+  case_price: 12 * shelf_price_per_bottle
+  margin_per_case: case_price * (1 - club_discount) * (1 - card_fee_rate) - shipping_subsidy - compliance_per_case - production_cost
+  monthly_rate: (1 + discount_rate) ^ (1 / 12) - 1
+  monthly_margin: cases_per_member * margin_per_case / 12
+  joins: visitors_per_month * join_rate
+  annuity_12: (1 - (1 + monthly_rate) ^ (-12)) / monthly_rate
+  # The same club in the same trial without a programme (winery-club-growth-ltv's pools with the
+  # margin spread evenly), for the gain over no programme.
+  ref_stay_new: (1 - first_year_churn) ^ (1 / 12)
+  ref_stay_tenured: (1 - tenured_churn) ^ (1 / 12)
+  ref_graduates: IF(PERIOD() > 12, joins * ref_stay_new ^ 12, 0)
+  ref_new_members: PREV(ref_new_members, 0) * ref_stay_new + joins - ref_graduates
+  ref_tenured_members: PREV(ref_tenured_members, starting_members) * ref_stay_tenured + ref_graduates
+  ref_contribution: (ref_new_members + ref_tenured_members) * monthly_margin - joins * acquisition_cost - club_fixed / 12
+  ref_tenured_value: monthly_margin * ref_stay_tenured / (1 + monthly_rate - ref_stay_tenured)
+  ref_first_year_value: monthly_margin * ref_stay_new / (1 + monthly_rate - ref_stay_new)
+  ref_terminal_flow: IF(PERIOD() = 60, ref_tenured_members * ref_tenured_value + ref_new_members * ref_first_year_value + ref_graduates * annuity_12 * (ref_tenured_value - ref_first_year_value), 0)
+  ref_npv: NPV(monthly_rate, ref_contribution)
+  ref_terminal_value: NPV(monthly_rate, ref_terminal_flow)
+  club_value_no_programme: ref_npv + ref_terminal_value
+  # The programme in use: an explicit decision wins, else the scenario's input.
+  design: IF(choose_programme > 0, choose_programme, programme)
+  has_programme: IF(design > 0, 1, 0)
+  first_year_rate: has_programme * points_rate
+  tenured_rate: IF(design = 3, gold_points_rate, has_programme * points_rate)
+  bonus_points: IF(design = 2, anniversary_points, 0)
+  effect_share: IF(design = 4, expiring_effect_share, has_programme)
+  redeemed_share: 1 - IF(design = 4, breakage_expiring, breakage)
+  stay_new: (1 - first_year_churn * (1 - effect_share * first_year_cut) * (1 - IF(design = 2, anniversary_cut, 0))) ^ (1 / 12)
+  stay_tenured: (1 - tenured_churn * (1 - effect_share * tenured_cut) * (1 - IF(design = 3, gold_cut, 0))) ^ (1 / 12)
+  graduates: IF(PERIOD() > 12, joins * stay_new ^ 12, 0)
+  new_members: PREV(new_members, 0) * stay_new + joins - graduates
+  tenured_members: PREV(tenured_members, starting_members) * stay_tenured + graduates
+  members: new_members + tenured_members
+  # Points in dollars of wine at shelf price. Spend a member a month: club wine and tasting room.
+  spend_per_month: (cases_per_member * case_price * (1 - club_discount) + tasting_room_spend) / 12
+  # Anniversaries: each month's graduates (month 12 of tenure) and 1/12 of the tenured members
+  # who stay from last month (later anniversaries spread evenly over the year).
+  # shortcut: later anniversaries spread evenly, $5,781 less club value at the modes than each cohort's own; track tenure years if the bonus grows with tenure.
+  points_earned: (new_members * first_year_rate + tenured_members * tenured_rate) * spend_per_month + bonus_points * (graduates + (tenured_members - graduates) / 12)
+  # Points that are redeemed are redeemed 3 months after they are earned: three steps of PREV.
+  points_earned_1: PREV(points_earned, 0)
+  points_earned_2: PREV(points_earned_1, 0)
+  points_earned_3: PREV(points_earned_2, 0)
+  # Wine redeemed costs the production cost of a case per $360 of points.
+  cost_per_point: production_cost / case_price
+  redemption_cost: points_earned_3 * redeemed_share * cost_per_point
+  # Points earned in the last 3 months and not yet redeemed, at cost × the share redeemed.
+  points_liability: (points_earned + points_earned_1 + points_earned_2) * redeemed_share * cost_per_point
+  programme_cost: has_programme * programme_fixed / 12
+  contribution: members * monthly_margin - joins * acquisition_cost - club_fixed / 12 - redemption_cost - programme_cost
+  npv: NPV(monthly_rate, contribution)
+  # Members left at month 60, as in winery-club-growth-ltv, with the margin net of the points they
+  # earn, each point's cost discounted from its redemption month to its earning month.
+  point_cost_at_earning: redeemed_share * cost_per_point / (1 + monthly_rate) ^ 3
+  first_year_margin: monthly_margin - first_year_rate * spend_per_month * point_cost_at_earning
+  tenured_margin: monthly_margin - (tenured_rate * spend_per_month + bonus_points / 12) * point_cost_at_earning
+  # A graduate's month: tenured earning plus the first-anniversary bonus.
+  graduation_margin: monthly_margin - (tenured_rate * spend_per_month + bonus_points) * point_cost_at_earning
+  tenured_value: tenured_margin * stay_tenured / (1 + monthly_rate - stay_tenured)
+  first_year_value: first_year_margin * stay_new / (1 + monthly_rate - stay_new)
+  # Unlike the club's fixed cost (the same with or without a programme), the programme's fixed
+  # cost goes on for ever after month 60: programme_cost / r at month 60.
+  terminal_flow: IF(PERIOD() = 60, tenured_members * tenured_value + new_members * first_year_value + graduates * annuity_12 * ((tenured_value - first_year_value) + (graduation_margin - first_year_margin)) - programme_cost / monthly_rate, 0)
+  terminal_value: NPV(monthly_rate, terminal_flow)
+  liability_flow: IF(PERIOD() = 60, points_liability, 0)
+  points_liability_today: NPV(monthly_rate, liability_flow)
+  club_value: npv + terminal_value - points_liability_today
+  gain_vs_no_programme: club_value - club_value_no_programme
+
+outputs:
+  club_value:
+    label: Club value, 5-year NPV plus the members left at year 5, less the points owed at year 5
+    format: currency
+    risk: { confidence: 0.95 }
+  npv:
+    label: 5-year NPV of club contribution after points and programme cost (10% a year)
+    format: currency
+  terminal_value:
+    label: Value today of the margin, less points, from members still in the club after year 5, less the programme's fixed cost after year 5
+    format: currency
+  points_liability:
+    label: Points owed at the end of the month (production cost of the wine they will be redeemed for)
+    format: currency
+  gain_vs_no_programme:
+    label: Club value gain over no programme in the same trial (certainty = chance of beating it by $1 or more)
+    format: currency
+    certainty: { min: 1 }
+  members:
+    label: Club members at the end of the month
+
+scenarios:
+  flat_points:
+    description: Every member earns points worth 5% of club and tasting-room spend.
+    inputs: { programme: 1 }
+  anniversary_bonus:
+    description: Flat points plus a $30 bottle in points at each membership anniversary.
+    inputs: { programme: 2 }
+  status_tiers:
+    description: Silver (first year) earns 5%, Gold (after the first year) 7.5%.
+    inputs: { programme: 3 }
+  expiring_points:
+    description: Flat points that expire 12 months after they are earned.
+    inputs: { programme: 4 }
+
+meta:
+  created_by: human
+  tags: [template, winery, wine, club, dtc, churn, loyalty, timeline, scenarios, voi]

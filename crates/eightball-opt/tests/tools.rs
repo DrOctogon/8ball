@@ -83,6 +83,27 @@ fn two_way_table_includes_categorical_indices() {
 }
 
 #[test]
+fn table_rejects_a_percent_or_missing_p_and_a_missing_threshold() {
+    let m = model(NEWSVENDOR);
+    let table = |stat, p, threshold| {
+        let s = StatRef {
+            output: "profit".into(),
+            stat,
+            p,
+            threshold,
+        };
+        decision_table(&m, &["order".into()], &s, 3, true, &RunOptions::default())
+    };
+    let err = table(StatKind::Percentile, Some(5.0), None).unwrap_err();
+    assert!(err.contains("0.05") && err.contains("got 5"), "{err}");
+    assert!(table(StatKind::Percentile, None, None).is_err());
+    assert!(table(StatKind::Percentile, Some(1.0), None).is_err());
+    assert!(table(StatKind::ProbBelow, None, None).is_err());
+    assert!(table(StatKind::Percentile, Some(0.05), None).is_ok());
+    assert!(table(StatKind::ProbAbove, None, Some(0.0)).is_ok());
+}
+
+#[test]
 fn sweep_values_respect_steps_and_limits() {
     let d = eightball_model::Decision::Integer {
         min: 0,

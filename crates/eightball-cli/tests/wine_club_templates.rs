@@ -73,8 +73,15 @@ fn winery_club_growth_ltv_grows_the_club() {
     assert!((1.5e6..1.6e6).contains(&npv), "NPV {npv}");
     let members = mean(&run, "members");
     assert!((3_250.0..3_450.0).contains(&members), "members {members}");
+    let club = mean(&run, "club_value");
+    let terminal = mean(&run, "terminal_value");
+    assert!(
+        (club - npv - terminal).abs() < 1e-6,
+        "{club} {npv} {terminal}"
+    );
+    assert!((2.6e6..2.8e6).contains(&club), "club value {club}");
     let ltv = mean(&run, "member_ltv");
-    assert!((225.0..250.0).contains(&ltv), "member LTV {ltv}");
+    assert!((310.0..350.0).contains(&ltv), "member LTV {ltv}");
     let payback = mean(&run, "payback_months");
     assert!((7.5..8.5).contains(&payback), "payback {payback}");
 }
@@ -109,6 +116,48 @@ fn winery_club_growth_ltv_hand_check_matches_the_header() {
     }
 }
 
+/// The headers' terminal value at month 60 (tenured × V_t + first-year × V_n + joins ×
+/// stay_new^12 × A × (V_t − V_n)) equals running the month-60 cohorts off with no new joins.
+#[test]
+fn winery_club_terminal_value_closed_form_matches_a_run_off() {
+    let r = 1.1_f64.powf(1.0 / 12.0) - 1.0;
+    let g = (360.0 * 0.85 * 0.97 - 25.0 - 8.0 - 95.0) / 12.0;
+    let (joins, sn, st) = (75.0, 0.6_f64.powf(1.0 / 12.0), 0.82_f64.powf(1.0 / 12.0));
+    let survival = |age: i32| {
+        if age <= 12 {
+            sn.powi(age)
+        } else {
+            sn.powi(12) * st.powi(age - 12)
+        }
+    };
+    // Members in month t: today's 3,000 (tenured) and one cohort for each month 1..=60.
+    let members = |t: i32| {
+        3_000.0 * st.powi(t)
+            + (1..=t.min(60))
+                .map(|j| joins * survival(t - j))
+                .sum::<f64>()
+    };
+    let run_off: f64 = (61..=3_000)
+        .map(|t| members(t) * g / (1.0 + r).powi(t - 60))
+        .sum();
+    let first_year: f64 = (0..12).map(|a| joins * survival(a)).sum();
+    let tenured = members(60) - first_year;
+    let value = |s: f64| g * s / (1.0 + r - s);
+    let annuity_12 = (1.0 - (1.0 + r).powi(-12)) / r;
+    let closed = tenured * value(st)
+        + first_year * value(sn)
+        + joins * sn.powi(12) * annuity_12 * (value(st) - value(sn));
+    assert!(
+        (closed - run_off).abs() < 1e-6 * run_off,
+        "{closed} {run_off}"
+    );
+    assert!((closed - 1_832_102.0).abs() < 1.0, "{closed}");
+    assert!(
+        (closed / 1.1_f64.powi(5) - 1_137_591.0).abs() < 1.0,
+        "{closed}"
+    );
+}
+
 #[test]
 fn winery_club_design_pareto_front_runs_from_value_to_size() {
     clean_run("winery-club-design");
@@ -122,43 +171,49 @@ fn winery_club_design_pareto_front_runs_from_value_to_size() {
         .iter()
         .map(|i| &v["candidates"][i.as_u64().unwrap() as usize])
         .collect();
-    assert_eq!(front.len(), 13);
-    let npv_of = |c: &&Value| c["objectives"][0].as_f64().unwrap();
+    assert_eq!(front.len(), 5);
+    let value_of = |c: &&Value| c["objectives"][0].as_f64().unwrap();
     let top = front
         .iter()
-        .max_by(|a, b| npv_of(a).total_cmp(&npv_of(b)))
+        .max_by(|a, b| value_of(a).total_cmp(&value_of(b)))
         .unwrap();
     assert_eq!(
         top["decisions"],
-        json!({ "club_discount": 0.1, "shipments_per_year": 6.0, "skip_allowed": 1.0 })
+        json!({ "club_discount": 0.2, "shipments_per_year": 4.0, "skip_allowed": 1.0 })
     );
-    let npv = top["objectives"][0].as_f64().unwrap();
-    assert!((1.75e6..1.9e6).contains(&npv), "{top}");
+    let club = top["objectives"][0].as_f64().unwrap();
+    assert!((2.85e6..3.05e6).contains(&club), "{top}");
     let members = top["objectives"][1].as_f64().unwrap();
-    assert!((1_850.0..2_050.0).contains(&members), "{top}");
+    assert!((4_800.0..5_100.0).contains(&members), "{top}");
     assert!(
         front.iter().any(|c| c["decisions"]
-            == json!({ "club_discount": 0.15, "shipments_per_year": 4.0, "skip_allowed": 1.0 })),
-        "15%, four shipments and skips on the front"
+            == json!({ "club_discount": 0.25, "shipments_per_year": 4.0, "skip_allowed": 1.0 })),
+        "25%, four shipments and skips on the front"
+    );
+    // The 5-year-NPV favourite (10%, six shipments) shrinks the club and is off the front.
+    assert!(
+        !front.iter().any(|c| c["decisions"]
+            == json!({ "club_discount": 0.1, "shipments_per_year": 6.0, "skip_allowed": 1.0 })),
+        "10%, six shipments off the front"
     );
 }
 
 #[test]
-fn winery_club_retention_spend_pays_only_for_light_outreach() {
+fn winery_club_retention_spend_pays_for_all_three_programmes() {
     clean_run("winery-club-retention-spend");
-    let (best, npv) = best_decisions("winery-club-retention-spend");
+    let (best, club) = best_decisions("winery-club-retention-spend");
     assert_eq!(
         best,
-        json!({ "onboarding_spend": 0.0, "events_spend": 0.0, "outreach_spend": 2.5 })
+        json!({ "onboarding_spend": 20.0, "events_spend": 10.0, "outreach_spend": 7.5 })
     );
-    assert!((1.55e6..1.6e6).contains(&npv), "{npv}");
+    assert!((2.9e6..3.1e6).contains(&club), "{club}");
     let v = json_of(
-        &["--json", "voi", "--output", "npv", "--seed", "7"],
+        &["--json", "voi", "--output", "club_value", "--seed", "7"],
         &model("winery-club-retention-spend"),
     );
-    assert_eq!(v["evppi"][0]["assumption"], "outreach_max", "{v}");
+    assert_eq!(v["evppi"][0]["assumption"], "events_max", "{v}");
     let evpi = v["evpi"].as_f64().unwrap();
-    assert!((8e3..16e3).contains(&evpi), "EVPI {evpi}");
+    assert!((45e3..75e3).contains(&evpi), "EVPI {evpi}");
 }
 
 #[test]
@@ -173,7 +228,7 @@ fn winery_club_tiers_downgrades_pay() {
             "--vars",
             "offer_downgrades",
             "--output",
-            "npv",
+            "club_value",
             "--seed",
             "7",
         ],
@@ -182,9 +237,9 @@ fn winery_club_tiers_downgrades_pay() {
     let with = v["cells"][0][0].as_f64().unwrap();
     let without = v["cells"][1][0].as_f64().unwrap();
     assert_eq!(v["values"][0], json!([1.0, 0.0]));
-    assert!((2.3e6..2.45e6).contains(&with), "{with}");
+    assert!((3.45e6..3.65e6).contains(&with), "{with}");
     assert!(
-        (100e3..140e3).contains(&(with - without)),
+        (230e3..300e3).contains(&(with - without)),
         "{with} {without}"
     );
 }
@@ -192,10 +247,10 @@ fn winery_club_tiers_downgrades_pay() {
 #[test]
 fn winery_club_acquisition_mix_skips_online_ads() {
     clean_run("winery-club-acquisition-mix");
-    let (best, npv) = best_decisions("winery-club-acquisition-mix");
+    let (best, club) = best_decisions("winery-club-acquisition-mix");
     assert_eq!(
         best,
         json!({ "tasting_budget": 7500.0, "events_budget": 1500.0, "referral_budget": 1600.0, "ads_budget": 0.0 })
     );
-    assert!((1.83e6..1.94e6).contains(&npv), "{npv}");
+    assert!((3.1e6..3.35e6).contains(&club), "{club}");
 }

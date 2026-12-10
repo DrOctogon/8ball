@@ -5,7 +5,7 @@
 ## Requirements
 - docs/guide/tutorial-wine-club.md, desktop first with CI-checked CLI steps: build the growth
   model, compare with winery-club-growth-ltv, find the best design, retention spend, tiers,
-  acquisition mix, the Pareto trade-off of NPV against members at year 5, the 5th-percentile risk
+  acquisition mix, the Pareto trade-off of club value against members at year 5, the 5th-percentile risk
   view (`decision-table --stat percentile --p 0.05`) and value of information (`8ball voi`); each
   step with the command, its output and what it means for the owner; a closing "what to do".
 - Every CLI step is a `sh run` block with `# =>` expectations (crates/eightball-cli/tests/doc_examples.rs

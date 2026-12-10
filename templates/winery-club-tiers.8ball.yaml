@@ -12,27 +12,34 @@
 # down at the casual-downgrade rate (monthly from yearly the same way). Margin a case = 360 ×
 # (1 − tier discount) × 0.97 − 25 − 8 − 95: $168.82, $151.36 and $133.90; a member earns cases a
 # year × margin, spread evenly over the months. Contribution less $100 per new member and the
-# fixed club cost; NPV at 10% a year (illustrative).
+# fixed club cost; NPV at 10% a year (illustrative), monthly r = 1.1^(1/12) − 1. Club value adds
+# the terminal value of the members left at month 60 (as in winery-club-growth-ltv; a five-year
+# NPV alone gives them nothing): at a month's end a member whose tier earns g a month stays next
+# month with chance p (1 − leave − casual) or moves down with chance d (leave × downgrade share +
+# casual), so its later margin is worth V = (p × g + d × (g_smaller + V_smaller)) / (1 + r − p),
+# from the 3-bottle tier (d = 0) up; tier members × V at month 60, discounted to today.
 #
 # Hand check (assumptions at their modes: join rate 3%; churn 25%, 28%, 33%; downgrade share 30%;
-# casual downgrades 3%). With downgrades: NPV $2,350,826, 3,268 members at year 5, mix 66.6% /
-# 26.6% / 6.8%. Without: $2,233,980, 2,960 members, 63.4% / 28.6% / 8.0%. Value of offering
-# downgrades: $116,846.
+# casual downgrades 3%). A member's value after month 60: $433.80, $779.59 and $1,223.60 with
+# downgrades ($433.80, $701.74 and $1,058.14 without). With downgrades: NPV $2,350,826, club value
+# $3,526,421, 3,268 members at year 5, mix 66.6% / 26.6% / 6.8%. Without: $2,233,980, $3,264,441,
+# 2,960 members, 63.4% / 28.6% / 8.0%. Value of offering downgrades: $116,846 of 5-year NPV,
+# $261,980 of club value.
 #
 # Results (seed 7; a plain run offers downgrades). `8ball decision-table MODEL --vars
-# offer_downgrades --output npv`: NPV ≈ $2.37M with downgrades and ≈ $2.24M without, a value of
-# ≈ $121,000 over 5 years with the same random numbers; members at year 5 ≈ 3,349 against ≈ 3,021.
-# The 5th percentile rises too (≈ $2.02M against ≈ $1.91M). Tier mix at year 5 with downgrades
-# ≈ 66.7% / 26.6% / 6.7% (without ≈ 63.0% / 28.9% / 8.1%; today 60% / 30% / 10%): the club drifts
-# towards the small tier either way, a little faster with downgrades, but keeps more members. Offer
-# downgrades.
+# offer_downgrades --output club_value`: club value ≈ $3.56M with downgrades and ≈ $3.29M without,
+# a value of ≈ $268,000 with the same random numbers (5-year NPV ≈ $2.37M against ≈ $2.24M, ≈
+# $121,000); members at year 5 ≈ 3,349 against ≈ 3,021. The 5th percentile rises too (club value
+# ≈ $2.85M against ≈ $2.65M). Tier mix at year 5 with downgrades ≈ 66.7% / 26.6% / 6.7%
+# (without ≈ 63.0% / 28.9% / 8.1%; today 60% / 30% / 10%): the club drifts towards the small
+# tier either way, a little faster with downgrades, but keeps more members. Offer downgrades.
 #
 # Where the numbers come from: every number is an illustrative assumption, not from a survey or a
 # vendor benchmark: tier sizes, discounts and mix, churn by tier, the downgrade and
 # casual-downgrade shares, and the join rate and costs of winery-club-growth-ltv.
 schema: 8ball/v0
 name: Wine club tiers and downgrades
-description: Three-, six- and twelve-bottle club tiers at a 20,000-case US winery — should members who would cancel be offered a smaller tier instead? 5-year NPV with and without downgrades, and the tier mix.
+description: Three-, six- and twelve-bottle club tiers at a 20,000-case US winery — should members who would cancel be offered a smaller tier instead? Club value (5-year NPV plus the members left at year 5) with and without downgrades, and the tier mix.
 units:
   currency: USD
 
@@ -112,10 +119,26 @@ formulas:
   cases: members_3 * cases_3 + members_6 * cases_6 + members_12 * cases_12
   contribution: (members_3 * cases_3 * margin_3 + members_6 * cases_6 * margin_6 + members_12 * cases_12 * margin_12) / 12 - joins * acquisition_cost - club_fixed / 12
   npv: NPV(monthly_rate, contribution)
+  # Members left at month 60 keep buying: value at a month's end of one member's later margin.
+  # Next month a member stays with chance p and earns its tier's margin, or moves down with
+  # chance d and earns the smaller tier's: V = (p × g + d × (g_smaller + V_smaller)) / (1 + r − p).
+  value_3: (1 - leave_3) * cases_3 * margin_3 / 12 / (monthly_rate + leave_3)
+  value_6: ((1 - leave_6 - casual) * cases_6 * margin_6 / 12 + (leave_6 * saved + casual) * (cases_3 * margin_3 / 12 + value_3)) / (monthly_rate + leave_6 + casual)
+  value_12: ((1 - leave_12 - casual) * cases_12 * margin_12 / 12 + (leave_12 * saved + casual) * (cases_6 * margin_6 / 12 + value_6)) / (monthly_rate + leave_12 + casual)
+  terminal_flow: IF(PERIOD() = 60, members_3 * value_3 + members_6 * value_6 + members_12 * value_12, 0)
+  terminal_value: NPV(monthly_rate, terminal_flow)
+  club_value: npv + terminal_value
 
 outputs:
   npv:
     label: 5-year NPV of club contribution (10% a year)
+    format: currency
+    risk: { confidence: 0.95 }
+  terminal_value:
+    label: Value today of the margin from members still in the club after year 5
+    format: currency
+  club_value:
+    label: Club value, 5-year NPV plus the members left at year 5
     format: currency
     risk: { confidence: 0.95 }
   members:
@@ -134,7 +157,7 @@ outputs:
 
 optimize:
   objectives:
-    - maximize: { output: npv, stat: mean }
+    - maximize: { output: club_value, stat: mean }
 
 meta:
   created_by: human

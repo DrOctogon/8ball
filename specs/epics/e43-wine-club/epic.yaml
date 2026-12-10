@@ -72,3 +72,14 @@ handoff: |
   membership, closed forms for the source pools) and matched 8ball to 1e-9 relative. No
   behavioural benchmark was cited: no vendor report was opened, so every behavioural number is
   labelled illustrative. No excise in these templates (stated in the growth header).
+  e43s07 (winery-club-loyalty-points): base run = no programme, the four designs are scenarios
+  (input `programme` 1-4); the decision `choose_programme` repeats the choice for `voi` and
+  `decision-table` (IF(choose_programme > 0, choose_programme, programme)); the programme's fixed
+  cost is carried after year 5 as a perpetuity ($77,867 today), the club's own is not. An
+  independent review script (explicit cohorts with tenure-exact anniversaries, a points ledger
+  redeemed 3 months after earning, run-off to month 3,000) matched all five designs at the modes
+  and at the means (fixed-assumption copies) and five seed-7 trials per scenario from trials.csv
+  to $0.00001, and confirmed the even-spread anniversary shortcut costs $5,781 of club value at
+  the modes. Open: the month-60 points liability is not discounted for its wait of up to 3 months
+  (club value $28-$94 low at the modes); breakage with and without expiry are sampled
+  independently, so in about 1% of trials expiry lowers breakage.

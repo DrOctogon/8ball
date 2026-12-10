@@ -229,8 +229,9 @@ rises from about $2.69M to about **$3.00M** (about $311,000 more) for about $387
 over five years, and the club ends with about 4,080 members instead of 3,355. The five-year NPV
 alone falls, by about $56,000 (to about $1.50M): the spend comes now, the members it keeps pay
 mostly after year 5. Judged on five-year NPV alone you would spend only $5 a year on outreach
-and nothing else. Without the events the club value is about $14,000 lower, and the events'
-effect is the most uncertain of the three; step 9 asks whether to measure it before deciding.
+and nothing else. Without the events the club value is about $14,000 lower, and whether the
+events pay depends most on how large their effect really is; step 9 asks whether to measure it
+before deciding.
 
 ## 5. Tiers: offer a downgrade instead of a cancellation
 
@@ -250,7 +251,7 @@ one tier down instead, but some members who would have stayed downgrade too.
 
 Offering downgrades is worth about **$268,000** of club value (3,561,972 − 3,294,260), about
 $121,000 of it within the five years, and leaves about 3,349 members at year 5 instead of
-3,021. The tier mix moves a little towards the small tier (about 66.7% / 26.6% / 6.7% at year 5
+3,021. The tier mix moves a little towards the small tier (about 66.7% / 26.5% / 6.7% at year 5
 with downgrades, 63.0% / 28.9% / 8.1% without; 60% / 30% / 10% today). Offer the downgrade.
 
 ## 6. Acquisition mix
@@ -358,7 +359,7 @@ For this illustrative club:
    the club at year 5 and so favours shrinking it; add their terminal value and compare club
    value, with the five-year NPV next to it.
 2. **Count first-year and tenured members separately.** Tenured churn carries most of the
-   club's value; a new member is worth most if it gets through its first year.
+   uncertainty in the club's value; a new member is worth most if it gets through its first year.
 3. **Move to a 20% discount, four shipments a year and skips allowed**: about $2.94M of club
    value against $2.69M today, and about 4,935 members at year 5. 25% gives about 766 more members
    for about $5,500 less. Do not cut to 10% with six shipments: it earns most within five years

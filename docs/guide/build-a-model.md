@@ -234,10 +234,12 @@ Five-year monthly models of the wine club of the same US winery (20,000 cases a 
 | `winery-club-retention-spend` | How much to spend per member on onboarding, events and outreach? | churn cuts with diminishing returns (exponential saturation) and uncertain maximum effects; grid optimization; value of information (`8ball voi`) on which effect to measure first |
 | `winery-club-tiers` | Offer 6- and 12-bottle members a smaller tier instead of letting them cancel? | three tiers with their own discount and churn; downgrades from would-be cancellations and from members who would have stayed; value of offering downgrades and the tier mix |
 | `winery-club-acquisition-mix` | How to split the sign-up budget across the tasting room, events, online ads and referrals? | cost per member, monthly capacity and churn by source; budget constraint; grid optimization |
+| `winery-club-loyalty-points` | Give members loyalty points redeemed for wine, and which design: flat, anniversary bonus, Silver and Gold, or expiring points? | points redeemed at production cost after a 3-month lag, uncertain breakage and churn cuts by tenure; anniversary bonus at month 12 of tenure in the two-pool model; points owed at year 5 subtracted from club value; named `scenarios:` with common random numbers and the chance of beating no programme; the same choice as a decision for `decision-table` and `8ball voi` |
 
 ```sh run
 8ball optimize templates/winery-club-design.8ball.yaml
 8ball voi templates/winery-club-retention-spend.8ball.yaml --output club_value
+8ball scenarios templates/winery-club-loyalty-points.8ball.yaml --trials 1000
 ```
 
 ### Functional beverage templates

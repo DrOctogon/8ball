@@ -1,6 +1,6 @@
 epic_id: e43
 slug: wine-club
-title: Wine club retention and growth — five monthly 5-year models of a US winery's wine club and a step-by-step tutorial
+title: Wine club retention and growth — six monthly 5-year models of a US winery's wine club and a step-by-step tutorial
 status: implemented (2026-12-10)  # every headline recomputed independently; see handoff
 scope_ref: specs/product/SCOPE_LATEST.yaml#e43
 depends_on: [e40, e42]
@@ -43,6 +43,12 @@ stories:
     delta: ADDED
     status: done
     depends_on: [e43s01, e43s02, e43s03, e43s04, e43s05]
+  - id: e43s07
+    title: winery-club-loyalty-points — flat points, anniversary bonus, Silver and Gold, expiring points against no programme as named scenarios (common random numbers); points redeemed at production cost after a 3-month lag, uncertain breakage and churn cuts by tenure; points liability at year 5 subtracted from club value; P(beat no programme); choose_programme decision for decision-table and voi; tutorial step
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: [e43s01, e43s06]
 acceptance:
   - Each template passes `8ball validate --strict` and runs with `--seed 7` with no warnings; its header states the question, mechanics, a hand check, the seed-7 results and where the numbers come from.
   - Each template is in the registry (CLI, MCP, desktop gallery under Wine, Python), covered by crates/eightball-cli/tests/wine_club_templates.rs, and listed in docs/guide/build-a-model.md.

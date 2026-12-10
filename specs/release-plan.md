@@ -189,6 +189,7 @@ Scope: [SCOPE_LATEST.yaml](product/SCOPE_LATEST.yaml). Previous scope: [SCOPE_v6
 | 1a | e40 winery and functional beverage templates and tutorials | — | implemented (2026-12-08), merged into `v2`; released in draft `7.0.0-rc.2` |
 | 1b | e41 real estate templates and tutorials (residential and commercial) | — | implemented (2026-12-09), merged into `v2`; released in draft `7.0.0-rc.2` |
 | 1c | e42 decision analysis tutorials and templates (`da-*`) | — | implemented (2026-12-09), merged into `v2`; released in draft `7.0.0-rc.2` |
+| 1d | e43 wine club retention and growth templates and tutorial | — | implemented (2026-12-10) on `feat/e43-wine-club`, not merged |
 | 2 | e36 mixed-type cells | 2.6 | proposed |
 | 3 | e37 array formulas and WORKDAY.INTL | 2.4 | proposed |
 | 4 | e38 lean importer (memory and time targets) | 2.0 | proposed — **rc.2 after e36 + e37 + e38** |

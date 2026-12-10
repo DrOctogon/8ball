@@ -223,6 +223,23 @@ Templates for a small-to-mid US winery (5,000-50,000 cases a year, an estate vin
 8ball scenarios templates/winery-vineyard-buy-vs-contract.8ball.yaml --trials 1000
 ```
 
+### Wine club templates
+
+Five-year monthly models of the wine club of the same US winery (20,000 cases a year, a $30 wine, a tasting room and 3,000 club members), listed under Wine in the desktop gallery. The decision metric is the 5-year NPV of club contribution (at an illustrative 10% a year), with the number of members at year 5. Every behavioural number (join rate, churn, the effects of discounts, retention spend and downgrades, costs per member by source) is an illustrative assumption; each header checks its headline numbers by hand. Step by step: [Tutorial: grow and keep a wine club](tutorial-wine-club.md).
+
+| Template | Question | Features |
+|---|---|---|
+| `winery-club-growth-ltv` | How big will the club be in five years, and what is one new member worth? | 60-month timeline; first-year and tenured members as two `PREV` pools (higher churn in the first 12 months); shipment months with card declines and summer heat holds shipping a month late; member lifetime value and payback months |
+| `winery-club-design` | Which discount, number of shipments a year and skip policy? | 24 designs trading margin against sign-ups, churn and cases per member; two objectives (NPV, members at year 5) give a Pareto front; risk with `decision-table --stat percentile` |
+| `winery-club-retention-spend` | How much to spend per member on onboarding, events and outreach? | churn cuts with diminishing returns (exponential saturation) and uncertain maximum effects; grid optimization; value of information (`8ball voi`) on which effect to measure first |
+| `winery-club-tiers` | Offer 6- and 12-bottle members a smaller tier instead of letting them cancel? | three tiers with their own discount and churn; downgrades from would-be cancellations and from members who would have stayed; value of offering downgrades and the tier mix |
+| `winery-club-acquisition-mix` | How to split the sign-up budget across the tasting room, events, online ads and referrals? | cost per member, monthly capacity and churn by source; budget constraint; grid optimization |
+
+```sh run
+8ball optimize templates/winery-club-design.8ball.yaml
+8ball voi templates/winery-club-retention-spend.8ball.yaml --output npv
+```
+
 ### Functional beverage templates
 
 Templates for US functional drink brands (kombucha, electrolyte drinks, adaptogen sparkling drinks). Each header states the business question, the seed-7 results and where every number comes from: a cited public source (URL and access date) or an illustrative assumption. The models make no health or efficacy claims: functional ingredients appear only as costs and product attributes. A step-by-step walk-through is in the [functional beverage tutorial](tutorial-beverage.md).

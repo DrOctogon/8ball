@@ -41,6 +41,10 @@ in_scope:
   - id: e42
     item: Decision analysis tutorials and templates (user approved defaults) — one tutorial page per method in docs/guide plus a 'Decision analysis' index page, each with a matching `da-*` template using winery and beverage examples - A decision trees and the value of information (should a beverage brand pay for a market test before a national launch?), B risk attitude and certainty equivalents (winery choosing a fixed grape contract vs the spot market), C staged decisions / real options (kombucha pilot in one region with expand-or-abandon at months 6 and 12), D portfolio selection under a budget (winery capital projects - tasting room, bottling line, frost fans, club app - with the optimizer), E scenario and sensitivity discipline (tornado, scenario discovery, two-way decision table, reporting); 15-20 minutes each, plain language, formulas in side notes; 'Decision analysis' gallery category with a Tutorial link; every command runs in CI; independent reviewer pass; existing templates bit-identical
     status: implemented (2026-12-09), released in draft 7.0.0-rc.2
+  - id: e43
+    item: Wine club retention and growth templates and tutorial (user request) — five monthly 5-year models of the club of the winery-club-vs-three-tier winery (winery-club-growth-ltv, winery-club-design, winery-club-retention-spend, winery-club-tiers, winery-club-acquisition-mix), decision metric 5-year NPV of club contribution plus members at year 5; tutorial docs/guide/tutorial-wine-club.md with the Pareto front, a 5th-percentile risk view and value of information
+    constraints: behavioural numbers labelled illustrative unless read in a primary source; one compliance cost per case (no state-by-state shipping law); no alcohol marketing or health claims; existing templates bit-identical
+    status: implemented (2026-12-10) on feat/e43-wine-club, not merged
   - id: e36
     item: Mixed-type cells — a node whose value is text in some trials and a number in others (tagged per-trial value), so cells like IF(X="-","-",f(X)) import exactly; numeric statistics computed over numeric trials with the text share reported alongside
     wsjf: 2.6

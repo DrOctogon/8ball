@@ -6,7 +6,7 @@ The guide is organised by task. Each page moves the matching sections of the for
 |---|---|
 | Build and run from source | [Getting started](getting-started.md) |
 | Learn step by step: a winery frost-protection decision, desktop and CLI | [Tutorial: winery](tutorial-winery.md) |
-| Step-by-step: grow and keep a wine club — club design, retention spend, tiers, sign-up budget, Pareto front, P5 risk and value of information (desktop and CLI) | [Tutorial: wine club](tutorial-wine-club.md) |
+| Step-by-step: grow and keep a wine club — club design, retention spend, tiers, sign-up budget, loyalty points, Pareto front, P5 risk and value of information (desktop and CLI) | [Tutorial: wine club](tutorial-wine-club.md) |
 | Step-by-step: a functional drink launch, go or no-go (desktop and CLI) | [Functional beverage tutorial](tutorial-beverage.md) |
 | Step-by-step: should you buy a house to rent out? IRR, scenarios and a deal memo (desktop and CLI) | [Real estate tutorials](tutorial-real-estate.md): [residential](tutorial-real-estate-residential.md) |
 | Step-by-step: buy a multi-tenant commercial building — levered IRR, DSCR, scenarios and a deal memo (desktop and CLI) | [Commercial real estate tutorial](tutorial-real-estate-commercial.md) |

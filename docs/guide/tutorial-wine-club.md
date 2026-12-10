@@ -358,9 +358,9 @@ kind. Members earn points on what they spend: $306 a year of club wine and, as a
 number, $120 a year in the tasting room. Points are counted in dollars of wine at shelf price,
 but a redeemed point costs the winery only the wine's production cost: $95 for every $360 of
 points. Some points are never used (breakage, uncertain, about 20%, more if points expire);
-the rest are used three months after they are earned. A programme costs $12,000 a year to run and cuts churn by an
-uncertain amount, which may differ for first-year and longer-standing members. The template has
-four designs, each a named scenario:
+the rest are used three months after they are earned. A programme costs $12,000 a year to run
+and cuts churn by an uncertain amount, which may differ for first-year and longer-standing
+members. The template has four designs, each a named scenario:
 
 - `flat_points`: 5% back in points for everyone;
 - `anniversary_bonus`: flat points plus a $30 bottle in points at each membership anniversary,

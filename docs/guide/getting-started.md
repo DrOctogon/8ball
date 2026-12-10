@@ -19,7 +19,7 @@ The Python examples assume the local `eightball` extension was installed with `m
 
 [Tutorial: should a winery pay for frost protection?](tutorial-winery.md) builds a small decision model from scratch in the desktop app (with the same steps on the command line), runs it, reads certainty and percentiles, runs a tornado chart and compares the result with a full template.
 
-[Tutorial: grow and keep a wine club](tutorial-wine-club.md) builds a five-year monthly club model with first-year and tenured members, then uses the wine club templates to choose a club design, retention spend, tiers and a sign-up budget, with a Pareto front, a 5th-percentile risk view and the value of information.
+[Tutorial: grow and keep a wine club](tutorial-wine-club.md) builds a five-year monthly club model with first-year and tenured members, then uses the wine club templates to choose a club design, retention spend, tiers, a sign-up budget and a loyalty programme, with a Pareto front, a 5th-percentile risk view and the value of information.
 
 [Tutorial: a functional drink launch, go or no-go](tutorial-beverage.md) builds and judges a small retail-launch model the same way, in the desktop app and on the command line.
 

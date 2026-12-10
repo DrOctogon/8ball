@@ -397,7 +397,7 @@ VOI)**; in **Run settings ▾** enter **Seed** `7`; then **Decisions → Scenari
 | Flat points | $2.76M | $2.09M | +$67,500 | 71.2% | 3,624 | $3,984 |
 | Anniversary bonus | $2.74M | $2.07M | +$47,800 | 62.9% | 3,770 | $9,642 |
 | Silver and Gold | $2.87M | $2.19M | +$177,900 | 92.3% | 3,745 | $5,752 |
-| Expiring points | $2.63M | $2.00M | −$55,400 | 14.6% | 3,487 | $2,937 |
+| Expiring points | $2.63M | $2.00M | −$54,100 | 15.1% | 3,487 | $2,877 |
 
 **What it means.** Silver and Gold is best on average and in a bad case (the 5th percentile),
 and beats no programme in 92.3% of trials. The anniversary bonus keeps the most members, but it
@@ -405,7 +405,7 @@ gives a bottle a year to every member past the first year while its extra effect
 churn only, and it owes the most points at year 5. Expiring points give away less wine, but with
 half the effect on churn they do not pay for the programme's cost and lose to no programme. If
 the programme's cost stopped at year 5, each programme would gain $77,867 more (expiring points
-would then gain about $22,400). At the most likely values the gains are smaller (Silver and Gold
+would then gain about $23,800). At the most likely values the gains are smaller (Silver and Gold
 +$86,696, flat points +$17,272, the anniversary bonus −$25,259): the template's header checks
 these by hand.
 

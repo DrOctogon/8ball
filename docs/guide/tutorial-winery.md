@@ -205,4 +205,5 @@ What the template adds, and how it compares:
 Read the header of the template (the **YAML** tab) for the data source, its limits (a coarse
 grid cell that misses the cold air pooling on the valley floor) and the assumptions to replace
 with your own block's numbers. The other winery templates are listed in
-[Build a model](build-a-model.md#winery-templates).
+[Build a model](build-a-model.md#winery-templates). Next: [Tutorial: grow and keep a wine
+club](tutorial-wine-club.md) uses the five wine club templates.

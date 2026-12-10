@@ -2,14 +2,14 @@
 
 A winery's club is worth what its members buy over the years, so two numbers drive it: how many
 people join and how long they stay. In this tutorial you build a five-year model of a club from
-scratch, value the members still in the club after five years, then use the five wine club
-templates to choose a club design, retention spend, tiers and a sign-up budget, look at the
-trade-off between club value and club size, check the bad case and find out which effect is
-worth measuring before you spend on it.
+scratch, value the members still in the club after five years, then use the six wine club
+templates to choose a club design, retention spend, tiers, a sign-up budget and a loyalty
+programme, look at the trade-off between club value and club size, check the bad case and find
+out which effect is worth measuring before you spend on it.
 
 Each step shows the desktop app first and then the same step on the command line. The command
 blocks are run by the documentation tests, so their output is the output you will see. Plan for
-about 40 minutes.
+about 50 minutes.
 
 **What you need:** the desktop app, or the `8ball` command built from a source checkout (see
 [Getting started](getting-started.md)). Run the commands in a folder that contains the 8ball
@@ -351,6 +351,99 @@ Knowing everything would be worth about **$60,500**; knowing the events' maximum
 about **$37,100** (61% of it), outreach's about $13,500 and onboarding's about $8,000. Measure the
 events effect first, and spend less than about $37,000 on the test.
 
+## 10. Loyalty points: compare programmes as scenarios
+
+`winery-club-loyalty-points` asks whether to give members points they redeem for wine, and which
+kind. Members earn points on what they spend: $306 a year of club wine and, as an illustrative
+number, $120 a year in the tasting room. Points are counted in dollars of wine at shelf price,
+but a redeemed point costs the winery only the wine's production cost: $95 for every $360 of
+points. Some points are never used (breakage, uncertain, about 20%, more if points expire);
+the rest are used three months after they are earned. A programme costs $12,000 a year to run and cuts churn by an
+uncertain amount, which may differ for first-year and longer-standing members. The template has
+four designs, each a named scenario:
+
+- `flat_points`: 5% back in points for everyone;
+- `anniversary_bonus`: flat points plus a $30 bottle in points at each membership anniversary,
+  meant to get new members through their first year (a further, uncertain cut in first-year
+  churn);
+- `status_tiers`: Silver members (first year) earn 5% and Gold members (after the first year)
+  7.5%, with a further, uncertain cut in tenured churn;
+- `expiring_points`: flat points that expire 12 months after they are earned: more points go
+  unused, but the cuts in churn are taken as half as large.
+
+The template's base run is **no programme**, so a plain **▶ Run** shows the club without one.
+Club value here also subtracts the points earned but not yet used at year 5, valued at what the
+wine for them will cost (a cash obligation for planning, not an accounting figure), and it keeps
+charging the programme's $12,000 a year after year 5: the club's own fixed cost is the same with
+or without a programme, a programme's is not. `gain_vs_no_programme` is a trial's club value less
+the same trial's club value without a programme; its **certainty** is the chance that the
+programme beats none. `8ball scenarios` runs every design with the same random numbers, so the
+differences come from the designs, not from sampling.
+
+**Desktop.** Open **Wine: club loyalty points, four designs against no programme (scenarios,
+VOI)**; in **Run settings ▾** enter **Seed** `7`; then **Decisions → Scenarios** and press
+**Compare scenarios**.
+
+```sh run
+8ball scenarios templates/winery-club-loyalty-points.8ball.yaml --seed 7
+# => [4] status_tiers  (5000 trials · seed 7 · latin_hypercube)
+# => 2,865,589 (+177,900) *
+# => 92.3% (+92.3%) *
+```
+
+| Design | Mean club value | P5 club value | Gain over none | Beats none | Members at year 5 | Points owed at year 5 |
+|---|---|---|---|---|---|---|
+| No programme (base) | $2.69M | $2.06M | | | 3,355 | $0 |
+| Flat points | $2.76M | $2.09M | +$67,500 | 71.2% | 3,624 | $3,984 |
+| Anniversary bonus | $2.74M | $2.07M | +$47,800 | 62.9% | 3,770 | $9,642 |
+| Silver and Gold | $2.87M | $2.19M | +$177,900 | 92.3% | 3,745 | $5,752 |
+| Expiring points | $2.63M | $2.00M | −$55,400 | 14.6% | 3,487 | $2,937 |
+
+**What it means.** Silver and Gold is best on average and in a bad case (the 5th percentile),
+and beats no programme in 92.3% of trials. The anniversary bonus keeps the most members, but it
+gives a bottle a year to every member past the first year while its extra effect is on first-year
+churn only, and it owes the most points at year 5. Expiring points give away less wine, but with
+half the effect on churn they do not pay for the programme's cost and lose to no programme. If
+the programme's cost stopped at year 5, each programme would gain $77,867 more (expiring points
+would then gain about $22,400). At the most likely values the gains are smaller (Silver and Gold
++$86,696, flat points +$17,272, the anniversary bonus −$25,259): the template's header checks
+these by hand.
+
+The same comparison as a decision: `8ball voi` compares a model's decisions, and a scenario cannot
+set a decision, so the template repeats the choice as the decision `choose_programme` (0 none,
+1 flat, 2 anniversary, 3 Silver and Gold, 4 expiring). When it is above 0 it wins; at 0, its
+value in a plain run and in the scenarios, the scenario's design is used. A decision table over
+it gives the scenarios' club values, the mean and the 5th percentile.
+
+**Desktop.** **Decisions → Decision table · 2D**: **Decision** `choose_programme`, **Across**
+none, **Output** `club_value`, **Seed** `7`; **Run table**, then again with **Statistic**
+`percentile` and **p** `0.05`.
+
+```sh run
+8ball decision-table templates/winery-club-loyalty-points.8ball.yaml --vars choose_programme --output club_value --seed 7
+# => best: {"choose_programme":3.0} → 2865588.7336
+8ball decision-table templates/winery-club-loyalty-points.8ball.yaml --vars choose_programme --output club_value --stat percentile --p 0.05 --seed 7
+# => best: {"choose_programme":3.0} → 2185353.2013
+```
+
+**Which effect to measure first.** **Decisions → Value of information**, **Output**
+`club_value`; **Compute value of information**.
+
+```sh run
+8ball voi templates/winery-club-loyalty-points.8ball.yaml --output club_value --seed 7
+# => EVPI (perfect information on everything): 5589.057530
+# => gold_cut                        592.687202       11%
+```
+
+Knowing every effect before choosing would be worth only about **$5,600**, small next to the
+gain of about $178,000: the choice hardly depends on them. The one to measure first is Gold's
+further cut in tenured churn (about $590, 11%); the basic cut in tenured churn is worth about $45
+and the others nothing. Do not pay for a test before launching: launch Silver and Gold and watch
+whether Gold members leave less often than members did before.
+
+Loyalty, rebate and free-product promotions for alcohol are regulated by the states, and some
+restrict them: check your state's rules before launching; this model does not check legality.
+
 ## What to do
 
 For this illustrative club:
@@ -371,9 +464,14 @@ For this illustrative club:
    club value.
 6. **Fill the tasting room and referrals first, then events; no online ads** until a test shows
    ad members cost less or stay longer.
+7. **If your state allows it, give Silver and Gold loyalty points**: about $178,000 of club
+   value over no programme, better in 92.3% of trials, with about $5,750 of points owed at year
+   5. Do not make the points expire. A test before launching is worth little (about $5,600 for
+   knowing every effect).
 
 Each template changes one thing against today's club, so the gains above are not simply added
-up: a new design changes what retention spend is worth, and the other way round. Replace the
+up: a new design changes what retention spend is worth, and the other way round, and loyalty
+points and retention spend both cut the same churn. Replace the
 illustrative numbers with your own club's data (sign-ups, cancellations by tenure, costs) before
 acting on any of these. The other winery templates are listed in
 [Build a model](build-a-model.md#winery-templates); the frost-protection tutorial is

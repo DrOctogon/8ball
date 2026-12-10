@@ -1,0 +1,22 @@
+story_id: e43s07
+title: winery-club-loyalty-points
+spec: e43s07-loyalty-points.md
+status: done
+bcps: 1
+risk: P3
+tasks:
+  - id: 1
+    description: "Write the template with its scenarios, hand check and seed-7 results"
+    verify: "8ball validate --strict; 8ball scenarios --seed 7; independent recomputation (cohorts, run-off, modes, trials.csv)"
+    risk: P3
+    status: done
+  - id: 2
+    description: "Register, test and document it (registry, Python, gallery count, build-a-model, changelog, what's new)"
+    verify: "cargo test -p eightball-templates -p eightball-cli; python template tests; Playwright gallery test"
+    risk: P3
+    status: done
+  - id: 3
+    description: "Tutorial step: loyalty points as scenarios, decision table and value of information"
+    verify: "doc examples (cargo test -p eightball-cli --test doc_examples)"
+    risk: P3
+    status: done

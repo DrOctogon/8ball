@@ -1,0 +1,252 @@
+
+total_units  (base case, all assumptions at median: 44,390.44)
+  assumption                       P10           P90         swing
+  base_velocity              17,046.51     81,960.49     64,913.98
+  amazon_base_packs          38,257.00     53,691.62     15,434.62
+  target_doors               37,972.42     52,093.09     14,120.67
+  elasticity                 38,861.85     50,795.26     11,933.40
+  self_dist_doors            43,567.41     45,213.46      1,646.05
+  cogs_multiplier            44,390.44     44,390.44             0
+  self_dist_cost             44,390.44     44,390.44             0
+  cac                        44,390.44     44,390.44             0
+  repeat_share               44,390.44     44,390.44             0
+  repeat_retention           44,390.44     44,390.44             0
+  dtc_ship_per_pack          44,390.44     44,390.44             0
+
+retail_velocity  (base case, all assumptions at median: 1.9263)
+  assumption                       P10           P90         swing
+  base_velocity                 1.1100        2.9746        1.8647
+  elasticity                    1.8966        1.9510        0.0543
+  cogs_multiplier               1.9263        1.9263             0
+  self_dist_doors               1.9263        1.9263             0
+  target_doors                  1.9263        1.9263             0
+  self_dist_cost                1.9263        1.9263             0
+  cac                           1.9263        1.9263             0
+  repeat_share                  1.9263        1.9263             0
+  repeat_retention              1.9263        1.9263             0
+  dtc_ship_per_pack             1.9263        1.9263             0
+  amazon_base_packs             1.9263        1.9263             0
+
+cumulative_profit_m18  (base case, all assumptions at median: -96,063.34)
+  assumption                       P10           P90         swing
+  base_velocity            -116,940.40    -65,434.53     51,505.87
+  amazon_base_packs        -106,838.98    -78,620.90     28,218.08
+  self_dist_doors           -69,889.29    -95,077.87     25,188.58
+  elasticity               -108,464.50    -86,464.02     22,000.49
+  target_doors              -69,556.47    -88,941.97     19,385.50
+  cogs_multiplier           -91,416.53   -102,240.71     10,824.18
+  self_dist_cost            -95,859.62    -96,296.24        436.63
+  cac                       -96,063.34    -96,063.34             0
+  repeat_share              -96,063.34    -96,063.34             0
+  repeat_retention          -96,063.34    -96,063.34             0
+  dtc_ship_per_pack         -96,063.34    -96,063.34             0
+
+peak_cash_need  (base case, all assumptions at median: 149,274.40)
+  assumption                       P10           P90         swing
+  base_velocity             168,820.18    130,400.73     38,419.46
+  amazon_base_packs         157,703.41    130,728.52     26,974.89
+  self_dist_doors           124,263.94    148,087.19     23,823.25
+  elasticity                158,832.69    138,923.75     19,908.94
+  target_doors              123,462.68    141,278.87     17,816.19
+  cogs_multiplier           141,712.02    159,327.67     17,615.65
+  self_dist_cost            149,070.68    149,507.30        436.63
+  cac                       149,274.40    149,274.40             0
+  repeat_share              149,274.40    149,274.40             0
+  repeat_retention          149,274.40    149,274.40             0
+  dtc_ship_per_pack         149,274.40    149,274.40             0
+
+breakeven_month  (base case, all assumptions at median: 19.0000)
+  assumption                       P10           P90         swing
+  cogs_multiplier              19.0000       19.0000             0
+  elasticity                   19.0000       19.0000             0
+  base_velocity                19.0000       19.0000             0
+  self_dist_doors              19.0000       19.0000             0
+  target_doors                 19.0000       19.0000             0
+  self_dist_cost               19.0000       19.0000             0
+  cac                          19.0000       19.0000             0
+  repeat_share                 19.0000       19.0000             0
+  repeat_retention             19.0000       19.0000             0
+  dtc_ship_per_pack            19.0000       19.0000             0
+  amazon_base_packs            19.0000       19.0000             0
+
+inventory_writeoff  (base case, all assumptions at median: 23,692.57)
+  assumption                       P10           P90         swing
+  base_velocity              42,994.57             0     42,994.57
+  self_dist_doors                    0     22,894.30     22,894.30
+  target_doors                       0     16,800.72     16,800.72
+  elasticity                 28,354.04     21,745.08      6,608.95
+  amazon_base_packs          25,627.53     19,107.86      6,519.66
+  cogs_multiplier            23,692.57     23,692.57             0
+  self_dist_cost             23,692.57     23,692.57             0
+  cac                        23,692.57     23,692.57             0
+  repeat_share               23,692.57     23,692.57             0
+  repeat_retention           23,692.57     23,692.57             0
+  dtc_ship_per_pack          23,692.57     23,692.57             0
+
+ending_inventory  (base case, all assumptions at median: 46,316.99)
+  assumption                       P10           P90         swing
+  self_dist_doors            20,832.59     46,292.24     25,459.65
+  target_doors               26,427.58     45,506.19     19,078.61
+  base_velocity              47,158.91     32,439.51     14,719.41
+  elasticity                 39,984.11     41,859.66      1,875.55
+  amazon_base_packs          43,315.48     41,600.52      1,714.96
+  cogs_multiplier            46,316.99     46,316.99             0
+  self_dist_cost             46,316.99     46,316.99             0
+  cac                        46,316.99     46,316.99             0
+  repeat_share               46,316.99     46,316.99             0
+  repeat_retention           46,316.99     46,316.99             0
+  dtc_ship_per_pack          46,316.99     46,316.99             0
+
+production_runs  (base case, all assumptions at median: 4.0000)
+  assumption                       P10           P90         swing
+  elasticity                    3.0000        4.0000        1.0000
+  base_velocity                 3.0000        4.0000        1.0000
+  self_dist_doors               3.0000        4.0000        1.0000
+  target_doors                  3.0000        4.0000        1.0000
+  amazon_base_packs             3.0000        4.0000        1.0000
+  cogs_multiplier               4.0000        4.0000             0
+  self_dist_cost                4.0000        4.0000             0
+  cac                           4.0000        4.0000             0
+  repeat_share                  4.0000        4.0000             0
+  repeat_retention              4.0000        4.0000             0
+  dtc_ship_per_pack             4.0000        4.0000             0
+
+blended_cogs  (base case, all assumptions at median: 1.8131)
+  assumption                       P10           P90         swing
+  base_velocity                 4.2834        1.1724        3.1110
+  self_dist_doors               1.2213        1.7826        0.5613
+  elasticity                    2.0540        1.7008        0.3532
+  amazon_base_packs             1.9726        1.6202        0.3524
+  target_doors                  1.2536        1.5551        0.3015
+  cogs_multiplier               1.7084        1.9522        0.2438
+  self_dist_cost                1.8131        1.8131             0
+  cac                           1.8131        1.8131             0
+  repeat_share                  1.8131        1.8131             0
+  repeat_retention              1.8131        1.8131             0
+  dtc_ship_per_pack             1.8131        1.8131             0
+
+retail_units_total  (base case, all assumptions at median: 31,236.86)
+  assumption                       P10           P90         swing
+  base_velocity               3,892.93     68,806.91     64,913.98
+  target_doors               24,818.84     38,939.51     14,120.67
+  self_dist_doors            30,413.83     32,059.88      1,646.05
+  elasticity                 30,383.62     31,953.78      1,570.16
+  cogs_multiplier            31,236.86     31,236.86             0
+  self_dist_cost             31,236.86     31,236.86             0
+  cac                        31,236.86     31,236.86             0
+  repeat_share               31,236.86     31,236.86             0
+  repeat_retention           31,236.86     31,236.86             0
+  dtc_ship_per_pack          31,236.86     31,236.86             0
+  amazon_base_packs          31,236.86     31,236.86             0
+
+dtc_units_total  (base case, all assumptions at median: 0)
+  assumption                       P10           P90         swing
+  cogs_multiplier                    0             0             0
+  elasticity                         0             0             0
+  base_velocity                      0             0             0
+  self_dist_doors                    0             0             0
+  target_doors                       0             0             0
+  self_dist_cost                     0             0             0
+  cac                                0             0             0
+  repeat_share                       0             0             0
+  repeat_retention                   0             0             0
+  dtc_ship_per_pack                  0             0             0
+  amazon_base_packs                  0             0             0
+
+amazon_units_total  (base case, all assumptions at median: 13,153.58)
+  assumption                       P10           P90         swing
+  amazon_base_packs           7,020.14     22,454.76     15,434.62
+  elasticity                  8,478.24     18,841.48     10,363.24
+  base_velocity              13,153.58     13,153.58    9.0949e-12
+  target_doors               13,153.58     13,153.58    7.2760e-12
+  cogs_multiplier            13,153.58     13,153.58             0
+  self_dist_doors            13,153.58     13,153.58             0
+  self_dist_cost             13,153.58     13,153.58             0
+  cac                        13,153.58     13,153.58             0
+  repeat_share               13,153.58     13,153.58             0
+  repeat_retention           13,153.58     13,153.58             0
+  dtc_ship_per_pack          13,153.58     13,153.58             0
+
+final_doors  (base case, all assumptions at median: 353.94)
+  assumption                       P10           P90         swing
+  base_velocity                45.0000        522.07        477.07
+  target_doors                  272.95        451.15        178.20
+  elasticity                    349.18        357.90        8.7163
+  self_dist_doors               350.98        356.91        5.9351
+  cogs_multiplier               353.94        353.94             0
+  self_dist_cost                353.94        353.94             0
+  cac                           353.94        353.94             0
+  repeat_share                  353.94        353.94             0
+  repeat_retention              353.94        353.94             0
+  dtc_ship_per_pack             353.94        353.94             0
+  amazon_base_packs             353.94        353.94             0
+
+dtc_ltv_to_cac  (base case, all assumptions at median: 0.3344)
+  assumption                       P10           P90         swing
+  cac                           0.4616        0.2477        0.2139
+  elasticity                    0.2980        0.3676        0.0695
+  repeat_retention              0.3101        0.3698        0.0596
+  repeat_share                  0.3131        0.3629        0.0498
+  cogs_multiplier               0.3344        0.3344             0
+  base_velocity                 0.3344        0.3344             0
+  self_dist_doors               0.3344        0.3344             0
+  target_doors                  0.3344        0.3344             0
+  self_dist_cost                0.3344        0.3344             0
+  dtc_ship_per_pack             0.3344        0.3344             0
+  amazon_base_packs             0.3344        0.3344             0
+
+self_dist_contribution  (base case, all assumptions at median: 0.0368)
+  assumption                       P10           P90         swing
+  cogs_multiplier               0.0368        0.0368             0
+  elasticity                    0.0368        0.0368             0
+  base_velocity                 0.0368        0.0368             0
+  self_dist_doors               0.0368        0.0368             0
+  target_doors                  0.0368        0.0368             0
+  self_dist_cost                0.0368        0.0368             0
+  cac                           0.0368        0.0368             0
+  repeat_share                  0.0368        0.0368             0
+  repeat_retention              0.0368        0.0368             0
+  dtc_ship_per_pack             0.0368        0.0368             0
+  amazon_base_packs             0.0368        0.0368             0
+
+distributor_contribution  (base case, all assumptions at median: 0.3026)
+  assumption                       P10           P90         swing
+  cogs_multiplier               0.3026        0.3026             0
+  elasticity                    0.3026        0.3026             0
+  base_velocity                 0.3026        0.3026             0
+  self_dist_doors               0.3026        0.3026             0
+  target_doors                  0.3026        0.3026             0
+  self_dist_cost                0.3026        0.3026             0
+  cac                           0.3026        0.3026             0
+  repeat_share                  0.3026        0.3026             0
+  repeat_retention              0.3026        0.3026             0
+  dtc_ship_per_pack             0.3026        0.3026             0
+  amazon_base_packs             0.3026        0.3026             0
+
+dtc_contribution  (base case, all assumptions at median: 1.0177)
+  assumption                       P10           P90         swing
+  cogs_multiplier               1.0177        1.0177             0
+  elasticity                    1.0177        1.0177             0
+  base_velocity                 1.0177        1.0177             0
+  self_dist_doors               1.0177        1.0177             0
+  target_doors                  1.0177        1.0177             0
+  self_dist_cost                1.0177        1.0177             0
+  cac                           1.0177        1.0177             0
+  repeat_share                  1.0177        1.0177             0
+  repeat_retention              1.0177        1.0177             0
+  dtc_ship_per_pack             1.0177        1.0177             0
+  amazon_base_packs             1.0177        1.0177             0
+
+amazon_contribution  (base case, all assumptions at median: 1.5250)
+  assumption                       P10           P90         swing
+  cogs_multiplier               1.5250        1.5250             0
+  elasticity                    1.5250        1.5250             0
+  base_velocity                 1.5250        1.5250             0
+  self_dist_doors               1.5250        1.5250             0
+  target_doors                  1.5250        1.5250             0
+  self_dist_cost                1.5250        1.5250             0
+  cac                           1.5250        1.5250             0
+  repeat_share                  1.5250        1.5250             0
+  repeat_retention              1.5250        1.5250             0
+  dtc_ship_per_pack             1.5250        1.5250             0
+  amazon_base_packs             1.5250        1.5250             0

@@ -1,0 +1,7183 @@
+{
+  "receipt": {
+    "run_id": "3793f1ca13535fb0",
+    "model_sha256": "af2550f80af1a21e55183420844ad02a74c2fd7b32bf887b837c8e8c19f9851f",
+    "engine": "8ball",
+    "engine_version": "1.0.0-rc.1",
+    "platform": "aarch64-macos",
+    "rng": "philox4x32-10",
+    "seed": 1,
+    "sampling": "monte_carlo",
+    "lhs_block": 1000,
+    "block_size": 4096,
+    "sensitivity_trials": 5000,
+    "trials_requested": 5000,
+    "trials_run": 5000,
+    "stop_reason": "trials_reached",
+    "decisions": {
+      "amazon_price_per_can": 3.5,
+      "coffee_amazon_price_per_can": 3.5,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 4.9
+    },
+    "started_at_unix_ms": 1796158378155,
+    "duration_ms": 98,
+    "outputs_sha256": {
+      "amazon_contribution_first_run": "aafd9b0d7e298ec300b839abe34505e1b6ab887c796b62c8ae9ef8a590cadc5b",
+      "amazon_contribution_later": "97c79eae4711814ff9b0f280ad3b31eb7e17c55d19fbb0772cc719efba937bbf",
+      "amazon_first_run_cans": "2c9524a902b6a4ad8558b765e77d998f2a6092ccab3a5b173c00d36fb0d51a46",
+      "amazon_floor_price_first_run": "9bf993d31c95e3a0d52ae38b28f2a1041a22a1fd032f90fb3b560484b4d0c654",
+      "amazon_floor_price_later": "aa5a4ca04ae34c921cadca11574347293176299a62f5332f586f29415eb8143d",
+      "amazon_units_total": "5e573cd7d89e31f19fcd136eb8095eb8cb7b289a510b7b26686dc38cbfaf9c22",
+      "breakeven_month": "0e5f291347a92512a559714db6bcdfcc213e0a197aeaebbdd4c036494f7ea886",
+      "coffee_distributor_first_run_cans": "67e3b254c355ddd029c12d45c505a4c15fbf954b4f97b536aa5d5c59f0aae611",
+      "coffee_first_run_floor_shortfall": "4899c1f4be0244ec52596f773e5be787cb6fc37052c6ec64d7b507daa3b534f1",
+      "coffee_first_run_sellout_month": "0e8addcda431b80af44a498bfd03ba776e29a39b7a2e33349d9267ae67e512ff",
+      "coffee_production_runs": "be7aebca36c5942d9133af42370088d1b5433bdc051fbbdc4d38df99b7782cdc",
+      "coffee_units_total": "d518464b9e9630893c639673a6827ce6ca4943dc366db6a3a7a92a31236725d0",
+      "coffee_velocity": "844e4a24d4034bffd6c3aa40e227043dc2ddb3bd279fe29a4536abab41086087",
+      "contribution_m18": "fbb2378f1833c0b1cbbdaffe31761366131f0ea9b1c58eb5673d6df24e58e03f",
+      "costs_m18": "1853abd5d82e1971bd2d06e1fe1416f2634d603d63cf136cf56f7b12591b57c5",
+      "cumulative_profit_m18": "c5121add3bfa3f8e6d663281ff02bb73aaea11b2e4e0f065a7a7cbb3e6f28d6a",
+      "distributor_contribution_first_run": "e3ef76151b9e2f214b55e24a1f80b15b42153fa63e2496c06c3ab272580c1202",
+      "distributor_contribution_later": "3868259e6fe743ea81ed89b32a0423d310ae09f4c1eb345fe5e329ab0877c863",
+      "distributor_first_run_cans": "9c3529475fda9738731dfd9831321da8f73d60cbd8b9e8e69e7b6f41ca9b52e8",
+      "distributor_net": "dad339f8ecca421c9b7799e1b90d3bd60f575a513274065ef5de1799ae8280b7",
+      "distributor_price": "dac846bd61ffc95b11cc51ee07f96bf5997ab7e184503e9e799eb188c47f243b",
+      "dtc_contribution_first_run": "1f75ec01033b4a9433ca742f42f7f4d4bc62c7183b1874e260203ba4eb4c173d",
+      "dtc_contribution_later": "9ec57c23c0582ce070af54a76cb401a51736d7441b672f4da5cc8a5979c0885e",
+      "dtc_first_run_cans": "e7e2dcff542de95352682dc186432e98f0188084896773f1973276b0577d5305",
+      "dtc_floor_price_first_run": "b6568be4244c24881cc2ed6b5584a79ed8b2f332deaec8278d616368692c8350",
+      "dtc_floor_price_later": "ba9366ae36fa76d08bb6c04a1e80a6e8004222bd4342195091bfa5ad3cb73a68",
+      "dtc_ltv_to_cac": "1733f0ef4969fb17aaa434bc97bf249802abed92b048417d016165a439b338e6",
+      "dtc_spend_total": "e7e2dcff542de95352682dc186432e98f0188084896773f1973276b0577d5305",
+      "dtc_units_total": "e7e2dcff542de95352682dc186432e98f0188084896773f1973276b0577d5305",
+      "ending_inventory": "496a0f0b86ac926c9bbdcb5d0e29992a936c915134446b534d1b4bffe59c625d",
+      "final_doors": "db426901af4fafcf6179fc847e0161f061eea4e4c7cd996f50636c9dba630218",
+      "first_run_floor_shortfall": "e3067b7c95eb1091b42af4c52a9cdd6b6361fa013893e0f412827d2cdcc24808",
+      "first_run_sellout_month": "cd19db41747eab9e1a095a096b3bb1e716b81a0bf230bd284d8e7d4fe1e07bb4",
+      "original_units_total": "fae06b458c2ce8890ac82071b0da9340eed9deee81f5c9a5fd84d4924258a353",
+      "original_velocity_after": "38ebb08f369cae71ab60c54b4f78a56875e85e5c37e13059fc713429eddd46aa",
+      "peak_cash_need": "8e96edd45845d02385ad2b0590c1a16e4a07481cf97cc15fe2874e34af6f8582",
+      "production_runs": "202a0d01fab94f5b6eff69b66c5952de068a9c817b695623c209d3186cd23a45",
+      "retail_units_total": "8e719197f94674113123e1907c8f19b7eaa727ea1396cf05fcfb6ba2d5473097",
+      "retail_velocity": "94d1575980b2953af2abd631bbab36208e33c3d215c6b3410f327bdac3eda240",
+      "self_dist_contribution_first_run": "97a90522405907ec372dd4e8d260c088146c4a0bee2fea22128c81d9cb6ed221",
+      "self_dist_contribution_later": "2912e6d4de4edd718d4b26761d4898e0b461b7a43b762b52e70d8f9e73cb649f",
+      "self_dist_first_run_cans": "233c287343458c8a09019809ba8ac197c619b742f0fd3765a0cf2060174359d2",
+      "self_dist_net": "9fa15ae736b08439de5e286152479e346142bcd26422358cfa03e4c5078fde59",
+      "total_units": "0ee7be6dd7d3c607272c261e26e929725396bac31e5e93c11a8e9a0eb7a999a7",
+      "wholesale_price": "a8d12a76ae897a2be1c497e03a14692a1a36f20171309c191e27b50a79a545b0"
+    }
+  },
+  "outputs": [
+    {
+      "name": "total_units",
+      "label": "Cans sold over the horizon (both products)",
+      "summary": {
+        "count": 5000,
+        "mean": 149039.03838387868,
+        "median": 141099.89216724515,
+        "std": 75741.60992158427,
+        "variance": 5736791473.513433,
+        "skewness": 0.529567276188183,
+        "kurtosis": 2.916677290056594,
+        "coeff_of_variation": 0.5081998028362019,
+        "min": 17102.097542687912,
+        "max": 453959.92034469976,
+        "range": 436857.82280201185,
+        "mean_std_error": 1071.1481198707704
+      },
+      "percentiles": [
+        [
+          0.0,
+          17102.097542687912
+        ],
+        [
+          0.01,
+          26483.533830294105
+        ],
+        [
+          0.05,
+          38993.112121055274
+        ],
+        [
+          0.1,
+          51031.263364049744
+        ],
+        [
+          0.2,
+          79478.07573271533
+        ],
+        [
+          0.25,
+          91866.4645382537
+        ],
+        [
+          0.3,
+          104585.79535898314
+        ],
+        [
+          0.4,
+          123402.54729216723
+        ],
+        [
+          0.5,
+          141099.89216724515
+        ],
+        [
+          0.6,
+          160533.57742572855
+        ],
+        [
+          0.7,
+          184109.76404302806
+        ],
+        [
+          0.75,
+          197757.3841739388
+        ],
+        [
+          0.8,
+          213162.15090683292
+        ],
+        [
+          0.9,
+          255307.56093616635
+        ],
+        [
+          0.95,
+          287045.65677928063
+        ],
+        [
+          0.99,
+          348502.70117330144
+        ],
+        [
+          1.0,
+          453959.92034469976
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.8939866059354642,
+          "contribution_to_variance": 0.8320713719049344
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.27995738588629543,
+          "contribution_to_variance": 0.08159854505119406
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.1955149355965974,
+          "contribution_to_variance": 0.03979774218857467
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.16115828977433158,
+          "contribution_to_variance": 0.027039823708451937
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.11395966670238666,
+          "contribution_to_variance": 0.013520753546927432
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.0707658575506343,
+          "contribution_to_variance": -0.00521370078858713
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.018074040818961634,
+          "contribution_to_variance": 0.000340101911946723
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.014235823193432928,
+          "contribution_to_variance": 0.0002109909010736692
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.013016678152667126,
+          "contribution_to_variance": -0.00017640012530886737
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": -0.004654257306170292,
+          "contribution_to_variance": -0.000022552741093136426
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.002768528174741127,
+          "contribution_to_variance": 7.979881662928855e-6
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": -0.00018915389556615583,
+          "contribution_to_variance": -3.725024518213983e-8
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "original_units_total",
+      "label": "First drink cans",
+      "summary": {
+        "count": 5000,
+        "mean": 68271.52774869987,
+        "median": 64995.33936064728,
+        "std": 32996.31644788706,
+        "variance": 1088756899.129102,
+        "skewness": 0.5279961595697225,
+        "kurtosis": 2.97932306512648,
+        "coeff_of_variation": 0.48331006403347154,
+        "min": 9245.381372913214,
+        "max": 209950.85507893146,
+        "range": 200705.47370601824,
+        "mean_std_error": 466.6383822895631
+      },
+      "percentiles": [
+        [
+          0.0,
+          9245.381372913214
+        ],
+        [
+          0.01,
+          13455.33535428021
+        ],
+        [
+          0.05,
+          19504.123106697032
+        ],
+        [
+          0.1,
+          25785.961332436298
+        ],
+        [
+          0.2,
+          38733.47486289301
+        ],
+        [
+          0.25,
+          43447.470274971034
+        ],
+        [
+          0.3,
+          48513.71435890449
+        ],
+        [
+          0.4,
+          56894.570661812635
+        ],
+        [
+          0.5,
+          64995.33936064728
+        ],
+        [
+          0.6,
+          73929.63957577411
+        ],
+        [
+          0.7,
+          83939.0373306441
+        ],
+        [
+          0.75,
+          89583.84707943247
+        ],
+        [
+          0.8,
+          96041.38430284786
+        ],
+        [
+          0.9,
+          113901.51595760704
+        ],
+        [
+          0.95,
+          127524.12357491918
+        ],
+        [
+          0.99,
+          152851.0202141854
+        ],
+        [
+          1.0,
+          209950.85507893146
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.8629030766921231,
+          "contribution_to_variance": 0.7948554371896056
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.3168708798748352,
+          "contribution_to_variance": 0.10718370718017596
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.181290150003606,
+          "contribution_to_variance": 0.03508427698504524
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.17713234404529377,
+          "contribution_to_variance": -0.03349344765598021
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.1257050224682009,
+          "contribution_to_variance": 0.016868224577575433
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": -0.10506040298641611,
+          "contribution_to_variance": -0.011782629971215845
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.017610381056415242,
+          "contribution_to_variance": 0.0003310561203349911
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.011403929352157173,
+          "contribution_to_variance": 0.000138826748087781
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.01123410851336434,
+          "contribution_to_variance": -0.00013472287541282853
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.010002920464116818,
+          "contribution_to_variance": 0.00010681143398264948
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": -0.004007481760299271,
+          "contribution_to_variance": -0.00001714380519468848
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": -0.001865623850624954,
+          "contribution_to_variance": -3.715457388818329e-6
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "coffee_units_total",
+      "label": "Coffee cans",
+      "summary": {
+        "count": 5000,
+        "mean": 80767.51063517884,
+        "median": 74137.58785716808,
+        "std": 46432.608986046005,
+        "variance": 2155987177.25104,
+        "skewness": 0.7867264098424055,
+        "kurtosis": 3.4963266703093563,
+        "coeff_of_variation": 0.574892164199276,
+        "min": 6043.3321592032535,
+        "max": 292684.75070766325,
+        "range": 286641.41854846,
+        "mean_std_error": 656.6562536443311
+      },
+      "percentiles": [
+        [
+          0.0,
+          6043.3321592032535
+        ],
+        [
+          0.01,
+          11629.85877274205
+        ],
+        [
+          0.05,
+          18439.09642406098
+        ],
+        [
+          0.1,
+          24248.281959244185
+        ],
+        [
+          0.2,
+          37932.14208591011
+        ],
+        [
+          0.25,
+          45286.563990367955
+        ],
+        [
+          0.3,
+          51790.263303998705
+        ],
+        [
+          0.4,
+          63805.74988632395
+        ],
+        [
+          0.5,
+          74137.58785716808
+        ],
+        [
+          0.6,
+          86049.56660857196
+        ],
+        [
+          0.7,
+          99619.12138871397
+        ],
+        [
+          0.75,
+          108514.57568779172
+        ],
+        [
+          0.8,
+          117568.03045628035
+        ],
+        [
+          0.9,
+          144070.74744976914
+        ],
+        [
+          0.95,
+          168236.1341017681
+        ],
+        [
+          0.99,
+          210108.43534331006
+        ],
+        [
+          1.0,
+          292684.75070766325
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.8569466520058661,
+          "contribution_to_variance": 0.7681644050169546
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.3482438337697534,
+          "contribution_to_variance": 0.12685671963170667
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.2357994424559777,
+          "contribution_to_variance": 0.05816103871034619
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.18509346577173863,
+          "contribution_to_variance": 0.035836763543866494
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.09870856446034258,
+          "contribution_to_variance": 0.010191926385170963
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.01646153825846153,
+          "contribution_to_variance": 0.0002834571640094371
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.014804425456177018,
+          "contribution_to_variance": -0.0002292607566540619
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.014312056124482246,
+          "contribution_to_variance": 0.00021426471996297664
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0048165938886637555,
+          "contribution_to_variance": 0.000024267591004350185
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": -0.004714471676578867,
+          "contribution_to_variance": -0.000023249449182924387
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": -0.0035381162375246497,
+          "contribution_to_variance": -0.000013094556673824433
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0012182570407302817,
+          "contribution_to_variance": 1.552474467360789e-6
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "coffee_velocity",
+      "label": "Coffee retail velocity (units/store/week)",
+      "summary": {
+        "count": 5000,
+        "mean": 2.099690656350227,
+        "median": 1.981558418119131,
+        "std": 0.8608970540446167,
+        "variance": 0.7411437376626997,
+        "skewness": 0.6068953147725286,
+        "kurtosis": 3.002323837005659,
+        "coeff_of_variation": 0.41001137545711863,
+        "min": 0.39123058688081547,
+        "max": 5.4032904869547,
+        "range": 5.012059900073885,
+        "mean_std_error": 0.012174922896369402
+      },
+      "percentiles": [
+        [
+          0.0,
+          0.39123058688081547
+        ],
+        [
+          0.01,
+          0.6322632864518956
+        ],
+        [
+          0.05,
+          0.8954627651641119
+        ],
+        [
+          0.1,
+          1.0673869470163582
+        ],
+        [
+          0.2,
+          1.3376728999824432
+        ],
+        [
+          0.25,
+          1.446387102924478
+        ],
+        [
+          0.3,
+          1.5475960220717397
+        ],
+        [
+          0.4,
+          1.762042748293059
+        ],
+        [
+          0.5,
+          1.981558418119131
+        ],
+        [
+          0.6,
+          2.228013971595076
+        ],
+        [
+          0.7,
+          2.4971483642317525
+        ],
+        [
+          0.75,
+          2.6332514962741764
+        ],
+        [
+          0.8,
+          2.8237500600717285
+        ],
+        [
+          0.9,
+          3.2978045830246074
+        ],
+        [
+          0.95,
+          3.712304193062678
+        ],
+        [
+          0.99,
+          4.406046058385736
+        ],
+        [
+          1.0,
+          5.4032904869547
+        ]
+      ],
+      "certainty": {
+        "min": 1.5,
+        "max": null,
+        "certainty": 0.722
+      },
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.8607304338852173,
+          "contribution_to_variance": 0.7555080014530878
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.4887805878392235,
+          "contribution_to_variance": 0.2436310566174895
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": -0.01521470825658833,
+          "contribution_to_variance": -0.00023606522111083806
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.014171642294865693,
+          "contribution_to_variance": 0.0002048071497460957
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0131193275007731,
+          "contribution_to_variance": 0.0001755205201282506
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.011472708650908346,
+          "contribution_to_variance": 0.00013422600972887516
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.00666995623479825,
+          "contribution_to_variance": 0.0000453681132704911
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": -0.004927235333089413,
+          "contribution_to_variance": -0.00002475776069717676
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": -0.004251866090074644,
+          "contribution_to_variance": -0.000018435881436894924
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.00334848474193939,
+          "contribution_to_variance": 0.000011434084533052371
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.002694260075770403,
+          "contribution_to_variance": -7.402591451377703e-6
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.0016934823077392922,
+          "contribution_to_variance": -2.924597319699967e-6
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "original_velocity_after",
+      "label": "First drink retail velocity once coffee is on shelf (units/store/week)",
+      "summary": {
+        "count": 5000,
+        "mean": 1.5021503649746157,
+        "median": 1.440503503348948,
+        "std": 0.5639762260751471,
+        "variance": 0.3180691835779654,
+        "skewness": 0.4151011886456194,
+        "kurtosis": 2.7189664947622636,
+        "coeff_of_variation": 0.37544592021230677,
+        "min": 0.29380855532795647,
+        "max": 3.4998027834135477,
+        "range": 3.2059942280855913,
+        "mean_std_error": 0.007975828277714677
+      },
+      "percentiles": [
+        [
+          0.0,
+          0.29380855532795647
+        ],
+        [
+          0.01,
+          0.4648888584299875
+        ],
+        [
+          0.05,
+          0.6545069396480477
+        ],
+        [
+          0.1,
+          0.7963005925104613
+        ],
+        [
+          0.2,
+          1.0047867283659366
+        ],
+        [
+          0.25,
+          1.08732461654083
+        ],
+        [
+          0.3,
+          1.1619480205387305
+        ],
+        [
+          0.4,
+          1.3036626256437673
+        ],
+        [
+          0.5,
+          1.440503503348948
+        ],
+        [
+          0.6,
+          1.60047627247782
+        ],
+        [
+          0.7,
+          1.7727525995778088
+        ],
+        [
+          0.75,
+          1.8662307476376379
+        ],
+        [
+          0.8,
+          1.9875717354743128
+        ],
+        [
+          0.9,
+          2.2847479340845345
+        ],
+        [
+          0.95,
+          2.5321135324900284
+        ],
+        [
+          0.99,
+          2.8998419828466324
+        ],
+        [
+          1.0,
+          3.4998027834135477
+        ]
+      ],
+      "certainty": {
+        "min": 1.5,
+        "max": null,
+        "certainty": 0.4614
+      },
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.9212229414569176,
+          "contribution_to_variance": 0.875666034605907
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.2906523822820953,
+          "contribution_to_variance": -0.08716794125777445
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": -0.187196299679852,
+          "contribution_to_variance": -0.0361579279109574
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": -0.020476243347049734,
+          "contribution_to_variance": -0.0004326229749961737
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.017894627179785086,
+          "contribution_to_variance": 0.00033041086835028724
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": -0.011077252379090095,
+          "contribution_to_variance": -0.0001266114889808645
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": -0.0075952479518099185,
+          "contribution_to_variance": -0.0000595241123248605
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.006179586295183451,
+          "contribution_to_variance": 0.000039402866543133784
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": -0.003457691274307651,
+          "contribution_to_variance": -0.000012336201171154462
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": -0.002404155072166203,
+          "contribution_to_variance": -5.963949659421885e-6
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": -0.0010774499950979997,
+          "contribution_to_variance": -1.197852275074948e-6
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.00015846672633866904,
+          "contribution_to_variance": -2.591106044629524e-8
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "coffee_first_run_sellout_month",
+      "label": "Month the first 10000 coffee cans are sold (horizon + 1 = not sold out)",
+      "summary": {
+        "count": 5000,
+        "mean": 10.8778,
+        "median": 10.0,
+        "std": 2.634436412412005,
+        "variance": 6.940255211042237,
+        "skewness": 2.471899436878717,
+        "kurtosis": 10.59377842497113,
+        "coeff_of_variation": 0.24218467083527964,
+        "min": 8.0,
+        "max": 25.0,
+        "range": 17.0,
+        "mean_std_error": 0.037256557036425775
+      },
+      "percentiles": [
+        [
+          0.0,
+          8.0
+        ],
+        [
+          0.01,
+          8.0
+        ],
+        [
+          0.05,
+          9.0
+        ],
+        [
+          0.1,
+          9.0
+        ],
+        [
+          0.2,
+          9.0
+        ],
+        [
+          0.25,
+          9.0
+        ],
+        [
+          0.3,
+          9.0
+        ],
+        [
+          0.4,
+          10.0
+        ],
+        [
+          0.5,
+          10.0
+        ],
+        [
+          0.6,
+          10.0
+        ],
+        [
+          0.7,
+          11.0
+        ],
+        [
+          0.75,
+          11.0
+        ],
+        [
+          0.8,
+          12.0
+        ],
+        [
+          0.9,
+          14.0
+        ],
+        [
+          0.95,
+          16.0
+        ],
+        [
+          0.99,
+          22.0
+        ],
+        [
+          1.0,
+          25.0
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": -0.7269125099228628,
+          "contribution_to_variance": -0.5902574606959624
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": -0.4030620291620649,
+          "contribution_to_variance": -0.18147674166580324
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": -0.3963918824453947,
+          "contribution_to_variance": -0.1755200376927651
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": -0.16082620851408133,
+          "contribution_to_variance": -0.028892880827833162
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": -0.1422144385436457,
+          "contribution_to_variance": -0.022592515104214613
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": -0.017444505409923552,
+          "contribution_to_variance": -0.0003399339342945533
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": -0.015652455478392814,
+          "contribution_to_variance": -0.00027367942800666145
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": -0.015394330534687977,
+          "contribution_to_variance": -0.0002647273507438235
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.014951606719527343,
+          "contribution_to_variance": 0.00024971977171425123
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.008036817954624947,
+          "contribution_to_variance": -0.00007215151610760746
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.005975271350052664,
+          "contribution_to_variance": 0.000039883426600708925
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": -0.0042596422490943755,
+          "contribution_to_variance": -0.000020268585953728355
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "coffee_production_runs",
+      "label": "Coffee 10k-can runs",
+      "summary": {
+        "count": 5000,
+        "mean": 9.0642,
+        "median": 8.0,
+        "std": 4.941392701695182,
+        "variance": 24.41736183236641,
+        "skewness": 0.7832964857858125,
+        "kurtosis": 3.4939270750354443,
+        "coeff_of_variation": 0.5451548621715301,
+        "min": 1.0,
+        "max": 32.0,
+        "range": 31.0,
+        "mean_std_error": 0.06988184575748756
+      },
+      "percentiles": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.01,
+          2.0
+        ],
+        [
+          0.05,
+          2.0
+        ],
+        [
+          0.1,
+          3.0
+        ],
+        [
+          0.2,
+          5.0
+        ],
+        [
+          0.25,
+          5.0
+        ],
+        [
+          0.3,
+          6.0
+        ],
+        [
+          0.4,
+          7.0
+        ],
+        [
+          0.5,
+          8.0
+        ],
+        [
+          0.6,
+          10.0
+        ],
+        [
+          0.7,
+          11.0
+        ],
+        [
+          0.75,
+          12.0
+        ],
+        [
+          0.8,
+          13.0
+        ],
+        [
+          0.9,
+          16.0
+        ],
+        [
+          0.95,
+          18.0
+        ],
+        [
+          0.99,
+          23.0
+        ],
+        [
+          1.0,
+          32.0
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.8559687737432797,
+          "contribution_to_variance": 0.7700419890288674
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.3463741380267383,
+          "contribution_to_variance": 0.12609256516614112
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.23151908680274969,
+          "contribution_to_variance": 0.05633420441916607
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.18671730295522324,
+          "contribution_to_variance": 0.03664103181765926
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.09815892773761038,
+          "contribution_to_variance": 0.010126472207245616
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.016596429838441947,
+          "contribution_to_variance": 0.0002894862313148419
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.014355753158922794,
+          "contribution_to_variance": -0.000216596048015165
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.013413479948991756,
+          "contribution_to_variance": 0.00018909563009793107
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": -0.005249503387360014,
+          "contribution_to_variance": -0.00002896243048640572
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.004546867917889535,
+          "contribution_to_variance": 0.000021728174524999808
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": -0.004033344750431917,
+          "contribution_to_variance": -0.00001709736777498921
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.000856766919618767,
+          "contribution_to_variance": 7.714787058815638e-7
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "coffee_first_run_floor_shortfall",
+      "label": "Coffee first-run floor shortfall",
+      "summary": {
+        "count": 5000,
+        "mean": 1155.4037728487308,
+        "median": 1246.4455203319314,
+        "std": 517.0052050507963,
+        "variance": 267294.38204961596,
+        "skewness": -0.35039412219688876,
+        "kurtosis": 2.0564083174730863,
+        "coeff_of_variation": 0.4474671255193178,
+        "min": 104.50041401559871,
+        "max": 2174.033897298719,
+        "range": 2069.53348328312,
+        "mean_std_error": 7.311557728003192
+      },
+      "percentiles": [
+        [
+          0.0,
+          104.50041401559871
+        ],
+        [
+          0.01,
+          159.89302219857936
+        ],
+        [
+          0.05,
+          254.31169104293187
+        ],
+        [
+          0.1,
+          339.5027115745319
+        ],
+        [
+          0.2,
+          598.624484294799
+        ],
+        [
+          0.25,
+          766.6020161996609
+        ],
+        [
+          0.3,
+          903.1615167189022
+        ],
+        [
+          0.4,
+          1090.568690457088
+        ],
+        [
+          0.5,
+          1246.4455203319314
+        ],
+        [
+          0.6,
+          1377.77557362481
+        ],
+        [
+          0.7,
+          1498.4568754190038
+        ],
+        [
+          0.75,
+          1566.8533642146613
+        ],
+        [
+          0.8,
+          1633.9247035888443
+        ],
+        [
+          0.9,
+          1780.7934385678313
+        ],
+        [
+          0.95,
+          1884.588798809431
+        ],
+        [
+          0.99,
+          2052.4133305542414
+        ],
+        [
+          1.0,
+          2174.033897298719
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.7422903620436144,
+          "contribution_to_variance": 0.6374133615123692
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": -0.5160526179861047,
+          "contribution_to_variance": -0.3080785707492472
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": -0.18015961565438462,
+          "contribution_to_variance": -0.03754813865516613
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0869360548054422,
+          "contribution_to_variance": 0.008743259637496411
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": -0.08038759166350366,
+          "contribution_to_variance": -0.007475694670673014
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": -0.014502028900081156,
+          "contribution_to_variance": -0.0002432938058516569
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.01258197976727919,
+          "contribution_to_variance": -0.00018313505555900012
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.01069473671578947,
+          "contribution_to_variance": 0.0001323164116875701
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0076816047552641905,
+          "contribution_to_variance": 0.00006826175261252486
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.007428551913142076,
+          "contribution_to_variance": 0.00006383837815009733
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.006380569311222772,
+          "contribution_to_variance": 0.00004709690639496688
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.0016190532167621287,
+          "contribution_to_variance": -3.032464792187406e-6
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "coffee_distributor_first_run_cans",
+      "label": "Coffee cans sold through the distributor at $1.30",
+      "summary": {
+        "count": 5000,
+        "mean": 4857.520578279051,
+        "median": 5240.276089620127,
+        "std": 2173.580770313466,
+        "variance": 4724453.3650764795,
+        "skewness": -0.3503941221968953,
+        "kurtosis": 2.0564083174730663,
+        "coeff_of_variation": 0.4474671255193188,
+        "min": 439.338111444707,
+        "max": 9140.020694209143,
+        "range": 8700.682582764435,
+        "mean_std_error": 30.739074042906626
+      },
+      "percentiles": [
+        [
+          0.0,
+          439.338111444707
+        ],
+        [
+          0.01,
+          672.2183741341421
+        ],
+        [
+          0.05,
+          1069.1710565322144
+        ],
+        [
+          0.1,
+          1427.329083224947
+        ],
+        [
+          0.2,
+          2516.7225687295463
+        ],
+        [
+          0.25,
+          3222.9296429063925
+        ],
+        [
+          0.3,
+          3797.0497899232305
+        ],
+        [
+          0.4,
+          4584.942494051987
+        ],
+        [
+          0.5,
+          5240.276089620127
+        ],
+        [
+          0.6,
+          5792.410721173007
+        ],
+        [
+          0.7,
+          6299.776129400343
+        ],
+        [
+          0.75,
+          6587.326992236616
+        ],
+        [
+          0.8,
+          6869.306693946908
+        ],
+        [
+          0.9,
+          7486.768674971307
+        ],
+        [
+          0.95,
+          7923.142616403353
+        ],
+        [
+          0.99,
+          8628.706451010281
+        ],
+        [
+          1.0,
+          9140.020694209143
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.7422903620436144,
+          "contribution_to_variance": 0.6374133615123692
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": -0.5160526179861047,
+          "contribution_to_variance": -0.3080785707492472
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": -0.18015961565438462,
+          "contribution_to_variance": -0.03754813865516613
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0869360548054422,
+          "contribution_to_variance": 0.008743259637496411
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": -0.08038759166350366,
+          "contribution_to_variance": -0.007475694670673014
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": -0.014502028900081156,
+          "contribution_to_variance": -0.0002432938058516569
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.01258197976727919,
+          "contribution_to_variance": -0.00018313505555900012
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.01069473671578947,
+          "contribution_to_variance": 0.0001323164116875701
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0076816047552641905,
+          "contribution_to_variance": 0.00006826175261252486
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.007428551913142076,
+          "contribution_to_variance": 0.00006383837815009733
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.006380569311222772,
+          "contribution_to_variance": 0.00004709690639496688
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.0016190532167621287,
+          "contribution_to_variance": -3.032464792187406e-6
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "retail_velocity",
+      "label": "Retail velocity (units/store/week)",
+      "summary": {
+        "count": 5000,
+        "mean": 2.0945088205938145,
+        "median": 2.029835750026459,
+        "std": 0.7259043403645002,
+        "variance": 0.5269371113600202,
+        "skewness": 0.26115776571290045,
+        "kurtosis": 2.3925833422595355,
+        "coeff_of_variation": 0.3465749741548947,
+        "min": 0.5296718483262703,
+        "max": 3.9601787087094245,
+        "range": 3.4305068603831543,
+        "mean_std_error": 0.010265837631289715
+      },
+      "percentiles": [
+        [
+          0.0,
+          0.5296718483262703
+        ],
+        [
+          0.01,
+          0.7245771521278699
+        ],
+        [
+          0.05,
+          0.9773017808736609
+        ],
+        [
+          0.1,
+          1.16811172902106
+        ],
+        [
+          0.2,
+          1.4418494275557836
+        ],
+        [
+          0.25,
+          1.552865440018767
+        ],
+        [
+          0.3,
+          1.649901819235339
+        ],
+        [
+          0.4,
+          1.839335524242794
+        ],
+        [
+          0.5,
+          2.029835750026459
+        ],
+        [
+          0.6,
+          2.2402995964717527
+        ],
+        [
+          0.7,
+          2.4824769729449856
+        ],
+        [
+          0.75,
+          2.6117532720268377
+        ],
+        [
+          0.8,
+          2.7512979490757394
+        ],
+        [
+          0.9,
+          3.1320897719891194
+        ],
+        [
+          0.95,
+          3.3863973224010873
+        ],
+        [
+          0.99,
+          3.7349401354894427
+        ],
+        [
+          1.0,
+          3.9601787087094245
+        ]
+      ],
+      "certainty": {
+        "min": 1.5,
+        "max": null,
+        "certainty": 0.7758
+      },
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 1.0,
+          "contribution_to_variance": 0.9990454138338069
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.015531217773248712,
+          "contribution_to_variance": 0.00024098846146166844
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": -0.014434600129384006,
+          "contribution_to_variance": -0.0002081587855354101
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.012893226947729078,
+          "contribution_to_variance": 0.0001660766152068598
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": -0.010531780069271203,
+          "contribution_to_variance": -0.00011081251026546504
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.010097403667896146,
+          "contribution_to_variance": 0.00010186023355533309
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.007819388280775531,
+          "contribution_to_variance": 0.00006108446698290441
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.005334119733364789,
+          "contribution_to_variance": 0.00002842567264878595
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": -0.0050732533549301346,
+          "contribution_to_variance": -0.000025713330560401676
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0031494548459781936,
+          "contribution_to_variance": 9.90959722383565e-6
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0011899521115980845,
+          "contribution_to_variance": 1.414634347222987e-6
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.0003768208470728339,
+          "contribution_to_variance": -1.4185840532758206e-7
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "cumulative_profit_m18",
+      "label": "Cumulative profit at month 18",
+      "summary": {
+        "count": 5000,
+        "mean": 8083.202445764083,
+        "median": 4258.900178005039,
+        "std": 25286.44108852359,
+        "variance": 639404102.9233739,
+        "skewness": 0.7428771350388114,
+        "kurtosis": 3.4468013861236315,
+        "coeff_of_variation": 3.1282701699219078,
+        "min": -37880.02315624418,
+        "max": 125305.65324227438,
+        "range": 163185.67639851855,
+        "mean_std_error": 357.60427931538345
+      },
+      "percentiles": [
+        [
+          0.0,
+          -37880.02315624418
+        ],
+        [
+          0.01,
+          -33752.82908927353
+        ],
+        [
+          0.05,
+          -26268.74195393325
+        ],
+        [
+          0.1,
+          -21864.032114691065
+        ],
+        [
+          0.2,
+          -14248.550630437283
+        ],
+        [
+          0.25,
+          -11099.990682230222
+        ],
+        [
+          0.3,
+          -8033.34234854324
+        ],
+        [
+          0.4,
+          -1910.5677795744662
+        ],
+        [
+          0.5,
+          4258.900178005039
+        ],
+        [
+          0.6,
+          11327.742563344407
+        ],
+        [
+          0.7,
+          19293.22181112372
+        ],
+        [
+          0.75,
+          23557.879764421
+        ],
+        [
+          0.8,
+          28732.238479343476
+        ],
+        [
+          0.9,
+          42995.36355853416
+        ],
+        [
+          0.95,
+          54014.114986388486
+        ],
+        [
+          0.99,
+          80412.08944797036
+        ],
+        [
+          1.0,
+          125305.65324227438
+        ]
+      ],
+      "certainty": {
+        "min": 0.0,
+        "max": null,
+        "certainty": 0.5666
+      },
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.7044077470563099,
+          "contribution_to_variance": 0.5284375201708614
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.5629703596388144,
+          "contribution_to_variance": 0.33753317004811517
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.23373824538152982,
+          "contribution_to_variance": 0.058184185295181656
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.21000194683207787,
+          "contribution_to_variance": 0.04696691560597092
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.12150398934015957,
+          "contribution_to_variance": 0.01572267629980307
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.10402000880080035,
+          "contribution_to_variance": -0.011523361088394711
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.023959176574367063,
+          "contribution_to_variance": 0.0006113489560001139
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.02056414047056562,
+          "contribution_to_variance": -0.00045036695997877665
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.017058517354340694,
+          "contribution_to_variance": 0.00030990455658087075
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": -0.010843550449742018,
+          "contribution_to_variance": -0.0001252242407620231
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.009846886473875459,
+          "contribution_to_variance": 0.00010326264863977122
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0054870261394810455,
+          "contribution_to_variance": 0.000032064129711725054
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "contribution_m18",
+      "label": "18-month channel contribution after COGS",
+      "summary": {
+        "count": 5000,
+        "mean": 66835.16479175516,
+        "median": 63410.43719002251,
+        "std": 33825.68542133328,
+        "variance": 1144176994.2229986,
+        "skewness": 0.49488660979869803,
+        "kurtosis": 2.979028928212596,
+        "coeff_of_variation": 0.5061061123545856,
+        "min": 3261.3234580740245,
+        "max": 201058.1362315449,
+        "range": 197796.81277347088,
+        "mean_std_error": 478.36743079415396
+      },
+      "percentiles": [
+        [
+          0.0,
+          3261.3234580740245
+        ],
+        [
+          0.01,
+          7579.879065379109
+        ],
+        [
+          0.05,
+          16240.422958359679
+        ],
+        [
+          0.1,
+          23977.701802191066
+        ],
+        [
+          0.2,
+          36744.9452353089
+        ],
+        [
+          0.25,
+          42205.200920638534
+        ],
+        [
+          0.3,
+          46918.72858018835
+        ],
+        [
+          0.4,
+          55104.426490574486
+        ],
+        [
+          0.5,
+          63410.43719002251
+        ],
+        [
+          0.6,
+          72554.90577796884
+        ],
+        [
+          0.7,
+          83153.74988197513
+        ],
+        [
+          0.75,
+          88773.9791488568
+        ],
+        [
+          0.8,
+          95346.0752669561
+        ],
+        [
+          0.9,
+          113484.36486900598
+        ],
+        [
+          0.95,
+          126486.35175943183
+        ],
+        [
+          0.99,
+          155697.6712872975
+        ],
+        [
+          1.0,
+          201058.1362315449
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.8267139916285596,
+          "contribution_to_variance": 0.717149792050563
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.41076865431874615,
+          "contribution_to_variance": 0.17704916856299313
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.18822724314508973,
+          "contribution_to_variance": 0.03717613734554563
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.17915178803007153,
+          "contribution_to_variance": 0.03367763572961027
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.16176813776672552,
+          "contribution_to_variance": 0.02745903515995243
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.07775264845410594,
+          "contribution_to_variance": -0.006343510796584151
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.019397117191884687,
+          "contribution_to_variance": -0.0003947968514661108
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.017771631878865275,
+          "contribution_to_variance": 0.000331401079308602
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.017553564126142566,
+          "contribution_to_variance": 0.00032331802811535435
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": -0.0068970083398803336,
+          "contribution_to_variance": -0.000049913819409020374
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.006534449637377986,
+          "contribution_to_variance": 0.00004480405599159739
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0006809275472371019,
+          "contribution_to_variance": 4.865204607238107e-7
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "costs_m18",
+      "label": "18-month overhead + launch + door + storage + DTC ad costs",
+      "summary": {
+        "count": 5000,
+        "mean": 58751.96234599128,
+        "median": 60298.03404121347,
+        "std": 11229.281729281709,
+        "variance": 126096768.15558001,
+        "skewness": -0.2617299375455951,
+        "kurtosis": 2.259084114310554,
+        "coeff_of_variation": 0.19113032622046364,
+        "min": 40090.895404692135,
+        "max": 87062.96997356368,
+        "range": 46972.07456887155,
+        "mean_std_error": 158.80602517258595
+      },
+      "percentiles": [
+        [
+          0.0,
+          40090.895404692135
+        ],
+        [
+          0.01,
+          40551.415406920365
+        ],
+        [
+          0.05,
+          40916.17541367753
+        ],
+        [
+          0.1,
+          41195.71219978408
+        ],
+        [
+          0.2,
+          41780.88255251946
+        ],
+        [
+          0.25,
+          53451.93484149448
+        ],
+        [
+          0.3,
+          55462.83981573262
+        ],
+        [
+          0.4,
+          58123.8757681542
+        ],
+        [
+          0.5,
+          60298.03404121347
+        ],
+        [
+          0.6,
+          62472.14184087448
+        ],
+        [
+          0.7,
+          64990.412435003076
+        ],
+        [
+          0.75,
+          66397.41051461325
+        ],
+        [
+          0.8,
+          68093.33947153905
+        ],
+        [
+          0.9,
+          72131.5010508085
+        ],
+        [
+          0.95,
+          75753.55138123479
+        ],
+        [
+          0.99,
+          81742.58807064561
+        ],
+        [
+          1.0,
+          87062.96997356368
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.8630609403464377,
+          "contribution_to_variance": 0.82947757682303
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.38417689143107564,
+          "contribution_to_variance": 0.16435548499538896
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.04889195331567813,
+          "contribution_to_variance": 0.0026619292157320485
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.03488440526737621,
+          "contribution_to_variance": 0.0013551406485137682
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.030778737583149505,
+          "contribution_to_variance": 0.0010549292442335414
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.023518169452726778,
+          "contribution_to_variance": 0.0006159263107988739
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.014579287111171485,
+          "contribution_to_variance": 0.00023669784464742033
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.013976411023056442,
+          "contribution_to_variance": -0.00021752694176462142
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0035013414200536566,
+          "contribution_to_variance": 0.000013651822998438564
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": -0.002065557778622311,
+          "contribution_to_variance": -4.751124615282881e-6
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": -0.0020064496162579847,
+          "contribution_to_variance": -4.4830981113065395e-6
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.0013068821322752852,
+          "contribution_to_variance": -1.9019301657118162e-6
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "peak_cash_need",
+      "label": "Peak cash need (most negative cumulative cash incl. inventory)",
+      "summary": {
+        "count": 5000,
+        "mean": 41408.7034661936,
+        "median": 41986.96559786544,
+        "std": 8434.06054056059,
+        "variance": 71133377.20184119,
+        "skewness": -0.19137263443800986,
+        "kurtosis": 2.639561685505646,
+        "coeff_of_variation": 0.2036784500496671,
+        "min": 15458.054057451795,
+        "max": 67707.9160079107,
+        "range": 52249.8619504589,
+        "mean_std_error": 119.27562802336543
+      },
+      "percentiles": [
+        [
+          0.0,
+          15458.054057451795
+        ],
+        [
+          0.01,
+          22686.664341518117
+        ],
+        [
+          0.05,
+          26228.92905288772
+        ],
+        [
+          0.1,
+          29522.489886442476
+        ],
+        [
+          0.2,
+          34105.046295769636
+        ],
+        [
+          0.25,
+          35844.9753985088
+        ],
+        [
+          0.3,
+          37181.206488685755
+        ],
+        [
+          0.4,
+          39731.78322737919
+        ],
+        [
+          0.5,
+          41986.96559786544
+        ],
+        [
+          0.6,
+          44120.06861048325
+        ],
+        [
+          0.7,
+          46345.57632638702
+        ],
+        [
+          0.75,
+          47437.14158825712
+        ],
+        [
+          0.8,
+          48668.02468356044
+        ],
+        [
+          0.9,
+          51839.8036242136
+        ],
+        [
+          0.95,
+          54358.58004303504
+        ],
+        [
+          0.99,
+          59292.98039805804
+        ],
+        [
+          1.0,
+          67707.9160079107
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": -0.6178367088414684,
+          "contribution_to_variance": -0.4862075336402592
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.5097080439723217,
+          "contribution_to_variance": 0.33091560066069253
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.27446979353879175,
+          "contribution_to_variance": 0.09595406508416646
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": -0.2198598978823959,
+          "contribution_to_variance": -0.06156959698940844
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": -0.11652426888497075,
+          "contribution_to_variance": -0.01729446136282381
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.059729686165187444,
+          "contribution_to_variance": 0.004544171700826242
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": -0.04390971305238852,
+          "contribution_to_variance": -0.002455813967449589
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": -0.01832645775705831,
+          "contribution_to_variance": -0.0004277906885545165
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.017632127361285093,
+          "contribution_to_variance": 0.0003959895228455246
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.012296740619869625,
+          "contribution_to_variance": 0.00019259911704650124
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0046215775608631025,
+          "contribution_to_variance": 0.000027205377646308293
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0034512997860519914,
+          "contribution_to_variance": 0.000015171888280842408
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "breakeven_month",
+      "label": "Break-even month (19 = not by month 18)",
+      "summary": {
+        "count": 5000,
+        "mean": 21.225,
+        "median": 22.0,
+        "std": 4.055128088330021,
+        "variance": 16.444063812763094,
+        "skewness": -0.5965354733676822,
+        "kurtosis": 2.066698076454196,
+        "coeff_of_variation": 0.1910543268942295,
+        "min": 6.0,
+        "max": 25.0,
+        "range": 19.0,
+        "mean_std_error": 0.05734817139676398
+      },
+      "percentiles": [
+        [
+          0.0,
+          6.0
+        ],
+        [
+          0.01,
+          12.0
+        ],
+        [
+          0.05,
+          14.0
+        ],
+        [
+          0.1,
+          15.0
+        ],
+        [
+          0.2,
+          17.0
+        ],
+        [
+          0.25,
+          18.0
+        ],
+        [
+          0.3,
+          18.0
+        ],
+        [
+          0.4,
+          20.0
+        ],
+        [
+          0.5,
+          22.0
+        ],
+        [
+          0.6,
+          25.0
+        ],
+        [
+          0.7,
+          25.0
+        ],
+        [
+          0.75,
+          25.0
+        ],
+        [
+          0.8,
+          25.0
+        ],
+        [
+          0.9,
+          25.0
+        ],
+        [
+          0.95,
+          25.0
+        ],
+        [
+          0.99,
+          25.0
+        ],
+        [
+          1.0,
+          25.0
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": -0.5887530936305059,
+          "contribution_to_variance": -0.44245088490716455
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": -0.55790576135279,
+          "contribution_to_variance": -0.3973016386405478
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": -0.23235551171411287,
+          "contribution_to_variance": -0.0689135498025662
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": -0.2299521205065245,
+          "contribution_to_variance": -0.0674952952216354
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.1081598181329977,
+          "contribution_to_variance": 0.014932432504991378
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": -0.07386032694299706,
+          "contribution_to_variance": -0.006963396344270204
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": -0.02388660485605532,
+          "contribution_to_variance": -0.0007282953117960327
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.02357848417483787,
+          "contribution_to_variance": 0.0007096274828450418
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": -0.013522185013793299,
+          "contribution_to_variance": -0.00023339546393408197
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.011227288244225685,
+          "contribution_to_variance": 0.00016089717134179775
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": -0.008909084206829166,
+          "contribution_to_variance": -0.0001013129103758658
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": -0.0026955028725595964,
+          "contribution_to_variance": -9.274238531746143e-6
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "first_run_sellout_month",
+      "label": "Month cumulative sales reach 10000 cans (19 = not by month 18)",
+      "summary": {
+        "count": 5000,
+        "mean": 6.9686,
+        "median": 6.0,
+        "std": 2.759336301969264,
+        "variance": 7.613936827365412,
+        "skewness": 2.0332665404692953,
+        "kurtosis": 10.174147184619919,
+        "coeff_of_variation": 0.39596709553845305,
+        "min": 3.0,
+        "max": 25.0,
+        "range": 22.0,
+        "mean_std_error": 0.03902290821393355
+      },
+      "percentiles": [
+        [
+          0.0,
+          3.0
+        ],
+        [
+          0.01,
+          3.0
+        ],
+        [
+          0.05,
+          4.0
+        ],
+        [
+          0.1,
+          4.0
+        ],
+        [
+          0.2,
+          5.0
+        ],
+        [
+          0.25,
+          5.0
+        ],
+        [
+          0.3,
+          5.0
+        ],
+        [
+          0.4,
+          6.0
+        ],
+        [
+          0.5,
+          6.0
+        ],
+        [
+          0.6,
+          7.0
+        ],
+        [
+          0.7,
+          8.0
+        ],
+        [
+          0.75,
+          8.0
+        ],
+        [
+          0.8,
+          9.0
+        ],
+        [
+          0.9,
+          10.0
+        ],
+        [
+          0.95,
+          12.0
+        ],
+        [
+          0.99,
+          18.0
+        ],
+        [
+          1.0,
+          25.0
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": -0.8765326415843052,
+          "contribution_to_variance": -0.813935406192361
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": -0.2994187941156415,
+          "contribution_to_variance": -0.09497556096628804
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": -0.27454110832806355,
+          "contribution_to_variance": -0.07984882296669879
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": -0.09246385745618196,
+          "contribution_to_variance": -0.009057279474535863
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": -0.02558564915900684,
+          "contribution_to_variance": -0.0006935002695440562
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": -0.025407120772017275,
+          "contribution_to_variance": -0.0006838559933752877
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0157005578672521,
+          "contribution_to_variance": 0.00026114632661972966
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.015505899825089608,
+          "contribution_to_variance": 0.0002547110002335204
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.009763150844469819,
+          "contribution_to_variance": 0.00010097962469305513
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": -0.009653332534873446,
+          "contribution_to_variance": -0.00009872071388544917
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": -0.00739626936023444,
+          "contribution_to_variance": -0.00005795343622679423
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": -0.0055014281008502275,
+          "contribution_to_variance": -0.000032063035538400606
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "self_dist_contribution_first_run",
+      "label": "Self-distributed retail contribution/can at $1.30",
+      "summary": {
+        "count": 5000,
+        "mean": 0.18285500000001165,
+        "median": 0.182855,
+        "std": 1.1658507667629276e-14,
+        "variance": 1.359208010361706e-28,
+        "skewness": -1.0,
+        "kurtosis": 1.0,
+        "coeff_of_variation": 6.375821097387839e-14,
+        "min": 0.182855,
+        "max": 0.182855,
+        "range": 0.0,
+        "mean_std_error": 1.648761966059204e-16
+      },
+      "percentiles": [
+        [
+          0.0,
+          0.182855
+        ],
+        [
+          0.01,
+          0.182855
+        ],
+        [
+          0.05,
+          0.182855
+        ],
+        [
+          0.1,
+          0.182855
+        ],
+        [
+          0.2,
+          0.182855
+        ],
+        [
+          0.25,
+          0.182855
+        ],
+        [
+          0.3,
+          0.182855
+        ],
+        [
+          0.4,
+          0.182855
+        ],
+        [
+          0.5,
+          0.182855
+        ],
+        [
+          0.6,
+          0.182855
+        ],
+        [
+          0.7,
+          0.182855
+        ],
+        [
+          0.75,
+          0.182855
+        ],
+        [
+          0.8,
+          0.182855
+        ],
+        [
+          0.9,
+          0.182855
+        ],
+        [
+          0.95,
+          0.182855
+        ],
+        [
+          0.99,
+          0.182855
+        ],
+        [
+          1.0,
+          0.182855
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "self_dist_contribution_later",
+      "label": "Self-distributed retail contribution/can at $0.90",
+      "summary": {
+        "count": 5000,
+        "mean": 0.5828550000000688,
+        "median": 0.582855,
+        "std": 6.884071194219192e-14,
+        "variance": 4.739043620707844e-27,
+        "skewness": -1.0,
+        "kurtosis": 1.0,
+        "coeff_of_variation": 1.1810949883278651e-13,
+        "min": 0.582855,
+        "max": 0.582855,
+        "range": 0.0,
+        "mean_std_error": 9.73554684720673e-16
+      },
+      "percentiles": [
+        [
+          0.0,
+          0.582855
+        ],
+        [
+          0.01,
+          0.582855
+        ],
+        [
+          0.05,
+          0.582855
+        ],
+        [
+          0.1,
+          0.582855
+        ],
+        [
+          0.2,
+          0.582855
+        ],
+        [
+          0.25,
+          0.582855
+        ],
+        [
+          0.3,
+          0.582855
+        ],
+        [
+          0.4,
+          0.582855
+        ],
+        [
+          0.5,
+          0.582855
+        ],
+        [
+          0.6,
+          0.582855
+        ],
+        [
+          0.7,
+          0.582855
+        ],
+        [
+          0.75,
+          0.582855
+        ],
+        [
+          0.8,
+          0.582855
+        ],
+        [
+          0.9,
+          0.582855
+        ],
+        [
+          0.95,
+          0.582855
+        ],
+        [
+          0.99,
+          0.582855
+        ],
+        [
+          1.0,
+          0.582855
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "distributor_contribution_first_run",
+      "label": "Distributor retail contribution/can at $1.30",
+      "summary": {
+        "count": 5000,
+        "mean": 0.012141249999999222,
+        "median": 0.012141249999999992,
+        "std": 7.7029425661122e-16,
+        "variance": 5.9335324176823194e-31,
+        "skewness": 1.0,
+        "kurtosis": 1.0,
+        "coeff_of_variation": 6.344439465551482e-14,
+        "min": 0.012141249999999992,
+        "max": 0.012141249999999992,
+        "range": 0.0,
+        "mean_std_error": 1.0893605847176883e-17
+      },
+      "percentiles": [
+        [
+          0.0,
+          0.012141249999999992
+        ],
+        [
+          0.01,
+          0.012141249999999992
+        ],
+        [
+          0.05,
+          0.012141249999999992
+        ],
+        [
+          0.1,
+          0.012141249999999992
+        ],
+        [
+          0.2,
+          0.012141249999999992
+        ],
+        [
+          0.25,
+          0.012141249999999992
+        ],
+        [
+          0.3,
+          0.012141249999999992
+        ],
+        [
+          0.4,
+          0.012141249999999992
+        ],
+        [
+          0.5,
+          0.012141249999999992
+        ],
+        [
+          0.6,
+          0.012141249999999992
+        ],
+        [
+          0.7,
+          0.012141249999999992
+        ],
+        [
+          0.75,
+          0.012141249999999992
+        ],
+        [
+          0.8,
+          0.012141249999999992
+        ],
+        [
+          0.9,
+          0.012141249999999992
+        ],
+        [
+          0.95,
+          0.012141249999999992
+        ],
+        [
+          0.99,
+          0.012141249999999992
+        ],
+        [
+          1.0,
+          0.012141249999999992
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "distributor_contribution_later",
+      "label": "Distributor retail contribution/can at $0.90",
+      "summary": {
+        "count": 5000,
+        "mean": 0.41214125000004703,
+        "median": 0.41214125,
+        "std": 4.702264759277141e-14,
+        "variance": 2.211129386633971e-27,
+        "skewness": -1.0,
+        "kurtosis": 1.0,
+        "coeff_of_variation": 1.140935239866576e-13,
+        "min": 0.41214125,
+        "max": 0.41214125,
+        "range": 0.0,
+        "mean_std_error": 6.650006596438789e-16
+      },
+      "percentiles": [
+        [
+          0.0,
+          0.41214125
+        ],
+        [
+          0.01,
+          0.41214125
+        ],
+        [
+          0.05,
+          0.41214125
+        ],
+        [
+          0.1,
+          0.41214125
+        ],
+        [
+          0.2,
+          0.41214125
+        ],
+        [
+          0.25,
+          0.41214125
+        ],
+        [
+          0.3,
+          0.41214125
+        ],
+        [
+          0.4,
+          0.41214125
+        ],
+        [
+          0.5,
+          0.41214125
+        ],
+        [
+          0.6,
+          0.41214125
+        ],
+        [
+          0.7,
+          0.41214125
+        ],
+        [
+          0.75,
+          0.41214125
+        ],
+        [
+          0.8,
+          0.41214125
+        ],
+        [
+          0.9,
+          0.41214125
+        ],
+        [
+          0.95,
+          0.41214125
+        ],
+        [
+          0.99,
+          0.41214125
+        ],
+        [
+          1.0,
+          0.41214125
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "dtc_contribution_first_run",
+      "label": "DTC contribution/can at $1.30",
+      "summary": {
+        "count": 5000,
+        "mean": 1.9328999999998382,
+        "median": 1.9328999999999998,
+        "std": 1.6166463965779263e-13,
+        "variance": 2.6135455715683934e-26,
+        "skewness": 1.0,
+        "kurtosis": 1.0,
+        "coeff_of_variation": 8.363838773749608e-14,
+        "min": 1.9328999999999998,
+        "max": 1.9328999999999998,
+        "range": 0.0,
+        "mean_std_error": 2.2862832596020965e-15
+      },
+      "percentiles": [
+        [
+          0.0,
+          1.9328999999999998
+        ],
+        [
+          0.01,
+          1.9328999999999998
+        ],
+        [
+          0.05,
+          1.9328999999999998
+        ],
+        [
+          0.1,
+          1.9328999999999998
+        ],
+        [
+          0.2,
+          1.9328999999999998
+        ],
+        [
+          0.25,
+          1.9328999999999998
+        ],
+        [
+          0.3,
+          1.9328999999999998
+        ],
+        [
+          0.4,
+          1.9328999999999998
+        ],
+        [
+          0.5,
+          1.9328999999999998
+        ],
+        [
+          0.6,
+          1.9328999999999998
+        ],
+        [
+          0.7,
+          1.9328999999999998
+        ],
+        [
+          0.75,
+          1.9328999999999998
+        ],
+        [
+          0.8,
+          1.9328999999999998
+        ],
+        [
+          0.9,
+          1.9328999999999998
+        ],
+        [
+          0.95,
+          1.9328999999999998
+        ],
+        [
+          0.99,
+          1.9328999999999998
+        ],
+        [
+          1.0,
+          1.9328999999999998
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "dtc_contribution_later",
+      "label": "DTC contribution/can at $0.90",
+      "summary": {
+        "count": 5000,
+        "mean": 2.3328999999999356,
+        "median": 2.3329,
+        "std": 6.439937568785695e-14,
+        "variance": 4.1472795889857405e-27,
+        "skewness": 1.0,
+        "kurtosis": 1.0,
+        "coeff_of_variation": 2.760485905433526e-14,
+        "min": 2.3329,
+        "max": 2.3329,
+        "range": 0.0,
+        "mean_std_error": 9.107447050612746e-16
+      },
+      "percentiles": [
+        [
+          0.0,
+          2.3329
+        ],
+        [
+          0.01,
+          2.3329
+        ],
+        [
+          0.05,
+          2.3329
+        ],
+        [
+          0.1,
+          2.3329
+        ],
+        [
+          0.2,
+          2.3329
+        ],
+        [
+          0.25,
+          2.3329
+        ],
+        [
+          0.3,
+          2.3329
+        ],
+        [
+          0.4,
+          2.3329
+        ],
+        [
+          0.5,
+          2.3329
+        ],
+        [
+          0.6,
+          2.3329
+        ],
+        [
+          0.7,
+          2.3329
+        ],
+        [
+          0.75,
+          2.3329
+        ],
+        [
+          0.8,
+          2.3329
+        ],
+        [
+          0.9,
+          2.3329
+        ],
+        [
+          0.95,
+          2.3329
+        ],
+        [
+          0.99,
+          2.3329
+        ],
+        [
+          1.0,
+          2.3329
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "amazon_contribution_first_run",
+      "label": "Amazon contribution/can at $1.30",
+      "summary": {
+        "count": 5000,
+        "mean": 0.26999999999998614,
+        "median": 0.2699999999999998,
+        "std": 1.3657108982080007e-14,
+        "variance": 1.8651662574841043e-28,
+        "skewness": 1.0,
+        "kurtosis": 1.0,
+        "coeff_of_variation": 5.058188511881744e-14,
+        "min": 0.2699999999999998,
+        "max": 0.2699999999999998,
+        "range": 0.0,
+        "mean_std_error": 1.931406874526496e-16
+      },
+      "percentiles": [
+        [
+          0.0,
+          0.2699999999999998
+        ],
+        [
+          0.01,
+          0.2699999999999998
+        ],
+        [
+          0.05,
+          0.2699999999999998
+        ],
+        [
+          0.1,
+          0.2699999999999998
+        ],
+        [
+          0.2,
+          0.2699999999999998
+        ],
+        [
+          0.25,
+          0.2699999999999998
+        ],
+        [
+          0.3,
+          0.2699999999999998
+        ],
+        [
+          0.4,
+          0.2699999999999998
+        ],
+        [
+          0.5,
+          0.2699999999999998
+        ],
+        [
+          0.6,
+          0.2699999999999998
+        ],
+        [
+          0.7,
+          0.2699999999999998
+        ],
+        [
+          0.75,
+          0.2699999999999998
+        ],
+        [
+          0.8,
+          0.2699999999999998
+        ],
+        [
+          0.9,
+          0.2699999999999998
+        ],
+        [
+          0.95,
+          0.2699999999999998
+        ],
+        [
+          0.99,
+          0.2699999999999998
+        ],
+        [
+          1.0,
+          0.2699999999999998
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "amazon_contribution_later",
+      "label": "Amazon contribution/can at $0.90",
+      "summary": {
+        "count": 5000,
+        "mean": 0.670000000000045,
+        "median": 0.6699999999999998,
+        "std": 4.519059638785824e-14,
+        "variance": 2.042190001890306e-27,
+        "skewness": -1.0,
+        "kurtosis": 1.0,
+        "coeff_of_variation": 6.744865132515702e-14,
+        "min": 0.6699999999999998,
+        "max": 0.6699999999999998,
+        "range": 0.0,
+        "mean_std_error": 6.390915430343772e-16
+      },
+      "percentiles": [
+        [
+          0.0,
+          0.6699999999999998
+        ],
+        [
+          0.01,
+          0.6699999999999998
+        ],
+        [
+          0.05,
+          0.6699999999999998
+        ],
+        [
+          0.1,
+          0.6699999999999998
+        ],
+        [
+          0.2,
+          0.6699999999999998
+        ],
+        [
+          0.25,
+          0.6699999999999998
+        ],
+        [
+          0.3,
+          0.6699999999999998
+        ],
+        [
+          0.4,
+          0.6699999999999998
+        ],
+        [
+          0.5,
+          0.6699999999999998
+        ],
+        [
+          0.6,
+          0.6699999999999998
+        ],
+        [
+          0.7,
+          0.6699999999999998
+        ],
+        [
+          0.75,
+          0.6699999999999998
+        ],
+        [
+          0.8,
+          0.6699999999999998
+        ],
+        [
+          0.9,
+          0.6699999999999998
+        ],
+        [
+          0.95,
+          0.6699999999999998
+        ],
+        [
+          0.99,
+          0.6699999999999998
+        ],
+        [
+          1.0,
+          0.6699999999999998
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "self_dist_first_run_cans",
+      "label": "Self-distributed cans sold at $1.30",
+      "summary": {
+        "count": 5000,
+        "mean": 2123.8161280283207,
+        "median": 2032.7660933045431,
+        "std": 830.9049354346738,
+        "variance": 690403.0117296994,
+        "skewness": 0.591304606857287,
+        "kurtosis": 3.0866539050642174,
+        "coeff_of_variation": 0.39123204898441843,
+        "min": 439.338111444707,
+        "max": 5274.722830714683,
+        "range": 4835.384719269976,
+        "mean_std_error": 11.750770287344565
+      },
+      "percentiles": [
+        [
+          0.0,
+          439.338111444707
+        ],
+        [
+          0.01,
+          665.347416724164
+        ],
+        [
+          0.05,
+          945.8528587897312
+        ],
+        [
+          0.1,
+          1123.393150232389
+        ],
+        [
+          0.2,
+          1386.1431753631
+        ],
+        [
+          0.25,
+          1505.9291323619807
+        ],
+        [
+          0.3,
+          1609.9377828217682
+        ],
+        [
+          0.4,
+          1815.1941977399667
+        ],
+        [
+          0.5,
+          2032.7660933045431
+        ],
+        [
+          0.6,
+          2254.79708959347
+        ],
+        [
+          0.7,
+          2495.9727467180674
+        ],
+        [
+          0.75,
+          2635.07531887174
+        ],
+        [
+          0.8,
+          2800.1531750326276
+        ],
+        [
+          0.9,
+          3283.6229801927684
+        ],
+        [
+          0.95,
+          3663.342436398956
+        ],
+        [
+          0.99,
+          4391.222199736905
+        ],
+        [
+          1.0,
+          5274.722830714683
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.8083823298072932,
+          "contribution_to_variance": 0.7337011296673872
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": -0.37639590084783603,
+          "contribution_to_variance": -0.15906525801042443
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.27414638978185557,
+          "contribution_to_variance": 0.08438215767260868
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": -0.13939523069580922,
+          "contribution_to_variance": -0.021816314917306644
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.018056562098262483,
+          "contribution_to_variance": 0.0003660628829511064
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": -0.01688579347543174,
+          "contribution_to_variance": -0.0003201315744902693
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.012520445204817808,
+          "contribution_to_variance": -0.00017600504146657146
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.008227244585089784,
+          "contribution_to_variance": 0.00007599663818302411
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": -0.007947256061890243,
+          "contribution_to_variance": -0.0000709120395590511
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0043927383197095325,
+          "contribution_to_variance": 0.000021664877081623724
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": -0.0018935404597416185,
+          "contribution_to_variance": -4.025638218604159e-6
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.0005511376540455062,
+          "contribution_to_variance": -3.4104032277281914e-7
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "distributor_first_run_cans",
+      "label": "Distributor cans sold at $1.30",
+      "summary": {
+        "count": 5000,
+        "mean": 605.041391931382,
+        "median": 0.0,
+        "std": 956.2331158965281,
+        "variance": 914381.7719371831,
+        "skewness": 1.8333656037891881,
+        "kurtosis": 5.897872369556338,
+        "coeff_of_variation": 1.5804424765784866,
+        "min": 0.0,
+        "max": 5056.093897070788,
+        "range": 5056.093897070788,
+        "mean_std_error": 13.523178412911538
+      },
+      "percentiles": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.01,
+          0.0
+        ],
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.4,
+          0.0
+        ],
+        [
+          0.5,
+          0.0
+        ],
+        [
+          0.6,
+          287.0287432167958
+        ],
+        [
+          0.7,
+          654.0475679547593
+        ],
+        [
+          0.75,
+          884.523472598499
+        ],
+        [
+          0.8,
+          1231.6334647994952
+        ],
+        [
+          0.9,
+          2072.145209658292
+        ],
+        [
+          0.95,
+          2739.172028582168
+        ],
+        [
+          0.99,
+          3948.267498398303
+        ],
+        [
+          1.0,
+          5056.093897070788
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": -0.8501509768576446,
+          "contribution_to_variance": -0.8890159359619694
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": -0.2666745566510184,
+          "contribution_to_variance": -0.0874743236226609
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": -0.0990637191811646,
+          "contribution_to_variance": -0.012071095537960319
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": -0.08761258734085801,
+          "contribution_to_variance": -0.009441705313243447
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": -0.02517216272158425,
+          "contribution_to_variance": -0.0007793965707433411
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.021910823476174252,
+          "contribution_to_variance": -0.000590520297078482
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": -0.012843325876659168,
+          "contribution_to_variance": -0.00020289550883724786
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.01137190733746013,
+          "contribution_to_variance": 0.00015906845177147941
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": -0.009089772056672272,
+          "contribution_to_variance": -0.00010163034849150303
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.00879561349149266,
+          "contribution_to_variance": 0.00009515896354131396
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": -0.00585648135405359,
+          "contribution_to_variance": -0.00004218819642723026
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": -0.0046047419468924706,
+          "contribution_to_variance": -0.000026081227275344804
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "dtc_first_run_cans",
+      "label": "DTC cans sold at $1.30",
+      "summary": {
+        "count": 5000,
+        "mean": 0.0,
+        "median": 0.0,
+        "std": 0.0,
+        "variance": 0.0,
+        "skewness": 0.0,
+        "kurtosis": 0.0,
+        "coeff_of_variation": null,
+        "min": 0.0,
+        "max": 0.0,
+        "range": 0.0,
+        "mean_std_error": 0.0
+      },
+      "percentiles": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.01,
+          0.0
+        ],
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.4,
+          0.0
+        ],
+        [
+          0.5,
+          0.0
+        ],
+        [
+          0.6,
+          0.0
+        ],
+        [
+          0.7,
+          0.0
+        ],
+        [
+          0.75,
+          0.0
+        ],
+        [
+          0.8,
+          0.0
+        ],
+        [
+          0.9,
+          0.0
+        ],
+        [
+          0.95,
+          0.0
+        ],
+        [
+          0.99,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "amazon_first_run_cans",
+      "label": "Amazon cans sold at $1.30",
+      "summary": {
+        "count": 5000,
+        "mean": 7270.7766107950165,
+        "median": 7587.750322166351,
+        "std": 1386.7169475431374,
+        "variance": 1922983.8926033562,
+        "skewness": -0.9345927095646814,
+        "kurtosis": 3.433501901106349,
+        "coeff_of_variation": 0.19072473571588772,
+        "min": 2347.4195072958137,
+        "max": 9560.661888555293,
+        "range": 7213.242381259479,
+        "mean_std_error": 19.611139143881246
+      },
+      "percentiles": [
+        [
+          0.0,
+          2347.4195072958137
+        ],
+        [
+          0.01,
+          3193.3675375279613
+        ],
+        [
+          0.05,
+          4473.305786893898
+        ],
+        [
+          0.1,
+          5204.972026785617
+        ],
+        [
+          0.2,
+          6150.430849884942
+        ],
+        [
+          0.25,
+          6490.439581823691
+        ],
+        [
+          0.3,
+          6787.034161212581
+        ],
+        [
+          0.4,
+          7232.695294454284
+        ],
+        [
+          0.5,
+          7587.750322166351
+        ],
+        [
+          0.6,
+          7891.371553368155
+        ],
+        [
+          0.7,
+          8169.806154128851
+        ],
+        [
+          0.75,
+          8308.113546965498
+        ],
+        [
+          0.8,
+          8459.516770456728
+        ],
+        [
+          0.9,
+          8779.894584255571
+        ],
+        [
+          0.95,
+          8990.914359153987
+        ],
+        [
+          0.99,
+          9327.781625865859
+        ],
+        [
+          1.0,
+          9560.661888555293
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.738772225902889,
+          "contribution_to_variance": 0.5951900037077186
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": -0.5355074176442967,
+          "contribution_to_variance": -0.3127270807072127
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.2549597231263889,
+          "contribution_to_variance": 0.07088880684620169
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": -0.13450101667604067,
+          "contribution_to_variance": -0.019728117378227748
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.020479891155195645,
+          "contribution_to_variance": 0.00045739329853521435
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.017918828588753145,
+          "contribution_to_variance": 0.00035014968422992935
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.017209035664361428,
+          "contribution_to_variance": 0.0003229591387301344
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.01178762447150498,
+          "contribution_to_variance": 0.0001515259768146855
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": -0.01069002897160116,
+          "contribution_to_variance": -0.0001246212988709633
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": -0.007129062525162501,
+          "contribution_to_variance": -0.00005542419019658222
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0015685285107411404,
+          "contribution_to_variance": 2.682991787353668e-6
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.0010640886185635447,
+          "contribution_to_variance": -1.2347814742286982e-6
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "first_run_floor_shortfall",
+      "label": "First-run floor shortfall ($ to lift every $1.30 can to the floor)",
+      "summary": {
+        "count": 5000,
+        "mean": 286.51802309952063,
+        "median": 185.51721269283064,
+        "std": 244.7785684489974,
+        "variance": 59916.5475719405,
+        "skewness": 1.6314361483397783,
+        "kurtosis": 5.220514602549972,
+        "coeff_of_variation": 0.8543217135208795,
+        "min": 29.499357492954857,
+        "max": 1329.868858824083,
+        "range": 1300.369501331128,
+        "mean_std_error": 3.4616917127884306
+      },
+      "percentiles": [
+        [
+          0.0,
+          29.499357492954857
+        ],
+        [
+          0.01,
+          45.490938651223104
+        ],
+        [
+          0.05,
+          69.1557371788994
+        ],
+        [
+          0.1,
+          84.65893119410211
+        ],
+        [
+          0.2,
+          108.63131871468947
+        ],
+        [
+          0.25,
+          120.18315661452853
+        ],
+        [
+          0.3,
+          130.64566012763837
+        ],
+        [
+          0.4,
+          156.02639819358427
+        ],
+        [
+          0.5,
+          185.51721269283064
+        ],
+        [
+          0.6,
+          233.65294372020583
+        ],
+        [
+          0.7,
+          311.3638229141797
+        ],
+        [
+          0.75,
+          371.94461782866244
+        ],
+        [
+          0.8,
+          452.61609596710133
+        ],
+        [
+          0.9,
+          664.6132825300489
+        ],
+        [
+          0.95,
+          824.886824046339
+        ],
+        [
+          0.99,
+          1123.8685261615904
+        ],
+        [
+          1.0,
+          1329.868858824083
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": -0.8535832662393307,
+          "contribution_to_variance": -0.8025444877822671
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.30489944515597783,
+          "contribution_to_variance": 0.10239779368570472
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": -0.28551352089254084,
+          "contribution_to_variance": -0.08979056213809523
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.05620718461628738,
+          "contribution_to_variance": 0.0034798537798438668
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": -0.021580852031234082,
+          "contribution_to_variance": -0.0005129966217388766
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": -0.02089205430768217,
+          "contribution_to_variance": -0.0004807725055961772
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.01863113949724558,
+          "contribution_to_variance": -0.00038234566116387563
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": -0.013421296856851875,
+          "contribution_to_variance": -0.00019841125118690397
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.010223017560920703,
+          "contribution_to_variance": 0.00011511596136027593
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": -0.006878328851133154,
+          "contribution_to_variance": -0.000052112655265863906
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.006430388417215537,
+          "contribution_to_variance": 0.00004554615756658927
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": -0.000040427137617085504,
+          "contribution_to_variance": -1.800210609219268e-9
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "dtc_ltv_to_cac",
+      "label": "DTC lifetime value / CAC (at $0.90 COGS)",
+      "summary": {
+        "count": 5000,
+        "mean": 0.5122746857093331,
+        "median": 0.4851678417901275,
+        "std": 0.1606459640549952,
+        "variance": 0.025807125767158812,
+        "skewness": 0.9243395362770598,
+        "kurtosis": 4.0637983169797085,
+        "coeff_of_variation": 0.3135934070850154,
+        "min": 0.19717683093039287,
+        "max": 1.340212041159754,
+        "range": 1.143035210229361,
+        "mean_std_error": 0.002271877011070749
+      },
+      "percentiles": [
+        [
+          0.0,
+          0.19717683093039287
+        ],
+        [
+          0.01,
+          0.24859835009742598
+        ],
+        [
+          0.05,
+          0.2963119899762093
+        ],
+        [
+          0.1,
+          0.3319226126157243
+        ],
+        [
+          0.2,
+          0.3771224327892895
+        ],
+        [
+          0.25,
+          0.39719025862377855
+        ],
+        [
+          0.3,
+          0.4145077154886988
+        ],
+        [
+          0.4,
+          0.4486655796731098
+        ],
+        [
+          0.5,
+          0.4851678417901275
+        ],
+        [
+          0.6,
+          0.5272985429563518
+        ],
+        [
+          0.7,
+          0.5738574143886656
+        ],
+        [
+          0.75,
+          0.6009353099694669
+        ],
+        [
+          0.8,
+          0.6357221449389769
+        ],
+        [
+          0.9,
+          0.731059158831155
+        ],
+        [
+          0.95,
+          0.8154573648849573
+        ],
+        [
+          0.99,
+          0.9919033471115494
+        ],
+        [
+          1.0,
+          1.340212041159754
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "cac",
+          "rank_correlation": -0.7472412966096519,
+          "contribution_to_variance": -0.5871336511400245
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.5634157907286317,
+          "contribution_to_variance": 0.3337899611980626
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.20168458176338327,
+          "contribution_to_variance": 0.04277210648404054
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.17971628197265127,
+          "contribution_to_variance": 0.03396175244931955
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": -0.025330747733229908,
+          "contribution_to_variance": -0.0006747008562580114
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": -0.022792293359691733,
+          "contribution_to_variance": -0.0005462498035611904
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.018519173348766935,
+          "contribution_to_variance": 0.0003606271631152762
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.016597887351915495,
+          "contribution_to_variance": 0.00028968157105112795
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.015622382352895293,
+          "contribution_to_variance": -0.00025663138471420944
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": -0.01375328800613152,
+          "contribution_to_variance": -0.00019889703857244026
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.003275593667023747,
+          "contribution_to_variance": -0.000011282238785835619
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": -0.002059184050367362,
+          "contribution_to_variance": -4.458672494687945e-6
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "wholesale_price",
+      "label": "Wholesale price (retailer cost)",
+      "summary": {
+        "count": 5000,
+        "mean": 2.2685000000001,
+        "median": 2.2685000000000004,
+        "std": 9.948593209710315e-14,
+        "variance": 9.897450685229419e-27,
+        "skewness": -1.0,
+        "kurtosis": 1.0,
+        "coeff_of_variation": 4.385538113162829e-14,
+        "min": 2.2685000000000004,
+        "max": 2.2685000000000004,
+        "range": 0.0,
+        "mean_std_error": 1.4069435443705208e-15
+      },
+      "percentiles": [
+        [
+          0.0,
+          2.2685000000000004
+        ],
+        [
+          0.01,
+          2.2685000000000004
+        ],
+        [
+          0.05,
+          2.2685000000000004
+        ],
+        [
+          0.1,
+          2.2685000000000004
+        ],
+        [
+          0.2,
+          2.2685000000000004
+        ],
+        [
+          0.25,
+          2.2685000000000004
+        ],
+        [
+          0.3,
+          2.2685000000000004
+        ],
+        [
+          0.4,
+          2.2685000000000004
+        ],
+        [
+          0.5,
+          2.2685000000000004
+        ],
+        [
+          0.6,
+          2.2685000000000004
+        ],
+        [
+          0.7,
+          2.2685000000000004
+        ],
+        [
+          0.75,
+          2.2685000000000004
+        ],
+        [
+          0.8,
+          2.2685000000000004
+        ],
+        [
+          0.9,
+          2.2685000000000004
+        ],
+        [
+          0.95,
+          2.2685000000000004
+        ],
+        [
+          0.99,
+          2.2685000000000004
+        ],
+        [
+          1.0,
+          2.2685000000000004
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "distributor_price",
+      "label": "Distributor price",
+      "summary": {
+        "count": 5000,
+        "mean": 1.7013749999998833,
+        "median": 1.7013750000000003,
+        "std": 1.1702921030172626e-13,
+        "variance": 1.369583606384567e-26,
+        "skewness": 1.0,
+        "kurtosis": 1.0,
+        "coeff_of_variation": 6.878507695348427e-14,
+        "min": 1.7013750000000003,
+        "max": 1.7013750000000003,
+        "range": 0.0,
+        "mean_std_error": 1.6550429640251439e-15
+      },
+      "percentiles": [
+        [
+          0.0,
+          1.7013750000000003
+        ],
+        [
+          0.01,
+          1.7013750000000003
+        ],
+        [
+          0.05,
+          1.7013750000000003
+        ],
+        [
+          0.1,
+          1.7013750000000003
+        ],
+        [
+          0.2,
+          1.7013750000000003
+        ],
+        [
+          0.25,
+          1.7013750000000003
+        ],
+        [
+          0.3,
+          1.7013750000000003
+        ],
+        [
+          0.4,
+          1.7013750000000003
+        ],
+        [
+          0.5,
+          1.7013750000000003
+        ],
+        [
+          0.6,
+          1.7013750000000003
+        ],
+        [
+          0.7,
+          1.7013750000000003
+        ],
+        [
+          0.75,
+          1.7013750000000003
+        ],
+        [
+          0.8,
+          1.7013750000000003
+        ],
+        [
+          0.9,
+          1.7013750000000003
+        ],
+        [
+          0.95,
+          1.7013750000000003
+        ],
+        [
+          0.99,
+          1.7013750000000003
+        ],
+        [
+          1.0,
+          1.7013750000000003
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "self_dist_net",
+      "label": "Self-distributed net per can",
+      "summary": {
+        "count": 5000,
+        "mean": 1.7828550000001093,
+        "median": 1.782855,
+        "std": 1.0925687185664006e-13,
+        "variance": 1.1937064047898267e-26,
+        "skewness": -1.0,
+        "kurtosis": 1.0,
+        "coeff_of_variation": 6.128197293477785e-14,
+        "min": 1.782855,
+        "max": 1.782855,
+        "range": 0.0,
+        "mean_std_error": 1.5451254996211968e-15
+      },
+      "percentiles": [
+        [
+          0.0,
+          1.782855
+        ],
+        [
+          0.01,
+          1.782855
+        ],
+        [
+          0.05,
+          1.782855
+        ],
+        [
+          0.1,
+          1.782855
+        ],
+        [
+          0.2,
+          1.782855
+        ],
+        [
+          0.25,
+          1.782855
+        ],
+        [
+          0.3,
+          1.782855
+        ],
+        [
+          0.4,
+          1.782855
+        ],
+        [
+          0.5,
+          1.782855
+        ],
+        [
+          0.6,
+          1.782855
+        ],
+        [
+          0.7,
+          1.782855
+        ],
+        [
+          0.75,
+          1.782855
+        ],
+        [
+          0.8,
+          1.782855
+        ],
+        [
+          0.9,
+          1.782855
+        ],
+        [
+          0.95,
+          1.782855
+        ],
+        [
+          0.99,
+          1.782855
+        ],
+        [
+          1.0,
+          1.782855
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "distributor_net",
+      "label": "Distributor net per can",
+      "summary": {
+        "count": 5000,
+        "mean": 1.3121412500001421,
+        "median": 1.31214125,
+        "std": 1.4212276013871877e-13,
+        "variance": 2.019887894944779e-26,
+        "skewness": -1.0,
+        "kurtosis": 1.0,
+        "coeff_of_variation": 1.0831361344573488e-13,
+        "min": 1.31214125,
+        "max": 1.31214125,
+        "range": 0.0,
+        "mean_std_error": 2.0099193491007438e-15
+      },
+      "percentiles": [
+        [
+          0.0,
+          1.31214125
+        ],
+        [
+          0.01,
+          1.31214125
+        ],
+        [
+          0.05,
+          1.31214125
+        ],
+        [
+          0.1,
+          1.31214125
+        ],
+        [
+          0.2,
+          1.31214125
+        ],
+        [
+          0.25,
+          1.31214125
+        ],
+        [
+          0.3,
+          1.31214125
+        ],
+        [
+          0.4,
+          1.31214125
+        ],
+        [
+          0.5,
+          1.31214125
+        ],
+        [
+          0.6,
+          1.31214125
+        ],
+        [
+          0.7,
+          1.31214125
+        ],
+        [
+          0.75,
+          1.31214125
+        ],
+        [
+          0.8,
+          1.31214125
+        ],
+        [
+          0.9,
+          1.31214125
+        ],
+        [
+          0.95,
+          1.31214125
+        ],
+        [
+          0.99,
+          1.31214125
+        ],
+        [
+          1.0,
+          1.31214125
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "dtc_floor_price_first_run",
+      "label": "DTC floor price at $1.30",
+      "summary": {
+        "count": 5000,
+        "mean": 3.1668383110194447,
+        "median": 3.1668383110195677,
+        "std": 1.2302501424507844e-13,
+        "variance": 1.5135154130001754e-26,
+        "skewness": 1.0,
+        "kurtosis": 1.0,
+        "coeff_of_variation": 3.88478988071466e-14,
+        "min": 3.1668383110195677,
+        "max": 3.1668383110195677,
+        "range": 0.0,
+        "mean_std_error": 1.7398364365653315e-15
+      },
+      "percentiles": [
+        [
+          0.0,
+          3.1668383110195677
+        ],
+        [
+          0.01,
+          3.1668383110195677
+        ],
+        [
+          0.05,
+          3.1668383110195677
+        ],
+        [
+          0.1,
+          3.1668383110195677
+        ],
+        [
+          0.2,
+          3.1668383110195677
+        ],
+        [
+          0.25,
+          3.1668383110195677
+        ],
+        [
+          0.3,
+          3.1668383110195677
+        ],
+        [
+          0.4,
+          3.1668383110195677
+        ],
+        [
+          0.5,
+          3.1668383110195677
+        ],
+        [
+          0.6,
+          3.1668383110195677
+        ],
+        [
+          0.7,
+          3.1668383110195677
+        ],
+        [
+          0.75,
+          3.1668383110195677
+        ],
+        [
+          0.8,
+          3.1668383110195677
+        ],
+        [
+          0.9,
+          3.1668383110195677
+        ],
+        [
+          0.95,
+          3.1668383110195677
+        ],
+        [
+          0.99,
+          3.1668383110195677
+        ],
+        [
+          1.0,
+          3.1668383110195677
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "dtc_floor_price_later",
+      "label": "DTC floor price at $0.90",
+      "summary": {
+        "count": 5000,
+        "mean": 2.7548918640573787,
+        "median": 2.7548918640576723,
+        "std": 2.9357232641154096e-13,
+        "variance": 8.618471083468436e-26,
+        "skewness": 1.0,
+        "kurtosis": 1.0,
+        "coeff_of_variation": 1.0656401082079875e-13,
+        "min": 2.7548918640576723,
+        "max": 2.7548918640576723,
+        "range": 0.0,
+        "mean_std_error": 4.151739655486224e-15
+      },
+      "percentiles": [
+        [
+          0.0,
+          2.7548918640576723
+        ],
+        [
+          0.01,
+          2.7548918640576723
+        ],
+        [
+          0.05,
+          2.7548918640576723
+        ],
+        [
+          0.1,
+          2.7548918640576723
+        ],
+        [
+          0.2,
+          2.7548918640576723
+        ],
+        [
+          0.25,
+          2.7548918640576723
+        ],
+        [
+          0.3,
+          2.7548918640576723
+        ],
+        [
+          0.4,
+          2.7548918640576723
+        ],
+        [
+          0.5,
+          2.7548918640576723
+        ],
+        [
+          0.6,
+          2.7548918640576723
+        ],
+        [
+          0.7,
+          2.7548918640576723
+        ],
+        [
+          0.75,
+          2.7548918640576723
+        ],
+        [
+          0.8,
+          2.7548918640576723
+        ],
+        [
+          0.9,
+          2.7548918640576723
+        ],
+        [
+          0.95,
+          2.7548918640576723
+        ],
+        [
+          0.99,
+          2.7548918640576723
+        ],
+        [
+          1.0,
+          2.7548918640576723
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "amazon_floor_price_first_run",
+      "label": "Amazon floor price at $1.30",
+      "summary": {
+        "count": 5000,
+        "mean": 3.4701492537314844,
+        "median": 3.470149253731344,
+        "std": 1.403462256369848e-13,
+        "variance": 1.9697063050547448e-26,
+        "skewness": -1.0,
+        "kurtosis": 1.0,
+        "coeff_of_variation": 4.044385857065634e-14,
+        "min": 3.470149253731344,
+        "max": 3.470149253731344,
+        "range": 0.0,
+        "mean_std_error": 1.9847953572369846e-15
+      },
+      "percentiles": [
+        [
+          0.0,
+          3.470149253731344
+        ],
+        [
+          0.01,
+          3.470149253731344
+        ],
+        [
+          0.05,
+          3.470149253731344
+        ],
+        [
+          0.1,
+          3.470149253731344
+        ],
+        [
+          0.2,
+          3.470149253731344
+        ],
+        [
+          0.25,
+          3.470149253731344
+        ],
+        [
+          0.3,
+          3.470149253731344
+        ],
+        [
+          0.4,
+          3.470149253731344
+        ],
+        [
+          0.5,
+          3.470149253731344
+        ],
+        [
+          0.6,
+          3.470149253731344
+        ],
+        [
+          0.7,
+          3.470149253731344
+        ],
+        [
+          0.75,
+          3.470149253731344
+        ],
+        [
+          0.8,
+          3.470149253731344
+        ],
+        [
+          0.9,
+          3.470149253731344
+        ],
+        [
+          0.95,
+          3.470149253731344
+        ],
+        [
+          0.99,
+          3.470149253731344
+        ],
+        [
+          1.0,
+          3.470149253731344
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "amazon_floor_price_later",
+      "label": "Amazon floor price at $0.90",
+      "summary": {
+        "count": 5000,
+        "mean": 2.873134328358024,
+        "median": 2.873134328358209,
+        "std": 1.8475958818033442e-13,
+        "variance": 3.413610542456677e-26,
+        "skewness": 1.0,
+        "kurtosis": 1.0,
+        "coeff_of_variation": 6.430593458744521e-14,
+        "min": 2.873134328358209,
+        "max": 2.873134328358209,
+        "range": 0.0,
+        "mean_std_error": 2.6128951538309673e-15
+      },
+      "percentiles": [
+        [
+          0.0,
+          2.873134328358209
+        ],
+        [
+          0.01,
+          2.873134328358209
+        ],
+        [
+          0.05,
+          2.873134328358209
+        ],
+        [
+          0.1,
+          2.873134328358209
+        ],
+        [
+          0.2,
+          2.873134328358209
+        ],
+        [
+          0.25,
+          2.873134328358209
+        ],
+        [
+          0.3,
+          2.873134328358209
+        ],
+        [
+          0.4,
+          2.873134328358209
+        ],
+        [
+          0.5,
+          2.873134328358209
+        ],
+        [
+          0.6,
+          2.873134328358209
+        ],
+        [
+          0.7,
+          2.873134328358209
+        ],
+        [
+          0.75,
+          2.873134328358209
+        ],
+        [
+          0.8,
+          2.873134328358209
+        ],
+        [
+          0.9,
+          2.873134328358209
+        ],
+        [
+          0.95,
+          2.873134328358209
+        ],
+        [
+          0.99,
+          2.873134328358209
+        ],
+        [
+          1.0,
+          2.873134328358209
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "retail_units_total",
+      "label": "Retail cans over 18 months",
+      "summary": {
+        "count": 5000,
+        "mean": 42450.3021442631,
+        "median": 38634.12078962434,
+        "std": 30337.296052974732,
+        "variance": 920351531.8058363,
+        "skewness": 0.5972889295158019,
+        "kurtosis": 2.898145854566154,
+        "coeff_of_variation": 0.7146544198879073,
+        "min": 1415.587360001582,
+        "max": 169028.6473209381,
+        "range": 167613.05996093652,
+        "mean_std_error": 429.0341552384463
+      },
+      "percentiles": [
+        [
+          0.0,
+          1415.587360001582
+        ],
+        [
+          0.01,
+          2419.408385800889
+        ],
+        [
+          0.05,
+          3383.9661154797036
+        ],
+        [
+          0.1,
+          4129.555423686331
+        ],
+        [
+          0.2,
+          5746.143971774236
+        ],
+        [
+          0.25,
+          21276.34224925132
+        ],
+        [
+          0.3,
+          26060.83922300883
+        ],
+        [
+          0.4,
+          32361.58750150885
+        ],
+        [
+          0.5,
+          38634.12078962434
+        ],
+        [
+          0.6,
+          46471.36732183648
+        ],
+        [
+          0.7,
+          55533.5811573072
+        ],
+        [
+          0.75,
+          61941.53064796158
+        ],
+        [
+          0.8,
+          68054.29158699431
+        ],
+        [
+          0.9,
+          85479.9760048782
+        ],
+        [
+          0.95,
+          98206.53643612948
+        ],
+        [
+          0.99,
+          122580.96492153594
+        ],
+        [
+          1.0,
+          169028.6473209381
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.9458697130667886,
+          "contribution_to_variance": 0.932135142106652
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.19026981535479262,
+          "contribution_to_variance": 0.037718640928545974
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.14291679355667175,
+          "contribution_to_variance": -0.021280546184422416
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": -0.08620500508020021,
+          "contribution_to_variance": -0.007742499857657468
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.02755017844600714,
+          "contribution_to_variance": 0.0007907971124318445
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.015677182803087313,
+          "contribution_to_variance": 0.00025606621812002947
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.00640062275202491,
+          "contribution_to_variance": -0.00004268356688171609
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.004204916904196676,
+          "contribution_to_variance": 0.000018421758228633233
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": -0.0028100869604034784,
+          "contribution_to_variance": -8.227270223678216e-6
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0023393738855749554,
+          "contribution_to_variance": 5.701846449783788e-6
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0010040079761603191,
+          "contribution_to_variance": 1.0502448690351768e-6
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.00046254318650172747,
+          "contribution_to_variance": 2.229055174219893e-7
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "dtc_units_total",
+      "label": "DTC cans over 18 months",
+      "summary": {
+        "count": 5000,
+        "mean": 0.0,
+        "median": 0.0,
+        "std": 0.0,
+        "variance": 0.0,
+        "skewness": 0.0,
+        "kurtosis": 0.0,
+        "coeff_of_variation": null,
+        "min": 0.0,
+        "max": 0.0,
+        "range": 0.0,
+        "mean_std_error": 0.0
+      },
+      "percentiles": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.01,
+          0.0
+        ],
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.4,
+          0.0
+        ],
+        [
+          0.5,
+          0.0
+        ],
+        [
+          0.6,
+          0.0
+        ],
+        [
+          0.7,
+          0.0
+        ],
+        [
+          0.75,
+          0.0
+        ],
+        [
+          0.8,
+          0.0
+        ],
+        [
+          0.9,
+          0.0
+        ],
+        [
+          0.95,
+          0.0
+        ],
+        [
+          0.99,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "amazon_units_total",
+      "label": "Amazon cans over 18 months",
+      "summary": {
+        "count": 5000,
+        "mean": 25821.225604436604,
+        "median": 23723.574267829375,
+        "std": 11921.906576930984,
+        "variance": 142131856.42907023,
+        "skewness": 0.7570300583509295,
+        "kurtosis": 3.2524817585652954,
+        "coeff_of_variation": 0.46170955475028114,
+        "min": 5004.674695459878,
+        "max": 78329.23051652117,
+        "range": 73324.5558210613,
+        "mean_std_error": 168.60121970440798
+      },
+      "percentiles": [
+        [
+          0.0,
+          5004.674695459878
+        ],
+        [
+          0.01,
+          7058.378549557608
+        ],
+        [
+          0.05,
+          9908.926440353296
+        ],
+        [
+          0.1,
+          12006.853460040864
+        ],
+        [
+          0.2,
+          15253.062883910849
+        ],
+        [
+          0.25,
+          16691.509665657915
+        ],
+        [
+          0.3,
+          18088.068425703525
+        ],
+        [
+          0.4,
+          20856.557602077653
+        ],
+        [
+          0.5,
+          23723.574267829375
+        ],
+        [
+          0.6,
+          27039.82325997719
+        ],
+        [
+          0.7,
+          31006.080443745588
+        ],
+        [
+          0.75,
+          33328.85185959154
+        ],
+        [
+          0.8,
+          35912.37097584466
+        ],
+        [
+          0.9,
+          42762.87148362576
+        ],
+        [
+          0.95,
+          48257.72321898409
+        ],
+        [
+          0.99,
+          58551.016079939385
+        ],
+        [
+          1.0,
+          78329.23051652117
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.9165823777832951,
+          "contribution_to_variance": 0.8684593690230233
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.3119581620463265,
+          "contribution_to_variance": 0.1006002834008895
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.1418003727440149,
+          "contribution_to_variance": -0.020785536716117863
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": -0.0915627097105084,
+          "contribution_to_variance": -0.008666500605517
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.02212741950909678,
+          "contribution_to_variance": 0.0005061369428129825
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.019004373880174955,
+          "contribution_to_variance": 0.00037334782876324
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": -0.014883746035349841,
+          "contribution_to_variance": -0.00022899763659217043
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.01351266553250662,
+          "contribution_to_variance": 0.0001887506920390163
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.012702829564113182,
+          "contribution_to_variance": -0.00016680437624635235
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0032768236190729447,
+          "contribution_to_variance": 0.000011099735473934955
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0030091581363663254,
+          "contribution_to_variance": 9.360445538058592e-6
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0019204685568187422,
+          "contribution_to_variance": 3.8125969864478056e-6
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "dtc_spend_total",
+      "label": "DTC acquisition spend over 18 months",
+      "summary": {
+        "count": 5000,
+        "mean": 0.0,
+        "median": 0.0,
+        "std": 0.0,
+        "variance": 0.0,
+        "skewness": 0.0,
+        "kurtosis": 0.0,
+        "coeff_of_variation": null,
+        "min": 0.0,
+        "max": 0.0,
+        "range": 0.0,
+        "mean_std_error": 0.0
+      },
+      "percentiles": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.01,
+          0.0
+        ],
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.4,
+          0.0
+        ],
+        [
+          0.5,
+          0.0
+        ],
+        [
+          0.6,
+          0.0
+        ],
+        [
+          0.7,
+          0.0
+        ],
+        [
+          0.75,
+          0.0
+        ],
+        [
+          0.8,
+          0.0
+        ],
+        [
+          0.9,
+          0.0
+        ],
+        [
+          0.95,
+          0.0
+        ],
+        [
+          0.99,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.0,
+          "contribution_to_variance": 0.0
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "ending_inventory",
+      "label": "Cans in stock at month 18",
+      "summary": {
+        "count": 5000,
+        "mean": 8538.4722513003,
+        "median": 8520.146313874171,
+        "std": 3476.01645841198,
+        "variance": 12082690.419150963,
+        "skewness": 0.12118340718219749,
+        "kurtosis": 2.4869103938023414,
+        "coeff_of_variation": 0.40710051588943524,
+        "min": 384.0229061006394,
+        "max": 20049.14492106854,
+        "range": 19665.1220149679,
+        "mean_std_error": 49.158296185183154
+      },
+      "percentiles": [
+        [
+          0.0,
+          384.0229061006394
+        ],
+        [
+          0.01,
+          1585.2593728186662
+        ],
+        [
+          0.05,
+          2961.0184895668312
+        ],
+        [
+          0.1,
+          4019.4514376266743
+        ],
+        [
+          0.2,
+          5313.908380285611
+        ],
+        [
+          0.25,
+          5876.32915322364
+        ],
+        [
+          0.3,
+          6439.505868870961
+        ],
+        [
+          0.4,
+          7480.112156075193
+        ],
+        [
+          0.5,
+          8520.146313874171
+        ],
+        [
+          0.6,
+          9505.212782150762
+        ],
+        [
+          0.7,
+          10519.377815334055
+        ],
+        [
+          0.75,
+          11086.209391947727
+        ],
+        [
+          0.8,
+          11693.531755166636
+        ],
+        [
+          0.9,
+          13057.346407439212
+        ],
+        [
+          0.95,
+          14229.409221508145
+        ],
+        [
+          0.99,
+          16440.888634212733
+        ],
+        [
+          1.0,
+          20049.14492106854
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.47119710934388437,
+          "contribution_to_variance": 0.8569758214874278
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.10583619456944779,
+          "contribution_to_variance": 0.04323463193007512
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.09464697527387901,
+          "contribution_to_variance": 0.034576164255132984
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.08723286185731448,
+          "contribution_to_variance": -0.029371327462726974
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": -0.06649292233971689,
+          "contribution_to_variance": -0.01706530972586058
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.04366085051443402,
+          "contribution_to_variance": 0.007357795567605182
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.039277924451116976,
+          "contribution_to_variance": 0.005954706971360175
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": -0.02791379804455192,
+          "contribution_to_variance": -0.0030074692675847387
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": -0.015301470948058837,
+          "contribution_to_variance": -0.0009037112695299163
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": -0.013270552562822103,
+          "contribution_to_variance": -0.0006797376832872958
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": -0.013015578760623151,
+          "contribution_to_variance": -0.0006538683302585203
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": 0.007540360525614421,
+          "contribution_to_variance": 0.00021945604915065388
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "production_runs",
+      "label": "10k-can runs over 18 months",
+      "summary": {
+        "count": 5000,
+        "mean": 7.681,
+        "median": 7.0,
+        "std": 3.5045249805170213,
+        "variance": 12.281695339067827,
+        "skewness": 0.5303239110218514,
+        "kurtosis": 2.9961492888325902,
+        "coeff_of_variation": 0.4562589481209506,
+        "min": 1.0,
+        "max": 23.0,
+        "range": 22.0,
+        "mean_std_error": 0.04956146757122478
+      },
+      "percentiles": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.01,
+          2.0
+        ],
+        [
+          0.05,
+          3.0
+        ],
+        [
+          0.1,
+          3.0
+        ],
+        [
+          0.2,
+          5.0
+        ],
+        [
+          0.25,
+          5.0
+        ],
+        [
+          0.3,
+          6.0
+        ],
+        [
+          0.4,
+          6.0
+        ],
+        [
+          0.5,
+          7.0
+        ],
+        [
+          0.6,
+          8.0
+        ],
+        [
+          0.7,
+          9.0
+        ],
+        [
+          0.75,
+          10.0
+        ],
+        [
+          0.8,
+          11.0
+        ],
+        [
+          0.9,
+          13.0
+        ],
+        [
+          0.95,
+          14.0
+        ],
+        [
+          0.99,
+          17.0
+        ],
+        [
+          1.0,
+          23.0
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.8631148913039213,
+          "contribution_to_variance": 0.8008061843555703
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.3084901433784565,
+          "contribution_to_variance": 0.10229932874999564
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.1802239728798319,
+          "contribution_to_variance": 0.03491526298204008
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": -0.17543042381716412,
+          "contribution_to_variance": -0.0330826297480936
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.12288840010951273,
+          "contribution_to_variance": 0.016233493057488495
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": -0.10524001373428363,
+          "contribution_to_variance": -0.011905619307044308
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.02021494408381969,
+          "contribution_to_variance": 0.00043927378687904663
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.009883264468772928,
+          "contribution_to_variance": -0.00010500041924679057
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.009252009066012696,
+          "contribution_to_variance": 0.000092015777186057
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": 0.00795024757098957,
+          "contribution_to_variance": 0.0000679440616158084
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": -0.00535840081752723,
+          "contribution_to_variance": -0.0000308645956827085
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": -0.004563158895350175,
+          "contribution_to_variance": -0.000022383159157363364
+        }
+      ],
+      "invalid_trials": 0
+    },
+    {
+      "name": "final_doors",
+      "label": "Retail doors at month 18",
+      "summary": {
+        "count": 5000,
+        "mean": 336.2863783417835,
+        "median": 363.8679630696849,
+        "std": 185.3866560756751,
+        "variance": 34368.21225092064,
+        "skewness": -0.30302187052367807,
+        "kurtosis": 2.2535730061360084,
+        "coeff_of_variation": 0.5512761384799773,
+        "min": 30.77733947189681,
+        "max": 784.2668846732931,
+        "range": 753.4895452013964,
+        "mean_std_error": 2.6217632330521625
+      },
+      "percentiles": [
+        [
+          0.0,
+          30.77733947189681
+        ],
+        [
+          0.01,
+          34.42338473610363
+        ],
+        [
+          0.05,
+          40.09677887043314
+        ],
+        [
+          0.1,
+          44.379397450967566
+        ],
+        [
+          0.2,
+          52.94776957777466
+        ],
+        [
+          0.25,
+          250.75264450419328
+        ],
+        [
+          0.3,
+          284.5127257223069
+        ],
+        [
+          0.4,
+          329.2812296194629
+        ],
+        [
+          0.5,
+          363.8679630696849
+        ],
+        [
+          0.6,
+          398.8197974068136
+        ],
+        [
+          0.7,
+          440.25174742427447
+        ],
+        [
+          0.75,
+          463.24038904968074
+        ],
+        [
+          0.8,
+          488.92438307803786
+        ],
+        [
+          0.9,
+          555.5285487129836
+        ],
+        [
+          0.95,
+          613.9322048273779
+        ],
+        [
+          0.99,
+          710.9275888989054
+        ],
+        [
+          1.0,
+          784.2668846732931
+        ]
+      ],
+      "certainty": null,
+      "capability": null,
+      "sensitivity": [
+        {
+          "assumption": "base_velocity",
+          "rank_correlation": 0.853034672873387,
+          "contribution_to_variance": 0.8206418386997533
+        },
+        {
+          "assumption": "target_doors",
+          "rank_correlation": 0.39532652128506085,
+          "contribution_to_variance": 0.17625124293000444
+        },
+        {
+          "assumption": "self_dist_doors",
+          "rank_correlation": 0.041672700226908006,
+          "contribution_to_variance": 0.0019584999757960926
+        },
+        {
+          "assumption": "coffee_velocity_ratio",
+          "rank_correlation": 0.01679323545572942,
+          "contribution_to_variance": 0.00031804534320535935
+        },
+        {
+          "assumption": "repeat_retention",
+          "rank_correlation": 0.014144560693782428,
+          "contribution_to_variance": 0.00022563123146706427
+        },
+        {
+          "assumption": "self_dist_cost",
+          "rank_correlation": -0.012862045090481803,
+          "contribution_to_variance": -0.0001865693687618935
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "rank_correlation": 0.011978191199127648,
+          "contribution_to_variance": 0.00016180903539241115
+        },
+        {
+          "assumption": "elasticity",
+          "rank_correlation": 0.01056498426259937,
+          "contribution_to_variance": 0.00012588036559809757
+        },
+        {
+          "assumption": "cannibalization",
+          "rank_correlation": 0.008290912363636495,
+          "contribution_to_variance": 0.00007752199415082645
+        },
+        {
+          "assumption": "repeat_share",
+          "rank_correlation": 0.004632421721296869,
+          "contribution_to_variance": 0.000024201175737502015
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "rank_correlation": -0.0036348711853948475,
+          "contribution_to_variance": -0.000014900414027686927
+        },
+        {
+          "assumption": "cac",
+          "rank_correlation": -0.003505606028224241,
+          "contribution_to_variance": -0.000013859466105126057
+        }
+      ],
+      "invalid_trials": 0
+    }
+  ],
+  "assumptions": [
+    {
+      "name": "elasticity",
+      "summary": {
+        "count": 5000,
+        "mean": -1.629365541633816,
+        "median": -1.6026724908824832,
+        "std": 0.37003560915025613,
+        "variance": 0.13692635203920112,
+        "skewness": -0.23322280291284753,
+        "kurtosis": 2.3788361180039668,
+        "coeff_of_variation": 0.22710410874358483,
+        "min": -2.5869744907800136,
+        "max": -0.8063566899846176,
+        "range": 1.780617800795396,
+        "mean_std_error": 0.005233093770212819
+      }
+    },
+    {
+      "name": "base_velocity",
+      "summary": {
+        "count": 5000,
+        "mean": 2.0945088205938145,
+        "median": 2.029835750026459,
+        "std": 0.7259043403645002,
+        "variance": 0.5269371113600202,
+        "skewness": 0.26115776571290045,
+        "kurtosis": 2.3925833422595355,
+        "coeff_of_variation": 0.3465749741548947,
+        "min": 0.5296718483262703,
+        "max": 3.9601787087094245,
+        "range": 3.4305068603831543,
+        "mean_std_error": 0.010265837631289715
+      }
+    },
+    {
+      "name": "self_dist_doors",
+      "summary": {
+        "count": 5000,
+        "mean": 45.02631804412781,
+        "median": 45.10246676985894,
+        "std": 6.150031647639179,
+        "variance": 37.82288926696347,
+        "skewness": -0.02783312465482264,
+        "kurtosis": 2.396058325659131,
+        "coeff_of_variation": 0.1365874873804221,
+        "min": 30.146963020416432,
+        "max": 59.677294322173694,
+        "range": 29.53033130175726,
+        "mean_std_error": 0.08697458165115078
+      }
+    },
+    {
+      "name": "target_doors",
+      "summary": {
+        "count": 5000,
+        "mean": 533.9981084803251,
+        "median": 524.5265486667467,
+        "std": 102.40796572262141,
+        "variance": 10487.391443445602,
+        "skewness": 0.21739611034561485,
+        "kurtosis": 2.4245279638114887,
+        "coeff_of_variation": 0.19177589601217584,
+        "min": 303.9030470260494,
+        "max": 797.2382319187403,
+        "range": 493.3351848926909,
+        "mean_std_error": 1.4482673401997024
+      }
+    },
+    {
+      "name": "self_dist_cost",
+      "summary": {
+        "count": 5000,
+        "mean": 0.3156498058149031,
+        "median": 0.31220794070005914,
+        "std": 0.07113541989814826,
+        "variance": 0.005060247964085866,
+        "skewness": 0.1506823878429304,
+        "kurtosis": 2.4679537055932146,
+        "coeff_of_variation": 0.22536183640126184,
+        "min": 0.15173222448636142,
+        "max": 0.4965629559355188,
+        "range": 0.3448307314491574,
+        "mean_std_error": 0.0010060067558506618
+      }
+    },
+    {
+      "name": "cac",
+      "summary": {
+        "count": 5000,
+        "mean": 50.230864660128184,
+        "median": 49.23070866778696,
+        "std": 11.33637865855123,
+        "variance": 128.51348109005576,
+        "skewness": 0.23590018324024895,
+        "kurtosis": 2.373125178548139,
+        "coeff_of_variation": 0.22568551696761296,
+        "min": 25.75143612945172,
+        "max": 79.63693964760807,
+        "range": 53.885503518156355,
+        "mean_std_error": 0.1603206044712006
+      }
+    },
+    {
+      "name": "repeat_share",
+      "summary": {
+        "count": 5000,
+        "mean": 0.2669379663825851,
+        "median": 0.2640961024486801,
+        "std": 0.031046621688502085,
+        "variance": 0.0009638927182689681,
+        "skewness": 0.293339892941542,
+        "kurtosis": 2.4284534285371087,
+        "coeff_of_variation": 0.11630650412614948,
+        "min": 0.2001121527873449,
+        "max": 0.34746341439326756,
+        "range": 0.14735126160592266,
+        "mean_std_error": 0.0004390655345774633
+      }
+    },
+    {
+      "name": "repeat_retention",
+      "summary": {
+        "count": 5000,
+        "mean": 0.7004383953499691,
+        "median": 0.7005348404278235,
+        "std": 0.040304889330444224,
+        "variance": 0.0016244841039393565,
+        "skewness": -0.010055703671598139,
+        "kurtosis": 2.4477818623517744,
+        "coeff_of_variation": 0.0575423757435601,
+        "min": 0.6009724869833393,
+        "max": 0.7976400623213536,
+        "range": 0.19666757533801438,
+        "mean_std_error": 0.0005699972112106087
+      }
+    },
+    {
+      "name": "dtc_ship_per_pack",
+      "summary": {
+        "count": 5000,
+        "mean": 13.995345028243598,
+        "median": 13.986843207601513,
+        "std": 1.6374472833819487,
+        "variance": 2.6812336058549238,
+        "skewness": 0.007891537680290142,
+        "kurtosis": 2.3999516688870015,
+        "coeff_of_variation": 0.11699942231345237,
+        "min": 10.048719050701553,
+        "max": 17.86569725162709,
+        "range": 7.816978200925536,
+        "mean_std_error": 0.023157001558297325
+      }
+    },
+    {
+      "name": "amazon_base_packs",
+      "summary": {
+        "count": 5000,
+        "mean": 231.04730390594335,
+        "median": 216.39634926489128,
+        "std": 96.51323227806706,
+        "variance": 9314.804004760126,
+        "skewness": 0.45085230908496676,
+        "kurtosis": 2.3813912227806386,
+        "coeff_of_variation": 0.41772065999677915,
+        "min": 52.217984328462,
+        "max": 495.6294128311861,
+        "range": 443.41142850272405,
+        "mean_std_error": 1.364903220361072
+      }
+    },
+    {
+      "name": "coffee_velocity_ratio",
+      "summary": {
+        "count": 5000,
+        "mean": 1.0015577401426872,
+        "median": 0.9990912888958547,
+        "std": 0.20315241466113315,
+        "variance": 0.04127090358264898,
+        "skewness": -0.007058705189160853,
+        "kurtosis": 2.4495860962871525,
+        "coeff_of_variation": 0.2028364481833978,
+        "min": 0.5103264348917816,
+        "max": 1.4929787524253704,
+        "range": 0.9826523175335887,
+        "mean_std_error": 0.0028730090004261727
+      }
+    },
+    {
+      "name": "cannibalization",
+      "summary": {
+        "count": 5000,
+        "mean": 0.28188518652103167,
+        "median": 0.27596941648093365,
+        "std": 0.08216984661647311,
+        "variance": 0.006751883692974719,
+        "skewness": 0.22427979620335542,
+        "kurtosis": 2.3978491061118783,
+        "coeff_of_variation": 0.29150111657372374,
+        "min": 0.10284697151760895,
+        "max": 0.4987466025451504,
+        "range": 0.39589963102754144,
+        "mean_std_error": 0.0011620571150313325
+      }
+    }
+  ],
+  "warnings": []
+}

@@ -1,0 +1,2080 @@
+{
+  "samples": 8192,
+  "evaluations": 98304,
+  "seed": 1,
+  "outputs": [
+    {
+      "output": "total_units",
+      "variance": 714343534.0104469,
+      "indices": [
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.8408910158255034,
+          "total": 0.8704979758271801
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.054540875425809855,
+          "total": 0.08355700382922882
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.04893528164970776,
+          "total": 0.05280111344868072
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": 0.023461211100448166,
+          "total": 0.027789917601605534
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0005420464446683001,
+          "total": 0.0005588241342804117
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "retail_velocity",
+      "variance": 0.524340958729773,
+      "indices": [
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.9999884233759413,
+          "total": 0.999973823915261
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "cumulative_profit_m18",
+      "variance": 185315261.5926432,
+      "indices": [
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.5220151148289096,
+          "total": 0.5653038128425024
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": 0.253876968545927,
+          "total": 0.2974595924646263
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.17292811673292266,
+          "total": 0.17788635117564935
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.005351579178694928,
+          "total": 0.008106293076056646
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0003577110031731445,
+          "total": 0.0003876297474320386
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.00017937115703030483,
+          "total": 0.00018763535979966203
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "contribution_m18",
+      "variance": 267294969.3478342,
+      "indices": [
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.39025784891722604,
+          "total": 0.40375186670519203
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.3646786886657709,
+          "total": 0.3950453884132644
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": 0.17683539359591674,
+          "total": 0.2081019248081163
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.027098451877940403,
+          "total": 0.03793074383881416
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.00031556094623094234,
+          "total": 0.0003640847120187745
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0001260268870069482,
+          "total": 0.00013008735581572148
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "costs_m18",
+      "variance": 30645710.098974306,
+      "indices": [
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.8580974433859844,
+          "total": 0.8963654665151953
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.10222506788524767,
+          "total": 0.14273721794217636
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0002272158007812437,
+          "total": 0.00039792288578827133
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": -0.0004890693708988128,
+          "total": 0.00024278481833750834
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": -0.00008819392213908376,
+          "total": 0.000216135773782245
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "peak_cash_need",
+      "variance": 46849635.69628353,
+      "indices": [
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.5709333634207686,
+          "total": 0.6379076680751371
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": 0.25710562677437543,
+          "total": 0.31231605896934317
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.06846432304810884,
+          "total": 0.12061396965996858
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.018941843888916288,
+          "total": 0.05224944309054288
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": -0.0016305980982371598,
+          "total": 0.015226920311114051
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0003099517702096948,
+          "total": 0.0006652908663483992
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "breakeven_month",
+      "variance": 23.847114824240208,
+      "indices": [
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.44581786119282585,
+          "total": 0.7553790457507759
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": 0.22145773057289592,
+          "total": 0.5280627669347928
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.010775224160505418,
+          "total": 0.05513024427964055
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": -0.0018325559379861946,
+          "total": 0.012234102491025153
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": -0.001428165102508794,
+          "total": 0.0039056988287247667
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0003429643794555169,
+          "total": 0.0033605390315305495
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "first_run_sellout_month",
+      "variance": 7.851866025376915,
+      "indices": [
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.3844845147230568,
+          "total": 0.5590735366121808
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.30371960210382265,
+          "total": 0.44255907316177656
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": 0.13841193783427175,
+          "total": 0.2116522657166995
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0019433328349190127,
+          "total": 0.017249022242741156
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.005114852021506841,
+          "total": 0.006599558307384967
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "self_dist_contribution_first_run",
+      "variance": 1.9725499918614854e-28,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "self_dist_contribution_later",
+      "variance": 3.905592897382512e-28,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "distributor_contribution_first_run",
+      "variance": 6.647873327661353e-31,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "distributor_contribution_later",
+      "variance": 3.710615256761543e-28,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "dtc_contribution_first_run",
+      "variance": 3.251015330553939e-26,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "dtc_contribution_later",
+      "variance": 9.664135941004575e-30,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "amazon_contribution_first_run",
+      "variance": 3.827002763319414e-26,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "amazon_contribution_later",
+      "variance": 4.687229198427283e-26,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "self_dist_first_run_cans",
+      "variance": 784186.5714274925,
+      "indices": [
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.8157190294554991,
+          "total": 0.8418382275070782
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.126075801030326,
+          "total": 0.1393121092838716
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.009501730427575,
+          "total": 0.03825056338866768
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": 0.007062864152811184,
+          "total": 0.02906925153777447
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "distributor_first_run_cans",
+      "variance": 2299960.639849059,
+      "indices": [
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.5847983511649035,
+          "total": 0.6432536069613747
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": 0.24389242401797057,
+          "total": 0.28350244316476164
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.07795440117611098,
+          "total": 0.14129408998347634
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.008815845245356942,
+          "total": 0.021749141383939387
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0009064551672424511,
+          "total": 0.0016956348505679918
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "dtc_first_run_cans",
+      "variance": 0.0,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "amazon_first_run_cans",
+      "variance": 3367045.774168149,
+      "indices": [
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.49242205571389863,
+          "total": 0.5140111123894945
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.2615135246102605,
+          "total": 0.28624468721275664
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": 0.21298434638701277,
+          "total": 0.22764452005007932
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.007439640626552482,
+          "total": 0.009124166314221785
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0007141832494958017,
+          "total": 0.0011582537563886324
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "first_run_floor_shortfall",
+      "variance": 137870.64600534423,
+      "indices": [
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.5719617792009503,
+          "total": 0.6218106829678688
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": 0.2412319805171145,
+          "total": 0.2737708226312782
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.11350961256025745,
+          "total": 0.17100757033450803
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0009777145217296738,
+          "total": 0.009982097948107907
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0008802811640258515,
+          "total": 0.0016003655420221041
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "dtc_ltv_to_cac",
+      "variance": 0.026269935037339143,
+      "indices": [
+        {
+          "assumption": "cac",
+          "first_order": 0.5757666176496554,
+          "total": 0.5981523101633512
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": 0.3211199792154147,
+          "total": 0.3416876502093438
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.046334958559232,
+          "total": 0.05051415898637021
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.031143522240354618,
+          "total": 0.0344928530398506
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "wholesale_price",
+      "variance": 1.0799376073176459e-26,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "distributor_price",
+      "variance": 2.0704129276385637e-26,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "self_dist_net",
+      "variance": 1.9322157836821984e-26,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "distributor_net",
+      "variance": 6.318293741870329e-26,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "dtc_floor_price_first_run",
+      "variance": 6.772705358361647e-26,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "dtc_floor_price_later",
+      "variance": 2.5183949353201514e-25,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "amazon_floor_price_first_run",
+      "variance": 2.213382971386201e-26,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "amazon_floor_price_later",
+      "variance": 3.8880593936038323e-26,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "retail_units_total",
+      "variance": 659821952.2186531,
+      "indices": [
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.9104471467130685,
+          "total": 0.9424278751417827
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.05724571307855136,
+          "total": 0.09046138159846506
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0005841124640457308,
+          "total": 0.0006050001907786059
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "dtc_units_total",
+      "variance": 0.0,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "amazon_units_total",
+      "variance": 54663550.81285485,
+      "indices": [
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.6369831937098637,
+          "total": 0.6900051939499549
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": 0.31011165496171705,
+          "total": 0.36315877132375507
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": -3.29018266957655e-17,
+          "total": 2.651513170342199e-30
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 9.253814506894975e-18,
+          "total": 2.4619995852131037e-30
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": -7.88763418873573e-18,
+          "total": 1.9465049375412023e-30
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "dtc_spend_total",
+      "variance": 0.0,
+      "indices": [
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "ending_inventory",
+      "variance": 15111313.96274855,
+      "indices": [
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.4102251746611122,
+          "total": 0.9584077250238003
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.010408124945756604,
+          "total": 0.5598823509806742
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": -0.0020486289962623394,
+          "total": 0.5421515540907254
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.05495452464323064,
+          "total": 0.4660711143093514
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": -0.01401597847863167,
+          "total": 0.20693258271702425
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "production_runs",
+      "variance": 8.6642571173184,
+      "indices": [
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.8400960977024655,
+          "total": 0.878763229589237
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.05842688866257671,
+          "total": 0.09131754976283843
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.04438020238416124,
+          "total": 0.057426572989790856
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": 0.02216192328580496,
+          "total": 0.03476449186759297
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": -0.00036631278158355307,
+          "total": 0.004064662980263656
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    },
+    {
+      "output": "final_doors",
+      "variance": 34601.68110373149,
+      "indices": [
+        {
+          "assumption": "base_velocity",
+          "first_order": 0.8572500738256847,
+          "total": 0.894638829413224
+        },
+        {
+          "assumption": "target_doors",
+          "first_order": 0.10493934343148327,
+          "total": 0.1446443537563684
+        },
+        {
+          "assumption": "self_dist_doors",
+          "first_order": 0.0002324390897737172,
+          "total": 0.00031566649517973607
+        },
+        {
+          "assumption": "elasticity",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "self_dist_cost",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "cac",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_share",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "repeat_retention",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "first_order": 0.0,
+          "total": 0.0
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "first_order": 0.0,
+          "total": 0.0
+        }
+      ]
+    }
+  ],
+  "warnings": []
+}

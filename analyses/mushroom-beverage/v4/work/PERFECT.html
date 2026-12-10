@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.14" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Perfect scenario: the best case the research allows</title>
+  <style>
+
+span.smallcaps{font-variant: small-caps;}
+em, em em em, em em em em em {
+font-style: italic;
+}
+em em, em em em em {
+font-style: normal;
+}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+@media print {
+html {
+color-scheme: light only;
+}
+html, body, pre, code {
+background-color: transparent;
+}
+body, a, a:visited, blockquote {
+color: black;
+}
+pre, code {
+padding: 0;
+}
+p, h2, h3 {
+orphans: 3;
+widows: 3;
+}
+h2, h3, h4 {
+page-break-after: avoid;
+}
+} </style>
+  <style type="text/css">@page { size: Letter; margin: 0.6in 0.6in; }
+body { font: 10.5pt/1.45 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #222; max-width: none; }
+h1 { font-size: 20pt; border-bottom: 2px solid #b8860b; padding-bottom: 4px; }
+h2 { font-size: 14pt; color: #5a3e1b; margin-top: 18pt; break-after: avoid; }
+h3 { font-size: 12pt; break-after: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 8pt 0; font-size: 9.5pt; }
+tr { break-inside: avoid; }
+th, td { border: 1px solid #ccc; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+th { background: #f3ead8; }
+tr:nth-child(even) td { background: #faf7f0; }
+code { font-size: 9pt; background: #f4f4f4; padding: 0 2px; }
+li { margin: 2pt 0; }
+</style>
+</head>
+<body>
+<h1 id="perfect-scenario-the-best-case-the-research-allows">Perfect
+scenario: the best case the research allows</h1>
+<p><code>perfect.py</code> produces <code>perfect.8ball.yaml</code> and
+<code>perfect.json</code>. Runs use <code>8ball run</code>, seed 1,
+5,000 trials.</p>
+<p>It starts from the operating model and changes three groups of
+inputs:</p>
+<ul>
+<li><strong>Levers you control, all executed well:</strong>
+<ul>
+<li>Landed COGS <strong>$0.90</strong> for new batches. Research gives
+this as the target at 50k+ can scale.</li>
+<li>Retailer margin 30%, distributor margin 20%, trade spend 10% (the
+best cell of the v2 terms grid).</li>
+<li>Delivery cost $0.15/can.</li>
+</ul></li>
+<li><strong>Uncertain inputs, narrowed to the favorable end of each
+researched range:</strong>
+<ul>
+<li>Velocity 2.0–4.0, centred on 3.0 (Odyssey reports 3–5).</li>
+<li>Elasticity −0.8 to −1.5.</li>
+<li>600–800 distributor doors.</li>
+<li>300–500 Amazon packs/month.</li>
+<li>45–60 current doors.</li>
+</ul>
+No value goes beyond what the research supports.</li>
+<li><strong>Facts left unchanged:</strong> the 35,057 cans on hand at
+$1.91, $1,500/month overhead, and the batch-3 balance.</li>
+</ul>
+<h2 id="best-plan-in-this-world">Best plan in this world</h2>
+<p>Shelf price $3.49, +200 self-delivered doors, distributor from month
+7, Amazon $3.50. The search ranked plans by volume; it was not allowed
+to give up volume for margin.</p>
+<p>The table compares this plan with the same decisions run in today’s
+world: owner terms except trade at 10%, research-range inputs, and COGS
+$1.30.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th></th>
+<th>Perfect scenario</th>
+<th>Same decisions in today’s world</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P(accounting profit ≥ 0 at m18)</td>
+<td><strong>96.4%</strong></td>
+<td>0%</td>
+</tr>
+<tr>
+<td>P(cash ≥ 0 at m18)</td>
+<td>100%</td>
+<td>15.9%</td>
+</tr>
+<tr>
+<td>P(velocity ≥ 1.5)</td>
+<td>100%</td>
+<td>77.6%</td>
+</tr>
+<tr>
+<td>Cans in 18 months, mean</td>
+<td><strong>151,562</strong> (~8,400/month)</td>
+<td>67,994</td>
+</tr>
+<tr>
+<td>Profit at m18, P50</td>
+<td><strong>+$25.0k</strong></td>
+<td>−$49.7k</td>
+</tr>
+<tr>
+<td>Cash at m18, P10 / P50</td>
+<td>+$44.4k / +$63.0k</td>
+<td>−$28.7k / −$12.4k</td>
+</tr>
+<tr>
+<td>Peak new cash, P50 / P90</td>
+<td>$1.0k / $1.8k</td>
+<td>$26.0k / $33.5k</td>
+</tr>
+<tr>
+<td>Doors at m18</td>
+<td>678</td>
+<td>401</td>
+</tr>
+<tr>
+<td>New 3,000-gal batches</td>
+<td>5</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Contribution/can: self-delivered / distributor / Amazon</td>
+<td>$1.00 / $0.72 / $0.67</td>
+<td>$0.30 / $0.10 / $0.27</td>
+</tr>
+</tbody>
+</table>
+<p>This is the <strong>only</strong> setup in all the modeling so far
+that passes the owner’s original test: 70% odds of accounting profit by
+month 18.</p>
+<h2 id="what-the-perfect-case-depends-on">What the perfect case depends
+on</h2>
+<p>Each row puts one input back to today’s value while everything else
+stays perfect.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>Put back to today’s value</th>
+<th>P(profit)</th>
+<th>Cans</th>
+<th>Profit P50</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>COGS $0.90 → $1.30</strong></td>
+<td><strong>0%</strong></td>
+<td>151,562</td>
+<td>−$22.4k</td>
+</tr>
+<tr>
+<td><strong>Velocity centred on 1.75 (not 3.0)</strong></td>
+<td><strong>41.6%</strong></td>
+<td>107,537</td>
+<td>−$4.8k</td>
+</tr>
+<tr>
+<td>Amazon demand at 50–500 packs (not 300–500)</td>
+<td>73.1%</td>
+<td>129,194</td>
+<td>+$9.3k</td>
+</tr>
+<tr>
+<td>Retailer margin 35%</td>
+<td>84.7%</td>
+<td>151,562</td>
+<td>+$12.4k</td>
+</tr>
+<tr>
+<td>Trade spend 15%</td>
+<td>88.4%</td>
+<td>151,562</td>
+<td>+$14.9k</td>
+</tr>
+<tr>
+<td>Elasticity back to the full range</td>
+<td>88.3%</td>
+<td>140,914</td>
+<td>+$17.8k</td>
+</tr>
+<tr>
+<td>Distributor margin 25%</td>
+<td>88.6%</td>
+<td>151,562</td>
+<td>+$15.1k</td>
+</tr>
+<tr>
+<td>Distributor doors 300–800</td>
+<td>88.9%</td>
+<td>131,918</td>
+<td>+$14.3k</td>
+</tr>
+<tr>
+<td>Delivery cost, current doors</td>
+<td>95.8–96.4%</td>
+<td>~151k</td>
+<td>~+$24k</td>
+</tr>
+</tbody>
+</table>
+<p>Two inputs decide the outcome:</p>
+<ul>
+<li><strong>COGS of $0.90.</strong> It is required; at $1.30 even the
+perfect world loses money on paper.</li>
+<li><strong>Velocity near 3 cans per store per week.</strong> It is what
+drives the volume.</li>
+</ul>
+<p>The trade terms matter about 8–12 points each. The rest is small.</p>
+<h2 id="reality-check">Reality check</h2>
+<ul>
+<li>The perfect case sells about 8,400 cans/month, <strong>twice the
+~4,200/month that batch 2 actually sold</strong>.</li>
+<li>$0.90 COGS needs batches of 50k+ cans, or about 2× the current batch
+size. The model keeps 28,057-can batches, which understates the cash
+needed per batch.</li>
+<li>Treat this as the ceiling to steer toward, not a forecast. The plan
+to follow is still <code>PLAN.md</code>. This file says where the plan
+should push: costs to $0.90, and proof of 3 cans per store per
+week.</li>
+</ul>
+</body>
+</html>

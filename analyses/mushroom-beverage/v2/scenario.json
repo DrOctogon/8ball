@@ -1,0 +1,127 @@
+{
+  "title": "Mushroom beverage v2: staged launch on the owner's 10k-MOQ COGS ($1.30 first run, $0.90 after), SRP $3.49, paid-only DTC",
+  "headline": "With unpaid DTC at 0, no formulation meets the brief. The best plan within the floors (Amazon $5.00, no DTC ads, $0 launch budget) sells 51k cans with a 37% chance of profit by month 18; the bar is 70%. Contribution of $35k does not cover $38k of overhead, door and storage costs. It works if overhead is at most $875/month, Amazon demand is about 321 packs/month, or retail velocity is about 3.3 u/s/w.",
+  "rows": [
+    {
+      "scenario": "STRICT: every floor at $1.30 COGS (plan-strict). Infeasible by construction: self-distributed retail nets $0.18/can and distributor retail $0.01/can, so 0 of 600 candidates are simulated. With only the DTC/Amazon $1.30 floors the closest point is the same as the excepted $0 row",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0",
+      "retail_floor": "No ($0.18 / $0.01 at $1.30)",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "—",
+      "p_velocity": "78%",
+      "p_breakeven": "—",
+      "status": "bad"
+    },
+    {
+      "scenario": "FIRST-RUN-EXCEPTED, $0 launch budget: floors at $0.90 (plan.8ball.yaml; closest point = plan-closest.8ball.yaml). Infeasible: 0 of 600 candidates. First-run floor shortfall $594 (mean)",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41)",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "37%",
+      "status": "bad"
+    },
+    {
+      "scenario": "First-run-excepted, $25k launch budget. Infeasible: 0 of 600",
+      "cogs": "$1.30 / $0.90",
+      "budget": "$25k",
+      "retail_floor": "Yes at $0.90",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "4%",
+      "status": "bad"
+    },
+    {
+      "scenario": "First-run-excepted, $50k launch budget. Infeasible: 0 of 600, every candidate at 0%. Shown at the $0 closest point",
+      "cogs": "$1.30 / $0.90",
+      "budget": "$50k",
+      "retail_floor": "Yes at $0.90",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "0%",
+      "status": "bad"
+    },
+    {
+      "scenario": "BASE: distributor from day one, standard terms (retailer 40%, distributor 25%, trade 20%). Infeasible: the retail floor fails even at $0.90 ($0.225/can), so 0 of 600 are simulated. With the retail floor waived the closest point is shown",
+      "cogs": "$1.30 / $0.90",
+      "budget": "$0",
+      "retail_floor": "No (-$0.18 at $1.30, $0.225 at $0.90)",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "64k",
+      "p_velocity": "78%",
+      "p_breakeven": "23%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Break point: retail velocity pinned at 3.26 u/s/w at $3.49 (now triangular 0.5 / 1.75 / 4.0)",
+      "cogs": "$1.30 / $0.90",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "91k",
+      "p_velocity": "100%",
+      "p_breakeven": "70%",
+      "status": "warn"
+    },
+    {
+      "scenario": "Break point: Amazon demand pinned at 321 12-packs/month at $2.25/can (now 50 / 150 / 500, unconfirmed)",
+      "cogs": "$1.30 / $0.90",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "57k",
+      "p_velocity": "78%",
+      "p_breakeven": "70%",
+      "status": "warn"
+    },
+    {
+      "scenario": "Break point: monthly overhead at most $875 (now $1,500, a builder assumption)",
+      "cogs": "$1.30 / $0.90",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "70%",
+      "status": "warn"
+    },
+    {
+      "scenario": "Break point: distributor target doors pinned. None up to 5,000 doors (64% at 5,000)",
+      "cogs": "$1.30 / $0.90",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "323k",
+      "p_velocity": "78%",
+      "p_breakeven": "64%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Co-packer setup: the model already has no separate setup fee (the $1.30 first run is read as all-in). Adding $5k back in month 1",
+      "cogs": "$1.30 / $0.90 + $5k setup",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "26%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Break point: paid DTC raises mean m18 profit only if CAC is at most $22.3 at $3/can (now $25 / $45 / $80). At that CAC with $5k/month ads at $5.00/can, P(break-even) is 44%",
+      "cogs": "$1.30 / $0.90",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90",
+      "prices": "$3.49 / $5.00 ($5k/mo ads) / $5.00",
+      "cans": "88k",
+      "p_velocity": "78%",
+      "p_breakeven": "44%",
+      "status": "bad"
+    }
+  ]
+}

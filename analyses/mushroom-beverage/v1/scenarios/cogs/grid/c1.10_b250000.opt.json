@@ -1,0 +1,7213 @@
+{
+  "method": "cma_es",
+  "seed": 1,
+  "trials_per_candidate": 1000,
+  "evaluations": 300,
+  "budget": 300,
+  "candidates": [
+    {
+      "id": 1,
+      "decisions": {
+        "amazon_price_per_can": 2.5,
+        "dtc_price_per_can": 2.9,
+        "retail_srp": 3.1900000000000004
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.3303099999999999,
+        0.0,
+        0.4500000000000003,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 2,
+      "decisions": {
+        "amazon_price_per_can": 3.3,
+        "dtc_price_per_can": 2.5,
+        "retail_srp": 3.79
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.1197100000000002,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 3,
+      "decisions": {
+        "amazon_price_per_can": 2.5,
+        "dtc_price_per_can": 2.6,
+        "retail_srp": 3.5900000000000003
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.18991000000000025,
+        0.0,
+        0.4500000000000003,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 4,
+      "decisions": {
+        "amazon_price_per_can": 3.6,
+        "dtc_price_per_can": 4.3,
+        "retail_srp": 3.29
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.2952100000000002,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 5,
+      "decisions": {
+        "amazon_price_per_can": 2.9,
+        "dtc_price_per_can": 3.4,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.18200000000000038,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 6,
+      "decisions": {
+        "amazon_price_per_can": 2.5,
+        "dtc_price_per_can": 2.9,
+        "retail_srp": 3.39
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.2601100000000003,
+        0.0,
+        0.4500000000000003,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 7,
+      "decisions": {
+        "amazon_price_per_can": 2.5,
+        "dtc_price_per_can": 2.6,
+        "retail_srp": 3.39
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.2601100000000003,
+        0.0,
+        0.4500000000000003,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 8,
+      "decisions": {
+        "amazon_price_per_can": 2.5,
+        "dtc_price_per_can": 2.8,
+        "retail_srp": 3.79
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.1197100000000002,
+        0.0,
+        0.4500000000000003,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 9,
+      "decisions": {
+        "amazon_price_per_can": 3.2,
+        "dtc_price_per_can": 2.8,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        184102.27541979813
+      ],
+      "requirements": [
+        0.0,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 10,
+      "decisions": {
+        "amazon_price_per_can": 2.5,
+        "dtc_price_per_can": 2.6,
+        "retail_srp": 3.89
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.08460999999999985,
+        0.0,
+        0.4500000000000003,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 11,
+      "decisions": {
+        "amazon_price_per_can": 2.9,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 3.6900000000000004
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.15481000000000011,
+        0.0,
+        0.18200000000000038,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 12,
+      "decisions": {
+        "amazon_price_per_can": 2.5,
+        "dtc_price_per_can": 2.9,
+        "retail_srp": 3.49
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.22500999999999993,
+        0.0,
+        0.4500000000000003,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 13,
+      "decisions": {
+        "amazon_price_per_can": 2.5,
+        "dtc_price_per_can": 2.9,
+        "retail_srp": 3.29
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.2952100000000002,
+        0.0,
+        0.4500000000000003,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 14,
+      "decisions": {
+        "amazon_price_per_can": 3.3,
+        "dtc_price_per_can": 2.5,
+        "retail_srp": 3.89
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.08460999999999985,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 15,
+      "decisions": {
+        "amazon_price_per_can": 2.6,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 3.79
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.1197100000000002,
+        0.0,
+        0.38300000000000034,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 16,
+      "decisions": {
+        "amazon_price_per_can": 3.3,
+        "dtc_price_per_can": 2.9,
+        "retail_srp": 3.1900000000000004
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.3303099999999999,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 17,
+      "decisions": {
+        "amazon_price_per_can": 2.5,
+        "dtc_price_per_can": 2.5,
+        "retail_srp": 4.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.4500000000000003,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 18,
+      "decisions": {
+        "amazon_price_per_can": 3.2,
+        "dtc_price_per_can": 3.0,
+        "retail_srp": 3.5900000000000003
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.18991000000000025,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 19,
+      "decisions": {
+        "amazon_price_per_can": 2.5,
+        "dtc_price_per_can": 3.0,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.4500000000000003,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 20,
+      "decisions": {
+        "amazon_price_per_can": 2.5,
+        "dtc_price_per_can": 2.5,
+        "retail_srp": 3.29
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.2952100000000002,
+        0.0,
+        0.4500000000000003,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 21,
+      "decisions": {
+        "amazon_price_per_can": 2.5,
+        "dtc_price_per_can": 2.5,
+        "retail_srp": 3.5900000000000003
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.18991000000000025,
+        0.0,
+        0.4500000000000003,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 22,
+      "decisions": {
+        "amazon_price_per_can": 3.1,
+        "dtc_price_per_can": 3.0,
+        "retail_srp": 4.59
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.04800000000000004,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 23,
+      "decisions": {
+        "amazon_price_per_can": 3.2,
+        "dtc_price_per_can": 3.1,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        169938.8617909909
+      ],
+      "requirements": [
+        0.0,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 24,
+      "decisions": {
+        "amazon_price_per_can": 3.9000000000000004,
+        "dtc_price_per_can": 3.4,
+        "retail_srp": 3.39
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.2601100000000003,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 25,
+      "decisions": {
+        "amazon_price_per_can": 2.5,
+        "dtc_price_per_can": 3.2,
+        "retail_srp": 3.1900000000000004
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.3303099999999999,
+        0.0,
+        0.4500000000000003,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 26,
+      "decisions": {
+        "amazon_price_per_can": 2.5,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 3.5900000000000003
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.18991000000000025,
+        0.0,
+        0.4500000000000003,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 27,
+      "decisions": {
+        "amazon_price_per_can": 2.5,
+        "dtc_price_per_can": 3.2,
+        "retail_srp": 3.49
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.22500999999999993,
+        0.0,
+        0.4500000000000003,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 28,
+      "decisions": {
+        "amazon_price_per_can": 2.9,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 3.79
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.1197100000000002,
+        0.0,
+        0.18200000000000038,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 29,
+      "decisions": {
+        "amazon_price_per_can": 3.0,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.11500000000000021,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 30,
+      "decisions": {
+        "amazon_price_per_can": 3.0,
+        "dtc_price_per_can": 3.2,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.11500000000000021,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 31,
+      "decisions": {
+        "amazon_price_per_can": 2.9,
+        "dtc_price_per_can": 3.1,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.18200000000000038,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 32,
+      "decisions": {
+        "amazon_price_per_can": 3.5,
+        "dtc_price_per_can": 3.2,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        161343.63373275514
+      ],
+      "requirements": [
+        0.0,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 33,
+      "decisions": {
+        "amazon_price_per_can": 3.3,
+        "dtc_price_per_can": 2.7,
+        "retail_srp": 3.5900000000000003
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.18991000000000025,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 34,
+      "decisions": {
+        "amazon_price_per_can": 3.4,
+        "dtc_price_per_can": 2.9,
+        "retail_srp": 4.69
+      },
+      "objectives": [
+        170964.42111718576
+      ],
+      "requirements": [
+        0.0,
+        0.311
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.22882352941176468
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 35,
+      "decisions": {
+        "amazon_price_per_can": 2.5,
+        "dtc_price_per_can": 3.4,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.4500000000000003,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 36,
+      "decisions": {
+        "amazon_price_per_can": 3.4,
+        "dtc_price_per_can": 3.0,
+        "retail_srp": 4.79
+      },
+      "objectives": [
+        163941.80701891083
+      ],
+      "requirements": [
+        0.0,
+        0.278
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.24823529411764703
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 37,
+      "decisions": {
+        "amazon_price_per_can": 2.9,
+        "dtc_price_per_can": 3.1,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.18200000000000038,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 38,
+      "decisions": {
+        "amazon_price_per_can": 3.6,
+        "dtc_price_per_can": 2.5,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 39,
+      "decisions": {
+        "amazon_price_per_can": 2.7,
+        "dtc_price_per_can": 3.3,
+        "retail_srp": 3.6900000000000004
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.15481000000000011,
+        0.0,
+        0.3160000000000003,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 40,
+      "decisions": {
+        "amazon_price_per_can": 3.1,
+        "dtc_price_per_can": 3.2,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.04800000000000004,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 41,
+      "decisions": {
+        "amazon_price_per_can": 4.0,
+        "dtc_price_per_can": 3.3,
+        "retail_srp": 4.99
+      },
+      "objectives": [
+        141279.06511505472
+      ],
+      "requirements": [
+        0.0,
+        0.217
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.28411764705882353
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 42,
+      "decisions": {
+        "amazon_price_per_can": 3.6,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        143214.2060749662
+      ],
+      "requirements": [
+        0.0,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 43,
+      "decisions": {
+        "amazon_price_per_can": 3.3,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        151412.48436560138
+      ],
+      "requirements": [
+        0.0,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 44,
+      "decisions": {
+        "amazon_price_per_can": 3.2,
+        "dtc_price_per_can": 3.7,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        142757.66396739657
+      ],
+      "requirements": [
+        0.002,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.41058823529411764,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 45,
+      "decisions": {
+        "amazon_price_per_can": 4.5,
+        "dtc_price_per_can": 3.4,
+        "retail_srp": 4.99
+      },
+      "objectives": [
+        133844.36313029233
+      ],
+      "requirements": [
+        0.004,
+        0.217
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4094117647058823,
+        0.28411764705882353
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 46,
+      "decisions": {
+        "amazon_price_per_can": 3.3,
+        "dtc_price_per_can": 3.2,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        160498.05753592734
+      ],
+      "requirements": [
+        0.0,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 47,
+      "decisions": {
+        "amazon_price_per_can": 3.1,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.04800000000000004,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 48,
+      "decisions": {
+        "amazon_price_per_can": 3.9000000000000004,
+        "dtc_price_per_can": 3.2,
+        "retail_srp": 4.99
+      },
+      "objectives": [
+        146532.24257277575
+      ],
+      "requirements": [
+        0.0,
+        0.217
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.28411764705882353
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 49,
+      "decisions": {
+        "amazon_price_per_can": 3.2,
+        "dtc_price_per_can": 3.4,
+        "retail_srp": 4.99
+      },
+      "objectives": [
+        145589.49319545945
+      ],
+      "requirements": [
+        0.0,
+        0.217
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.28411764705882353
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 50,
+      "decisions": {
+        "amazon_price_per_can": 3.0,
+        "dtc_price_per_can": 3.8,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.11500000000000021,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 51,
+      "decisions": {
+        "amazon_price_per_can": 3.1,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.04800000000000004,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 52,
+      "decisions": {
+        "amazon_price_per_can": 4.0,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        140850.3689168559
+      ],
+      "requirements": [
+        0.006,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40823529411764703,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 53,
+      "decisions": {
+        "amazon_price_per_can": 4.3,
+        "dtc_price_per_can": 3.7,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        130745.04227215527
+      ],
+      "requirements": [
+        0.014,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40352941176470586,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 54,
+      "decisions": {
+        "amazon_price_per_can": 3.8,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.69
+      },
+      "objectives": [
+        125980.46428861638
+      ],
+      "requirements": [
+        0.02,
+        0.311
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.39999999999999997,
+        0.22882352941176468
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 55,
+      "decisions": {
+        "amazon_price_per_can": 3.8,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        137790.4982985503
+      ],
+      "requirements": [
+        0.007,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4076470588235294,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 56,
+      "decisions": {
+        "amazon_price_per_can": 3.0,
+        "dtc_price_per_can": 3.4,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.11500000000000021,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 57,
+      "decisions": {
+        "amazon_price_per_can": 3.8,
+        "dtc_price_per_can": 3.3,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        153909.1577359511
+      ],
+      "requirements": [
+        0.0,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 58,
+      "decisions": {
+        "amazon_price_per_can": 4.6,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        136959.8928004225
+      ],
+      "requirements": [
+        0.008,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40705882352941175,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 59,
+      "decisions": {
+        "amazon_price_per_can": 3.8,
+        "dtc_price_per_can": 3.7,
+        "retail_srp": 3.79
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.1197100000000002,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 60,
+      "decisions": {
+        "amazon_price_per_can": 4.2,
+        "dtc_price_per_can": 3.1,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        156821.7964897437
+      ],
+      "requirements": [
+        0.0,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 61,
+      "decisions": {
+        "amazon_price_per_can": 3.9000000000000004,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 3.89
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.08460999999999985,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 62,
+      "decisions": {
+        "amazon_price_per_can": 3.4,
+        "dtc_price_per_can": 3.2,
+        "retail_srp": 3.89
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.08460999999999985,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 63,
+      "decisions": {
+        "amazon_price_per_can": 4.0,
+        "dtc_price_per_can": 3.7,
+        "retail_srp": 3.39
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.2601100000000003,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 64,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 3.0,
+        "retail_srp": 4.69
+      },
+      "objectives": [
+        153552.93102641255
+      ],
+      "requirements": [
+        0.0,
+        0.311
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.22882352941176468
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 65,
+      "decisions": {
+        "amazon_price_per_can": 4.2,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        137715.32859880454
+      ],
+      "requirements": [
+        0.007,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4076470588235294,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 66,
+      "decisions": {
+        "amazon_price_per_can": 2.6,
+        "dtc_price_per_can": 4.0,
+        "retail_srp": 3.89
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.08460999999999985,
+        0.0,
+        0.38300000000000034,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 67,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 3.7,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        133173.28561056103
+      ],
+      "requirements": [
+        0.014,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40352941176470586,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 68,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 3.2,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        151780.44303516307
+      ],
+      "requirements": [
+        0.0,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 69,
+      "decisions": {
+        "amazon_price_per_can": 3.4,
+        "dtc_price_per_can": 2.7,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        190070.12156995453
+      ],
+      "requirements": [
+        0.0,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 70,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        139933.98553043866
+      ],
+      "requirements": [
+        0.004,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4094117647058823,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 71,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 3.8,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        129190.94843215036
+      ],
+      "requirements": [
+        0.018,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40117647058823525,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 72,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 3.7,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        133181.8837901606
+      ],
+      "requirements": [
+        0.015,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4029411764705882,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 73,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 4.3,
+        "retail_srp": 3.89
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.08460999999999985,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 74,
+      "decisions": {
+        "amazon_price_per_can": 4.0,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        139175.70149912877
+      ],
+      "requirements": [
+        0.007,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4076470588235294,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 75,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        133352.79806868863
+      ],
+      "requirements": [
+        0.013,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4041176470588235,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 76,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 3.4,
+        "retail_srp": 4.99
+      },
+      "objectives": [
+        131357.4442295179
+      ],
+      "requirements": [
+        0.008,
+        0.217
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40705882352941175,
+        0.28411764705882353
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 77,
+      "decisions": {
+        "amazon_price_per_can": 3.9000000000000004,
+        "dtc_price_per_can": 3.1,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        162334.99159106603
+      ],
+      "requirements": [
+        0.0,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 78,
+      "decisions": {
+        "amazon_price_per_can": 4.3,
+        "dtc_price_per_can": 3.3,
+        "retail_srp": 4.99
+      },
+      "objectives": [
+        139155.0873133527
+      ],
+      "requirements": [
+        0.0,
+        0.217
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.28411764705882353
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 79,
+      "decisions": {
+        "amazon_price_per_can": 4.0,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 3.79
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.1197100000000002,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 80,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        135027.46548641587
+      ],
+      "requirements": [
+        0.013,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4041176470588235,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 81,
+      "decisions": {
+        "amazon_price_per_can": 4.3,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 4.69
+      },
+      "objectives": [
+        134797.490372507
+      ],
+      "requirements": [
+        0.006,
+        0.311
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40823529411764703,
+        0.22882352941176468
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 82,
+      "decisions": {
+        "amazon_price_per_can": 4.2,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 83,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 2.9,
+        "retail_srp": 3.79
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.1197100000000002,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 84,
+      "decisions": {
+        "amazon_price_per_can": 4.1,
+        "dtc_price_per_can": 3.8,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        130568.06139759228
+      ],
+      "requirements": [
+        0.014,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40352941176470586,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 85,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 4.59
+      },
+      "objectives": [
+        129351.29041970096
+      ],
+      "requirements": [
+        0.015,
+        0.341
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4029411764705882,
+        0.21117647058823527
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 86,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.59
+      },
+      "objectives": [
+        122879.77218386927
+      ],
+      "requirements": [
+        0.024,
+        0.341
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3976470588235294,
+        0.21117647058823527
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 87,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.79
+      },
+      "objectives": [
+        118162.20537828174
+      ],
+      "requirements": [
+        0.029,
+        0.278
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.39470588235294113,
+        0.24823529411764703
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 88,
+      "decisions": {
+        "amazon_price_per_can": 4.5,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        126737.93477905507
+      ],
+      "requirements": [
+        0.023,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.398235294117647,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 89,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.0,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        123291.93136169188
+      ],
+      "requirements": [
+        0.029,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.39470588235294113,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 90,
+      "decisions": {
+        "amazon_price_per_can": 4.2,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 3.79
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.1197100000000002,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 91,
+      "decisions": {
+        "amazon_price_per_can": 4.6,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        135739.24387730178
+      ],
+      "requirements": [
+        0.007,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4076470588235294,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 92,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        130300.42026295657
+      ],
+      "requirements": [
+        0.014,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40352941176470586,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 93,
+      "decisions": {
+        "amazon_price_per_can": 4.3,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        138985.24055007033
+      ],
+      "requirements": [
+        0.004,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4094117647058823,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 94,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 95,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        116845.29131586761
+      ],
+      "requirements": [
+        0.04,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.388235294117647,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 96,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 4.0,
+        "retail_srp": 3.49
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.22500999999999993,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 97,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.59
+      },
+      "objectives": [
+        119804.98102245772
+      ],
+      "requirements": [
+        0.029,
+        0.341
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.39470588235294113,
+        0.21117647058823527
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 98,
+      "decisions": {
+        "amazon_price_per_can": 4.3,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 99,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.5,
+        "retail_srp": 4.59
+      },
+      "objectives": [
+        106279.34015475739
+      ],
+      "requirements": [
+        0.055,
+        0.341
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3794117647058823,
+        0.21117647058823527
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 100,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 3.7,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        130120.90780482905
+      ],
+      "requirements": [
+        0.014,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40352941176470586,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 101,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 4.79
+      },
+      "objectives": [
+        112151.39732843889
+      ],
+      "requirements": [
+        0.042,
+        0.278
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38705882352941173,
+        0.24823529411764703
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 102,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        122678.13643058627
+      ],
+      "requirements": [
+        0.027,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.39588235294117646,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 103,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 3.7,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        127046.11664341744
+      ],
+      "requirements": [
+        0.016,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4023529411764706,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 104,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        124251.01587828062
+      ],
+      "requirements": [
+        0.026,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3964705882352941,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 105,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 4.59
+      },
+      "objectives": [
+        133326.62072586533
+      ],
+      "requirements": [
+        0.009,
+        0.341
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4064705882352941,
+        0.21117647058823527
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 106,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 3.4,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 107,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        125752.92759199796
+      ],
+      "requirements": [
+        0.023,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.398235294117647,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 108,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 3.1,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 109,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 3.89
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.08460999999999985,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 110,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 3.4,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        139072.81537983907
+      ],
+      "requirements": [
+        0.004,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4094117647058823,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 111,
+      "decisions": {
+        "amazon_price_per_can": 4.3,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        142232.78741549203
+      ],
+      "requirements": [
+        0.003,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.41,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 112,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 3.8,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        126907.59628317764
+      ],
+      "requirements": [
+        0.019,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40058823529411763,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 113,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        136436.18740969978
+      ],
+      "requirements": [
+        0.01,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40588235294117647,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 114,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 4.59
+      },
+      "objectives": [
+        130315.48513614983
+      ],
+      "requirements": [
+        0.011,
+        0.341
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4052941176470588,
+        0.21117647058823527
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 115,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        135215.53848657908
+      ],
+      "requirements": [
+        0.008,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40705882352941175,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 116,
+      "decisions": {
+        "amazon_price_per_can": 4.3,
+        "dtc_price_per_can": 3.7,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        133797.42007788707
+      ],
+      "requirements": [
+        0.012,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40470588235294114,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 117,
+      "decisions": {
+        "amazon_price_per_can": 4.6,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        121086.09635510547
+      ],
+      "requirements": [
+        0.031,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.39352941176470585,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 118,
+      "decisions": {
+        "amazon_price_per_can": 4.2,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 3.89
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.08460999999999985,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 119,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.3,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        114678.82822478468
+      ],
+      "requirements": [
+        0.043,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38647058823529407,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 120,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        134720.27777595626
+      ],
+      "requirements": [
+        0.009,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4064705882352941,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 121,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 3.3,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        145657.87349529137
+      ],
+      "requirements": [
+        0.0,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 122,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        126839.14450866901
+      ],
+      "requirements": [
+        0.023,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.398235294117647,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 123,
+      "decisions": {
+        "amazon_price_per_can": 4.3,
+        "dtc_price_per_can": 3.4,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 124,
+      "decisions": {
+        "amazon_price_per_can": 4.0,
+        "dtc_price_per_can": 3.4,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 125,
+      "decisions": {
+        "amazon_price_per_can": 4.2,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        142896.39231686995
+      ],
+      "requirements": [
+        0.002,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.41058823529411764,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 126,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 4.3,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        115592.28943744584
+      ],
+      "requirements": [
+        0.043,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38647058823529407,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 127,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        135286.31492133284
+      ],
+      "requirements": [
+        0.009,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4064705882352941,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 128,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        122607.35999583264
+      ],
+      "requirements": [
+        0.026,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3964705882352941,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 129,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        129000.4744574194
+      ],
+      "requirements": [
+        0.02,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.39999999999999997,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 130,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        118519.95873359458
+      ],
+      "requirements": [
+        0.039,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3888235294117647,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 131,
+      "decisions": {
+        "amazon_price_per_can": 4.6,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        118033.71854937366
+      ],
+      "requirements": [
+        0.032,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3929411764705882,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 132,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 4.0,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        120488.91170310555
+      ],
+      "requirements": [
+        0.03,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3941176470588235,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 133,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 4.4,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 134,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        121741.79767148718
+      ],
+      "requirements": [
+        0.031,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.39352941176470585,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 135,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 3.79
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.1197100000000002,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 136,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 3.7,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        128525.61500145483
+      ],
+      "requirements": [
+        0.016,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4023529411764706,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 137,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        121272.86366566113
+      ],
+      "requirements": [
+        0.032,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3929411764705882,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 138,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        118964.48594042977
+      ],
+      "requirements": [
+        0.039,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3888235294117647,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 139,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        120828.336458826
+      ],
+      "requirements": [
+        0.032,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3929411764705882,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 140,
+      "decisions": {
+        "amazon_price_per_can": 4.2,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 141,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.5,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        112400.04242830742
+      ],
+      "requirements": [
+        0.048,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38352941176470584,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 142,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 143,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 4.0,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 144,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.4,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 145,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 146,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.3,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 147,
+      "decisions": {
+        "amazon_price_per_can": 4.5,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 148,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 4.9,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        104518.51939515468
+      ],
+      "requirements": [
+        0.06,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.37647058823529406,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 149,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.7,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        105639.41037354559
+      ],
+      "requirements": [
+        0.057,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.378235294117647,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 150,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.6,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 151,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        104302.91878164907
+      ],
+      "requirements": [
+        0.063,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.37470588235294117,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 152,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 4.79
+      },
+      "objectives": [
+        95625.97965126182
+      ],
+      "requirements": [
+        0.075,
+        0.278
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.36764705882352944,
+        0.24823529411764703
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 153,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 4.4,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        115230.52995595473
+      ],
+      "requirements": [
+        0.043,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38647058823529407,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 154,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.9,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        102501.11274062503
+      ],
+      "requirements": [
+        0.065,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3735294117647059,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 155,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.800000000000001,
+        "retail_srp": 3.89
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.08460999999999985,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 156,
+      "decisions": {
+        "amazon_price_per_can": 4.6,
+        "dtc_price_per_can": 4.7,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        109144.71713524658
+      ],
+      "requirements": [
+        0.051,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3817647058823529,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 157,
+      "decisions": {
+        "amazon_price_per_can": 4.6,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 158,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        101055.37191622761
+      ],
+      "requirements": [
+        0.065,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3735294117647059,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 159,
+      "decisions": {
+        "amazon_price_per_can": 4.5,
+        "dtc_price_per_can": 4.6,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 160,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.3,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        113105.94877709006
+      ],
+      "requirements": [
+        0.044,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38588235294117645,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 161,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 162,
+      "decisions": {
+        "amazon_price_per_can": 4.5,
+        "dtc_price_per_can": 4.7,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 163,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 164,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.6,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        108918.20180083562
+      ],
+      "requirements": [
+        0.053,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3805882352941176,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 165,
+      "decisions": {
+        "amazon_price_per_can": 4.6,
+        "dtc_price_per_can": 4.6,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        110850.62911484222
+      ],
+      "requirements": [
+        0.05,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38235294117647056,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 166,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 4.69
+      },
+      "objectives": [
+        96867.62173866412
+      ],
+      "requirements": [
+        0.075,
+        0.311
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.36764705882352944,
+        0.22882352941176468
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 167,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.6,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        107345.32235314121
+      ],
+      "requirements": [
+        0.056,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.37882352941176467,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 168,
+      "decisions": {
+        "amazon_price_per_can": 4.3,
+        "dtc_price_per_can": 3.7,
+        "retail_srp": 4.59
+      },
+      "objectives": [
+        129351.38522206424
+      ],
+      "requirements": [
+        0.015,
+        0.341
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4029411764705882,
+        0.21117647058823527
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 169,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        119433.41994625574
+      ],
+      "requirements": [
+        0.036,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3905882352941176,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 170,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        102628.25136392193
+      ],
+      "requirements": [
+        0.064,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3741176470588235,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 171,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        122237.05838211013
+      ],
+      "requirements": [
+        0.031,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.39352941176470585,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 172,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 4.5,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        112134.09693386446
+      ],
+      "requirements": [
+        0.048,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38352941176470584,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 173,
+      "decisions": {
+        "amazon_price_per_can": 4.6,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        124610.56374459296
+      ],
+      "requirements": [
+        0.024,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3976470588235294,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 174,
+      "decisions": {
+        "amazon_price_per_can": 4.6,
+        "dtc_price_per_can": 4.3,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        116611.25553879127
+      ],
+      "requirements": [
+        0.041,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3876470588235294,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 175,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 4.4,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        113555.86253822745
+      ],
+      "requirements": [
+        0.045,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3852941176470588,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 176,
+      "decisions": {
+        "amazon_price_per_can": 4.5,
+        "dtc_price_per_can": 4.0,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 177,
+      "decisions": {
+        "amazon_price_per_can": 4.6,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        117204.83918217961
+      ],
+      "requirements": [
+        0.038,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3894117647058823,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 178,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 4.6,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        112001.59114184693
+      ],
+      "requirements": [
+        0.049,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3829411764705882,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 179,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 4.3,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        116087.55014806883
+      ],
+      "requirements": [
+        0.042,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38705882352941173,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 180,
+      "decisions": {
+        "amazon_price_per_can": 4.6,
+        "dtc_price_per_can": 4.3,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        118285.92295651857
+      ],
+      "requirements": [
+        0.038,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3894117647058823,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 181,
+      "decisions": {
+        "amazon_price_per_can": 4.3,
+        "dtc_price_per_can": 4.3,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 182,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 4.800000000000001,
+        "retail_srp": 3.89
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.08460999999999985,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 183,
+      "decisions": {
+        "amazon_price_per_can": 4.2,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        127040.6669607018
+      ],
+      "requirements": [
+        0.022,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3988235294117647,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 184,
+      "decisions": {
+        "amazon_price_per_can": 4.6,
+        "dtc_price_per_can": 4.7,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 185,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 186,
+      "decisions": {
+        "amazon_price_per_can": 4.6,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 187,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 4.800000000000001,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 188,
+      "decisions": {
+        "amazon_price_per_can": 4.1,
+        "dtc_price_per_can": 3.8,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        133815.60826301386
+      ],
+      "requirements": [
+        0.014,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40352941176470586,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 189,
+      "decisions": {
+        "amazon_price_per_can": 4.1,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        123589.14577129307
+      ],
+      "requirements": [
+        0.03,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3941176470588235,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 190,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.7,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        107212.28982123976
+      ],
+      "requirements": [
+        0.056,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.37882352941176467,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 191,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 4.6,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        111992.99296224733
+      ],
+      "requirements": [
+        0.049,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3829411764705882,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 192,
+      "decisions": {
+        "amazon_price_per_can": 4.0,
+        "dtc_price_per_can": 3.8,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 193,
+      "decisions": {
+        "amazon_price_per_can": 4.3,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 4.59
+      },
+      "objectives": [
+        116098.18208878239
+      ],
+      "requirements": [
+        0.038,
+        0.341
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3894117647058823,
+        0.21117647058823527
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 194,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 4.7,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        109800.4184516282
+      ],
+      "requirements": [
+        0.053,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3805882352941176,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 195,
+      "decisions": {
+        "amazon_price_per_can": 4.1,
+        "dtc_price_per_can": 4.6,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 196,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 4.5,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        113808.76435159164
+      ],
+      "requirements": [
+        0.048,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38352941176470584,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 197,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 4.6,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        111037.39642539818
+      ],
+      "requirements": [
+        0.051,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3817647058823529,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 198,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 4.800000000000001,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        107008.61079997926
+      ],
+      "requirements": [
+        0.057,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.378235294117647,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 199,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 4.7,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        110287.08098265136
+      ],
+      "requirements": [
+        0.05,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38235294117647056,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 200,
+      "decisions": {
+        "amazon_price_per_can": 4.5,
+        "dtc_price_per_can": 4.800000000000001,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 201,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 4.3,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        117762.21756579579
+      ],
+      "requirements": [
+        0.04,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.388235294117647,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 202,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 4.6,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 203,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 4.7,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        106552.87158620656
+      ],
+      "requirements": [
+        0.056,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.37882352941176467,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 204,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.7,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        108886.95723896698
+      ],
+      "requirements": [
+        0.056,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.37882352941176467,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 205,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 4.6,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        111506.33043122399
+      ],
+      "requirements": [
+        0.049,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3829411764705882,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 206,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 4.3,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        117753.6193861962
+      ],
+      "requirements": [
+        0.038,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3894117647058823,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 207,
+      "decisions": {
+        "amazon_price_per_can": 4.5,
+        "dtc_price_per_can": 4.5,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 208,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 209,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.6,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        110592.86921856276
+      ],
+      "requirements": [
+        0.051,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3817647058823529,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 210,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.9,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        105748.65960604661
+      ],
+      "requirements": [
+        0.06,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.37647058823529406,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 211,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.5,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        110725.37501058048
+      ],
+      "requirements": [
+        0.049,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3829411764705882,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 212,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.800000000000001,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        107274.55629442225
+      ],
+      "requirements": [
+        0.057,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.378235294117647,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 213,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 4.7,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        109331.48444580217
+      ],
+      "requirements": [
+        0.055,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3794117647058823,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 214,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 4.9,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        106193.18681288182
+      ],
+      "requirements": [
+        0.06,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.37647058823529406,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 215,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.7,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 216,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 4.800000000000001,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 217,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 4.7,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        110295.67916225093
+      ],
+      "requirements": [
+        0.051,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3817647058823529,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 218,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 4.7,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 219,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 4.4,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        114051.12324885042
+      ],
+      "requirements": [
+        0.044,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38588235294117645,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 220,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 4.6,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        109831.66301349668
+      ],
+      "requirements": [
+        0.051,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3817647058823529,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 221,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        105216.37999431025
+      ],
+      "requirements": [
+        0.062,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3752941176470588,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 222,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 4.800000000000001,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        107719.08350125753
+      ],
+      "requirements": [
+        0.057,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.378235294117647,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 223,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        104747.44598848428
+      ],
+      "requirements": [
+        0.063,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.37470588235294117,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 224,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        103072.77857075709
+      ],
+      "requirements": [
+        0.063,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.37470588235294117,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 225,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 226,
+      "decisions": {
+        "amazon_price_per_can": 4.1,
+        "dtc_price_per_can": 3.7,
+        "retail_srp": 3.49
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.22500999999999993,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 227,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 3.5900000000000003
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.18991000000000025,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 228,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 3.29
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.2952100000000002,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 229,
+      "decisions": {
+        "amazon_price_per_can": 4.2,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 3.79
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.1197100000000002,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 230,
+      "decisions": {
+        "amazon_price_per_can": 4.1,
+        "dtc_price_per_can": 4.9,
+        "retail_srp": 4.99
+      },
+      "objectives": [
+        99854.92862800235
+      ],
+      "requirements": [
+        0.067,
+        0.217
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3723529411764706,
+        0.28411764705882353
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 231,
+      "decisions": {
+        "amazon_price_per_can": 4.6,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 3.49
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.22500999999999993,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 232,
+      "decisions": {
+        "amazon_price_per_can": 4.6,
+        "dtc_price_per_can": 4.9,
+        "retail_srp": 3.49
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.22500999999999993,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 233,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 4.99
+      },
+      "objectives": [
+        109865.4184430833
+      ],
+      "requirements": [
+        0.044,
+        0.217
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38588235294117645,
+        0.28411764705882353
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 234,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 3.0900000000000003
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.3654100000000001,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 235,
+      "decisions": {
+        "amazon_price_per_can": 4.2,
+        "dtc_price_per_can": 3.3,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        150781.61023047304
+      ],
+      "requirements": [
+        0.0,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 236,
+      "decisions": {
+        "amazon_price_per_can": 3.8,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 237,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 4.5,
+        "retail_srp": 3.49
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.22500999999999993,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 238,
+      "decisions": {
+        "amazon_price_per_can": 3.5,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 2.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.40051000000000003,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 239,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 3.2,
+        "retail_srp": 3.89
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.08460999999999985,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 240,
+      "decisions": {
+        "amazon_price_per_can": 3.8,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        128688.71610814243
+      ],
+      "requirements": [
+        0.017,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4017647058823529,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 241,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 3.89
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.08460999999999985,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 242,
+      "decisions": {
+        "amazon_price_per_can": 4.5,
+        "dtc_price_per_can": 3.3,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        144178.9533776726
+      ],
+      "requirements": [
+        0.0,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 243,
+      "decisions": {
+        "amazon_price_per_can": 3.8,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        123591.36927096051
+      ],
+      "requirements": [
+        0.026,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3964705882352941,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 244,
+      "decisions": {
+        "amazon_price_per_can": 4.1,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        129320.20291597939
+      ],
+      "requirements": [
+        0.017,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4017647058823529,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 245,
+      "decisions": {
+        "amazon_price_per_can": 4.1,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 3.79
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.1197100000000002,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 246,
+      "decisions": {
+        "amazon_price_per_can": 4.0,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 3.79
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.1197100000000002,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 247,
+      "decisions": {
+        "amazon_price_per_can": 4.0,
+        "dtc_price_per_can": 3.7,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        134348.51843189506
+      ],
+      "requirements": [
+        0.012,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40470588235294114,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 248,
+      "decisions": {
+        "amazon_price_per_can": 3.8,
+        "dtc_price_per_can": 2.5,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        202266.70208702044
+      ],
+      "requirements": [
+        0.0,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 249,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 3.2,
+        "retail_srp": 4.59
+      },
+      "objectives": [
+        146155.00147223557
+      ],
+      "requirements": [
+        0.0,
+        0.341
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.21117647058823527
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 250,
+      "decisions": {
+        "amazon_price_per_can": 4.1,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        138421.9851063874
+      ],
+      "requirements": [
+        0.007,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4076470588235294,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 251,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 4.3,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 252,
+      "decisions": {
+        "amazon_price_per_can": 4.0,
+        "dtc_price_per_can": 2.8,
+        "retail_srp": 4.69
+      },
+      "objectives": [
+        171505.37970673328
+      ],
+      "requirements": [
+        0.0,
+        0.311
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.22882352941176468
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 253,
+      "decisions": {
+        "amazon_price_per_can": 4.5,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        118588.21013614135
+      ],
+      "requirements": [
+        0.031,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.39352941176470585,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 254,
+      "decisions": {
+        "amazon_price_per_can": 4.5,
+        "dtc_price_per_can": 3.0,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        160227.60010475005
+      ],
+      "requirements": [
+        0.0,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 255,
+      "decisions": {
+        "amazon_price_per_can": 4.0,
+        "dtc_price_per_can": 3.1,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 256,
+      "decisions": {
+        "amazon_price_per_can": 4.1,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 3.89
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.08460999999999985,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 257,
+      "decisions": {
+        "amazon_price_per_can": 3.0,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.11500000000000021,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 258,
+      "decisions": {
+        "amazon_price_per_can": 3.9000000000000004,
+        "dtc_price_per_can": 2.8,
+        "retail_srp": 3.89
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.08460999999999985,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 259,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 3.3,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 260,
+      "decisions": {
+        "amazon_price_per_can": 3.9000000000000004,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 4.69
+      },
+      "objectives": [
+        120021.21818185782
+      ],
+      "requirements": [
+        0.028,
+        0.311
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3952941176470588,
+        0.22882352941176468
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 261,
+      "decisions": {
+        "amazon_price_per_can": 2.8,
+        "dtc_price_per_can": 4.800000000000001,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.24900000000000055,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 262,
+      "decisions": {
+        "amazon_price_per_can": 4.0,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        137602.82205143425
+      ],
+      "requirements": [
+        0.007,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4076470588235294,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 263,
+      "decisions": {
+        "amazon_price_per_can": 4.0,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 3.49
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.22500999999999993,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 264,
+      "decisions": {
+        "amazon_price_per_can": 4.1,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 3.89
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.08460999999999985,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 265,
+      "decisions": {
+        "amazon_price_per_can": 3.5,
+        "dtc_price_per_can": 3.2,
+        "retail_srp": 3.89
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.08460999999999985,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 266,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 4.800000000000001,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        108188.01750708355
+      ],
+      "requirements": [
+        0.057,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.378235294117647,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 267,
+      "decisions": {
+        "amazon_price_per_can": 3.8,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        139269.99665658805
+      ],
+      "requirements": [
+        0.006,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40823529411764703,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 268,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 3.89
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.08460999999999985,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 269,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 4.59
+      },
+      "objectives": [
+        113312.71767270555
+      ],
+      "requirements": [
+        0.044,
+        0.341
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38588235294117645,
+        0.21117647058823527
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 270,
+      "decisions": {
+        "amazon_price_per_can": 3.5,
+        "dtc_price_per_can": 3.7,
+        "retail_srp": 4.69
+      },
+      "objectives": [
+        134814.5167341447
+      ],
+      "requirements": [
+        0.009,
+        0.311
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4064705882352941,
+        0.22882352941176468
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 271,
+      "decisions": {
+        "amazon_price_per_can": 3.9000000000000004,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        125781.84780711563
+      ],
+      "requirements": [
+        0.025,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.39705882352941174,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 272,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 4.6,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        108940.6151565153
+      ],
+      "requirements": [
+        0.05,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38235294117647056,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 273,
+      "decisions": {
+        "amazon_price_per_can": 4.2,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 3.39
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.2601100000000003,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 274,
+      "decisions": {
+        "amazon_price_per_can": 3.3,
+        "dtc_price_per_can": 2.6,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 275,
+      "decisions": {
+        "amazon_price_per_can": 4.2,
+        "dtc_price_per_can": 4.7,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        111574.8203513555
+      ],
+      "requirements": [
+        0.05,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38235294117647056,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 276,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 4.3,
+        "retail_srp": 4.79
+      },
+      "objectives": [
+        109085.2784354087
+      ],
+      "requirements": [
+        0.047,
+        0.278
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3841176470588235,
+        0.24823529411764703
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 277,
+      "decisions": {
+        "amazon_price_per_can": 3.3,
+        "dtc_price_per_can": 2.5,
+        "retail_srp": 4.99
+      },
+      "objectives": [
+        198366.9960322586
+      ],
+      "requirements": [
+        0.0,
+        0.217
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.28411764705882353
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 278,
+      "decisions": {
+        "amazon_price_per_can": 4.0,
+        "dtc_price_per_can": 3.2,
+        "retail_srp": 4.99
+      },
+      "objectives": [
+        145726.96723719916
+      ],
+      "requirements": [
+        0.0,
+        0.217
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4117647058823529,
+        0.28411764705882353
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 279,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 4.5,
+        "retail_srp": 4.890000000000001
+      },
+      "objectives": [
+        102993.42223460153
+      ],
+      "requirements": [
+        0.058,
+        0.243
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3776470588235294,
+        0.2688235294117647
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 280,
+      "decisions": {
+        "amazon_price_per_can": 5.0,
+        "dtc_price_per_can": 3.7,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        131773.16186687644
+      ],
+      "requirements": [
+        0.015,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4029411764705882,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 281,
+      "decisions": {
+        "amazon_price_per_can": 4.2,
+        "dtc_price_per_can": 4.1,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        125190.86698894162
+      ],
+      "requirements": [
+        0.026,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3964705882352941,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 282,
+      "decisions": {
+        "amazon_price_per_can": 4.3,
+        "dtc_price_per_can": 4.7,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        110911.21544997772
+      ],
+      "requirements": [
+        0.05,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38235294117647056,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 283,
+      "decisions": {
+        "amazon_price_per_can": 4.0,
+        "dtc_price_per_can": 3.6,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        136123.32369339664
+      ],
+      "requirements": [
+        0.007,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4076470588235294,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 284,
+      "decisions": {
+        "amazon_price_per_can": 4.5,
+        "dtc_price_per_can": 4.0,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 285,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 3.9000000000000004,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        123122.66363742141
+      ],
+      "requirements": [
+        0.026,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3964705882352941,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 286,
+      "decisions": {
+        "amazon_price_per_can": 4.9,
+        "dtc_price_per_can": 3.5,
+        "retail_srp": 4.99
+      },
+      "objectives": [
+        128015.4709778466
+      ],
+      "requirements": [
+        0.012,
+        0.217
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.40470588235294114,
+        0.28411764705882353
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 287,
+      "decisions": {
+        "amazon_price_per_can": 4.2,
+        "dtc_price_per_can": 4.4,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        115432.05240798778
+      ],
+      "requirements": [
+        0.041,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3876470588235294,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 288,
+      "decisions": {
+        "amazon_price_per_can": 4.7,
+        "dtc_price_per_can": 3.8,
+        "retail_srp": 4.19
+      },
+      "objectives": [
+        130155.14314859928
+      ],
+      "requirements": [
+        0.017,
+        0.492
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4017647058823529,
+        0.12235294117647057
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 289,
+      "decisions": {
+        "amazon_price_per_can": 4.3,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 4.09
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.014410000000000256,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 290,
+      "decisions": {
+        "amazon_price_per_can": 4.2,
+        "dtc_price_per_can": 3.3,
+        "retail_srp": 3.99
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.049510000000000165,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 291,
+      "decisions": {
+        "amazon_price_per_can": 4.6,
+        "dtc_price_per_can": 4.800000000000001,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        105959.43674300757
+      ],
+      "requirements": [
+        0.058,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3776470588235294,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 292,
+      "decisions": {
+        "amazon_price_per_can": 4.5,
+        "dtc_price_per_can": 4.6,
+        "retail_srp": 4.59
+      },
+      "objectives": [
+        106959.08584578717
+      ],
+      "requirements": [
+        0.05,
+        0.341
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38235294117647056,
+        0.21117647058823527
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 293,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        105703.04252533344
+      ],
+      "requirements": [
+        0.061,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3758823529411765,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 294,
+      "decisions": {
+        "amazon_price_per_can": 4.6,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        102987.7992302342
+      ],
+      "requirements": [
+        0.062,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3752941176470588,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 295,
+      "decisions": {
+        "amazon_price_per_can": 4.1,
+        "dtc_price_per_can": 3.8,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        129088.56303955463
+      ],
+      "requirements": [
+        0.017,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.4017647058823529,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 296,
+      "decisions": {
+        "amazon_price_per_can": 4.3,
+        "dtc_price_per_can": 4.5,
+        "retail_srp": 4.29
+      },
+      "objectives": [
+        114424.30063931824
+      ],
+      "requirements": [
+        0.045,
+        0.442
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3852941176470588,
+        0.1517647058823529
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 297,
+      "decisions": {
+        "amazon_price_per_can": 4.3,
+        "dtc_price_per_can": 4.4,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        114768.44750660987
+      ],
+      "requirements": [
+        0.042,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38705882352941173,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 298,
+      "decisions": {
+        "amazon_price_per_can": 4.800000000000001,
+        "dtc_price_per_can": 4.2,
+        "retail_srp": 4.49
+      },
+      "objectives": [
+        114706.37472279655
+      ],
+      "requirements": [
+        0.042,
+        0.378
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.38705882352941173,
+        0.18941176470588234
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 299,
+      "decisions": {
+        "amazon_price_per_can": 4.4,
+        "dtc_price_per_can": 5.0,
+        "retail_srp": 4.390000000000001
+      },
+      "objectives": [
+        104130.16307763904
+      ],
+      "requirements": [
+        0.062,
+        0.414
+      ],
+      "violations": [
+        0.0,
+        0.0,
+        0.0,
+        0.3752941176470588,
+        0.16823529411764704
+      ],
+      "feasible": false,
+      "trials": 1000
+    },
+    {
+      "id": 300,
+      "decisions": {
+        "amazon_price_per_can": 4.1,
+        "dtc_price_per_can": 4.0,
+        "retail_srp": 3.39
+      },
+      "objectives": [
+        null
+      ],
+      "requirements": [
+        null,
+        null
+      ],
+      "violations": [
+        0.2601100000000003,
+        0.0,
+        0.0,
+        null,
+        null
+      ],
+      "feasible": false,
+      "trials": 1000
+    }
+  ],
+  "cancelled": false,
+  "warnings": [
+    "no feasible solution found; relax the constraints or requirements, or raise max_candidates"
+  ]
+}

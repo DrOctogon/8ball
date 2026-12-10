@@ -1,0 +1,38 @@
+---
+// The review page. Its content comes from ../review.html (written by build_review.py and checked against the
+// audited numbers), so this page cannot drift from the verified figures. The build fails if a part is missing.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const html = fs.readFileSync(path.resolve('..', 'review.html'), 'utf8'); // build runs in site/
+const part = (re, name) => {
+  const m = html.match(re);
+  if (!m) throw new Error(`review.html: ${name} not found`);
+  return m[1];
+};
+const title = part(/<title>([\s\S]*?)<\/title>/, 'title');
+const style = part(/<style>([\s\S]*?)<\/style>/, 'style');
+const main = part(/<main>([\s\S]*?)<\/main>/, 'main');
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <!-- internal document: keep it out of search engines -->
+    <meta name="robots" content="noindex,nofollow" />
+    <title>{title}</title>
+    <style is:inline set:html={style}></style>
+    <style is:inline>
+      .topnav{max-width:1080px;margin:0 auto;padding:14px 24px 0;display:flex;gap:18px;font-size:.92rem}
+      .topnav a[aria-current]{font-weight:700;color:var(--ink);text-decoration:none}
+    </style>
+  </head>
+  <body>
+    <nav class="topnav" aria-label="Sections">
+      <a href="/" aria-current="page">Review</a>
+      <a href="/pricing-deck.html">Slide deck</a>
+    </nav>
+    <main set:html={main} />
+  </body>
+</html>

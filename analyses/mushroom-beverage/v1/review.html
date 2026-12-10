@@ -1,0 +1,3459 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mushroom beverage pricing — review</title>
+<style>
+:root{--ink:#1d2421;--mute:#5d6a64;--line:#dfe5e1;--bg:#f7f8f6;--good:#2f6f4f;--bad:#a5462f;--warn:#a0761d}
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:1080px;margin:0 auto;padding:40px 24px 80px}
+h1{font-size:2rem;margin:0 0 4px}h2{margin:48px 0 12px;font-size:1.35rem}.sub{color:var(--mute);margin:0 0 28px}
+.verdict{background:#fff;border-left:6px solid var(--bad);padding:18px 22px;border-radius:6px;box-shadow:0 1px 2px #0001}
+.verdict b{color:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:18px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.kpi .v{font-size:1.6rem;font-weight:700}.kpi .l{color:var(--mute);font-size:.85rem}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:14px}
+.charts svg{background:#fff;border:1px solid var(--line);border-radius:8px;width:100%;height:auto}
+.ct{font-weight:600;font-size:13px;fill:var(--ink)}.ax{font-size:11px;fill:var(--mute)}
+.grid{stroke:var(--line)}.ref{stroke:var(--bad);stroke-dasharray:5 4}.refl{font-size:11px;fill:var(--bad)}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:.92rem}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#eef2ef}tr.good td:last-child{color:var(--good)}tr.bad td:last-child{color:var(--bad)}tr.warn td:last-child{color:var(--warn)}
+.note{color:var(--mute);font-size:.88rem}
+details{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 18px;margin-top:12px}
+summary{cursor:pointer;font-weight:600;padding:8px 0}
+details table{font-size:.85rem}code{background:#eef2ef;padding:1px 4px;border-radius:3px}
+a{color:#2f5f8c}
+</style></head><body><main>
+<h1>Mushroom beverage pricing — review</h1>
+<p class="sub">Ideal model: <code>ideal/ideal-plan.8ball.yaml</code> · 12 oz can · COGS $1.50 · retail via distributor, DTC, Amazon · 18-month Monte Carlo + optimization (8ball, seed 1).
+Goal: maximize volume and retail sell-through, with a $0.25/can floor in every channel and ≥ 70% chance of break-even by month 18.</p>
+
+<div class="verdict"><b>Verdict: the brief is achievable only as a lean, staged launch.</b>
+The plan:
+<ul>
+<li>Make 7.2k-can pilot runs in months 1–6, delivering yourself to about 45 stores.</li>
+<li>From month 7, make 50k-can runs (COGS about $1.05) and sell through a distributor.</li>
+<li>Price at $3.49 retail, $5.00 DTC and $4.50 Amazon.</li>
+<li>Spend <b>$0 on launch marketing and $0 on paid DTC</b>.</li>
+</ul>
+That gives an <b>86% chance of break-even by month 18</b> and 82k cans, with every floor met, <b>if about 250–300 DTC orders a month arrive without paid marketing</b>.
+That organic demand is the one thing to prove before you commit. Paid DTC loses money (LTV/CAC about 0.35), and a $50k+ launch budget sinks every plan.
+<b>The as-specified plan</b> ($1.50 COGS, $250k budget, distributor from day one) <b>has a 0% chance of break-even.</b></div>
+
+<div class="kpis">
+<div class="kpi"><div class="v">86%</div><div class="l">chance of break-even by month 18, ideal plan (74% at 250 unpaid orders/month)</div></div>
+<div class="kpi"><div class="v">82k</div><div class="l">cans in 18 months, ideal plan (P5 40k, P95 132k)</div></div>
+<div class="kpi"><div class="v">$51k</div><div class="l">peak cash need, median (P95 $70k): mostly inventory</div></div>
+<div class="kpi"><div class="v">≥250/mo</div><div class="l">unpaid DTC orders needed at $0 budget; each +$25k of budget needs about +100</div></div>
+</div>
+
+<h2>Ideal plan (end-to-end model)</h2><h3>Mushroom beverage ideal launch plan: one model end to end (supply, phased retail, DTC cohorts, Amazon)</h3><p>As specified ($50k budget, no unpaid DTC demand) no plan meets the brief. The ideal plan does: pilot runs in months 1-6, 50k-can runs from month 7, $0 launch budget and about 250-300 unpaid DTC orders a month. That gives an 85.5% chance of break-even and 82k cans, with every floor met.</p><table><thead><tr><th>Scenario</th><th>COGS</th><th>Launch budget</th><th>Retail $0.25 floor</th><th>Best prices (retail / DTC / Amazon)</th><th>Cans, 18 mo</th><th>P(velocity ≥ 1.5)</th><th>P(break-even)</th></tr></thead><tbody><tr class="good"><td>IDEAL PLAN: pilot runs m1-6, then 50k runs; $0 budget; 300 unpaid DTC orders/mo (ideal-plan.8ball.yaml)</td><td>$1.50 pilot / $1.05 scale</td><td>$0</td><td>Yes (from m7)</td><td>$3.49 / $5.00 / $4.50</td><td>82k</td><td>78%</td><td>86%</td></tr><tr class="good"><td>Ideal plan, 250 unpaid DTC orders/mo</td><td>$1.50 / $1.05</td><td>$0</td><td>Yes (from m7)</td><td>$3.49 / $5.00 / $4.50</td><td>78k</td><td>78%</td><td>74%</td></tr><tr class="bad"><td>Ideal plan, 200 unpaid DTC orders/mo</td><td>$1.50 / $1.05</td><td>$0</td><td>Yes (from m7)</td><td>$3.49 / $5.00 / $4.50</td><td>73k</td><td>78%</td><td>58%</td></tr><tr class="good"><td>Ideal plan + $25k budget, 400 unpaid DTC orders/mo</td><td>$1.50 / $1.05</td><td>$25k</td><td>Yes (from m7)</td><td>$3.49 / $5.00 / $4.50</td><td>92k</td><td>78%</td><td>80%</td></tr><tr class="bad"><td>Ideal plan + $50k budget, 400 unpaid DTC orders/mo</td><td>$1.50 / $1.05</td><td>$50k</td><td>Yes (from m7)</td><td>$3.49 / $5.00 / $4.50</td><td>92k</td><td>78%</td><td>50%</td></tr><tr class="bad"><td>A: as specified (one run size from month 1)</td><td>$1.05 x tri(0.9,1,1.2) at 50k runs from m1</td><td>$50k</td><td>met in all 4 channels</td><td>retail $3.59 / DTC $3.00 / Amazon $5.00; DTC ads $0/mo</td><td>48k</td><td>74%</td><td>0%</td></tr><tr class="warn"><td>B: pilot phase m1-6, scale runs m7+ (pilot-phase floor exempt), closest point</td><td>$1.50 pilot (7.2k runs) m1-6; $1.05 x tri(0.9,1,1.2) at 50k runs m7+</td><td>$50k</td><td>exempt m1-6 (pilot); met m7+</td><td>retail $3.59 / DTC $3.70 / Amazon $5.00; DTC ads $0/mo</td><td>48k</td><td>74%</td><td>0%</td></tr><tr class="bad"><td>B alt: 25k runs from m7, same prices</td><td>$1.50 pilot (7.2k runs) m1-6; $1.20 x tri(0.9,1,1.2) at 25k runs m7+</td><td>$50k</td><td>exempt m1-6; distributor floor FAILS at $1.20 COGS</td><td>retail $3.59 / DTC $3.70 / Amazon $5.00; DTC ads $0/mo</td><td>48k</td><td>74%</td><td>0%</td></tr><tr class="bad"><td>B alt: 100k runs from m7, same prices</td><td>$1.50 pilot (7.2k runs) m1-6; $0.92 x tri(0.9,1,1.2) at 100k runs m7+</td><td>$50k</td><td>exempt m1-6; met m7+</td><td>retail $3.59 / DTC $3.70 / Amazon $5.00; DTC ads $0/mo</td><td>48k</td><td>74%</td><td>0%</td></tr><tr class="bad"><td>B alt: 250k runs from m7, same prices</td><td>$1.50 pilot (7.2k runs) m1-6; $0.75 x tri(0.9,1,1.2) at 250k runs m7+</td><td>$50k</td><td>exempt m1-6; met m7+</td><td>retail $3.59 / DTC $3.70 / Amazon $5.00; DTC ads $0/mo</td><td>48k</td><td>74%</td><td>0%</td></tr><tr class="warn"><td>Break point: unpaid DTC &gt;= 477 orders/month (12-packs at $3.00)</td><td>$1.50 pilot (7.2k runs) m1-6; $1.05 x tri(0.9,1,1.2) at 50k runs m7+</td><td>$50k</td><td>exempt m1-6; met m7+</td><td>retail $3.49 / DTC $5.00 / Amazon $4.50; DTC ads $0/mo</td><td>99k</td><td>78%</td><td>71%</td></tr><tr class="warn"><td>Break point: base velocity mode &gt;= 8.65 u/s/w (triangular x4.945)</td><td>$1.50 pilot (7.2k runs) m1-6; $1.05 x tri(0.9,1,1.2) at 50k runs m7+</td><td>$50k</td><td>exempt m1-6; met m7+</td><td>retail $4.99 / DTC $4.80 / Amazon $5.00; DTC ads $0/mo</td><td>151k</td><td>100%</td><td>70%</td></tr><tr class="bad"><td>Break point: scale COGS - none (tiers x0.2 = $0.15-0.24 still fails)</td><td>$1.50 pilot m1-6; $0.24 at 25k runs m7+ (tiers x0.2)</td><td>$50k</td><td>exempt m1-6; met m7+</td><td>retail $2.99 / DTC $2.60 / Amazon $5.00; DTC ads $0/mo</td><td>70k</td><td>90%</td><td>17%</td></tr><tr class="bad"><td>Break point: sellable window 12 months instead of 9 - not enough</td><td>$1.50 pilot (7.2k runs) m1-6; $0.92 x tri(0.9,1,1.2) at 100k runs m7+</td><td>$50k</td><td>exempt m1-6; met m7+</td><td>retail $3.59 / DTC $3.90 / Amazon $4.90; DTC ads $0/mo</td><td>49k</td><td>74%</td><td>0%</td></tr><tr class="bad"><td>Extra: launch budget $0 and overhead $0</td><td>$1.50 pilot (7.2k runs) m1-6; $1.05 x tri(0.9,1,1.2) at 50k runs m7+</td><td>$0 (+$0 overhead)</td><td>exempt m1-6; met m7+</td><td>retail $3.59 / DTC $3.70 / Amazon $5.00; DTC ads $0/mo</td><td>48k</td><td>74%</td><td>37%</td></tr></tbody></table><details><summary>Details (ideal/SUMMARY.md)</summary><h2
+id="supervisor-addendum-verified-ideal-plan-supersedes-the-no-plan-headline">Supervisor
+addendum: verified ideal plan (supersedes the "no plan" headline)</h2>
+<p>The audit (AUDIT.md, finding 1) showed that two levers together make
+the brief feasible. I re-ran it myself (<code>8ball run</code>, seed 1,
+5,000 trials) on <code>ideal-plan.8ball.yaml</code>. The plan is:</p>
+<ul>
+<li><strong>Production:</strong> pilot runs of 7.2k cans in months 1–6,
+then 50k-can runs.</li>
+<li><strong>Prices:</strong> retail $3.49, DTC $5.00, Amazon $4.50.</li>
+<li><strong>Spend:</strong> $0 launch budget and $0 paid DTC.</li>
+</ul>
+<p>The P(break-even by month 18) / mean cans for each combination of
+launch budget and unpaid DTC 12-pack orders per month (counted at the $3
+reference price):</p>
+<table>
+<thead>
+<tr>
+<th>Launch budget</th>
+<th>150 orders</th>
+<th>200</th>
+<th>250</th>
+<th>300</th>
+<th>400</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$0</td>
+<td>39% / 68k</td>
+<td>58% / 73k</td>
+<td><strong>74% / 78k</strong></td>
+<td><strong>86% / 82k</strong></td>
+<td><strong>97% / 92k</strong></td>
+</tr>
+<tr>
+<td>$25k</td>
+<td>7% / 68k</td>
+<td>18% / 73k</td>
+<td>35% / 78k</td>
+<td>53% / 82k</td>
+<td><strong>80% / 92k</strong></td>
+</tr>
+<tr>
+<td>$50k</td>
+<td>0% / 68k</td>
+<td>2% / 73k</td>
+<td>8% / 78k</td>
+<td>18% / 82k</td>
+<td>50% / 92k</td>
+</tr>
+</tbody>
+</table>
+<p>What the plan requires:</p>
+<ul>
+<li><strong>Roughly 250 or more unpaid DTC orders a month</strong> (no
+paid acquisition) with $0 launch spend. Every $25k of launch spend needs
+about 100 more orders a month.</li>
+<li><strong>$5.00/can DTC ($60 per 12-pack),</strong> well above
+competitors at $2.50–3.17. That is a premium-positioning bet.</li>
+<li><strong>Retail velocity around 2 u/s/w.</strong> It drives 79% of
+the variance in volume.</li>
+<li><strong>Peak cash</strong> of about $51k median ($38k at P5, $70k at
+P95), mostly the inventory runs. Plan for $70k of working capital.</li>
+</ul>
+<p>At a 30% distributor margin the floor gets tighter. Get a quote
+first.</p>
+<h1
+id="ideal-launch-plan-end-to-end-supply-phased-retail-dtc-cohorts-and-amazon-in-one-model">Ideal
+launch plan, end to end: supply, phased retail, DTC cohorts and Amazon
+in one model</h1>
+<h2 id="answer">Answer</h2>
+<p><strong>No plan meets the brief, even with every favourable lever
+pulled together.</strong> The brief is: maximize 18-month cans, keep a
+$0.25/can floor in every channel, P(profit at month 18 &gt; 0) ≥ 70%,
+and P(retail velocity ≥ 1.5 u/s/w) ≥ 70%. The levers pulled together are
+scale COGS, negotiated terms (retailer 35%, distributor 25%, trade 15%),
+a direct-to-store launch, and honest paid DTC. <strong>The best P(profit
+&gt; 0) is 0%</strong> with the plan's $50k launch budget. The velocity
+bar can be met; the profit bar cannot. In 18 months this launch sells
+only about <strong>48k cans (P10 15k, P50 46k, P90 84k)</strong>.
+Contribution of about $28k cannot cover about $82k of fixed launch costs
+plus door costs and write-offs.</p>
+<h3
+id="a-vs-b-cma-es-600-candidates-seed-1-points-re-run-at-5000-trials">A
+vs B (CMA-ES, 600 candidates, seed 1; points re-run at 5,000
+trials)</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>A: as specified (one run size from month 1)</th>
+<th>B: pilot phase m1–6, scale runs from m7 (<strong>pilot-phase floor
+exempt</strong>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Result</td>
+<td>infeasible</td>
+<td>infeasible</td>
+</tr>
+<tr>
+<td>Closest point (max mean profit under floors + velocity)</td>
+<td>retail $3.59 / DTC $3.00 / Amazon $5.00, 50k runs, $0 DTC ads</td>
+<td>retail $3.59 / DTC $3.70 / Amazon $5.00, 50k runs from m7, $0 DTC
+ads</td>
+</tr>
+<tr>
+<td>Cans, 18 mo (P10 / P50 / P90)</td>
+<td>14.7k / 45.6k / 84.2k (mean 48.1k)</td>
+<td>same: 14.7k / 45.6k / 84.2k (mean 48.1k)</td>
+</tr>
+<tr>
+<td>Profit at m18 (P10 / P50 / P90)</td>
+<td>−$127k / −$110k / −$83k</td>
+<td>−$116k / −$84k / −$60k</td>
+</tr>
+<tr>
+<td>P(profit &gt; 0) / P(velocity ≥ 1.5)</td>
+<td>0% / 74.0%</td>
+<td>0% / 74.0%</td>
+</tr>
+<tr>
+<td>Peak cash need (P10 / P50 / P90)</td>
+<td>$141k / $161k / $178k</td>
+<td>$118k / $137k / $168k</td>
+</tr>
+<tr>
+<td>Break-even month</td>
+<td>never by m18 (P10, P50 and P90 all "19")</td>
+<td>never by m18 (P10, P50 and P90 all "19")</td>
+</tr>
+<tr>
+<td>Cans written off (mean)</td>
+<td>36.6k</td>
+<td>15.9k</td>
+</tr>
+</tbody>
+</table>
+<p>Why A fails: in months 1–6, demand is only about 1.1k cans/month. By
+hand: 45 self-distributed doors × 1.94 u/s/w × 4.33 ≈ 380, plus Amazon
+at about 790/month (14.2k ÷ 18). Even a 25k run then outlasts the
+9-month sellable window and loses 11.4k cans (probe at $3.59). The first
+50k run loses 36.6k cans to write-off (mean), and a 100k run loses 86.1k
+(probe at $3.49 SRP). B fixes most of that with 7.2k-can pilot runs,
+which leaves fixed costs as the binding gap. Both were run at the
+closest point, and their costs reconcile to the mean profit:</p>
+<table>
+<thead>
+<tr>
+<th>Mean, 18 months</th>
+<th>A</th>
+<th>B</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Retail contribution</td>
+<td>+$9.4k</td>
+<td>+$8.5k (pilot cans at $1.50 COGS)</td>
+</tr>
+<tr>
+<td>Amazon contribution</td>
+<td>+$21.1k</td>
+<td>+$19.1k</td>
+</tr>
+<tr>
+<td>New-door costs ($28.50/door)</td>
+<td>−$9.0k</td>
+<td>−$9.0k</td>
+</tr>
+<tr>
+<td>Write-offs</td>
+<td>−$39.7k</td>
+<td>−$17.3k</td>
+</tr>
+<tr>
+<td>Storage</td>
+<td>−$7.2k</td>
+<td>−$4.6k</td>
+</tr>
+<tr>
+<td>Fixed: $50k launch + $1.5k/mo overhead + $5k co-packer setup</td>
+<td>−$82.0k</td>
+<td>−$82.0k</td>
+</tr>
+<tr>
+<td><strong>Profit at m18</strong></td>
+<td><strong>−$107.4k</strong></td>
+<td><strong>−$85.3k</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>DTC paid acquisition never pays back here.</strong> Lifetime
+value / CAC is 0.35 on average (P90 0.48) at B's prices. Every plan
+reported here spends $0/month on DTC ads, so DTC contributes 0 cans
+unless demand arrives unpaid.</p>
+<h3
+id="what-must-be-true-break-points-for-b-one-lever-at-a-time-everything-else-at-the-plan-values">What
+must be true (break points for B; one lever at a time, everything else
+at the plan values)</h3>
+<table>
+<thead>
+<tr>
+<th>Lever</th>
+<th>Break point (≥ 70% P(profit &gt; 0))</th>
+<th>Plan at the break point</th>
+<th>Versus evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Unpaid DTC orders</strong> (organic or referral
+12-packs/month at $3.00)</td>
+<td><strong>≈ 477/month</strong></td>
+<td>retail $3.49 / DTC $5.00 / Amazon $4.50, 50k runs, 99k cans,
+P(profit &gt; 0) 70.7%, P(velocity) 77.6%</td>
+<td>Above the 50–300/month research guess for a pre-retail brand (G23,
+inference)</td>
+</tr>
+<tr>
+<td><strong>Retail base velocity</strong> (whole triangular scaled; mode
+shown)</td>
+<td><strong>mode ≈ 8.65 u/s/w</strong> (×4.95: 2.5 / 8.65 / 19.8)</td>
+<td>retail $4.99 / DTC $4.80 / Amazon $5.00, 50k runs, 151k cans,
+P(profit &gt; 0) 70.3%</td>
+<td>Far above BevNET's 1.75 start and Odyssey's 3–5. The one 6.5 figure
+is unverified</td>
+</tr>
+<tr>
+<td><strong>Scale COGS</strong> (tier table scaled)</td>
+<td><strong>none</strong>: at ×0.2 ($0.15–0.24/can) the best is P(profit
+&gt; 0) 17%</td>
+<td>n/a</td>
+<td>Not feasible at any plausible COGS: the gap is volume against fixed
+cost, not unit cost</td>
+</tr>
+<tr>
+<td><strong>Sellable window 12 months instead of 9</strong></td>
+<td><strong>not enough</strong>: P(profit &gt; 0) 0%, mean profit
+−$67k</td>
+<td>n/a</td>
+<td>Removes write-offs (36 cans mean) but leaves 66k cans in stock at
+m18</td>
+</tr>
+<tr>
+<td>Extra: launch budget $0 <strong>and</strong> overhead $0</td>
+<td>not enough: <strong>37.1%</strong> P(profit &gt; 0), mean
+−$8.3k</td>
+<td>retail $3.59 / Amazon $5.00, 50k runs</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>The two feasible break points sit right at the line (70.3–70.7%), and
+each needs an assumption well beyond the research. Both cut through
+volume: something has to bring 50–100k more cans in 18 months at no
+acquisition cost.</p>
+<h2
+id="the-operating-playbook-b-closest-point-not-feasible-against-the-brief">The
+operating playbook (B, closest point; not feasible against the
+brief)</h2>
+<ol type="1">
+<li><strong>Months 1–6, test market.</strong> Self-distribute to about
+30–60 regional independents at <strong>$3.59 SRP</strong>. Make
+<strong>7.2k-can pilot runs at $1.50</strong>. Here the floor is
+relaxed, an explicit exception to the brief: the brand nets $0.04/can,
+and the launch budget absorbs it. Launch <strong>Amazon at $5.00/can
+($60/12-pack)</strong>. Spend <strong>$0 on paid DTC ads</strong>
+(LTV/CAC 0.35). Keep the DTC store live at <strong>$3.70/can</strong>,
+which clears the floor.</li>
+<li><strong>Gate at month 6.</strong> Move to a distributor from month 7
+only if velocity is above 1.5 u/s/w. Expand doors in proportion to
+velocity: full expansion to 300–800 doors at 3 u/s/w, and none below 1.5
+(74% of trials pass). Switch to <strong>50k-can runs at about
+$1.05/can</strong>. The distributor channel then clears the floor at
+$0.30/can. At 25k ($1.20) it fails: $0.15/can at $3.59. At 100k and
+250k, write-offs outweigh the COGS saving (mean profit −$121k and
+−$216k, against −$85k at 50k).</li>
+<li><strong>Cash.</strong> Budget for a peak cash need of <strong>about
+$137k (P90 $168k)</strong>, including inventory.</li>
+<li><strong>What must be true before committing to this plan:</strong>
+about <strong>480 unpaid DTC orders/month</strong> (≈ 5.7k cans/month at
+$3), or retail velocity near <strong>8–9 u/s/w</strong>. Without one of
+them, the 18-month break-even target is not reachable at any price, run
+size or COGS tested. The plan only comes close (37%) if the $50k launch
+budget and the overhead both go to zero.</li>
+</ol>
+<h2 id="evidence">Evidence</h2>
+<h3
+id="price-chain-and-cogs-tier-checked-by-hand-b-closest-point-50k-runs-tier-105">Price
+chain and COGS tier, checked by hand (B closest point, 50k runs, tier
+$1.05)</h3>
+<ul>
+<li>Distributor (from m7): 3.59 × 0.65 = 2.3335 retailer cost; × 0.75 =
+1.7501 distributor price; × (1 − 0.15 − 0.02) = 1.4526; − $0.10 freight
+= 1.3526; − 1.05 = <strong>$0.3026</strong>. The model gives 0.30 ✓. The
+floor needs SRP ≥ (0.25 + 0.10 + 1.05) / (0.65 × 0.75 × 0.83) =
+<strong>$3.46</strong>, so $3.49 is the lowest grid price that clears
+it.</li>
+<li>Self-distributed (pilot): 2.3335 × 0.83 − 0.10 − 0.30 route − 1.50
+pilot = <strong>$0.0368</strong> (model 0.04 ✓; not constrained).</li>
+<li>DTC $3.70: 3.70 × 0.971 − (0.30 + 4)/12 − 14/12 − 1.05 = 3.5927 −
+0.3583 − 1.1667 − 1.05 = <strong>$1.0177</strong> (model 1.02 ✓).</li>
+<li>Amazon $5.00: 5 × (1 − 0.15 − 0.18) − 9.30/12 − 1.05 = 3.35 − 0.775
+− 1.05 = <strong>$1.525</strong> (model 1.52 ✓).</li>
+<li>The 50k tier of $1.05 is built from tolling $0.33 + can $0.30 + lid,
+tray and PakTech $0.10 + ingredients $0.25 + freight and QA $0.07. The
+25k tier of $1.20 is $0.44 + $0.33 + $0.10 + $0.25 + $0.08. The 250k
+tier of $0.75 is research's likely value. The 100k tier of $0.92 is
+log-interpolated.</li>
+<li>Break-point plan (477 unpaid DTC orders): distributor at $3.49: 3.49
+× 0.65 × 0.75 × 0.83 − 0.10 − 1.05 = <strong>$0.2621</strong> (model
+0.26 ✓, which clears the floor).</li>
+</ul>
+<h3
+id="nearby-alternatives-b-same-prices-run-size-varied-scenariojson">Nearby
+alternatives (B, same prices, run size varied;
+<code>scenario.json</code>)</h3>
+<table>
+<thead>
+<tr>
+<th>Run size from m7</th>
+<th>COGS</th>
+<th>Distributor $/can</th>
+<th>Mean profit m18</th>
+<th>Cans written off</th>
+<th>Peak cash need (P50)</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>25k</td>
+<td>$1.20</td>
+<td>$0.15 (<strong>fails floor</strong>)</td>
+<td>−$75.5k</td>
+<td>2.7k</td>
+<td>$110k</td>
+<td>bad</td>
+</tr>
+<tr>
+<td><strong>50k</strong></td>
+<td><strong>$1.05</strong></td>
+<td><strong>$0.30</strong></td>
+<td><strong>−$85.3k</strong></td>
+<td><strong>15.9k</strong></td>
+<td><strong>$137k</strong></td>
+<td><strong>closest</strong></td>
+</tr>
+<tr>
+<td>100k</td>
+<td>$0.92</td>
+<td>$0.43</td>
+<td>−$121.3k</td>
+<td>56.3k</td>
+<td>$220k</td>
+<td>bad</td>
+</tr>
+<tr>
+<td>250k</td>
+<td>$0.75</td>
+<td>$0.60</td>
+<td>−$216.4k</td>
+<td>180.4k</td>
+<td>$429k</td>
+<td>bad</td>
+</tr>
+</tbody>
+</table>
+<p>Cans sold are the same (48.1k) at every run size, because production
+always covers demand. Run size changes only cost, write-offs and
+cash.</p>
+<h2
+id="assumptions-g--research-gapfillmd-finding-r--researchmd-finding">Assumptions
+(G = research-gapfill.md finding, R = research.md finding)</h2>
+<table>
+<thead>
+<tr>
+<th>Assumption</th>
+<th>Value</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>COGS by run size</td>
+<td>25k $1.20, 50k $1.05, 100k $0.92, 250k $0.75; × triangular 0.9 / 1.0
+/ 1.2</td>
+<td>G13–G17. Tiers above 15k cans are <strong>inference</strong> (no
+published quotes)</td>
+</tr>
+<tr>
+<td>Pilot runs (B, m1–6)</td>
+<td>7,200 cans at $1.50</td>
+<td>GLBC 300-case quote (G13); owner's COGS</td>
+</tr>
+<tr>
+<td>Co-packer setup</td>
+<td>$5,000 in month 1</td>
+<td>Atlas $5k/SKU, GLBC $4,250–7,500 (G13, G14)</td>
+</tr>
+<tr>
+<td>Sellable window</td>
+<td>9 months (12-month shelf life less about 3 months of code date)</td>
+<td><strong>inference</strong>; 12 months tested</td>
+</tr>
+<tr>
+<td>Production rule</td>
+<td>whole runs whenever stock &lt; 2 months of demand</td>
+<td>inference (co-packer lead time)</td>
+</tr>
+<tr>
+<td>Storage</td>
+<td>$0.01 per can-month</td>
+<td><strong>inference</strong> (about $20 per pallet-month)</td>
+</tr>
+<tr>
+<td>Retailer / distributor / trade / deductions</td>
+<td>35% / 25% / 15% / 2%</td>
+<td>R2, R3, R5 (Power Brands, Opener, Avenor, Big Box Broker, BevNET
+G18): negotiated low-to-likely values</td>
+</tr>
+<tr>
+<td>Freight</td>
+<td>$0.10/can</td>
+<td>Power Brands $0.08 example; $0.05–0.20 inferred (R5)</td>
+</tr>
+<tr>
+<td>Self-distribution route cost</td>
+<td>triangular $0.15 / $0.30 / $0.50 per can (planned $0.30)</td>
+<td>G20, <strong>inference</strong></td>
+</tr>
+<tr>
+<td>Doors</td>
+<td>months 1–6 self-distributed: 30 / 45 / 60. From month 7, distributor
+doors build to 300 / 500 / 800 by month 12, scaled by 0 below 1.5 u/s/w
+and min(1, v/3) above</td>
+<td>dsd scenario brief; base model (Power Brands); delist line
+Cascadia/BevNET; 3 u/s/w Shopra (G10)</td>
+</tr>
+<tr>
+<td>New-door cost</td>
+<td>$28.50</td>
+<td>Opener (base model)</td>
+</tr>
+<tr>
+<td>Velocity at $3.49</td>
+<td>triangular 0.5 / 1.75 / 4.0 u/s/w</td>
+<td>BevNET 1.75 (G9), Odyssey 3–5 (G8)</td>
+</tr>
+<tr>
+<td>Elasticity</td>
+<td>triangular −2.6 / −1.5 / −0.8</td>
+<td>base model (PMC review, Bijmolt 2005)</td>
+</tr>
+<tr>
+<td>DTC CAC</td>
+<td>triangular $25 / $45 / $80 at $3.00/can; effective CAC rises with
+price^−elasticity</td>
+<td>Cascadia (G21)</td>
+</tr>
+<tr>
+<td>DTC repeat share / monthly retention</td>
+<td>20 / 25 / 35%; 0.60 / 0.70 / 0.80</td>
+<td>G21 table; dtc-cohort scenario; Recharge (G22)</td>
+</tr>
+<tr>
+<td>DTC shipping + packaging</td>
+<td>triangular $10 / $14 / $18 per 12-pack (planned $14) + $4; card fees
+2.9% + $0.30</td>
+<td>Cascadia (G21); base model</td>
+</tr>
+<tr>
+<td>Amazon</td>
+<td>referral 15%, FBA $9.30/pack, TACoS 18%; 50 / 150 / 500 packs/month
+at $2.25</td>
+<td>R9 (Amazon, Algorift, PPC Spider, Eva); volume
+<strong>assumed</strong> (base model)</td>
+</tr>
+<tr>
+<td>Launch budget</td>
+<td>$50k, spent evenly over months 1–6 (non-DTC: demos, sampling,
+POS)</td>
+<td>brief cap ≤ $100k; cogs scenario feasible only at ≤ $100k</td>
+</tr>
+<tr>
+<td>Overhead</td>
+<td>$1,500/month (insurance, software, admin; founder unpaid)</td>
+<td><strong>inference</strong>; $1M+ liability requirement (G20)</td>
+</tr>
+<tr>
+<td>Floors</td>
+<td>$0.25/can at planned (likely) costs and the run-size COGS tier</td>
+<td>brief; uncertain cost draws hit simulated profit only</td>
+</tr>
+</tbody>
+</table>
+<h2 id="limits">Limits</h2>
+<ul>
+<li><strong>The COGS tiers, sellable window, storage, overhead and route
+cost are inferences.</strong> The break points show the answer does not
+depend on COGS. It does depend on volume.</li>
+<li>Inventory age is tracked as months since the last run (FIFO
+shortcut, commented in the model). Stock left at month 18 (40k cans mean
+in B) counts as an asset, not a loss, so m18 profit is if anything
+optimistic.</li>
+<li>Cash: cans are paid for at production, and receivable terms
+(distributor net 30) are ignored. Peak cash need is therefore slightly
+understated.</li>
+<li>No delisting inside 18 months. Velocity is constant per trial, and
+door expansion is gated on the same velocity draw (perfect foresight at
+month 6).</li>
+<li>The run size is one decision from month 7. A schedule of runs that
+grows as volume grows is not modeled.</li>
+<li>The break points come from bisection (CMA-ES, 600 candidates, seed
+1). Feasibility is checked two ways: the volume objective, and a
+max-mean-profit search re-run at 5,000 trials. Both feasible break
+points are knife-edge (70.3–70.7%): at velocity ×4.906 the result was
+69.9%, so a different seed could move them by a few percent. Levers were
+not tested in combination, for example a $0 budget plus some unpaid
+DTC.</li>
+<li><code>8ball optimize --apply ideal-optimized.8ball.yaml</code>
+printed "wrote …" on both models, but no file was written because no
+plan is feasible. This is the same CLI message bug noted in
+../RESULTS.md. <strong>No <code>ideal-optimized.8ball.yaml</code>
+exists.</strong> <code>ideal-phased-closest.8ball.yaml</code> holds the
+closest point.</li>
+<li><code>validate</code> prints W103 on <code>inventory_writeoff</code>
+("no uncertainty"). It is spurious: the PREV recursion hides the
+dependency, and the output varies across trials (P90 37k cans).</li>
+</ul>
+<h2 id="files">Files</h2>
+<ul>
+<li><code>ideal.8ball.yaml</code>: A, as specified.</li>
+<li><code>ideal-phased.8ball.yaml</code>: B, the pilot phase (adds
+<code>pilot_run_size</code>, <code>pilot_cogs</code>, and
+<code>unpaid_dtc_orders</code>, which is 0 in the plan).</li>
+<li><code>ideal-phased-closest.8ball.yaml</code>: B with the
+closest-point decisions applied.</li>
+<li><code>scenario.json</code>: rows for A, B, the B run-size
+alternatives, the break points and the $0 budget case.</li>
+<li><code>probe.py</code>, <code>opt.py</code>, <code>bp.py</code> and
+<code>final.py</code>: the scripts. <code>work/</code> holds every
+variant file, the optimize JSON and <code>bp_results.json</code>.
+<code>final.txt</code> has the P10/P50/P90 for every row.</li>
+</ul>
+<h2
+id="commands-run-all-seed-1-cli-userstylerkrebsworkspace8balltargetrelease8ball">Commands
+run (all seed 1; CLI
+<code>/Users/tylerkrebs/workspace/8ball/target/release/8ball</code>)</h2>
+<pre><code>8ball validate ideal.8ball.yaml ideal-phased.8ball.yaml ideal-phased-closest.8ball.yaml   # ok (W103 only)
+8ball run ideal.8ball.yaml --seed 1
+8ball optimize ideal.8ball.yaml --seed 1 --max-candidates 600 --apply ideal-optimized.8ball.yaml         # no feasible solution
+8ball optimize ideal-phased.8ball.yaml --seed 1 --max-candidates 600 --apply ideal-optimized.8ball.yaml  # no feasible solution
+python3 bp.py      # break points: per lever, sed copies in work/, optimize (CMA-ES, 600) + max-profit check, bisection
+python3 final.py   # 8ball run --seed 1 --json for every row -&gt; scenario.json, final.txt
+8ball run ideal-phased-closest.8ball.yaml --seed 1</code></pre>
+</details><details><summary>Stress test: what must be true, kill criteria, experiments</summary><h1 id="stress-test-of-the-ideal-launch-plan">Stress test of the ideal
+launch plan</h1>
+<h2 id="bottom-line">Bottom line</h2>
+<ul>
+<li><strong>The plan as it stands loses money in every trial.</strong>
+There is no <code>ideal-optimized.8ball.yaml</code> (no plan met the
+brief), so the plan tested is the builder's closest point,
+<code>ideal-phased-closest.8ball.yaml</code>: pilot phase in months 1–6,
+retail $3.59, DTC $3.70, Amazon $5.00, 50k runs from month 7, $0/month
+on DTC ads. It is copied here as <code>plan.8ball.yaml</code>.</li>
+<li>No stress case and no single good reading rescues it. Even with base
+velocity pinned at the top of its range (4.0 u/s/w), P(profit at m18
+&gt; 0) is 0% and median profit is −$61k. Its losses come from fixed
+costs, not from any one uncertainty.</li>
+<li><strong>Value of information on the plan is $0.</strong> With a
+go/no-go choice added, the best decision is not to launch, and perfect
+information on every uncertainty (EVPI) is worth $0. No research can
+make this plan worth launching. Information only pays off for a plan
+that might succeed.</li>
+<li>So most of the stress test also runs on <strong>the break-point
+plan</strong> (<code>breakpoint.8ball.yaml</code>), the cheapest "what
+must be true" world from SUMMARY.md: 477 unpaid DTC 12-packs/month at
+$3.00-equivalent, retail $3.49, DTC $5.00, Amazon $4.50, 50k runs, $0
+ads. My re-run gives P(profit &gt; 0) = 70.9% and P(velocity ≥ 1.5) =
+77.6% (SUMMARY says 70.7%; both use seed 1 and 5,000 trials).</li>
+</ul>
+<p>Every number below comes from an <code>8ball</code> run with seed 1.
+<code>run</code> and the stress cases use 5,000 trials.
+<code>discover</code> and <code>voi</code> use their default of 10,000.
+<code>sensitivity</code> uses N = 8,192 (106,496 evaluations).
+<code>tornado</code> uses the model's seed 1 at P10/P90. The raw output
+is in the <code>*.txt</code> files next to this one.</p>
+<h2
+id="stress-cases-5000-trials-each-stress_casespy--stress_casestxt">Stress
+cases (5,000 trials each; <code>stress_cases.py</code> →
+<code>stress_cases.txt</code>)</h2>
+<p>"Velocity 1.0" pins base velocity (velocity at the $3.49 reference
+shelf price) at 1.0 u/s/w. "CAC $80" pins CAC per first order at $3.00.
+"COGS ×1.2" pins the COGS multiplier at its maximum.</p>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Case</th>
+<th>P(break-even by m18)</th>
+<th>P(velocity ≥ 1.5)</th>
+<th>Profit m18 P10 / P50 / P90</th>
+<th>Peak cash need P50 / P90</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>plan</td>
+<td>base</td>
+<td><strong>0.0%</strong></td>
+<td>74.0%</td>
+<td>−$115.5k / −$83.5k / −$60.0k</td>
+<td><strong>$137.5k / $167.8k</strong></td>
+</tr>
+<tr>
+<td>plan</td>
+<td>velocity 1.0</td>
+<td>0.0%</td>
+<td>0.0%</td>
+<td>−$121.0k / −$82.6k / −$61.1k</td>
+<td>$134.4k / $175.5k</td>
+</tr>
+<tr>
+<td>plan</td>
+<td>CAC $80 ($0 ads)</td>
+<td>0.0%</td>
+<td>74.0%</td>
+<td>unchanged: −$115.5k / −$83.5k / −$60.0k</td>
+<td>$137.5k / $167.8k</td>
+</tr>
+<tr>
+<td>plan</td>
+<td>CAC $80 at $2k/month ads</td>
+<td>0.0%</td>
+<td>74.0%</td>
+<td>−$142.5k / −$113.2k / −$90.2k</td>
+<td>$165.0k / $195.7k</td>
+</tr>
+<tr>
+<td>plan</td>
+<td>COGS ×1.2</td>
+<td>0.0%</td>
+<td>74.0%</td>
+<td>−$125.2k / −$93.6k / −$67.9k</td>
+<td>$154.1k / $185.0k</td>
+</tr>
+<tr>
+<td>plan</td>
+<td>all three</td>
+<td>0.0%</td>
+<td>0.0%</td>
+<td>−$129.8k / −$84.5k / −$63.7k</td>
+<td>$143.3k / $191.7k</td>
+</tr>
+<tr>
+<td>breakpoint</td>
+<td>base</td>
+<td><strong>70.9%</strong></td>
+<td>77.6%</td>
+<td>−$22.2k / +$16.7k / +$54.9k</td>
+<td><strong>$88.5k / $99.3k</strong></td>
+</tr>
+<tr>
+<td>breakpoint</td>
+<td>velocity 1.0</td>
+<td><strong>48.5%</strong></td>
+<td>0.0%</td>
+<td>−$37.9k / −$1.3k / +$42.4k</td>
+<td>$85.7k / $97.7k</td>
+</tr>
+<tr>
+<td>breakpoint</td>
+<td>CAC $80 ($0 ads)</td>
+<td>70.9%</td>
+<td>77.6%</td>
+<td>unchanged</td>
+<td>$88.5k / $99.3k</td>
+</tr>
+<tr>
+<td>breakpoint</td>
+<td>CAC $80 at $2k/month ads</td>
+<td><strong>38.2%</strong></td>
+<td>77.6%</td>
+<td>−$49.7k / −$9.8k / +$30.2k</td>
+<td>$100.8k / $114.1k</td>
+</tr>
+<tr>
+<td>breakpoint</td>
+<td>COGS ×1.2</td>
+<td><strong>53.0%</strong></td>
+<td>77.6%</td>
+<td>−$33.5k / +$2.4k / +$37.8k</td>
+<td>$97.3k / $108.6k</td>
+</tr>
+<tr>
+<td>breakpoint</td>
+<td>all three</td>
+<td><strong>35.0%</strong></td>
+<td>0.0%</td>
+<td>−$48.5k / −$12.6k / +$30.0k</td>
+<td>$94.4k / $113.0k</td>
+</tr>
+</tbody>
+</table>
+<p>Median break-even month: 19 ("not by month 18") in every case except
+breakpoint base (month 15) and breakpoint COGS ×1.2 (month 18).</p>
+<p>What the cases show:</p>
+<ul>
+<li><strong>Velocity at 1.0 barely moves profit in the plan</strong>
+(mean −$88.7k against −$85.3k). Retail earns only $0.30/can at the
+distributor, so the plan's loss is fixed-cost driven. Low velocity does
+kill the velocity bar (0%) and cuts mean cans from 48.1k to 17.5k.</li>
+<li><strong>CAC only matters if you buy DTC customers.</strong> The plan
+spends $0/month, so CAC $80 changes nothing. At $2k/month of ads, mean
+profit falls by about $25k (plan: −$85.3k to −$109.9k at base CAC,
+−$114.8k at CAC $80). The best LTV/CAC in any plan trial is 0.79 (mean
+0.35, <code>run_plan.txt</code>). Paid DTC loses money across the whole
+CAC range modeled ($25–80).</li>
+<li><strong>COGS ×1.2 costs the plan about $10k</strong> (mean −$85.3k
+to −$95.2k) and raises P50 peak cash by about $17k. In the break-point
+plan it drops P(break-even) from 70.9% to 53.0%.</li>
+</ul>
+<h2 id="what-drives-the-outcomes">What drives the outcomes</h2>
+<h3 id="tornado-p10--p90-others-at-median-tornado_txt">Tornado (P10 →
+P90, others at median; <code>tornado_*.txt</code>)</h3>
+<table>
+<thead>
+<tr>
+<th>Output</th>
+<th>Plan: top swings</th>
+<th>Break-point plan: top swings</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>total_units</td>
+<td>base velocity 64.9k, Amazon packs 15.4k, target doors 14.1k,
+elasticity 11.9k</td>
+<td>base velocity 68.4k, elasticity 33.5k, Amazon packs 18.3k</td>
+</tr>
+<tr>
+<td>cumulative_profit_m18</td>
+<td>base velocity $51.5k, Amazon packs $28.2k, self-dist doors $25.2k
+(<em>more</em> doors → worse), elasticity $22.0k, target doors $19.4k
+(<em>more</em> → worse), COGS $10.8k</td>
+<td><strong>elasticity $69.5k</strong>, base velocity $28.5k, Amazon
+packs $18.2k, DTC shipping $16.7k, COGS $12.7k</td>
+</tr>
+</tbody>
+</table>
+<p>In the plan, more doors make profit <em>worse</em>: −$69.9k at P10
+self-dist doors and −$95.1k at P90. The extra demand tips the plan into
+another whole 50k run, which then gets written off. This lumpiness is a
+property of the run-size rule.</p>
+<h3 id="sobol-total-effect-indices-sobol_txt">Sobol total-effect indices
+(<code>sobol_*.txt</code>)</h3>
+<table>
+<thead>
+<tr>
+<th>Output</th>
+<th>Plan</th>
+<th>Break-point plan</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>total_units</td>
+<td>base velocity 0.86, target doors 0.08, Amazon packs 0.06, elasticity
+0.04</td>
+<td>base velocity 0.71, elasticity 0.19, target doors 0.07, Amazon packs
+0.06</td>
+</tr>
+<tr>
+<td>cumulative_profit_m18</td>
+<td>base velocity 0.62, Amazon packs 0.57, elasticity 0.46, self-dist
+doors 0.09, COGS 0.04 (≈39% from interactions)</td>
+<td><strong>elasticity 0.73</strong>, base velocity 0.12, Amazon packs
+0.10, DTC shipping 0.05, COGS 0.04</td>
+</tr>
+</tbody>
+</table>
+<p>CAC, repeat share and repeat retention have 0.000 effect on every
+output in both plans, because both spend $0 on DTC ads.</p>
+<h3 id="scenario-discovery-prim-prim_txt">Scenario discovery (PRIM;
+<code>prim_*.txt</code>)</h3>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Condition</th>
+<th>Base rate</th>
+<th>Box found</th>
+<th>Coverage / density</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>plan</td>
+<td>profit m18 &lt; 0</td>
+<td><strong>100%</strong></td>
+<td>none: every trial loses money</td>
+<td>100% / 100%</td>
+</tr>
+<tr>
+<td>plan</td>
+<td>velocity &lt; 1.5</td>
+<td>26.3%</td>
+<td>base velocity &lt; 1.55</td>
+<td>95% / 100%</td>
+</tr>
+<tr>
+<td>breakpoint</td>
+<td>profit m18 &lt; 0</td>
+<td>29.0%</td>
+<td>elasticity &lt; −1.89 <strong>and</strong> base velocity &lt; 2.79
+<strong>and</strong> Amazon packs &lt; 415</td>
+<td>57% / 85%</td>
+</tr>
+<tr>
+<td>breakpoint</td>
+<td>profit m18 &lt; 0 (min coverage 0.8)</td>
+<td>29.0%</td>
+<td>elasticity &lt; −1.69 <strong>and</strong> base velocity &lt;
+2.92</td>
+<td>81% / 66%</td>
+</tr>
+<tr>
+<td>breakpoint</td>
+<td>velocity &lt; 1.5</td>
+<td>22.7%</td>
+<td>base velocity &lt; 1.50</td>
+<td>99% / 100%</td>
+</tr>
+<tr>
+<td>breakpoint</td>
+<td>either (profit &lt; 0 <strong>or</strong> velocity &lt; 1.5;
+<code>brief_miss</code> output)</td>
+<td>40.0%</td>
+<td>base velocity &lt; 1.50</td>
+<td>56% / 100%</td>
+</tr>
+</tbody>
+</table>
+<p>In plain English: if shoppers are more price-sensitive than about
+−1.7 to −1.9 <em>and</em> stores sell under about 2.8–2.9
+cans/store/week, the break-point plan loses money. Any store velocity
+under 1.5 misses the velocity bar on its own.</p>
+<h3 id="value-of-information-evpi--evppi-voi_txt">Value of information
+(EVPI / EVPPI; <code>voi_*.txt</code>)</h3>
+<p>The VOI copies (<code>voi_*.8ball.yaml</code>) fix prices at the
+plan's values and leave three pre-launch choices open: <strong>launch or
+not</strong>, run size from month 7 (50k / 100k / 250k; 25k fails the
+$0.25 distributor floor at these prices) and paid DTC ($0 / $2k / $5k /
+$10k per month).</p>
+<table>
+<thead>
+<tr>
+<th>Model, output</th>
+<th>Best choice without more information</th>
+<th>EVPI</th>
+<th>EVPPI ranking</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>plan, go/no-go profit</td>
+<td><strong>don't launch</strong> (mean $0)</td>
+<td><strong>$0</strong></td>
+<td>all $0</td>
+</tr>
+<tr>
+<td>plan, launched anyway</td>
+<td>50k runs, $0 ads (mean −$85.2k)</td>
+<td>$1.1k</td>
+<td>all single uncertainties $0 (value only from interactions)</td>
+</tr>
+<tr>
+<td>breakpoint, go/no-go profit</td>
+<td>launch, 50k runs, $0 ads (mean +$16.9k)</td>
+<td><strong>$5.8k</strong></td>
+<td><strong>elasticity $3.8k (65%)</strong>, base velocity $165 (3%),
+Amazon packs $29 (1%), COGS multiplier $9, CAC / retention / repeat
+share / shipping / doors $0</td>
+</tr>
+<tr>
+<td>breakpoint, launched anyway</td>
+<td>50k runs, $0 ads</td>
+<td>$0.5k</td>
+<td>all $0</td>
+</tr>
+</tbody>
+</table>
+<p>What resolving uncertainty is worth:</p>
+<ul>
+<li>The most valuable uncertainty to resolve before launch is
+<strong>price elasticity</strong>.</li>
+<li><strong>DTC CAC and retention are worth $0 to resolve.</strong> No
+value in their ranges makes paid DTC worth turning on.</li>
+<li>Retail base velocity and the COGS multiplier are worth little <em>in
+money terms for the go/no-go decision</em>, but each moves P(break-even)
+by about 20 points (see kill criteria).</li>
+<li>Unpaid DTC demand is a fixed input, not an uncertainty, so VOI
+cannot rank it. The sweep below shows it is the single biggest
+lever.</li>
+<li>Run size choice is worth more than any information: in the
+break-point VOI, 100k runs give a mean of −$17.9k against +$16.9k at
+50k. Keep runs at 50k.</li>
+</ul>
+<h2 id="what-must-be-true-plain-english">What must be true (plain
+English)</h2>
+<p>For the plan as it stands, nothing reachable. It loses money in all
+5,000 trials. The loss holds with store velocity at the top of its range
+(4.0, still 0%), and P(break-even) stays at 0% in every stress case. The
+builder's SUMMARY.md finds the closest it gets is 37% P(break-even), and
+only with the $50k launch budget and overhead both at $0.</p>
+<p>For a plan that <em>can</em> break even (the break-point world), all
+of these must hold together:</p>
+<ol type="1">
+<li><strong>People must order on their own, without paid ads, through
+the DTC store.</strong> At $5.00/can that means about 2,500 cans/month
+(≈ 210 12-packs/month) from month 1: 477 orders/month at
+$3.00-equivalent, which the model gives as 2,534 DTC cans/month. At 400
+orders/month ($3.00-equivalent; 2,125 cans/month at $5) the odds fall to
+49.5%. At 300 (1,594 cans/month) they fall to 18.4%, and at 200 (1,063
+cans/month) to 2.1%.</li>
+<li><strong>Shoppers must not be very price-sensitive.</strong> With
+elasticity pinned at −1.5 (the research mode), P(break-even) is 92.3%.
+At −1.7 it is 73.6%, at −1.9 it is 47.1%, and at −2.2 it is 11.9%. At
+elasticity −1.7 the model sells 2,402 DTC cans/month at $5.00, against
+the 5,724 that 477 packs/month would be at $3.00. In other words, the
+$5.00 price must keep at least about 42% of the $3.00 volume.</li>
+<li><strong>Stores must sell at least about 2 cans/store/week.</strong>
+That is the base velocity at $3.49; the model's velocity at $3.49 shelf
+is the same figure. At 2.0 the odds are 74.2%. At 1.5 they are 60.3%,
+and the velocity bar sits right at its edge. At 1.0 they are 48.5% and
+the velocity bar fails.</li>
+<li><strong>Amazon must sell at least about 1,200 cans/month at
+$4.50</strong>, which is 300 base packs/month at $2.25 (77.5%). At 600
+cans/month (150 base packs) the odds are 63.6%, and at 200 cans/month
+(50 base packs) 50.2%.</li>
+<li><strong>Scale COGS must come in at quote, not 20% over.</strong> At
+×1.2 the odds are 53.0% instead of 70.9%.</li>
+<li><strong>No paid DTC.</strong> At $2k/month of ads, P(break-even)
+drops to 45.7% at base CAC and 38.2% at CAC $80.</li>
+<li><strong>Have about $100k of cash available</strong>: peak cash need
+P50 $88.5k, P90 $99.3k; at COGS ×1.2, P90 $108.6k. The plan as it stands
+needs $137.5k (P50) to $167.8k (P90) and does not earn it back by month
+18.</li>
+</ol>
+<h2 id="kill-criteria-leading-indicators">Kill criteria (leading
+indicators)</h2>
+<p>The model treats these demand rates as constant from month 1. So the
+month-3 read is the same quantity as month 6, measured over fewer weeks.
+Use month 3 as the early warning, where the odds have fallen to about a
+coin flip. Use month 6 as the hard gate, where the odds fall below the
+70% bar, <em>before</em> signing for the first 50k scale run in month
+7.</p>
+<table>
+<thead>
+<tr>
+<th>Indicator (pilot phase)</th>
+<th>Month 3: stop and re-plan if below</th>
+<th>Month 6: do not order the 50k scale run if below</th>
+<th>Basis (P(break-even), break-point plan)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unpaid DTC demand at $5.00/can</td>
+<td>~2,100 cans/month (~177 packs/month)</td>
+<td>~2,500 cans/month (~211 packs/month)</td>
+<td>400 orders/month at $3-equivalent → 49.5%; 477 → 70.9%</td>
+</tr>
+<tr>
+<td>Price response (volume at $5.00 ÷ volume at $3.00, from a DTC price
+split)</td>
+<td>~0.38 (elasticity −1.9)</td>
+<td>~0.42 (elasticity −1.7)</td>
+<td>−1.9 → 47.1%; −1.7 → 73.6%</td>
+</tr>
+<tr>
+<td>Retail velocity at the shelf price, self-distributed doors</td>
+<td>1.5 u/s/w</td>
+<td>2.0 u/s/w (also the distributor hand-off gate: below 1.5 the model
+adds no doors)</td>
+<td>1.5 → 60.3%; 2.0 → 74.2%; PRIM: the box "base velocity &lt; 1.5"
+covers 99% of velocity misses at 100% density</td>
+</tr>
+<tr>
+<td>Amazon sell-through at $4.50</td>
+<td>~600 cans/month</td>
+<td>~1,200 cans/month</td>
+<td>150 base packs → 63.6%; 300 → 77.5%</td>
+</tr>
+<tr>
+<td>Firm co-packer quote at 50k cans</td>
+<td>—</td>
+<td>above $1.05 × 1.2 = $1.26/can</td>
+<td>COGS ×1.2 → 53.0%</td>
+</tr>
+<tr>
+<td>Paid DTC</td>
+<td>any spend on acquisition</td>
+<td>—</td>
+<td>LTV/CAC maximum 0.79 in the plan; $2k/month ads → 45.7%</td>
+</tr>
+</tbody>
+</table>
+<p>The ratios 0.38 and 0.42 are arithmetic on CLI output: 2,169 and
+2,402 cans/month at $5.00 from the elasticity sweep, each divided by the
+5,724 cans/month that 477 packs/month would be at $3.00.</p>
+<p>If two or more month-3 indicators miss, the PRIM box (elasticity &lt;
+−1.69 and velocity &lt; 2.92) says you are in the region that holds 81%
+of the losing trials. Do not scale.</p>
+<h2 id="top-3-cheapest-experiments-before-committing-to-a-large-run">Top
+3 cheapest experiments before committing to a large run</h2>
+<ol type="1">
+<li><strong>DTC preorder page with a price split ($3.00 against $5.00
+per can), no paid ads.</strong> It measures the two biggest levers at
+once: unpaid order volume (2.1% → 84.4% P(break-even) across 200 → 550
+orders/month) and price elasticity (65% of EVPI; Sobol total 0.73 on
+break-point profit). It needs no inventory beyond the pilot run. Pass
+mark: ≥ ~210 packs/month at $5.00, with $5.00 volume ≥ ~0.42 of $3.00
+volume.</li>
+<li><strong>A 10–15 door velocity read on one 7,200-can pilot
+run.</strong> Base velocity drives 0.86 (plan) and 0.71 (break-point) of
+the Sobol variance in cans sold, and it decides the velocity bar: PRIM
+gives base velocity &lt; 1.5 in 95–99% coverage. Pass mark: ≥ 2.0 u/s/w
+at the shelf price by month 6.</li>
+<li><strong>Firm co-packer quotes at 25k and 50k cans</strong>, which
+cost only an email. The scale tiers are the builder's inference. A quote
+20% over the tier cuts P(break-even) from 70.9% to 53.0% and adds about
+$9k to P90 peak cash. VOI values this low ($9) only because it rarely
+flips go/no-go on its own. It is still the cheapest check, and the quote
+decides which run size clears the $0.25 distributor floor.</li>
+</ol>
+<p>The next one if budget allows: an Amazon listing test at $4.50
+(Amazon packs: EVPPI $29; sweep 50.2% → 77.5% across 50 → 300 base
+packs).</p>
+<h2 id="files">Files</h2>
+<ul>
+<li><code>plan.8ball.yaml</code>: copy of
+<code>../ideal-phased-closest.8ball.yaml</code>, unchanged.</li>
+<li><code>breakpoint.8ball.yaml</code>: the plan with
+<code>unpaid_dtc_orders: 477</code>, retail $3.49 / DTC $5.00 / Amazon
+$4.50, plus a <code>brief_miss</code> output used for PRIM.</li>
+<li><code>voi_plan.8ball.yaml</code>,
+<code>voi_breakpoint.8ball.yaml</code>: prices moved to inputs, plus a
+<code>launch</code> go/no-go decision and a <code>launch_profit</code>
+output.</li>
+<li><code>case_*.8ball.yaml</code>, <code>sweep_*.8ball.yaml</code>: one
+or more assumptions pinned as inputs (generated by
+<code>stress_cases.py</code> and <code>indicator_sweep.py</code>).</li>
+<li><code>run_*.txt</code>, <code>tornado_*.txt</code>,
+<code>sobol_*.txt</code>, <code>prim_*.txt</code>,
+<code>voi_*.txt</code>, <code>stress_cases.txt</code> /
+<code>.json</code>, <code>indicator_sweep.txt</code>: raw CLI
+output.</li>
+</ul>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>The plan's demand rates are flat from month 1. There is no learning
+curve and no organic DTC ramp, so a slow but growing month-3 read is
+judged harshly. Treat the month-3 thresholds as warnings, not automatic
+kills.</li>
+<li>The kill thresholds come from one-at-a-time pins in the break-point
+plan. Misses that come together (see the "all three" case: 35.0%) are
+worse than any single row.</li>
+<li>Pinning elasticity also changes Amazon and DTC volume (both priced
+above their reference price), so each elasticity row mixes those
+effects.</li>
+<li>EVPPI uses the engine's default 10,000 trials. Values under about
+$200 are close to noise.</li>
+<li>The VOI copies drop the 25k run size, because it fails the floor,
+and limit paid DTC to four levels.</li>
+</ul>
+</details><details><summary>Independent audit of the ideal model</summary><h1 id="audit-ideal-launch-plan-ideal">Audit: ideal launch plan
+(ideal/)</h1>
+<p><strong>Verdict: sound, with caveats.</strong> The model's mechanics
+are correct, and every number in SUMMARY.md and scenario.json matches
+the CLI. The headline goes further than the evidence, though. A
+combination of levers the builder did not test turns the brief feasible:
+a lower launch budget plus unpaid DTC demand within the research range
+(issue 1).</p>
+<p>All runs used
+<code>/Users/tylerkrebs/workspace/8ball/target/release/8ball</code> with
+seed 1. Scratch files are in <code>/tmp/audit</code>, and nothing under
+<code>ideal/</code> was modified except this file. No Bayes runs; CMA-ES
+only, at 600 candidates.</p>
+<h2 id="what-i-re-ran">What I re-ran</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>validate ideal.8ball.yaml ideal-phased.8ball.yaml ideal-phased-closest.8ball.yaml</code></td>
+<td>ok on all three. The only warnings are W103 (no uncertainty) on the
+four contribution outputs and on <code>inventory_writeoff</code>.</td>
+</tr>
+<tr>
+<td><code>run ideal-phased-closest.8ball.yaml --seed 1</code></td>
+<td>cans mean 48,102; profit mean −$85,270; P(profit ≥ 0) 0.00%;
+P(velocity ≥ 1.5) 74.02%; peak cash median $137,474</td>
+</tr>
+<tr>
+<td><code>optimize ideal.8ball.yaml --seed 1 --max-candidates 600 --json</code></td>
+<td>0 of 600 candidates feasible; the best P(profit &gt; 0) among all
+candidates is 0.0</td>
+</tr>
+<tr>
+<td><code>optimize ideal-phased.8ball.yaml --seed 1 --max-candidates 600 --json</code></td>
+<td>0 of 600 candidates feasible; the best P(profit &gt; 0) among all
+candidates is 0.0</td>
+</tr>
+<tr>
+<td><code>optimize ideal-phased.8ball.yaml … --apply /tmp/audit/x.yaml</code></td>
+<td>prints "wrote /tmp/audit/x.yaml" but writes no file. This is the CLI
+message bug SUMMARY describes, reproduced.</td>
+</tr>
+<tr>
+<td><code>run work/row0…row9.8ball.yaml</code> (the rows of final.txt),
+<code>work/probe_*</code></td>
+<td>every mean, P10/P50/P90 and certainty matches final.txt</td>
+</tr>
+<tr>
+<td>Independent Python re-implementation of every formula
+(<code>/tmp/audit/resim.py</code>), run against <code>trials.csv</code>
+from <code>run --out</code></td>
+<td><strong>exact match on all 5,000 trials</strong> (max abs diff 0)
+for profit, peak cash, write-off, ending stock, cans and break-even
+month. Checked on A, on B's closest point, and on B with $5k/month DTC
+ads (exercises the cohort path). As a sanity check, setting
+<code>sellable_months</code> to 8 produces diffs of up to $55k, so the
+match is not trivial.</td>
+</tr>
+<tr>
+<td>Scratch combinations: launch budget × unpaid DTC orders
+(<code>/tmp/audit/c.yaml</code>, <code>run --decision …</code>)</td>
+<td>see issue 1</td>
+</tr>
+</tbody>
+</table>
+<h2 id="checklist">Checklist</h2>
+<ul>
+<li><strong>COGS tier vs run size:</strong> the <code>tier_cogs</code>
+IF chain maps 25k/50k/100k/250k to $1.20/$1.05/$0.92/$0.75. The stacks
+reproduce: 0.44+0.33+0.10+0.25+0.08 = 1.20 and 0.33+0.30+0.10+0.25+0.07
+= 1.05. The 250k tier is the gap-fill's likely value of $0.75. The 100k
+tier is linear in log(run size): 1.05 − 0.30 × ln2/ln5 = 0.921. Tolling
+and can costs match G14, G15 and G17 and the parameter table (tolling
+50k–100k likely $0.33, can about $0.30). In B, pilot cans cost $1.50 in
+months 1–6 and tier × multiplier from month 7. ✓ (see issues 3 and
+5)</li>
+<li><strong>Inventory, write-off and cash:</strong>
+<ul>
+<li>Stock age resets on the month after a run, and cans from a month-t
+run can be sold in months t to t+8 (9 months).</li>
+<li>The whole of the previous ending stock is written off when the age
+reaches 9.</li>
+<li>Runs are whole multiples whenever available stock is below 2 months
+of demand.</li>
+<li>Cash = profit + (sold + written off − produced) × COGS, so cans are
+paid for at production.</li>
+<li>The resim match confirms all of this. The FIFO shortcut is valid
+because a run only triggers when leftover stock is at most 2 months of
+demand, and those cans sell first. ✓</li>
+</ul></li>
+<li><strong>Phased retail switch:</strong> <code>PERIOD() &lt; 7</code>
+selects self-distribution net − route cost, pilot COGS and pilot run
+size. The door ramp is 0 before month 7, then 1/6 … 5/6 for months 7–11
+and 1 from month 12. The launch budget is spent in months 1–6, the
+co-packer setup in month 1. ✓ (issue 6: the switch is
+unconditional)</li>
+<li><strong>DTC cohorts:</strong>
+<ul>
+<li>repeat_t = repeat_{t−1} × retention + new_{t−1} × share, and units =
+12 × (new + repeat).</li>
+<li>The LTV formula 1 + share/(1 − retention) is consistent with that
+recursion.</li>
+<li>Ad spend is subtracted once, as
+<code>dtc_acquisition_per_month</code>. The $50k launch budget is
+non-DTC, and the ad spend is not part of the margin, so nothing is
+double counted.</li>
+<li>LTV/CAC at $3.70: 12 × 1.0177 × 1.833 / (45 × 1.2333^1.5 = 61.6) =
+0.36, against the model's mean of 0.35. ✓</li>
+</ul></li>
+<li><strong>Elasticity sign:</strong> demand = (p/ref)^e with e in
+[−2.6, −0.8] for retail, Amazon and unpaid DTC. Effective CAC = cac ×
+(p/ref)^(−e), so CAC rises with price. ✓</li>
+<li><strong>Units:</strong> 4.33 weeks/month; 12 cans per pack for DTC
+and Amazon; FBA fee, card fixed fee, packaging and shipping are each
+divided by 12; storage is per can-month. ✓</li>
+<li><strong>Floors and requirements:</strong>
+<ul>
+<li>A has all four channel floors at the tier COGS; B drops the
+self-distribution floor, as approved.</li>
+<li>The objective is mean cans. The requirements are P(profit at m18
+&gt; 0) ≥ 0.70 and P(velocity ≥ 1.5) ≥ 0.70.</li>
+<li>The floors use planned costs, which is documented. ✓ (issue 11)</li>
+</ul></li>
+<li><strong>Hand checks in SUMMARY:</strong> I recomputed each one.
+<ul>
+<li>Distributor: $0.302604.</li>
+<li>Floor SRP: 1.40 / 0.404625 = $3.46.</li>
+<li>Pilot: $0.036805.</li>
+<li>DTC: $1.0177.</li>
+<li>Amazon: $1.525.</li>
+<li>Break-point distributor: $0.26214.</li>
+<li>Months 1–6 demand: 45 × 1.94 × 4.33 = 378, plus about 787 from
+Amazon. ✓</li>
+</ul></li>
+<li><strong>SUMMARY and scenario.json numbers against the CLI:</strong>
+<ul>
+<li>The A/B table, the cost bridge (resim means: A retail +9,440, Amazon
++21,071, doors −9,033, write-off −39,739, storage −7,169; B +8,471,
++19,121, −9,033, −17,269, −4,560; fixed −82,000), the run-size table,
+the break points and the $0 budget row all match.</li>
+<li>The write-offs at 25k and 100k (11.4k and 86.1k) match the
+<code>work/probe_*</code> runs.</li>
+<li>"×4.906 → 69.9%" matches <code>bp_results.json</code>.</li>
+<li>The scenario.json schema matches the other four scenarios. ✓ (issue
+10 is a label, not a number)</li>
+</ul></li>
+</ul>
+<h2 id="issues">Issues</h2>
+<ol type="1">
+<li><strong>High: the headline overstates infeasibility.</strong> The
+untested combination below is feasible at values inside the research
+range.
+<ul>
+<li><strong>What SUMMARY says:</strong> "No plan meets the brief, even
+with every favourable lever pulled together." "Each [break point] needs
+an assumption well beyond the research." "The plan only comes close
+(37%) if the $50k launch budget and the overhead both go to zero."</li>
+<li><strong>What I found:</strong> I ran fixed-decision runs (no search)
+on B at retail $3.49 / DTC $5.00 / Amazon $4.50 with 50k runs, overhead
+kept at $1,500/month. The floors are met at these prices (distributor
+$0.26, DTC $2.28).
+<ul>
+<li><strong>$0 launch budget and 300 unpaid DTC orders/month at
+$3:</strong> P(profit &gt; 0) <strong>85.5%</strong>, P(velocity) 77.6%,
+<strong>82k cans</strong>. That is feasible.</li>
+<li><strong>$25k budget and 300 orders:</strong> 53.0%.</li>
+<li><strong>$0 budget and 150 orders:</strong> 38.8%.</li>
+</ul></li>
+<li><strong>Why these values count as in range:</strong>
+<ul>
+<li>300 orders is the top of G23's 50–300 guess for a brand with no paid
+media. It is also the mode of the base model's
+<code>dtc_base_orders</code>.</li>
+<li>The $50k launch budget is the builder's choice (the brief caps spend
+at ≤ $100k).</li>
+<li>The budget has no modeled effect on demand, so it acts as a pure
+cost (C1 in the prior scenarios audit).</li>
+</ul></li>
+<li><strong>Fix:</strong>
+<ul>
+<li>Run a 2-D max-profit and volume search over launch budget ($0–100k)
+× unpaid DTC (0–500).</li>
+<li>Restate the headline as: infeasible at a $50k budget with no unpaid
+DTC demand; feasible with budget ≤ about $X and unpaid DTC ≥ about Y
+orders/month.</li>
+<li>Change the recommended next step: evidence for unpaid DTC demand of
+about 300/month is enough if the launch spend is cut. It does not need
+to be about 480.</li>
+</ul></li>
+</ul></li>
+<li><strong>Medium: break points are stated at the reference prices,
+while the plans price far above them.</strong>
+<ul>
+<li><strong>Unpaid DTC:</strong> 477 orders/month at $3.00 comes to
+about <strong>211 orders/month at the plan's $5.00 DTC price</strong>.
+That is 45.6k DTC cans ÷ 18 ÷ 12 in work/row5, inside G23's 50–300 by
+raw count. G23 gives no price basis for its range.</li>
+<li><strong>Velocity:</strong> a mode of 8.65 u/s/w at $3.49 is a
+realized velocity of <strong>median 5.6 (mean 5.8) u/s/w at the plan's
+$4.99 shelf price</strong>. That is the top of Odyssey's 3–5 and inside
+Shopra's 5–7+ for cold RTD. It is still well above BevNET's 1.75
+start.</li>
+<li><strong>Extrapolation:</strong> both points also rely on constant
+elasticity extrapolated 43–67% above the reference price. That puts them
+above competitor prices: a $5/can DTC price against $2.33–3.17, and a
+$4.99 shelf price against $3.50+.</li>
+<li><strong>Fix:</strong> in the break-point table and in step 4 of the
+playbook, show both the reference-price figure and the realized figure
+("477 at $3 ≈ 211 at $5"; "8.65 at $3.49 ≈ 5.6 at $4.99"). Soften "well
+beyond the research" for the DTC lever.</li>
+</ul></li>
+<li><strong>Medium: the scale COGS tiers may be about $0.20–0.30 too
+low, which makes the "50k clears the floor" claim fragile.</strong>
+<ul>
+<li>The same bottom-up stack at the 7.2k pilot gives about $1.20:
+tolling $0.38–0.48, can $0.36, other packaging about $0.13 (G13),
+ingredients $0.25 and freight $0.08. Yet the model uses $1.50 for the
+pilot (the owner's actual), and research puts all-in 7k COGS at a likely
+$1.40.</li>
+<li>So the stack leaves out about $0.20–0.30: process authority,
+pallets, small-lot ingredient premiums, QA.</li>
+<li>If the 50k tier is really about $1.25, the distributor channel nets
+$0.10 at $3.59. The floor would then need SRP ≥ $3.95, where the 70%
+velocity bar is likely missed (SUMMARY: $3.69 only just passes).</li>
+<li>The direction strengthens the verdict, but the playbook's floor
+claim depends on this.</li>
+<li><strong>Fix:</strong> reconcile the tier stack with the $1.50 pilot
+(state what drops out at scale), or add a ±$0.20 tier check on floor
+feasibility.</li>
+</ul></li>
+<li><strong>Low–medium: no reconciliation with the earlier
+scenarios.</strong>
+<ul>
+<li>The cogs and terms scenarios were feasible because the base model
+assumed unpaid <code>dtc_base_orders</code> tri(100, 300, 1000), a mean
+of 467 orders/month at $3. That is essentially the 477 break point.</li>
+<li>This is the main reason the "ideal" model turns infeasible. SUMMARY
+never says so, and the model header still cites "cogs: feasible only at
+COGS ≤ ~$0.90".</li>
+<li><strong>Fix:</strong> add one sentence to the Answer section.</li>
+</ul></li>
+<li><strong>Low: pilot stock left at month 6 is revalued at the scale
+COGS from month 7.</strong>
+<ul>
+<li><code>cogs_per_can</code> depends on the period, not on the lot.
+About 4.6k pilot cans (mean) left at month 6 are expensed at about $1.08
+instead of $1.50.</li>
+<li>Profit is overstated by about <strong>$1.9k on average (max
+$4.8k)</strong>. Cash is correct.</li>
+<li><strong>Fix:</strong> add a <code>shortcut:</code> comment, or carry
+the pilot lot separately.</li>
+</ul></li>
+<li><strong>Low: the model and the playbook disagree on the distributor
+switch.</strong>
+<ul>
+<li>The playbook says "move to a distributor from month 7 only if
+velocity &gt; 1.5". The model switches every trial to distributor
+margins at month 7.</li>
+<li>In the 26% of trials below 1.5, staying self-distributed would add
+about $119 on average (max $1.3k). The effect is immaterial.</li>
+<li><strong>Fix:</strong> align the wording, or gate on
+<code>expansion_share &gt; 0</code>.</li>
+</ul></li>
+<li><strong>Low: stock left at month 18 counts as an asset.</strong>
+This is acknowledged in Limits.
+<ul>
+<li>It also affects the break-point rows: 35k and 40k cans are left at
+month 18, and part of that will expire. The knife-edge 70.3–70.7%
+results are therefore slightly optimistic.</li>
+<li><strong>Fix:</strong> apply an expiry haircut to ending stock in the
+break-point checks.</li>
+</ul></li>
+<li><strong>Low: "at any price" means at any price within the decision
+bounds.</strong>
+<ul>
+<li>Amazon sits at its $5.00 cap at every closest point, and DTC at
+$5.00 at the break point. At e = −1.5, the profit-maximizing Amazon
+price is about $8.17.</li>
+<li>Without the cap, Amazon profit would rise by about $5.1k on average,
+so the 0% does not change.</li>
+<li><strong>Fix:</strong> say "within the $2.50–5.00 price range".</li>
+</ul></li>
+<li><strong>Low: the DTC price at the closest point is
+arbitrary.</strong> DTC is dormant there ($0 ads, 0 unpaid orders), so
+$3.70 is not an optimized result; any price ≥ $2.98 clears the floor.
+<ul>
+<li><strong>Fix:</strong> in the playbook and the builder report, say
+the DTC price is undetermined at this plan.</li>
+</ul></li>
+<li><strong>Low: status label in scenario.json.</strong> The B closest
+point is infeasible and relaxes the floor, yet it is labeled
+<code>warn</code>, while A (also infeasible) is <code>bad</code>.
+<ul>
+<li><strong>Fix:</strong> use <code>bad</code>, or add a reason.</li>
+</ul></li>
+<li><strong>Low: in B, the DTC and Amazon floors are checked only at the
+tier COGS, never at the $1.50 pilot COGS in months 1–6.</strong>
+<ul>
+<li>The COGS ×0.2 row has DTC at $2.60, which is −$0.50/can at pilot
+COGS. DTC volume is 0 there, so there is no numeric effect.</li>
+<li><strong>Fix:</strong> state that the pilot exemption covers all
+channels, or add pilot-COGS floors.</li>
+</ul></li>
+<li><strong>Low: only one co-packer setup fee is modeled.</strong>
+Moving from the pilot co-packer to a scale co-packer at month 7 likely
+adds another $4–7.5k (G13, G14), which strengthens the verdict.
+<ul>
+<li><strong>Fix:</strong> add the second fee, or note it in Limits.</li>
+</ul></li>
+<li><strong>Info, confirmed:</strong>
+<ul>
+<li>The W103 warning on <code>inventory_writeoff</code> is a false
+positive: the output varies (B P10 0, P90 37k).</li>
+<li>The <code>--apply</code> "wrote" message with no file written is a
+CLI bug.</li>
+<li>No <code>ideal-optimized.8ball.yaml</code> exists, which is
+correct.</li>
+</ul></li>
+</ol>
+<h2 id="bottom-line">Bottom line</h2>
+<p>The arithmetic, the time-series logic and the reported numbers are
+reliable: an independent re-implementation matched all 5,000 trials
+exactly. The narrower conclusion holds: the plan is infeasible at a $50k
+launch budget with no unpaid DTC demand, and no COGS, run size or shelf
+window rescues it. The broader claims need rewording before the summary
+is used for the decision: "even with every lever" and "each break point
+is well beyond research". Combining a cut launch budget with unpaid DTC
+demand of about 150–300 orders/month (inside G23) gives 39–86% P(profit
+&gt; 0) in my scratch runs, and $0 budget with 300 orders clears the
+brief.</p>
+</details>
+
+<h2>The retail trade-off</h2>
+<p class="note">Each point is a 5,000-trial simulation with the retail SRP fixed and DTC/Amazon at their initial prices. Live from <code>8ball decision-table</code>.
+Velocity needs a low price; contribution needs a high one. The two curves never clear their bars at the same SRP.</p>
+<div class="charts"><svg viewBox="0 0 520 260" role="img" aria-label="Chance retail velocity stays ≥ 1.5 u/s/w"><text x="64" y="20" class="ct">Chance retail velocity stays ≥ 1.5 u/s/w</text><line x1="64" x2="504" y1="220.0" y2="220.0" class="grid"/><text x="58" y="224.0" class="ax" text-anchor="end">0%</text><line x1="64" x2="504" y1="173.5" y2="173.5" class="grid"/><text x="58" y="177.5" class="ax" text-anchor="end">25%</text><line x1="64" x2="504" y1="127.0" y2="127.0" class="grid"/><text x="58" y="131.0" class="ax" text-anchor="end">50%</text><line x1="64" x2="504" y1="80.5" y2="80.5" class="grid"/><text x="58" y="84.5" class="ax" text-anchor="end">75%</text><line x1="64" x2="504" y1="34.0" y2="34.0" class="grid"/><text x="58" y="38.0" class="ax" text-anchor="end">100%</text><text x="64.0" y="238" class="ax" text-anchor="middle">$2.99</text><text x="152.0" y="238" class="ax" text-anchor="middle">$3.39</text><text x="240.0" y="238" class="ax" text-anchor="middle">$3.79</text><text x="328.0" y="238" class="ax" text-anchor="middle">$4.19</text><text x="416.0" y="238" class="ax" text-anchor="middle">$4.59</text><text x="504.0" y="238" class="ax" text-anchor="middle">$4.99</text><text x="284.0" y="254" class="ax" text-anchor="middle">Retail shelf price (SRP)</text><line x1="64" x2="504" y1="89.8" y2="89.8" class="ref"/><text x="504" y="83.8" class="refl" text-anchor="end">70% bar</text><polyline points="64.0,52.6 108.0,60.3 152.0,70.4 196.0,82.3 240.0,96.8 284.0,111.2 328.0,125.5 372.0,139.7 416.0,154.0 460.0,166.5 504.0,177.3" fill="none" stroke="#2f6f4f" stroke-width="2.5"/><circle cx="64.0" cy="52.6" r="3.5" fill="#2f6f4f"><title>$2.99: 90%</title></circle><circle cx="108.0" cy="60.3" r="3.5" fill="#2f6f4f"><title>$3.19: 86%</title></circle><circle cx="152.0" cy="70.4" r="3.5" fill="#2f6f4f"><title>$3.39: 80%</title></circle><circle cx="196.0" cy="82.3" r="3.5" fill="#2f6f4f"><title>$3.59: 74%</title></circle><circle cx="240.0" cy="96.8" r="3.5" fill="#2f6f4f"><title>$3.79: 66%</title></circle><circle cx="284.0" cy="111.2" r="3.5" fill="#2f6f4f"><title>$3.99: 59%</title></circle><circle cx="328.0" cy="125.5" r="3.5" fill="#2f6f4f"><title>$4.19: 51%</title></circle><circle cx="372.0" cy="139.7" r="3.5" fill="#2f6f4f"><title>$4.39: 43%</title></circle><circle cx="416.0" cy="154.0" r="3.5" fill="#2f6f4f"><title>$4.59: 35%</title></circle><circle cx="460.0" cy="166.5" r="3.5" fill="#2f6f4f"><title>$4.79: 29%</title></circle><circle cx="504.0" cy="177.3" r="3.5" fill="#2f6f4f"><title>$4.99: 23%</title></circle></svg><svg viewBox="0 0 520 260" role="img" aria-label="Retail contribution per can (via distributor)"><text x="64" y="20" class="ct">Retail contribution per can (via distributor)</text><line x1="64" x2="504" y1="220.0" y2="220.0" class="grid"/><text x="58" y="224.0" class="ax" text-anchor="end">−$0.61</text><line x1="64" x2="504" y1="173.5" y2="173.5" class="grid"/><text x="58" y="177.5" class="ax" text-anchor="end">−$0.38</text><line x1="64" x2="504" y1="127.0" y2="127.0" class="grid"/><text x="58" y="131.0" class="ax" text-anchor="end">−$0.15</text><line x1="64" x2="504" y1="80.5" y2="80.5" class="grid"/><text x="58" y="84.5" class="ax" text-anchor="end">$0.08</text><line x1="64" x2="504" y1="34.0" y2="34.0" class="grid"/><text x="58" y="38.0" class="ax" text-anchor="end">$0.31</text><text x="64.0" y="238" class="ax" text-anchor="middle">$2.99</text><text x="152.0" y="238" class="ax" text-anchor="middle">$3.39</text><text x="240.0" y="238" class="ax" text-anchor="middle">$3.79</text><text x="328.0" y="238" class="ax" text-anchor="middle">$4.19</text><text x="416.0" y="238" class="ax" text-anchor="middle">$4.59</text><text x="504.0" y="238" class="ax" text-anchor="middle">$4.99</text><text x="284.0" y="254" class="ax" text-anchor="middle">Retail shelf price (SRP)</text><line x1="64" x2="504" y1="46.8" y2="46.8" class="ref"/><text x="504" y="40.8" class="refl" text-anchor="end">$0.25 floor</text><polyline points="64.0,207.2 108.0,193.1 152.0,179.0 196.0,165.0 240.0,150.9 284.0,136.9 328.0,122.8 372.0,108.7 416.0,94.7 460.0,80.6 504.0,66.6" fill="none" stroke="#a5462f" stroke-width="2.5"/><circle cx="64.0" cy="207.2" r="3.5" fill="#a5462f"><title>$2.99: −$0.55</title></circle><circle cx="108.0" cy="193.1" r="3.5" fill="#a5462f"><title>$3.19: −$0.48</title></circle><circle cx="152.0" cy="179.0" r="3.5" fill="#a5462f"><title>$3.39: −$0.41</title></circle><circle cx="196.0" cy="165.0" r="3.5" fill="#a5462f"><title>$3.59: −$0.34</title></circle><circle cx="240.0" cy="150.9" r="3.5" fill="#a5462f"><title>$3.79: −$0.27</title></circle><circle cx="284.0" cy="136.9" r="3.5" fill="#a5462f"><title>$3.99: −$0.20</title></circle><circle cx="328.0" cy="122.8" r="3.5" fill="#a5462f"><title>$4.19: −$0.13</title></circle><circle cx="372.0" cy="108.7" r="3.5" fill="#a5462f"><title>$4.39: −$0.06</title></circle><circle cx="416.0" cy="94.7" r="3.5" fill="#a5462f"><title>$4.59: $0.01</title></circle><circle cx="460.0" cy="80.6" r="3.5" fill="#a5462f"><title>$4.79: $0.08</title></circle><circle cx="504.0" cy="66.6" r="3.5" fill="#a5462f"><title>$4.99: $0.15</title></circle></svg><svg viewBox="0 0 520 260" role="img" aria-label="Expected cans sold, 18 months"><text x="64" y="20" class="ct">Expected cans sold, 18 months</text><line x1="64" x2="504" y1="220.0" y2="220.0" class="grid"/><text x="58" y="224.0" class="ax" text-anchor="end">176k</text><line x1="64" x2="504" y1="173.5" y2="173.5" class="grid"/><text x="58" y="177.5" class="ax" text-anchor="end">188k</text><line x1="64" x2="504" y1="127.0" y2="127.0" class="grid"/><text x="58" y="131.0" class="ax" text-anchor="end">201k</text><line x1="64" x2="504" y1="80.5" y2="80.5" class="grid"/><text x="58" y="84.5" class="ax" text-anchor="end">214k</text><line x1="64" x2="504" y1="34.0" y2="34.0" class="grid"/><text x="58" y="38.0" class="ax" text-anchor="end">227k</text><text x="64.0" y="238" class="ax" text-anchor="middle">$2.99</text><text x="152.0" y="238" class="ax" text-anchor="middle">$3.39</text><text x="240.0" y="238" class="ax" text-anchor="middle">$3.79</text><text x="328.0" y="238" class="ax" text-anchor="middle">$4.19</text><text x="416.0" y="238" class="ax" text-anchor="middle">$4.59</text><text x="504.0" y="238" class="ax" text-anchor="middle">$4.99</text><text x="284.0" y="254" class="ax" text-anchor="middle">Retail shelf price (SRP)</text><polyline points="64.0,46.8 108.0,75.6 152.0,99.9 196.0,120.6 240.0,138.3 284.0,153.7 328.0,167.2 372.0,179.0 416.0,189.5 460.0,198.8 504.0,207.2" fill="none" stroke="#3b5b8c" stroke-width="2.5"/><circle cx="64.0" cy="46.8" r="3.5" fill="#3b5b8c"><title>$2.99: 224k</title></circle><circle cx="108.0" cy="75.6" r="3.5" fill="#3b5b8c"><title>$3.19: 216k</title></circle><circle cx="152.0" cy="99.9" r="3.5" fill="#3b5b8c"><title>$3.39: 209k</title></circle><circle cx="196.0" cy="120.6" r="3.5" fill="#3b5b8c"><title>$3.59: 203k</title></circle><circle cx="240.0" cy="138.3" r="3.5" fill="#3b5b8c"><title>$3.79: 198k</title></circle><circle cx="284.0" cy="153.7" r="3.5" fill="#3b5b8c"><title>$3.99: 194k</title></circle><circle cx="328.0" cy="167.2" r="3.5" fill="#3b5b8c"><title>$4.19: 190k</title></circle><circle cx="372.0" cy="179.0" r="3.5" fill="#3b5b8c"><title>$4.39: 187k</title></circle><circle cx="416.0" cy="189.5" r="3.5" fill="#3b5b8c"><title>$4.59: 184k</title></circle><circle cx="460.0" cy="198.8" r="3.5" fill="#3b5b8c"><title>$4.79: 181k</title></circle><circle cx="504.0" cy="207.2" r="3.5" fill="#3b5b8c"><title>$4.99: 179k</title></circle></svg><svg viewBox="0 0 520 260" role="img" aria-label="Median cumulative profit at month 18"><text x="64" y="20" class="ct">Median cumulative profit at month 18</text><line x1="64" x2="504" y1="220.0" y2="220.0" class="grid"/><text x="58" y="224.0" class="ax" text-anchor="end">−$309k</text><line x1="64" x2="504" y1="173.5" y2="173.5" class="grid"/><text x="58" y="177.5" class="ax" text-anchor="end">−$226k</text><line x1="64" x2="504" y1="127.0" y2="127.0" class="grid"/><text x="58" y="131.0" class="ax" text-anchor="end">−$143k</text><line x1="64" x2="504" y1="80.5" y2="80.5" class="grid"/><text x="58" y="84.5" class="ax" text-anchor="end">−$60k</text><line x1="64" x2="504" y1="34.0" y2="34.0" class="grid"/><text x="58" y="38.0" class="ax" text-anchor="end">$23k</text><text x="64.0" y="238" class="ax" text-anchor="middle">$2.99</text><text x="152.0" y="238" class="ax" text-anchor="middle">$3.39</text><text x="240.0" y="238" class="ax" text-anchor="middle">$3.79</text><text x="328.0" y="238" class="ax" text-anchor="middle">$4.19</text><text x="416.0" y="238" class="ax" text-anchor="middle">$4.59</text><text x="504.0" y="238" class="ax" text-anchor="middle">$4.99</text><text x="284.0" y="254" class="ax" text-anchor="middle">Retail shelf price (SRP)</text><line x1="64" x2="504" y1="46.8" y2="46.8" class="ref"/><text x="504" y="40.8" class="refl" text-anchor="end">break-even</text><polyline points="64.0,207.2 108.0,202.4 152.0,198.1 196.0,194.6 240.0,191.7 284.0,189.0 328.0,186.7 372.0,184.8 416.0,183.1 460.0,181.6 504.0,180.4" fill="none" stroke="#7a4f8c" stroke-width="2.5"/><circle cx="64.0" cy="207.2" r="3.5" fill="#7a4f8c"><title>$2.99: −$286k</title></circle><circle cx="108.0" cy="202.4" r="3.5" fill="#7a4f8c"><title>$3.19: −$278k</title></circle><circle cx="152.0" cy="198.1" r="3.5" fill="#7a4f8c"><title>$3.39: −$270k</title></circle><circle cx="196.0" cy="194.6" r="3.5" fill="#7a4f8c"><title>$3.59: −$264k</title></circle><circle cx="240.0" cy="191.7" r="3.5" fill="#7a4f8c"><title>$3.79: −$258k</title></circle><circle cx="284.0" cy="189.0" r="3.5" fill="#7a4f8c"><title>$3.99: −$254k</title></circle><circle cx="328.0" cy="186.7" r="3.5" fill="#7a4f8c"><title>$4.19: −$250k</title></circle><circle cx="372.0" cy="184.8" r="3.5" fill="#7a4f8c"><title>$4.39: −$246k</title></circle><circle cx="416.0" cy="183.1" r="3.5" fill="#7a4f8c"><title>$4.59: −$243k</title></circle><circle cx="460.0" cy="181.6" r="3.5" fill="#7a4f8c"><title>$4.79: −$240k</title></circle><circle cx="504.0" cy="180.4" r="3.5" fill="#7a4f8c"><title>$4.99: −$238k</title></circle></svg></div>
+
+<h2>Scenarios</h2>
+<table><thead><tr><th>Scenario</th><th>COGS</th><th>Launch budget</th><th>Retail $0.25 floor</th><th>Best prices (retail / DTC / Amazon)</th><th>Cans, 18 mo</th><th>P(velocity ≥ 1.5)</th><th>P(break-even)</th></tr></thead><tbody><tr class="bad"><td>Brief as given</td><td>$1.50</td><td>$250k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>—</td><td><b>0%</b></td></tr><tr class="bad"><td>Closest to brief</td><td>$1.50</td><td>$250k</td><td>Yes (retail ignored)</td><td>$3.59 / $2.80 / $3.80</td><td>195k</td><td>74%</td><td><b>0%</b></td></tr><tr class="good"><td>Lower COGS</td><td>$0.90</td><td>$100k</td><td>Yes</td><td>$3.59 / $3.20 / $3.60</td><td>175k</td><td>74%</td><td><b>71%</b></td></tr><tr class="warn"><td>Retail as loss-leader</td><td>$1.50</td><td>$0</td><td>No</td><td>$3.39 / $2.90 / $4.70</td><td>188k</td><td>80%</td><td><b>71%</b></td></tr><tr class="warn"><td>Retail as loss-leader</td><td>$1.50</td><td>$50k</td><td>No</td><td>$3.59 / $4.40 / $4.90</td><td>129k</td><td>74%</td><td><b>70%</b></td></tr><tr class="bad"><td>Retail as loss-leader</td><td>$1.50</td><td>≥ $100k</td><td>No</td><td>Infeasible</td><td>—</td><td>—</td><td><b>&lt; 70%</b></td></tr><tr class="bad"><td>Lower COGS</td><td>$1.00</td><td>$100–250k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>—</td><td><b>&lt; 70%</b></td></tr></tbody></table>
+<p class="note">From <code>8ball optimize --seed 1</code> on the model and scratch variants. P(break-even) close to 70% is close to the threshold and sensitive to simulation noise.</p>
+
+<h2>Follow-up scenarios</h2><h3>COGS × launch budget feasibility frontier (distributor model)</h3><p>Negotiate co-packer COGS to $0.90 or below and keep launch spend at or under $100k; at $0.94+ COGS or a $250k budget no prices meet the brief.</p><table><thead><tr><th>Scenario</th><th>COGS</th><th>Launch budget</th><th>Retail $0.25 floor</th><th>Best prices (retail / DTC / Amazon)</th><th>Cans, 18 mo</th><th>P(velocity ≥ 1.5)</th><th>P(break-even)</th></tr></thead><tbody><tr class="warn"><td>$0 budget, highest feasible COGS</td><td>$0.90</td><td>$0</td><td>Yes</td><td>$3.59 / $2.50 / $2.90</td><td>230k</td><td>74%</td><td>100%</td></tr><tr class="good"><td>$50k budget, highest feasible COGS</td><td>$0.90</td><td>$50k</td><td>Yes</td><td>$3.59 / $2.50 / $2.90</td><td>230k</td><td>74%</td><td>87%</td></tr><tr class="warn"><td>$100k budget, highest feasible COGS</td><td>$0.90</td><td>$100k</td><td>Yes</td><td>$3.59 / $3.20 / $3.60</td><td>175k</td><td>74%</td><td>71%</td></tr><tr class="bad"><td>$0–100k budget, first infeasible COGS</td><td>$0.94</td><td>$0–100k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>69% max</td><td>82–100% max</td></tr><tr class="bad"><td>$250k budget, no feasible COGS (lowest tested)</td><td>$0.80</td><td>$250k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>83% max</td><td>16% max</td></tr></tbody></table><details><summary>Details (cogs/SUMMARY.md)</summary><h1 id="cogs--launch-budget-feasibility-frontier-distributor-model">COGS
+× launch-budget feasibility frontier (distributor model)</h1>
+<p><strong>Answer.</strong> With the retail $0.25/can floor kept, the
+brief (floors in all three channels, P(break-even by month 18) ≥ 70%,
+P(retail velocity ≥ 1.5 u/s/w) ≥ 70%) is feasible only at <strong>COGS ≤
+$0.90</strong> and a <strong>launch budget ≤ $100k</strong>. At $0.90 it
+works at $0, $50k and $100k (best at $100k: retail $3.59 / DTC $3.20 /
+Amazon $3.60, 175k cans, P(break-even) 70.7%, which is thin). At
+<strong>$250k no tested COGS works, not even $0.80</strong> (best
+P(break-even) 16%). <strong>Every COGS from $0.94 up fails at every
+budget.</strong> Above about $0.92, the retail floor pushes SRP to $3.69
+or more, and there velocity drops below the 70% bar. <strong>Negotiate a
+co-packer COGS of $0.90 or less; ask for $0.80.</strong> At $0.80, SRP
+can be $3.29, which buys about 5–20% more cans (241k vs 230k at $0–50k;
+209k vs 175k at $100k), 83% velocity odds and more room on
+break-even.</p>
+<h2
+id="full-grid-optimize---seed-1-300-candidates-feasible-bests-re-checked-at-5000-trials">Full
+grid (<code>optimize --seed 1</code>, 300 candidates; feasible bests
+re-checked at 5,000 trials)</h2>
+<p>Prices are retail SRP / DTC per can / Amazon per can. "Why" for
+infeasible cells uses the best value among the 300 searched candidates
+(1,000 trials each) that pass all three per-can floors.</p>
+<table>
+<thead>
+<tr>
+<th>COGS</th>
+<th>$0</th>
+<th>$50k</th>
+<th>$100k</th>
+<th>$250k</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.80</td>
+<td>✅ 3.29/2.50/2.80 · 241k cans · BE 100% · vel 83%</td>
+<td>✅ 3.29/2.50/2.80 · 241k · BE 94.8% · vel 83%</td>
+<td>✅ 3.29/2.70/4.00 · 209k · BE 70.9% · vel 83%</td>
+<td>❌ break-even: max 16%</td>
+</tr>
+<tr>
+<td>0.90</td>
+<td>✅ 3.59/2.50/2.90 · 230k · BE 100% · vel 74%</td>
+<td>✅ 3.59/2.50/2.90 · 230k · BE 87.3% · vel 74%</td>
+<td>✅ 3.59/3.20/3.60 · 175k · BE 70.7% · vel 74%</td>
+<td>❌ break-even: max 12%</td>
+</tr>
+<tr>
+<td>0.94*</td>
+<td>❌ velocity: max 69%</td>
+<td>❌ velocity: max 69%</td>
+<td>❌ velocity: max 69%</td>
+<td>❌ both: BE max 12%, vel max 69%</td>
+</tr>
+<tr>
+<td>0.95*</td>
+<td>❌ velocity: max 65%</td>
+<td>❌ velocity: max 65%</td>
+<td>❌ velocity: max 65%</td>
+<td>❌ both</td>
+</tr>
+<tr>
+<td>1.00</td>
+<td>❌ velocity: max 62%</td>
+<td>❌ velocity: max 62%</td>
+<td>❌ velocity: max 62%</td>
+<td>❌ both: BE max 11%</td>
+</tr>
+<tr>
+<td>1.10</td>
+<td>❌ velocity: max 49%</td>
+<td>❌ velocity: max 49%</td>
+<td>❌ velocity: max 49%</td>
+<td>❌ both: BE max 8%</td>
+</tr>
+<tr>
+<td>1.20</td>
+<td>❌ velocity: max 38%</td>
+<td>❌ velocity: max 38%</td>
+<td>❌ velocity: max 38%</td>
+<td>❌ both: BE max 5%</td>
+</tr>
+<tr>
+<td>1.30</td>
+<td>❌ velocity: max 28%</td>
+<td>❌ velocity: max 28%</td>
+<td>❌ velocity: max 28%; BE max 68%</td>
+<td>❌ both: BE max 0%</td>
+</tr>
+<tr>
+<td>1.50</td>
+<td>❌ retail floor (best candidate still $0.0985/can short)</td>
+<td>❌ same</td>
+<td>❌ same</td>
+<td>❌ same</td>
+</tr>
+</tbody>
+</table>
+<p>* Boundary probes added because the frontier falls between the 0.90
+and 1.00 grid points.</p>
+<p><strong>Highest working COGS by budget:</strong> $0 → $0.90; $50k →
+$0.90; $100k → $0.90; $250k → none (≤ $0.80 is not enough).</p>
+<h2 id="why-the-frontier-is-where-it-is">Why the frontier is where it
+is</h2>
+<ul>
+<li>Retail floor: brand net = 0.351 × SRP − $0.10, so the floor needs
+SRP ≥ (COGS + 0.35) / 0.351. At COGS 0.80 that gives $3.28 (grid $3.29).
+At 0.90 it gives $3.56 ($3.59), at 0.94 $3.68 ($3.69) and at 1.00 $3.85
+($3.89).</li>
+<li>The velocity bar holds only up to SRP $3.59 (74%). In the search,
+$3.69 scored 69% at 1,000 trials, a fail. The base RESULTS run at 5,000
+trials scored it 70.4%, so it is a coin flip. Working through the same
+formula, a COGS of $0.91 still clears the floor at $3.59.
+<strong>$0.90–0.91 is the true ceiling</strong> (0.91 itself was not
+run).</li>
+<li>At $250k, the contribution at prices that keep velocity up cannot
+pay back the budget in 18 months. At $100k, break-even only just clears
+(70.7–70.9%), and at $0.80 COGS the optimizer had to raise Amazon to
+$4.00 to get there.</li>
+</ul>
+<h2 id="commands-run-all-seed-1">Commands run (all seed 1)</h2>
+<pre><code>./run_grid.sh        # per cell: sed COGS + budget into grid/c&lt;COGS&gt;_b&lt;budget&gt;.8ball.yaml, then
+                     #   8ball validate &lt;file&gt;   (all 36 ok; 3 expected W103 warnings each)
+                     #   8ball optimize &lt;file&gt; --seed 1 --json &gt; grid/c&lt;COGS&gt;_b&lt;budget&gt;.opt.json
+python3 summarize.py # best feasible prices, mean cans, P(BE), P(vel) per cell
+python3 why.py       # for infeasible cells: which requirement fails, and by how much</code></pre>
+<h2
+id="assumptions-all-inherited-from-base8ballyaml-sources-in-resultsmd-and-researchmd">Assumptions
+(all inherited from base.8ball.yaml; sources in ../../RESULTS.md and
+../../research.md)</h2>
+<ul>
+<li>Only <code>cogs</code> and <code>launch_marketing_budget</code>
+vary. Everything else is the base model: 40% retailer and 25%
+distributor margins, 20% trade, $0.10 freight and 2% deductions (Power
+Brands, Opener, Avenor, Eightx), velocity of 0.5/1.75/4 u/s/w at $3.49
+(BevNET, Cascadia, Shopra), elasticity of −2.6/−1.5/−0.8 (PMC review,
+Bijmolt 2005), and DTC and Amazon volumes (inferred, unsourced).</li>
+<li>The research brief already flags "COGS of about $1.00 or less" as
+the condition for distributor wholesale to work (research.md summary,
+finding 11 and next step 3). This grid sharpens that to about
+$0.90.</li>
+</ul>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>DTC and Amazon demand do not depend on budget. That makes the $0 and
+$50k cells optimistic, since DTC paid acquisition is meant to come out
+of the budget.</li>
+<li>DTC sits at its $2.50 lower bound in several cells, so volume there
+is capped by the decision range, not by economics.</li>
+<li>The infeasible "max" values come from a 300-candidate CMA-ES search
+at 1,000 trials, not an exhaustive grid. The budget where break-even
+fails, somewhere between $100k and $250k, was not pinned down.</li>
+<li>The 70% velocity bar is a modeling choice. If it moved to 65%, the
+frontier would shift to about $0.94 (0.95 scored 64.7%).</li>
+</ul>
+</details><h3>Direct-to-store retail vs distributor: feasibility at $1.50 and $1.20 COGS</h3><p>Going direct to store cuts the shelf price needed for the $0.25 floor to $4.71 (COGS $1.50) or $4.06 (COGS $1.20), but 70% velocity holds only up to about $3.59-3.74, so the floor is still infeasible at every budget; without the floor it works only at a $50k budget, with fewer cans than the distributor route.</p><table><thead><tr><th>Scenario</th><th>COGS</th><th>Launch budget</th><th>Retail $0.25 floor</th><th>Best prices (retail / DTC / Amazon)</th><th>Cans, 18 mo</th><th>P(velocity ≥ 1.5)</th><th>P(break-even)</th></tr></thead><tbody><tr class="bad"><td>Direct to store</td><td>$1.50</td><td>$250k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>28%</td><td>0%</td></tr><tr class="bad"><td>Direct to store</td><td>$1.50</td><td>$100k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>28%</td><td>52%</td></tr><tr class="bad"><td>Direct to store</td><td>$1.50</td><td>$50k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>28%</td><td>92%</td></tr><tr class="bad"><td>Direct to store</td><td>$1.20</td><td>$250k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>54%</td><td>5%</td></tr><tr class="bad"><td>Direct to store</td><td>$1.20</td><td>$100k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>54%</td><td>73%</td></tr><tr class="bad"><td>Direct to store</td><td>$1.20</td><td>$50k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>54%</td><td>97%</td></tr><tr class="bad"><td>Direct to store</td><td>$1.50</td><td>$250k</td><td>No</td><td>Infeasible</td><td>—</td><td>82%</td><td>1%</td></tr><tr class="bad"><td>Direct to store</td><td>$1.50</td><td>$100k</td><td>No</td><td>Infeasible</td><td>—</td><td>73%</td><td>55%</td></tr><tr class="warn"><td>Direct to store</td><td>$1.50</td><td>$50k</td><td>No</td><td>$3.39 / $3.30 / $4.70</td><td>122k</td><td>80%</td><td>70%</td></tr><tr class="bad"><td>Direct to store</td><td>$1.20</td><td>$250k</td><td>No</td><td>Infeasible</td><td>—</td><td>73%</td><td>4%</td></tr><tr class="warn"><td>Direct to store</td><td>$1.20</td><td>$100k</td><td>No</td><td>Infeasible</td><td>—</td><td>74%</td><td>69%</td></tr><tr class="warn"><td>Direct to store</td><td>$1.20</td><td>$50k</td><td>No</td><td>$3.19 / $2.70 / $4.30</td><td>160k</td><td>86%</td><td>70%</td></tr><tr class="bad"><td>Distributor (comparison)</td><td>$1.50</td><td>$250k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>—</td><td>—</td></tr><tr class="bad"><td>Distributor (comparison)</td><td>$1.50</td><td>$100k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>—</td><td>—</td></tr><tr class="bad"><td>Distributor (comparison)</td><td>$1.50</td><td>$50k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>—</td><td>—</td></tr><tr class="bad"><td>Distributor (comparison)</td><td>$1.20</td><td>$250k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>38%</td><td>5%</td></tr><tr class="bad"><td>Distributor (comparison)</td><td>$1.20</td><td>$100k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>38%</td><td>70%</td></tr><tr class="bad"><td>Distributor (comparison)</td><td>$1.20</td><td>$50k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>38%</td><td>98%</td></tr><tr class="bad"><td>Distributor (comparison)</td><td>$1.50</td><td>$250k</td><td>No</td><td>Infeasible</td><td>—</td><td>73%</td><td>0%</td></tr><tr class="bad"><td>Distributor (comparison)</td><td>$1.50</td><td>$100k</td><td>No</td><td>Infeasible</td><td>—</td><td>73%</td><td>37%</td></tr><tr class="warn"><td>Distributor (comparison)</td><td>$1.50</td><td>$50k</td><td>No</td><td>$3.59 / $4.40 / $4.90</td><td>129k</td><td>74%</td><td>70%</td></tr><tr class="bad"><td>Distributor (comparison)</td><td>$1.20</td><td>$250k</td><td>No</td><td>Infeasible</td><td>—</td><td>73%</td><td>4%</td></tr><tr class="bad"><td>Distributor (comparison)</td><td>$1.20</td><td>$100k</td><td>No</td><td>Infeasible</td><td>—</td><td>73%</td><td>60%</td></tr><tr class="warn"><td>Distributor (comparison)</td><td>$1.20</td><td>$50k</td><td>No</td><td>$3.49 / $3.00 / $4.00</td><td>184k</td><td>78%</td><td>71%</td></tr></tbody></table><details><summary>Details (dsd/SUMMARY.md)</summary><h1 id="direct-to-store-retail-vs-distributor">Direct-to-store retail vs
+distributor</h1>
+<p><strong>Answer.</strong> Going direct to independent stores does not
+make the brief feasible at either COGS when the $0.25/can retail floor
+is kept. Dropping the distributor margin lowers the shelf price (SRP)
+needed for the floor from $5.28 to <strong>$4.71 at $1.50 COGS</strong>
+and from $4.42 to <strong>$4.06 at $1.20 COGS</strong>. But the 70%
+velocity bar holds only up to about $3.59–3.74 (74% at $3.59, 68% at
+$3.74). At the floor prices, P(velocity ≥ 1.5) is only 31% and 56%. The
+optimizer found no feasible point at $250k, $100k or $50k for either
+COGS. If retail is allowed to run below the floor, direct-to-store is
+feasible only at a <strong>$50k</strong> budget:</p>
+<ul>
+<li><strong>$1.50 COGS:</strong> retail $3.39 / DTC $3.30 / Amazon
+$4.70, 122k cans, P(break-even) 70%, P(velocity) 80%.</li>
+<li><strong>$1.20 COGS:</strong> retail $3.19 / DTC $2.70 / Amazon
+$4.30, 160k cans, P(break-even) 70%, P(velocity) 86%.</li>
+</ul>
+<p>In both cases it sells fewer cans than the distributor route at the
+same settings (129k and 184k), because it reaches 100–200 doors instead
+of 300–800. Direct-to-store gets closer at $100k (P(break-even) 69% at
+$1.20 and 55% at $1.50, against 60% and 37% via the distributor), but it
+does not reach 70%. Retail is a small channel here, about 19–21k of the
+cans, and self-distribution caps it there.</p>
+<h2 id="evidence-seed-1-targetrelease8ball">Evidence (seed 1,
+<code>target/release/8ball</code>)</h2>
+<pre><code>8ball validate dsd.8ball.yaml                      # ok; 3 expected W103 (per-can contributions are deterministic)
+8ball run dsd.8ball.yaml --seed 1                  # retail contribution at $3.49 = -$0.3167 (hand check below)
+sh run_grid.sh                                     # 24 optimize runs: {dsd, base} x COGS {1.50,1.20} x budget {250k,100k,50k} x floor {kept, dropped}
+python3 summarize.py &gt; summary.txt                 # reads grid/*.opt.json
+python3 make_scenario.py                           # writes scenario.json from grid/*.opt.json
+python3 floor_check.py &gt; floor_check.txt           # minimum floor SRP, confirmed by 8ball run at SRP* and SRP* - $0.01
+8ball optimize grid/c{1.50,1.20}_b50000_floorno.8ball.yaml --seed 1 --apply ...optimized.8ball.yaml
+8ball run grid/c{1.50,1.20}_b50000_floorno.optimized.8ball.yaml --seed 1 --json</code></pre>
+<p>Hand check at SRP $3.49 and COGS $1.50:</p>
+<ul>
+<li>Wholesale: 3.49 × 0.60 = $2.094.</li>
+<li>Net: 2.094 × (1 − 0.20 trade − 0.02 deductions) − $0.10 freight −
+$0.35 route = $1.183.</li>
+<li>Contribution: 1.183 − 1.50 = <strong>−$0.3167</strong>, which
+matches the run.</li>
+<li>Floor SRP: (0.25 + COGS + 0.10 + route cost) / (0.60 × 0.78).</li>
+</ul>
+<p><strong>Optimize results, direct to store</strong> (full table in
+<code>scenario.json</code>; distributor rows are in the same file):</p>
+<table>
+<thead>
+<tr>
+<th>COGS</th>
+<th>Budget</th>
+<th>Floor kept</th>
+<th>Floor dropped</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$1.50</td>
+<td>$250k / $100k / $50k</td>
+<td>infeasible (P(velocity) 28% at the $4.79 floor price; P(break-even)
+0% / 52% / 92%)</td>
+<td>infeasible (best P(break-even) 1%) / infeasible (55%) /
+<strong>feasible: 122k cans, P(break-even) 70%, P(velocity)
+80%</strong></td>
+</tr>
+<tr>
+<td>$1.20</td>
+<td>$250k / $100k / $50k</td>
+<td>infeasible (P(velocity) 54% at the $4.09 floor price; P(break-even)
+5% / 73% / 97%)</td>
+<td>infeasible (4%) / infeasible (<strong>69%</strong>, 5,000-trial
+check) / <strong>feasible: 160k cans, P(break-even) 70%, P(velocity)
+86%</strong></td>
+</tr>
+</tbody>
+</table>
+<p>With the floor kept, the budget is not the problem at $50k–100k.
+Velocity fails, because the floor forces too high a shelf price. The
+decision grid uses $0.10 steps, so the lowest floor price on the grid is
+$4.79 and $4.09, not exactly $4.71 and $4.06.</p>
+<p><strong>Minimum SRP that meets the $0.25 floor</strong>
+(<code>floor_check.txt</code>; P(velocity) is measured at that SRP):</p>
+<table>
+<thead>
+<tr>
+<th>Terms (40% retailer margin unless noted)</th>
+<th>COGS $1.50</th>
+<th>COGS $1.20</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Route $0.35/can, no broker (model)</td>
+<td>$4.71 (31%)</td>
+<td>$4.06 (56%)</td>
+</tr>
+<tr>
+<td>+ 5% broker</td>
+<td>$5.03 (22%)</td>
+<td>$4.34 (45%)</td>
+</tr>
+<tr>
+<td>+ 10% broker</td>
+<td>$5.40 (14%)</td>
+<td>$4.66 (33%)</td>
+</tr>
+<tr>
+<td>Route $0.20/can</td>
+<td>$4.39 (43%)</td>
+<td>$3.74 (68%)</td>
+</tr>
+<tr>
+<td>Route $0.50/can</td>
+<td>$5.03 (22%)</td>
+<td>$4.39 (43%)</td>
+</tr>
+<tr>
+<td>Route $0.20/can and 35% retailer margin</td>
+<td>$4.05 (56%)</td>
+<td><strong>$3.46 (79%)</strong></td>
+</tr>
+<tr>
+<td>Distributor route (for comparison)</td>
+<td>$5.28</td>
+<td>$4.42</td>
+</tr>
+</tbody>
+</table>
+<p>Only the most favourable terms, combined with $1.20 COGS, bring the
+floor below the velocity limit. That case was not run through optimize,
+so break-even is unchecked for it.</p>
+<p><strong>Self-distribution capacity and labor.</strong> In the
+feasible $50k runs, retail moves only 18.7k cans (P10–P90 10k–28k) at
+$1.50 and 20.7k (11k–31k) at $1.20 over 18 months. At $0.20–0.50/can
+that pays <strong>$6.5k–7.2k in total</strong> for delivery (P90
+$10–11k), or about $84–92 a week over 78 weeks. That covers the
+founder's time and a personal vehicle, not a paid driver and van. Real
+route cost is mostly fixed per week, so at these volumes the true
+per-can cost is likely well above $0.50. Weekly or biweekly service to
+100–200 stops is also roughly one person's full route (my unsourced
+estimate), so going beyond about 200 doors means hiring or moving to a
+distributor. The model does not cap doors or labor; the door ceiling is
+the brief's 100–200 assumption.</p>
+<h2 id="assumptions-and-sources">Assumptions and sources</h2>
+<table>
+<thead>
+<tr>
+<th>Assumption</th>
+<th>Value</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Retailer margin (independents)</td>
+<td>40% (35–45%)</td>
+<td>Power Brands (research.md §2)</td>
+</tr>
+<tr>
+<td>Distributor margin</td>
+<td>none; replaced by a route cost of $0.20 / $0.35 / $0.50 per can
+(triangular, unsourced)</td>
+<td>task brief</td>
+</tr>
+<tr>
+<td>Floor check route cost</td>
+<td>$0.35 (likely value)</td>
+<td><code>optimize</code> constraints may only use inputs; the uncertain
+cost enters simulated profit only</td>
+</tr>
+<tr>
+<td>Broker fee</td>
+<td>0% in the model; 5% and 10% shown above</td>
+<td>brief; Opener says brokers charge 3–6% plus a retainer</td>
+</tr>
+<tr>
+<td>Trade spend, deductions, freight</td>
+<td>20%, 2%, $0.10 inbound</td>
+<td>research.md §3, §5; §11 keeps 20% trade for direct-to-store</td>
+</tr>
+<tr>
+<td>Doors</td>
+<td>30 / 45 / 60 at launch, rising to 100 / 150 / 200 by month 12</td>
+<td>task brief (regional independents)</td>
+</tr>
+<tr>
+<td>New-door cost</td>
+<td>$28.50 (free case + slotting)</td>
+<td>Opener, same as the base model</td>
+</tr>
+<tr>
+<td>Velocity, elasticity, DTC, Amazon</td>
+<td>unchanged from base</td>
+<td>RESULTS.md, research.md</td>
+</tr>
+</tbody>
+</table>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>The route cost is modeled per can. Real self-distribution is a
+weekly fixed cost, so the model understates route cost at low volume
+(see above).</li>
+<li>Velocity at independents uses the same 0.5 / 1.75 / 4 u/s/w as the
+distributor base. Independents may move fewer cans per store.</li>
+<li>For infeasible rows, <code>scenario.json</code> reports the closest
+point the optimizer simulated. With the floor kept, that is the best
+P(break-even) at the lowest grid SRP meeting the floor. With the floor
+dropped, it is the best P(break-even) among points with P(velocity) ≥
+70%. These are search samples, mostly at 1,000 trials, so they carry
+±1–2 points of noise.</li>
+<li>The feasible $50k cases rely on Amazon at $4.30–4.70/can, far above
+the $1.89–2.75 competitors, and on DTC demand that is unsourced. DTC
+demand accounts for 85% of volume variance in
+<code>8ball run dsd.8ball.yaml</code>.</li>
+<li>Distributor comparison rows come from <code>base.8ball.yaml</code>
+run through the same grid. The $1.50 / $50k / no-floor distributor row
+matches RESULTS.md (129k cans).</li>
+</ul>
+</details><h3>DTC cohort model (CAC-driven acquisition, repeat and retention, subscription option)</h3><p>With CAC-paid cohorts DTC lifetime value is only 0.23–0.76x CAC at COGS $1.50 (0.87x at $1.20), so DTC cannot carry a loss-leader retail channel and the distributor optimization is infeasible in every case.</p><table><thead><tr><th>Scenario</th><th>COGS</th><th>Launch budget</th><th>Retail $0.25 floor</th><th>Best prices (retail / DTC / Amazon)</th><th>Cans, 18 mo</th><th>P(velocity ≥ 1.5)</th><th>P(break-even)</th></tr></thead><tbody><tr class="bad"><td>Main opt, retail floor on</td><td>$1.50</td><td>DTC acq. $0–20k/mo (opt) + $0 other</td><td>Yes</td><td>Infeasible</td><td>—</td><td>—</td><td>—</td></tr><tr class="bad"><td>Main opt, retail floor on</td><td>$1.50</td><td>DTC acq. $0–20k/mo (opt) + $100k other</td><td>Yes</td><td>Infeasible</td><td>—</td><td>—</td><td>—</td></tr><tr class="bad"><td>Main opt, retail loss-leader (best velocity-passing point: $0 DTC spend)</td><td>$1.50</td><td>DTC acq. $0–20k/mo (opt) + $0 other</td><td>No</td><td>Infeasible</td><td>—</td><td>76%</td><td>4%</td></tr><tr class="bad"><td>Main opt, retail loss-leader</td><td>$1.50</td><td>DTC acq. $0–20k/mo (opt) + $100k other</td><td>No</td><td>Infeasible</td><td>—</td><td>—</td><td>≤4%</td></tr><tr class="bad"><td>Main opt, retail floor on (floor needs SRP ≥ $4.42; best floor-passing velocity 38% at $4.49)</td><td>$1.20</td><td>DTC acq. $0–20k/mo (opt) + $0 other</td><td>Yes</td><td>Infeasible</td><td>—</td><td>—</td><td>—</td></tr><tr class="bad"><td>Main opt, retail floor on</td><td>$1.20</td><td>DTC acq. $0–20k/mo (opt) + $100k other</td><td>Yes</td><td>Infeasible</td><td>—</td><td>—</td><td>—</td></tr><tr class="warn"><td>Main opt, retail loss-leader (best velocity-passing point: $0 DTC spend)</td><td>$1.20</td><td>DTC acq. $0–20k/mo (opt) + $0 other</td><td>No</td><td>Infeasible</td><td>—</td><td>73%</td><td>51%</td></tr><tr class="bad"><td>Main opt, retail loss-leader</td><td>$1.20</td><td>DTC acq. $0–20k/mo (opt) + $100k other</td><td>No</td><td>Infeasible</td><td>—</td><td>—</td><td>≤51%</td></tr><tr class="bad"><td>Carry test: retail loss-leader, no DTC acquisition</td><td>$1.50</td><td>$0</td><td>No</td><td>3.59 / 5.00 / 5.00</td><td>73k</td><td>74%</td><td>5%</td></tr><tr class="bad"><td>Carry test: retail loss-leader + DTC $20k/mo, 10% subscription</td><td>$1.50</td><td>$360k DTC acq.</td><td>No</td><td>3.59 / 5.00 / 5.00</td><td>167k</td><td>74%</td><td>2%</td></tr><tr class="warn"><td>Carry test: retail loss-leader, no DTC acquisition</td><td>$1.20</td><td>$0</td><td>No</td><td>3.59 / 5.00 / 5.00</td><td>73k</td><td>74%</td><td>51%</td></tr><tr class="bad"><td>Carry test: retail loss-leader + DTC $20k/mo, 10% subscription</td><td>$1.20</td><td>$360k DTC acq.</td><td>No</td><td>3.59 / 5.00 / 5.00</td><td>167k</td><td>74%</td><td>6%</td></tr></tbody></table><details><summary>Details (dtc-repeat/SUMMARY.md)</summary><h1 id="dtc-cohort-scenario-can-repeat-buyers-carry-the-launch">DTC
+cohort scenario: can repeat buyers carry the launch?</h1>
+<p><strong>Answer: no.</strong> When DTC demand has to be bought at a
+$25–80 CAC and kept through 20–40% repeat and 0.6–0.8 monthly retention,
+a DTC customer is worth less than the cost of acquiring them. Mean
+lifetime value / CAC is <strong>0.23 at $3.00/can</strong> and peaks at
+<strong>0.76 at the $5.00/can price cap with a 10% subscription</strong>
+(COGS $1.50). Only 15% of trials clear 1.0. At COGS $1.20 the peak is
+0.87 (27% of trials above 1.0). Each extra dollar of DTC acquisition
+adds cans but lowers the chance of breaking even, so DTC <strong>cannot
+carry a loss-leader retail channel</strong>. With retail at $3.59
+(P(velocity ≥ 1.5) = 74%) and DTC and Amazon at $5.00, P(break-even by
+month 18) is <strong>5% with zero DTC spend and 0.2–1.6% with
+$5–20k/month</strong> at COGS $1.50. At COGS $1.20 the same comparison
+gives <strong>51% versus 1.9–10.5%</strong>. The main optimization
+(distributor retail) is <strong>infeasible in all 8 cases</strong>: COGS
+$1.50 or $1.20, retail floor on or off, $0 or $100k of non-DTC
+marketing. The best velocity-passing point found reaches 51% break-even
+(COGS $1.20, no retail floor, no DTC spend) against the 70% target. This
+is worse than the earlier lumped model, which assumed 100–1,000 DTC
+orders/month without charging their CAC.</p>
+<h2 id="evidence-all-seed-1-script-runsh-outputs-in-runs">Evidence (all
+seed 1; script <code>run.sh</code>, outputs in <code>runs/</code>)</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Key result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>8ball validate dtc-cohort.8ball.yaml</code> (and every variant
+in <code>runs/*.validate.txt</code>)</td>
+<td>ok. The only warnings are 4× W103, expected because per-can
+contributions are deterministic.</td>
+</tr>
+<tr>
+<td><code>8ball run dtc-cohort.8ball.yaml --seed 1</code> (defaults:
+$3.49 / $3.00 / $2.50, $5k/month acquisition, no subscription)</td>
+<td>LTV/CAC mean 0.23. DTC 18-month profit −$71k on $90k of spend. DTC
+40k cans. Total cans 144k. P(break-even) 0%.</td>
+</tr>
+<tr>
+<td><code>decision-table --vars dtc_price_per_can,subscription_discount --output dtc_ltv_to_cac</code>
+(11 points; <code>runs/ltv_c*.txt</code>)</td>
+<td>COGS $1.50: $3.00 gives 0.23 (no sub) / 0.22 (sub); $5.00 gives 0.53
+/ <strong>0.76</strong>. P(LTV/CAC &gt; 1) at $5.00 + sub = 15.2%. COGS
+$1.20: $5.00 + sub gives <strong>0.87</strong>, P(&gt; 1) = 27.3%.</td>
+</tr>
+<tr>
+<td>Carry test
+<code>decision-table --vars dtc_acquisition_per_month,subscription_discount</code>
+(retail $3.59, DTC $5.00, Amazon $5.00;
+<code>runs/carry.txt</code>)</td>
+<td>P(break-even), COGS $1.50: 5.0% at $0/month; 0.2–1.6% at
+$5–20k/month. COGS $1.20: 50.7% at $0; 1.9–10.5% at $5–20k/month. Mean
+cans rise from 73k ($0) to 167k ($20k/month + sub). P(velocity ≥ 1.5) =
+74%.</td>
+</tr>
+<tr>
+<td><code>optimize &lt;variant&gt; --seed 1 --max-candidates 600</code>
+× 8 (<code>runs/summary.txt</code>)</td>
+<td>All 8 report "no feasible solution". With the retail floor at COGS
+$1.50, no candidate passes the floors, because the floor needs SRP ≥
+$5.27, above the $4.99 cap. With the floor at COGS $1.20, the floor
+needs SRP ≥ $4.42, and the best simulated point has P(velocity) 24%.
+Best velocity-passing P(break-even) without the floor is
+<strong>4.2%</strong> at $1.50 and <strong>51.4%</strong> at $1.20, both
+with $0 DTC spend (1,000 trials per candidate).</td>
+</tr>
+</tbody>
+</table>
+<p>Hand check of DTC at $5.00, COGS $1.50: first order 5 × 0.971 −
+11.30/12 − 1.50 = $2.41/can, or $28.96 per pack. The repeat order with
+10% off is $1.95/can, or $23.38 per pack. At likely values (repeat share
+0.30, subscriber retention 0.875), LTV = 28.96 + 0.30/0.125 × 23.38 =
+$85. Effective CAC = $50 × (5/3)^1.5 = $108. LTV/CAC = 0.79, close to
+the model mean of 0.76.</p>
+<h2 id="model-changes-dtc-cohort8ballyaml">Model changes
+(<code>dtc-cohort.8ball.yaml</code>)</h2>
+<ul>
+<li><strong>New customers per month</strong> = acquisition spend ÷ (CAC
+× (price / $3.00)^−elasticity). Price elasticity now acts on conversion
+per ad dollar.</li>
+<li><strong>First order</strong> is one 12-pack.</li>
+<li><strong>Repeaters</strong>: a share <code>repeat_share</code> of
+last month's new buyers comes back. After that they reorder monthly with
+retention r. Implemented as
+<code>PREV(repeat, 0) × r + PREV(new, 0) × repeat_share</code>.</li>
+<li><strong>Subscription option</strong> (decision 0 or 10% off repeat
+orders): repeaters retain at subscription rates. The $0.25 floor also
+applies to the discounted repeat order.</li>
+<li><strong>Budget split</strong>: DTC acquisition is a monthly decision
+($0–20k), and the old $250k lump no longer pays for it. The remaining
+non-DTC brand/retail marketing lump is tested at $0 and $100k. Retail
+and Amazon are unchanged from the base model.</li>
+</ul>
+<h2 id="assumptions-and-sources">Assumptions and sources</h2>
+<table>
+<thead>
+<tr>
+<th>Assumption</th>
+<th>Value</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CAC at $3.00/can</td>
+<td>triangular $25 / $50 / $80</td>
+<td>research.md finding 8 (flowsk, Eightx, Avenor)</td>
+</tr>
+<tr>
+<td>Repeat share (90-day repeat)</td>
+<td>0.20 / 0.30 / 0.40</td>
+<td>Eightx (research.md finding 8)</td>
+</tr>
+<tr>
+<td>Monthly retention, no subscription</td>
+<td>0.60 / 0.70 / 0.80</td>
+<td>task brief</td>
+</tr>
+<tr>
+<td>Monthly retention, subscribers</td>
+<td>0.85 / 0.875 / 0.90</td>
+<td>Eightx beverage subscription churn of 10–15%/month</td>
+</tr>
+<tr>
+<td>Subscription discount</td>
+<td>10% off repeat orders</td>
+<td>common practice, <strong>not sourced</strong></td>
+</tr>
+<tr>
+<td>Everything else (fees, waterfall, velocity, doors, Amazon)</td>
+<td>as base model</td>
+<td>RESULTS.md</td>
+</tr>
+</tbody>
+</table>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>LTV is lifetime and undiscounted, so it is generous. Profit is
+counted only through month 18, so late-acquired customers are cut off.
+Acquisition spend is flat across all 18 months.</li>
+<li>When the subscription is on, every repeater subscribes, and the
+subscription does not change the repeat share. Both choices are
+optimistic.</li>
+<li>There is no organic (unpaid) DTC demand. The old model had 100–1,000
+free orders/month, which is what made its $0-budget case feasible.</li>
+<li>At $0 acquisition spend DTC sells nothing, so the DTC price in those
+rows affects only the LTV/CAC figure.</li>
+<li>Optimizer P values use 1,000 trials per candidate. The carry-test
+tables use 5,000. The $100k-other rows can only be worse than the $0
+rows, because they add a fixed cost.</li>
+<li>The $5.00 DTC cap is already far above competitors ($2.50–3.33).
+LTV/CAC keeps rising above it in the model, but real conversion at those
+prices is untested.</li>
+</ul>
+</details><h3>Distributor trade-term negotiation: what it takes to meet the brief</h3><p>At $1.50 COGS no term concession works; at $1.20 COGS with a $100k budget it takes at least two concessions at the low end of research ranges, and the result is only just feasible.</p><table><thead><tr><th>Scenario</th><th>COGS</th><th>Launch budget</th><th>Retail $0.25 floor</th><th>Best prices (retail / DTC / Amazon)</th><th>Cans, 18 mo</th><th>P(velocity ≥ 1.5)</th><th>P(break-even)</th></tr></thead><tbody><tr class="bad"><td>Current terms (dist 25%, retail 40%, trade 20%, freight $0.10)</td><td>$1.50</td><td>$100k / $250k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>—</td><td>—</td></tr><tr class="bad"><td>Any single concession (best: retailer 30%, floor SRP $4.52)</td><td>$1.50</td><td>$100k / $250k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>—</td><td>—</td></tr><tr class="bad"><td>All four concessions (dist 15%, retail 30%, trade 10%, freight $0.05); closest miss at $3.69 / $5.00 / $5.00</td><td>$1.50</td><td>$100k</td><td>Yes</td><td>Infeasible</td><td>116k</td><td>70%</td><td>67%</td></tr><tr class="bad"><td>All four concessions; closest miss at $3.69 / $5.00 / $5.00</td><td>$1.50</td><td>$250k</td><td>Yes</td><td>Infeasible</td><td>116k</td><td>70%</td><td>2%</td></tr><tr class="bad"><td>Current terms</td><td>$1.20</td><td>$100k / $250k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>—</td><td>—</td></tr><tr class="bad"><td>Any single concession (best: retailer 30%, floor SRP $3.79)</td><td>$1.20</td><td>$100k / $250k</td><td>Yes</td><td>Infeasible</td><td>—</td><td>—</td><td>—</td></tr><tr class="warn"><td>Distributor 15% + retailer 30%</td><td>$1.20</td><td>$100k</td><td>Yes</td><td>$3.59 / $3.80 / $4.50</td><td>145k</td><td>74%</td><td>70%</td></tr><tr class="warn"><td>Retailer 30% + trade 10%</td><td>$1.20</td><td>$100k</td><td>Yes</td><td>$3.49 / $4.00 / $4.50</td><td>143k</td><td>78%</td><td>70%</td></tr><tr class="warn"><td>Distributor 15% + trade 10%</td><td>$1.20</td><td>$100k</td><td>Yes</td><td>$3.49 / $4.10 / $4.90</td><td>138k</td><td>78%</td><td>70%</td></tr><tr class="warn"><td>Distributor 20% + retailer 30%</td><td>$1.20</td><td>$100k</td><td>Yes</td><td>$3.59 / $4.20 / $4.90</td><td>133k</td><td>74%</td><td>70%</td></tr><tr class="warn"><td>Retailer 30% + trade 15%</td><td>$1.20</td><td>$100k</td><td>Yes</td><td>$3.59 / $4.20 / $4.90</td><td>133k</td><td>74%</td><td>70%</td></tr><tr class="good"><td>All four concessions</td><td>$1.20</td><td>$100k</td><td>Yes</td><td>$2.99 / $3.70 / $4.30</td><td>170k</td><td>90%</td><td>71%</td></tr><tr class="bad"><td>All four concessions; closest miss at $3.69 / $5.00 / $5.00</td><td>$1.20</td><td>$250k</td><td>Yes</td><td>Infeasible</td><td>116k</td><td>70%</td><td>10%</td></tr></tbody></table><details><summary>Details (terms/SUMMARY.md)</summary><h1 id="trade-term-negotiation-sensitivity-distributor-route">Trade-term
+negotiation sensitivity (distributor route)</h1>
+<p><strong>Answer.</strong> At <strong>$1.50 COGS, no tested concession
+or combination of concessions makes the brief feasible</strong>, at
+either a $100k or a $250k budget. If all four terms go to their best
+tested values (distributor 15%, retailer 30%, trade 10%, freight $0.05),
+the $0.25 retail floor needs only a $3.44 SRP, which passes the velocity
+bar. Break-even still fails: the best price corner that passes velocity
+reaches <strong>67%</strong> P(break-even) at $100k and
+<strong>2%</strong> at $250k, against the 70% required. At <strong>$1.20
+COGS with a $100k budget</strong>, 30 of the 72 term combinations are
+feasible. No single concession is enough. The smallest combinations that
+work take <strong>two concessions</strong>: distributor 15% + retailer
+30%, retailer 30% + trade 10%, distributor 15% + trade 10%, distributor
+20% + retailer 30%, or retailer 30% + trade 15%. Each of these lands
+right at the line (P(break-even) 70.0–70.3%) with 133k–145k cans. Every
+one also needs at least one term at the bottom of the research range.
+Nothing is feasible at a $250k budget at either COGS. Making the terms
+uncertain barely widens the profit range: P10–P90 grows by <strong>$1.5k
+(+3.5%)</strong>. Profit uncertainty comes from demand, not from
+terms.</p>
+<h2 id="method">Method</h2>
+<ul>
+<li><strong>Minimum SRP for the floor (closed form; the model is linear
+in SRP):</strong>
+<code>SRP_min = (0.25 + COGS + freight) / [(1 − retailer) × (1 − distributor) × (1 − trade − 0.02 deductions)]</code>
+Check at current terms and $1.50 COGS: 1.85 / (0.60 × 0.75 × 0.78) =
+<strong>$5.27</strong>, which matches RESULTS.md. A spot check of one
+variant at $1.50 COGS (distributor 15%, retailer 30%, trade 10%, freight
+$0.05) at a $3.49 SRP: 3.49 × 0.70 × 0.85 × 0.88 − 0.05 − 1.50 =
+<strong>$0.2774</strong>. The 8ball run gives the same $0.2774.</li>
+<li><strong>Velocity cap.</strong> Velocity depends only on SRP. Terms
+do not affect it. <code>decision-table</code> puts P(velocity ≥ 1.5) at
+77.6% at $3.49, 74.0% at $3.59, <strong>70.4% at $3.69</strong> and
+66.2% at $3.79. So the retail floor and the velocity bar can only both
+hold when SRP_min ≤ $3.69.</li>
+<li><strong>Grid.</strong> <code>sweep.py</code> writes one variant of
+<code>base.8ball.yaml</code> for each combination of COGS {1.50, 1.20},
+budget {$100k, $250k}, distributor {15, 20, 25, 30%}, retailer {30, 35,
+40%}, trade {10, 15, 20%} and freight {$0.05, $0.10}. That is 288 files,
+and only those six inputs change. It validates each file, runs
+<code>optimize --seed 1</code>, and writes <code>grid/*.opt.json</code>
+and <code>sweep.csv</code>.</li>
+</ul>
+<h2
+id="one-concession-at-a-time-others-at-current-terms-25--40--20--010">One
+concession at a time (others at current terms: 25% / 40% / 20% /
+$0.10)</h2>
+<table>
+<thead>
+<tr>
+<th>Concession</th>
+<th>SRP_min @ $1.50</th>
+<th>SRP_min @ $1.20</th>
+<th>Feasible? ($100k or $250k)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none (current)</td>
+<td>$5.27</td>
+<td>$4.42</td>
+<td>No / No</td>
+</tr>
+<tr>
+<td>distributor 15%</td>
+<td>$4.65</td>
+<td>$3.90</td>
+<td>No / No</td>
+</tr>
+<tr>
+<td>distributor 20%</td>
+<td>$4.94</td>
+<td>$4.14</td>
+<td>No / No</td>
+</tr>
+<tr>
+<td>distributor 30% (worse)</td>
+<td>$5.65</td>
+<td>$4.73</td>
+<td>No / No</td>
+</tr>
+<tr>
+<td>retailer 30%</td>
+<td>$4.52</td>
+<td>$3.79</td>
+<td>No / No</td>
+</tr>
+<tr>
+<td>retailer 35%</td>
+<td>$4.87</td>
+<td>$4.08</td>
+<td>No / No</td>
+</tr>
+<tr>
+<td>trade 10%</td>
+<td>$4.67</td>
+<td>$3.91</td>
+<td>No / No</td>
+</tr>
+<tr>
+<td>trade 15%</td>
+<td>$4.95</td>
+<td>$4.15</td>
+<td>No / No</td>
+</tr>
+<tr>
+<td>freight $0.05</td>
+<td>$5.13</td>
+<td>$4.27</td>
+<td>No / No</td>
+</tr>
+<tr>
+<td>all four best</td>
+<td>$3.44</td>
+<td>$2.87</td>
+<td>$1.50: No / No. $1.20: <strong>Yes</strong> at $100k, No at
+$250k</td>
+</tr>
+</tbody>
+</table>
+<p>Each single concession leaves SRP_min above the $3.69 velocity cap.
+Freight barely matters: each $0.05 moves SRP_min by only about
+$0.10–0.14.</p>
+<h2
+id="combinations-that-make-it-feasible-cogs-120-100k-optimize-seed-1-5000-trial-refine">Combinations
+that make it feasible (COGS $1.20, $100k; optimize seed 1, 5,000-trial
+refine)</h2>
+<table>
+<thead>
+<tr>
+<th>Concessions (others at current terms)</th>
+<th>SRP_min</th>
+<th>Prices retail / DTC / Amazon</th>
+<th>Cans</th>
+<th>P(vel ≥ 1.5)</th>
+<th>P(BE)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>distributor 15% + retailer 30%</td>
+<td>$3.34</td>
+<td>$3.59 / $3.80 / $4.50</td>
+<td>145,382</td>
+<td>74.0%</td>
+<td>70.1%</td>
+</tr>
+<tr>
+<td>retailer 30% + trade 10%</td>
+<td>$3.36</td>
+<td>$3.49 / $4.00 / $4.50</td>
+<td>142,669</td>
+<td>77.6%</td>
+<td>70.3%</td>
+</tr>
+<tr>
+<td>distributor 15% + trade 10%</td>
+<td>$3.45</td>
+<td>$3.49 / $4.10 / $4.90</td>
+<td>138,154</td>
+<td>77.6%</td>
+<td>70.1%</td>
+</tr>
+<tr>
+<td>distributor 20% + retailer 30%</td>
+<td>$3.55</td>
+<td>$3.59 / $4.20 / $4.90</td>
+<td>133,063</td>
+<td>74.0%</td>
+<td>70.2%</td>
+</tr>
+<tr>
+<td>retailer 30% + trade 15%</td>
+<td>$3.56</td>
+<td>$3.59 / $4.20 / $4.90</td>
+<td>133,063</td>
+<td>74.0%</td>
+<td>70.0%</td>
+</tr>
+<tr>
+<td>all four (15% / 30% / 10% / $0.05)</td>
+<td>$2.87</td>
+<td>$2.99 / $3.70 / $4.30</td>
+<td>170,204</td>
+<td>90.0%</td>
+<td>71.0%</td>
+</tr>
+</tbody>
+</table>
+<p>All 30 feasible combinations are listed in <code>sweep.csv</code>. To
+pay back a $100k budget, the optimizer raises DTC and Amazon prices well
+above the $2.80 and $3.80 in RESULTS.md, so volume (133k–170k cans)
+comes in below the 195k of the base plan. I re-ran the "retailer 30% +
+trade 10%" and "all four" rows with <code>8ball run</code> at those
+prices, and both reproduced exactly.</p>
+<p><strong>Why $1.50 fails even with every concession.</strong> With all
+four terms at their best values ($100k budget), retail earns $0.28–0.38
+per can at $3.49–3.69. With DTC and Amazon both at $5.00, P(break-even)
+is 63.7%, 65.7% and <strong>67.1%</strong> at $3.49, $3.59 and $3.69.
+Raising retail price further helps break-even but fails velocity. For
+example, the optimizer reached 76.5% P(break-even) at $4.99, where
+velocity is only 21.7% (1,000-trial screening values). At $250k the best
+is 2.5%.</p>
+<h2 id="how-realistic-is-each-concession-researchmd">How realistic is
+each concession (research.md)</h2>
+<ul>
+<li><strong>Retailer 30%:</strong> low realism. Natural/independent runs
+35–45%, so 30% is only the bottom of the conventional and convenience
+ranges (30–40%). Getting there means changing channel, and conventional
+chains bring cash slotting ($5k–75k per SKU). The model doesn't include
+that slotting: door cost is fixed at $28.50. Retailer 35% is plausible,
+because it is the conventional likely value or the bottom of
+natural.</li>
+<li><strong>Distributor 15%:</strong> low to medium. Opener and Avenor
+go as low as 15%, but Power Brands' range is 22–30%, and a new brand has
+little leverage. Distributor 20% is medium (inside Opener's and Avenor's
+ranges).</li>
+<li><strong>Trade 10%:</strong> low. It is the bottom of the research
+range (Eightx 10–20 pts; Power Brands 15–30%; Big Box Broker 15–25%),
+and a launch usually needs heavier promotion. Trade 15% is medium (the
+bottom of Big Box Broker's range).</li>
+<li><strong>Freight $0.05:</strong> low to medium, and it hardly
+matters. The only sourced figure is the $0.08 example; $0.05–0.20 is
+inferred.</li>
+</ul>
+<p>Every feasible two-concession combination needs <strong>retailer 30%
+or trade 10% or distributor 15%</strong>, each at the low end of its
+research range. The least demanding pair is probably <strong>distributor
+20% + retailer 30%</strong>, since distributor 20% sits mid-range. It
+works only in a conventional channel, and only at $1.20 COGS.</p>
+<h2 id="uncertain-terms-terms-uncertain8ballyaml">Uncertain terms
+(<code>terms-uncertain.8ball.yaml</code>)</h2>
+<p>The terms were drawn from triangular distributions using the research
+low/likely/high values: retailer 35/40/45%, distributor 15/25/30%, trade
+10/20/30%, freight $0.05/0.10/0.20. Run at COGS $1.50 and $250k, with
+the RESULTS.md prices ($3.59 / $2.80 / $3.80), seed 1, 5,000 trials:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Profit P10</th>
+<th>P50</th>
+<th>P90</th>
+<th>P10–P90 width</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fixed terms (<code>base.8ball.yaml</code>)</td>
+<td>−$268,380</td>
+<td>−$248,328</td>
+<td>−$225,416</td>
+<td>$42,964</td>
+</tr>
+<tr>
+<td>Uncertain terms</td>
+<td>−$268,731</td>
+<td>−$247,025</td>
+<td>−$224,259</td>
+<td>$44,473 (+$1,509, +3.5%)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Retail contribution per can spreads to −$0.455 (P10) through −$0.195
+(P90), against a fixed −$0.340. Even at P90 it stays below zero, far
+from the floor.</li>
+<li>Together the four terms explain about 10% of profit variance: trade
+4.8%, distributor 2.5%, retailer 2.0%, freight 1.1%. DTC orders explain
+63%.</li>
+<li>Mean cans are unchanged at 195,021, because the terms do not affect
+demand.</li>
+</ul>
+<h2 id="assumptions">Assumptions</h2>
+<ul>
+<li>Everything not listed above follows <code>base.8ball.yaml</code> and
+RESULTS.md: deductions 2%, door cost $28.50, demand distributions, and
+DTC and Amazon fees. Term ranges come from research.md findings 2, 3 and
+5 and its parameter table.</li>
+<li>Feasibility here means what the 8ball optimizer reports: CMA-ES, 300
+candidates, 1,000 trials per candidate, leaders refined at 5,000 trials,
+seed 1, on the existing price grids. SRP is on $0.10 steps from
+$2.99.</li>
+</ul>
+<h2 id="limits">Limits</h2>
+<ul>
+<li><strong>Feasible results sit on a knife edge.</strong> P(break-even)
+is 70.0–70.3% for every two-concession combination. A different seed or
+sample size could flip some of them. Treat them as borderline.</li>
+<li><strong>Some near-misses may be search misses.</strong> The
+optimizer found no solution for 8 combinations at $1.20 and $100k whose
+SRP_min rounds to $3.69 (velocity 70.4%). They are also borderline on
+break-even, so I did not search them exhaustively.</li>
+<li><strong>Lower retailer margin is modeled with no other
+change.</strong> In a conventional channel, slotting would also rise.
+That cost is not modeled, so the "retailer 30%" combinations are
+optimistic.</li>
+<li><strong>The uncertainty widening was measured at one price point
+(COGS $1.50, $250k).</strong> I did not test it at the $1.20 feasible
+points.</li>
+</ul>
+<h2 id="commands-run-all-seed-1">Commands run (all seed 1)</h2>
+<pre><code>8ball validate base.8ball.yaml terms-uncertain.8ball.yaml            # ok (expected W103 warnings only)
+8ball decision-table base.8ball.yaml --vars retail_srp --output retail_velocity --stat prob_above --threshold 1.5 --points 21 --seed 1
+python3 sweep.py        # 288 x (8ball validate + 8ball optimize --seed 1 --json) -&gt; grid/, sweep.csv; &quot;30 feasible of 288&quot;
+python3 runstats.py grid/c1.50_b100000_dm0.15_rm0.30_ts0.10_fr0.05.8ball.yaml {3.49,3.59,3.69} 5 5
+python3 runstats.py grid/c1.50_b250000_dm0.15_rm0.30_ts0.10_fr0.05.8ball.yaml 3.69 5 5
+python3 runstats.py grid/c1.20_b250000_dm0.15_rm0.30_ts0.10_fr0.05.8ball.yaml 3.69 5 5
+python3 runstats.py grid/c1.20_b100000_dm0.25_rm0.30_ts0.10_fr0.10.8ball.yaml 3.49 4.0 4.5
+python3 runstats.py grid/c1.20_b100000_dm0.15_rm0.30_ts0.10_fr0.05.8ball.yaml 2.99 3.7 4.3
+python3 runstats.py {base,terms-uncertain}.8ball.yaml 3.59 2.80 3.80   # runstats.py wraps `8ball run --seed 1 --json --decision ...`</code></pre>
+<p><code>optimize</code> exits with status 1 when it finds no feasible
+solution, so <code>sweep.py</code> treats that exit code as a result
+rather than an error. In the JSON, <code>best</code> is a 0-based index
+into <code>candidates</code>, not a candidate id.</p>
+</details><details open><summary>Audit and synthesis (scenarios/AUDIT.md)</summary><h1 id="scenario-audit-and-synthesis">Scenario audit and synthesis</h1>
+<p>I re-ran the key commands with <code>target/release/8ball</code> and
+seed 1. My scratch outputs are in <code>/tmp/aud</code>. Every re-run
+<code>optimize --json</code> was <strong>byte-identical</strong> to the
+stored <code>*.opt.json</code>: 8 cogs cells, 10 dsd cells, 3 dtc-repeat
+variants, 9 terms cells, plus the base model. All four
+<code>scenario.json</code> files parse, and each has <code>title</code>,
+<code>headline</code> and <code>rows</code>. Every row has
+<code>scenario, cogs, budget, retail_floor, prices, cans, p_velocity, p_breakeven, status</code>.
+Each scenario's <code>base.8ball.yaml</code> is identical to
+<code>../mushroom-pricing.8ball.yaml</code>.</p>
+<h2 id="base-model-logic-inherited-by-all-four-scenarios">Base-model
+logic (inherited by all four scenarios)</h2>
+<ul>
+<li><strong>Price chain:</strong> SRP × (1−0.40) × (1−0.25) gives the
+distributor price. Trade (20%) and deductions (2%) come off that price,
+then $0.10 freight and COGS. At $3.49 this gives −$0.375/can, which
+matches the hand check. Trade and deductions are each charged once, so
+nothing is double counted. The DTC CAC sits in the lump budget and is
+not charged per order.</li>
+<li><strong>Units:</strong> doors × u/s/w × 4.33 gives cans/month. DTC
+orders × 12 and Amazon packs × 12 give cans. The units are
+consistent.</li>
+<li><strong>Elasticity sign:</strong>
+<code>(price/ref)^elasticity</code> with elasticity in [−2.6, −0.8].
+Demand falls as price rises, which is correct.</li>
+<li><strong>Constraints vs brief:</strong> the $0.25 floor applies to
+all three channels. The model also requires P(cumulative profit &gt; 0
+at m18) ≥ 0.70, and P(velocity ≥ 1.5) ≥ 0.70 as the sell-through proxy.
+The objective is mean 18-month cans. This encodes the brief.</li>
+<li><strong>Cross-cutting caveats.</strong> C1–C4 are optimistic, C5 is
+neutral and C6 is conservative. In order of impact:
+<ol type="1">
+<li><strong>C1 – Budget does not drive demand.</strong>
+<code>launch_marketing_budget</code> is a pure cost, so the optimizer
+always does better at a lower budget. The $0 and $50k cells assume
+100–1,000 DTC orders/month and 50–500 Amazon packs/month arrive unpaid.
+Both volumes are unsourced, and they drive about 66% and 12% of volume
+variance. dtc-repeat shows that <em>paid</em> DTC demand loses money
+(LTV/CAC 0.23–0.76).</li>
+<li><strong>C2 – Amazon priced far above the market.</strong> Every
+feasible point puts Amazon at $3.60–4.90/can, against $1.89–2.50 for
+Odyssey (gap-fill §1). Constant elasticity extrapolated to 1.6–2.2× the
+reference price probably overstates demand there.</li>
+<li><strong>C3 – Terms are optimistic relative to the gap-fill.</strong>
+The model uses a 25% distributor margin; BevNET puts it at 30–35%,
+likely 30%. Broker fees (5% plus $1–3k/month) are omitted. DTC ship and
+pick is $11, against $12–18.</li>
+<li><strong>C4 – No velocity ramp, reorder lag or delisting</strong>
+within the 18 months.</li>
+<li><strong>C5 – BE is at the threshold by construction.</strong> The
+optimizer maximizes volume subject to P(BE) ≥ 70%, so feasible points
+land at 70–71% (SE ≈ 0.65 pt at 5,000 trials). Raising DTC or Amazon
+prices buys headroom at the cost of cans; that is not fragility in
+itself.</li>
+<li><strong>C6 – <code>door_launch_cost</code> is $28.50 at every
+COGS.</strong> It should scale with COGS for the free case, so low-COGS
+cells are slightly conservative.</li>
+</ol></li>
+</ul>
+<h2 id="per-scenario-verdicts">Per-scenario verdicts</h2>
+<h3 id="cogs-sound-with-caveats-1-data-error-in-scenariojson">cogs:
+<strong>sound, with caveats</strong> (1 data error in
+scenario.json)</h3>
+<ul>
+<li><strong>Reproduced:</strong>
+<ul>
+<li>$0.80/$0: $3.29/$2.50/$2.80, 240,955 cans, BE 100%, vel 83.5%</li>
+<li>$0.80/$50k: 94.8% BE</li>
+<li>$0.80/$100k: $3.29/$2.70/$4.00, 209,416 cans, BE 70.9%</li>
+<li>$0.90/$0 and $0.90/$50k: $3.59/$2.50/$2.90, 230,032 cans, BE 100% /
+87.3%, vel 74.0%</li>
+<li>$0.90/$100k: $3.59/$3.20/$3.60, 174,531 cans, BE 70.7%</li>
+<li>$0.94: infeasible, max vel 69.0%, max BE 100/99.4/81.8% at
+$0/$50k/$100k</li>
+<li>$0.80/$250k: max BE 16.3%</li>
+<li>Base model: no candidate passes the floors; smallest violation
+$0.0985</li>
+</ul></li>
+<li><strong>The ceiling algebra checks out:</strong> at $3.59 the floor
+holds for COGS ≤ $0.910.</li>
+<li><strong>Issue (error):</strong> the <code>scenario.json</code> row
+"$0 budget, highest feasible COGS" says prices
+<code>$3.59 / $2.90 / $2.90</code>. The optimizer gives
+<strong><code>$3.59 / $2.50 / $2.90</code></strong>, and SUMMARY.md
+agrees with the optimizer. <strong>Fix:</strong> change the DTC price to
+$2.50.</li>
+<li><strong>Issue (minor):</strong> the $0 row (BE 100%) is
+<code>warn</code> while the $50k row (87%) is <code>good</code>, and no
+reason is given. <strong>Fix:</strong> add the reason (C1: the demand is
+unpaid) to the row label, or make the statuses consistent.</li>
+<li><strong>Issue (logic):</strong> C1 applies directly. The $0 and $50k
+"feasible" cells are only as good as the unpaid DTC and Amazon demand
+assumption. C3 also matters: with my scratch re-run at a <strong>30%
+distributor margin</strong>, $0.90/$100k becomes
+<strong>infeasible</strong> (max vel 61.7%; the floor needs a $3.82
+SRP). $0.80/$100k stays feasible at $3.59/$2.80/$3.60, 196,930 cans, BE
+71.0%, vel 74.0%. The COGS ceiling at 30% is about
+<strong>$0.83</strong>, not $0.91. <strong>Fix:</strong> state this in
+the Limits section.</li>
+</ul>
+<h3 id="dsd-sound-with-caveats-status-labels">dsd: <strong>sound, with
+caveats</strong> (status labels)</h3>
+<ul>
+<li><strong>Reproduced:</strong>
+<ul>
+<li><code>run dsd.8ball.yaml</code>: retail −$0.3167/can, vel 77.6%</li>
+<li>$1.50/$50k with no floor: $3.39/$3.30/$4.70, 121,862 cans, BE 70.1%,
+vel 80.4%; retail is 18.7k cans and self-distribution spend is
+$6.5k</li>
+<li>$1.20/$50k with no floor: $3.19/$2.70/$4.30, 160,023 cans, BE 70.3%,
+vel 85.9%</li>
+<li>Distributor comparisons: 128,839 cans at $1.50 and 183,919 cans
+($3.49/$3.00/$4.00, BE 70.8%) at $1.20</li>
+<li>Floor-kept maximum velocities: 27.8% and 53.6%</li>
+<li><code>floor_check.txt</code> SRPs: $4.71 and $4.06</li>
+</ul></li>
+<li><strong>Logic:</strong> wholesale = SRP × 0.6. Trade, deductions and
+broker come off wholesale. Freight is inbound, and the route cost is
+separate. The planned route cost is used for the floor and the uncertain
+one in profit, which is correct given the constraint rules. Nothing is
+double counted.</li>
+<li><strong>Issue:</strong> route cost is modeled per can, but real
+routes are mostly a fixed weekly cost. The author flags this; at about
+18–21k retail cans it understates cost. <strong>Fix:</strong> model
+route cost as $/week, or keep the flag. The conclusion only gets
+stronger either way.</li>
+<li><strong>Issue (labels):</strong> the feasible rows have
+<code>status: good</code> but <strong>drop the owner's $0.25 retail
+floor</strong>, so they do not meet the brief. RESULTS and
+<code>build_review.py</code> mark the same distributor loss-leader row
+as <code>warn</code>. <strong>Fix:</strong> set every floor-dropped
+feasible row to <code>warn</code>.</li>
+<li><strong>Minor:</strong> SUMMARY uses $5.28 and RESULTS uses $5.27
+for the distributor floor SRP. These are the ceiling and the rounding of
+5.2707; pick one.</li>
+</ul>
+<h3 id="dtc-repeat-sound-with-caveats-one-mislabeled-number">dtc-repeat:
+<strong>sound, with caveats</strong> (one mislabeled number)</h3>
+<ul>
+<li><strong>Reproduced:</strong>
+<ul>
+<li><code>run dtc-cohort.8ball.yaml</code>: 143,715 cans, P(BE) 0%</li>
+<li>LTV/CAC: 0.2319 at $3.00; 0.7615 at $5.00 with a subscription</li>
+<li>Carry test P(BE): 4.98% at $0 and 0.2–1.6% at $5–20k/month for
+$1.50; 50.72% at $0 and 1.9–10.5% for $1.20</li>
+<li>All optimizer variants: infeasible. With no floor, the best
+velocity-passing BE is 4.2% at $1.50 (vel 76.4%) and 51.4% at $1.20 (vel
+72.6%).</li>
+<li>The LTV hand check (0.79) matches.</li>
+</ul></li>
+<li><strong>Logic:</strong>
+<ul>
+<li><code>effective_cac = cac × (p/3)^(−elasticity)</code>: a higher
+price raises CAC, which is the correct direction.</li>
+<li>Each cohort carries over through <code>PREV</code> and is used once.
+The LTV formula <code>first + repeat_share/(1−r) × repeat</code> is
+right.</li>
+<li>Acquisition comes out of the lump budget, so it is not counted
+twice.</li>
+</ul></li>
+<li><strong>Issue (label):</strong> "floor needs SRP ≥ $4.42; best
+simulated velocity 24%" (SUMMARY and the scenario.json row). 24.3% is
+the velocity <em>at the best-BE candidate ($4.89)</em>. The best
+velocity among floor-passing candidates is <strong>37.8% at
+$4.49</strong>. <strong>Fix:</strong> report 38%. The verdict does not
+change.</li>
+<li><strong>Issue (logic):</strong> repeat orders are price-insensitive,
+so LTV/CAC rises monotonically with price and pins at the $5 cap; the
+author flags this. The model also has <strong>no organic DTC
+demand</strong>. That makes it a pessimistic bound, just as the base
+model's unpaid 100–1,000 orders/month is an optimistic one, and the
+truth lies between the two. The key takeaway stands: <em>paid</em> DTC
+acquisition cannot fund the launch.</li>
+</ul>
+<h3 id="terms-sound-with-caveats-scenariojson-label-error">terms:
+<strong>sound, with caveats</strong> (scenario.json label error)</h3>
+<ul>
+<li><strong>Reproduced:</strong>
+<ul>
+<li>All 5 two-concession cells and the all-four cell at $1.20/$100k:
+145,382 / 142,669 / 138,154 / 133,063 / 133,063 / 170,204 cans, BE
+70.0–71.0%</li>
+<li>$1.50/$100k and $1.20/$250k with all four concessions:
+infeasible</li>
+<li>The control cell (current terms, $1.20/$100k): infeasible</li>
+<li><code>sweep.csv</code>: 30 of 288 cells feasible</li>
+<li>runstats at all four, $1.50/$100k, $3.69/$5/$5: BE 67.1%, 115,764
+cans</li>
+<li>Fixed vs uncertain profit P10–P90 width: $42,964 vs $44,473</li>
+</ul></li>
+<li><strong>Logic:</strong> the closed-form SRP_min matches the model
+chain. Its self-assert reproduces $5.27. I grepped all 288 grid files,
+and every one keeps <code>retail_contribution &gt;= 0.25</code>.</li>
+<li><strong>Issue (error):</strong> the scenario.json rows "Current
+terms" and "Any single concession" (both COGS levels, 4 rows) have
+<code>retail_floor: "No"</code>. Every terms run keeps the floor;
+infeasibility <em>is</em> the floor. <strong>Fix:</strong> change them
+to <code>"Yes"</code>.</li>
+<li><strong>Issue:</strong> the "closest miss at $3.69" rows show vel
+70%. That is 70.4% at 5,000 trials but 69% in the optimizer's
+1,000-trial screen, so it is borderline and not a clear pass.
+<strong>Fix:</strong> add a note.</li>
+<li><strong>Issue (logic, C3):</strong> the "current" 25% distributor
+margin sits below the gap-fill's likely 30%. A drop to 15–20% is
+therefore a bigger ask than the scenario implies. A 30% retailer margin
+implies conventional slotting, which is not modeled; the author flags
+this.</li>
+</ul>
+<h2 id="synthesis-the-best-path-to-the-owners-goal">Synthesis: the best
+path to the owner's goal</h2>
+<p><strong>Goal:</strong> maximize cans and sell-through with a
+$0.25/can floor in every channel and P(break-even by m18) ≥ 70%. Only
+two levers produce feasible points under the full brief: <strong>COGS ≤
+$0.90</strong> (cogs) and <strong>$1.20 COGS with two or more trade
+concessions</strong> (terms). Direct-to-store (dsd) never meets the
+floor. Paid DTC (dtc-repeat) loses money on every acquired customer.</p>
+<h3
+id="best-path-scale-cogs-to-about-080-distributor-retail-launch-spend--100k">Best
+path: scale COGS to about $0.80, distributor retail, launch spend ≤
+$100k</h3>
+<ul>
+<li><strong>Prices:</strong> retail $3.29 / DTC $2.70 per can ($32.40
+per 12-pack) / Amazon $4.00. <strong>209k cans, P(BE) 70.9%, P(vel ≥
+1.5) 83%</strong> at the modeled 25% distributor margin.</li>
+<li><strong>Under the gap-fill's likely 30% distributor margin (my
+scratch re-run):</strong> $3.59 / $2.80 / $3.60 gives <strong>197k cans,
+P(BE) 71.0%, P(vel) 74%</strong>.</li>
+<li><strong>Why $0.80 and not $0.90:</strong>
+<ul>
+<li>$0.90 works only at a 25% distributor margin ($3.59/$3.20/$3.60,
+175k cans, P(BE) 70.7%, vel 74%) and fails at 30%. <strong>The real
+ceiling is about $0.83.</strong></li>
+<li>$0.80 also gives the most cans of any compliant ≤$100k plan.</li>
+<li>Its high velocity odds (83%) make it the best result on
+sell-through.</li>
+</ul></li>
+<li><strong>How to get there:</strong> the gap-fill puts all-in COGS at
+$1.10–1.90 for a 7k run and $0.55–0.95 (likely $0.75, low confidence) at
+250k–500k runs. 50k–100k runs need tolling of about $0.33, a can of
+about $0.30 and extract of $0.03–0.15, so they reach $0.80 only with
+bulk extract. This plan sells about 200k cans in 18 months, so $0.80
+means 100k+ runs, or one run of about 250k with the cash and shelf-life
+exposure that brings. <strong>Action:</strong> get the co-packer quotes
+at 50k, 100k and 250k from gap-fill next step 1 before committing.</li>
+<li><strong>Risks:</strong>
+<ul>
+<li>Volume depends on unsourced DTC and Amazon demand arriving without
+paid acquisition (C1). If it has to be bought, dtc-repeat shows it
+destroys value.</li>
+<li>Amazon at $3.60–4.00 is far above the $1.89–2.50 market (C2). Treat
+Amazon as a token listing.</li>
+<li>Broker fees are not modeled.</li>
+<li><strong>Kill criterion:</strong> if the 90-day velocity is under 1.5
+u/s/w, or DTC is below about 300 organic orders/month, the plan's
+break-even no longer holds.</li>
+</ul></li>
+</ul>
+<h3
+id="runner-up-120-cogs-plus-two-trade-concessions-100k-launch">Runner-up:
+$1.20 COGS plus two trade concessions, $100k launch</h3>
+<p>Distributor 15% + retailer 30% gives <strong>$3.59 / $3.80 / $4.50:
+145k cans, P(BE) 70.1%, P(vel) 74%</strong>. If all four concessions
+land (distributor 15%, retailer 30%, trade 10%, freight $0.05):
+<strong>$2.99 / $3.70 / $4.30, 170k cans, P(BE) 71.0%, P(vel)
+90%</strong>. This path needs no scale-up in production, but every pair
+needs at least one term at the bottom of the research range. A retailer
+margin of 30% implies a conventional channel with slotting that is not
+modeled. Against the gap-fill's 30% distributor baseline, these are
+steep asks. It sells about 25–30% fewer cans than the best path, and DTC
+and Amazon prices sit above the market ($3.80–4.20 DTC vs $2.33–3.17 for
+competitors).</p>
+<h3
+id="outside-the-brief-only-if-the-owner-relaxes-the-retail-floor">Outside
+the brief (only if the owner relaxes the retail floor)</h3>
+<p>Running retail as a loss-leader at <strong>$1.20 COGS / $50k via the
+distributor</strong> gives $3.49 / $3.00 / $4.00: <strong>184k cans,
+P(BE) 70.8%, P(vel) 78%</strong>, with retail at about −$0.08/can (3.49
+× 0.351 − 0.10 − 1.20). It beats direct-to-store at the same settings
+(160k cans), because the distributor reaches more doors. At $1.50 COGS
+no compliant path exists at any tested budget, terms or channel.</p>
+</details>
+
+<h2>Review checklist</h2>
+<ul>
+<li><b>DTC demand is a guess.</b> Orders/month (100–1,000) drives 66% of volume variance. Real test-order data would change the answer most.</li>
+<li><b>Direct-to-store is not modeled.</b> The research recommends it until COGS drops, and it is the next model to build.</li>
+<li><b>Terms are fixed at their likely values</b>: retailer 40%, distributor 25%, trade 20%. A 15% distributor margin moves the floor SRP from about $5.27 to about $4.65.</li>
+<li><b>Not modeled:</b> DTC repeat/churn, delisting within the 18 months, cannibalization between channels.</li>
+<li>The 70% velocity bar and the $0.25 floor are modeling choices. Change them in <code>mushroom-pricing.8ball.yaml</code> and rebuild.</li>
+</ul>
+
+<h2>Full write-up and sources</h2>
+<details open><summary>Analysis results (RESULTS.md)</summary><h1 id="mushroom-beverage-launch-pricing-results">Mushroom beverage
+launch pricing: results</h1>
+<p>Model: <code>mushroom-pricing.8ball.yaml</code> (18 monthly periods,
+5,000 trials, seed 1). The CLI is <code>target/release/8ball</code>.</p>
+<h2 id="bottom-line">Bottom line</h2>
+<p><strong>No combination of prices meets the brief.</strong> The
+optimizer found no feasible point. Two conditions fail at every price in
+range:</p>
+<ol type="1">
+<li><strong>The retail contribution floor cannot be met.</strong>
+Selling to retail through a distributor at $1.50 COGS, the best result
+is <strong>$0.15/can at a $4.99 shelf price</strong>, short of the $0.25
+floor. Meeting the floor needs an SRP of about <strong>$5.27</strong>.
+At that price only <strong>16%</strong> of trials stay above the 1.5
+u/s/w delist line, against the 70% required. The margin floor and the
+sell-through requirement pull in opposite directions, and no price
+satisfies both. This constraint fails before any simulation runs: the
+optimizer rejected all 300 candidates on it, with a smallest violation
+of $0.0985/can.</li>
+<li><strong>Breaking even by month 18 is out of reach.</strong>
+P(cumulative profit &gt; 0) is <strong>0%</strong> across the whole
+retail-price grid. With every price at its cap (the profit-maximizing
+corner), the best case is <strong>1.3%</strong>. At any shelf price low
+enough to pass the velocity test, retail loses money on each can, and
+with the $250k launch budget that keeps profit negative. <em>(Corrected
+after review; verified with <code>optimize --seed 1</code> on scratch
+copies.)</em> Remove the retail floor and the budget becomes the binding
+constraint. At <strong>$0</strong> budget the brief is feasible at
+retail $3.39, DTC $2.90 and Amazon $4.70, giving <strong>188k
+cans</strong>, P(break-even) 70.6% and P(velocity ≥ 1.5) 80%. At
+<strong>$50k</strong> it is feasible only by pricing DTC and Amazon high
+(retail $3.59, DTC $4.40, Amazon $4.90), which cuts volume to
+<strong>129k cans</strong>. At <strong>$100k or more</strong> it is
+infeasible at $1.50 COGS.</li>
+</ol>
+<h2
+id="recommended-prices-closest-to-the-brief-that-holds-up">Recommended
+prices (closest to the brief that holds up)</h2>
+<table>
+<thead>
+<tr>
+<th>Channel</th>
+<th>Price</th>
+<th>Contribution/can</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DTC 12-pack</td>
+<td><strong>$2.80/can ($33.60)</strong></td>
+<td>$0.28</td>
+<td>Lowest price on the $0.10 grid that clears the $0.25 floor, which
+maximizes volume.</td>
+</tr>
+<tr>
+<td>Amazon 12-pack</td>
+<td><strong>$3.80/can ($45.60)</strong></td>
+<td>$0.27</td>
+<td>Lowest price that clears the floor. This is far above the $1.89–2.75
+competitors, so in practice it means de-emphasizing Amazon.</td>
+</tr>
+<tr>
+<td>Retail via distributor</td>
+<td><strong>Don't launch through this route at $1.50 COGS.</strong> If
+you launch anyway for distribution, use $3.59 SRP.</td>
+<td>−$0.34</td>
+<td>$3.59 keeps P(velocity ≥ 1.5) at 74%. That leaves a margin against
+simulation noise over $3.69, which only just passes at 70.4%. The 70%
+velocity bar is a modeling choice, not a requirement from the
+owner.</td>
+</tr>
+</tbody>
+</table>
+<p>Results at these prices (retail $3.59, DTC $2.80, Amazon $3.80):</p>
+<ul>
+<li><strong>Cans sold over 18 months:</strong> mean 195,000; P10
+127,000, P50 190,000, P90 270,000.</li>
+<li><strong>P(break-even by month 18):</strong> <strong>0%</strong>.
+Median cumulative profit is −$248k (P10 −$268k, P90 −$225k).</li>
+<li><strong>Retail velocity:</strong> mean 2.0 u/s/w (P10 1.1, P50 1.9,
+P90 3.0) against a 1.5 delist line. <strong>P(≥1.5) = 74%</strong>. In
+this model velocity is constant across months, so the per-trial value
+equals the mean over the 18 months.</li>
+</ul>
+<h2 id="price-chain-checked-by-hand-srp-349">Price chain, checked by
+hand (SRP $3.49)</h2>
+<ul>
+<li>Distributor price: 3.49 × (1 − 0.40) × (1 − 0.25) =
+<strong>$1.5705</strong></li>
+<li>Brand net: 1.5705 × (1 − 0.20 trade) − $0.10 freight − 0.02 × 1.5705
+deductions = 1.2564 − 0.10 − 0.0314 = <strong>$1.125</strong></li>
+<li>Contribution: 1.125 − 1.50 = <strong>−$0.375/can</strong>. This
+matches the model output exactly.</li>
+<li>Break-even SRP for the floor: (0.25 + 1.50 + 0.10) / (0.45 × 0.78) =
+<strong>$5.27</strong></li>
+</ul>
+<p>DTC at $2.80: 2.80 × 0.971 − (0.30 + 11.00)/12 − 1.50 = 2.7188 −
+0.9417 − 1.50 = <strong>$0.277</strong>. Amazon at $3.80: 3.80 × (1 −
+0.15 − 0.18) − 9.30/12 − 1.50 = 2.546 − 0.775 − 1.50 =
+<strong>$0.271</strong>.</p>
+<h2
+id="trade-off-frontier-retail-srp-dtc-300-and-amazon-250-at-their-defaults">Trade-off
+frontier (retail SRP; DTC $3.00 and Amazon $2.50 at their defaults)</h2>
+<table>
+<thead>
+<tr>
+<th>Retail SRP</th>
+<th>Mean cans (18 mo)</th>
+<th>P(velocity ≥ 1.5)</th>
+<th>Retail $/can</th>
+<th>P(break-even)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$2.99</td>
+<td>223,810</td>
+<td>90%</td>
+<td>−$0.55</td>
+<td>0%</td>
+</tr>
+<tr>
+<td>$3.39</td>
+<td>209,007</td>
+<td>80%</td>
+<td>−$0.41</td>
+<td>0%</td>
+</tr>
+<tr>
+<td>$3.59</td>
+<td>203,241</td>
+<td>74%</td>
+<td>−$0.34</td>
+<td>0%</td>
+</tr>
+<tr>
+<td>$3.79</td>
+<td>198,284</td>
+<td>66%</td>
+<td>−$0.27</td>
+<td>0%</td>
+</tr>
+<tr>
+<td>$3.99</td>
+<td>193,986</td>
+<td>59%</td>
+<td>−$0.20</td>
+<td>0%</td>
+</tr>
+<tr>
+<td>$4.49</td>
+<td>185,425</td>
+<td>39%</td>
+<td>−$0.02</td>
+<td>0%</td>
+</tr>
+<tr>
+<td>$4.99</td>
+<td>179,082</td>
+<td>23%</td>
+<td>+$0.15</td>
+<td>0%</td>
+</tr>
+</tbody>
+</table>
+<p>A 6×6 grid of DTC × Amazon prices (with retail at $4.99) peaks at
+P(break-even) = <strong>1.3%</strong>, at $5/$5. Volume across that same
+grid ranges from 215k cans (both channels at $2.50) down to 94k (both at
+$5).</p>
+<h2
+id="what-drives-the-outcome-sobol-first-order-share-tornado-agrees">What
+drives the outcome (Sobol first-order share; tornado agrees)</h2>
+<table>
+<thead>
+<tr>
+<th>Driver</th>
+<th>Volume</th>
+<th>Profit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DTC base orders/month (100–1,000, <strong>unsourced</strong>)</td>
+<td>66%</td>
+<td>63%</td>
+</tr>
+<tr>
+<td>Retail base velocity (0.5–4 u/s/w)</td>
+<td>17%</td>
+<td>10%</td>
+</tr>
+<tr>
+<td>Amazon base packs/month (50–500, <strong>unsourced</strong>)</td>
+<td>12%</td>
+<td>18%</td>
+</tr>
+</tbody>
+</table>
+<p>Doors and elasticity each contribute under 5%. Elasticity matters
+little near the reference prices but grows as prices move away from
+them.</p>
+<h2 id="key-assumptions">Key assumptions</h2>
+<table>
+<thead>
+<tr>
+<th>Assumption</th>
+<th>Value</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>COGS</td>
+<td>$1.50/can</td>
+<td>owner</td>
+</tr>
+<tr>
+<td>Retailer / distributor margin</td>
+<td>40% / 25%</td>
+<td>Power Brands, Opener, Avenor</td>
+</tr>
+<tr>
+<td>Trade spend</td>
+<td>20% of gross</td>
+<td>Power Brands, Big Box Broker</td>
+</tr>
+<tr>
+<td>Freight; deductions</td>
+<td>$0.10/can; 2%</td>
+<td>Power Brands example; Opener, Eightx</td>
+</tr>
+<tr>
+<td>New-door cost</td>
+<td>$28.50 (1 free case + ~$1.50 slotting)</td>
+<td>Opener (case cost inferred)</td>
+</tr>
+<tr>
+<td>Doors</td>
+<td>50/150/200 at launch → 300/500/800 by month 12</td>
+<td>Power Brands</td>
+</tr>
+<tr>
+<td>Velocity at $3.49</td>
+<td>triangular 0.5 / 1.75 / 4 u/s/w</td>
+<td>BevNET, Cascadia, Shopra</td>
+</tr>
+<tr>
+<td>Delist threshold</td>
+<td>1.5 u/s/w</td>
+<td>Cascadia, BevNET</td>
+</tr>
+<tr>
+<td>Elasticity</td>
+<td>triangular −2.6 / −1.5 / −0.8</td>
+<td>PMC review, Bijmolt 2005 (inferred for this category)</td>
+</tr>
+<tr>
+<td>DTC</td>
+<td>$11 ship/pick per 12-pack; 2.9% + $0.30 fees; 100/300/1,000
+orders/mo at $3.00</td>
+<td>Sagum, Avenor; order volume inferred</td>
+</tr>
+<tr>
+<td>Amazon</td>
+<td>15% referral, $9.30 FBA/12-pack, 18% average TACoS; 50/150/500
+packs/mo at $2.25</td>
+<td>Amazon, Algorift, PPC Spider, Eva; volume assumed</td>
+</tr>
+<tr>
+<td>Launch marketing (includes DTC CAC)</td>
+<td>$250k over 18 months</td>
+<td>5614/Cultivar (inferred)</td>
+</tr>
+<tr>
+<td>Contribution floor</td>
+<td>$0.25/can</td>
+<td>covers a $0.05–0.10 swing in deductions and fees, plus about $0.15
+toward fixed costs</td>
+</tr>
+</tbody>
+</table>
+<p>Simplifications: contract and fee terms are fixed at their likely
+values rather than drawn as uncertain. There is no repeat or churn model
+for DTC; CAC is paid from the marketing budget. There are no
+cross-channel cannibalization effects and no delisting inside the 18
+months.</p>
+<h2 id="what-would-change-the-answer">What would change the answer</h2>
+<ul>
+<li><strong>COGS of $0.90 combined with a $100k launch budget makes the
+brief feasible.</strong> I tested this on a scratch copy; it is not part
+of the deliverable model. The optimizer picked retail $3.59, DTC $3.20
+and Amazon $3.60, for 175k cans, P(break-even) 70.7% and P(velocity ≥
+1.5) 74%. COGS of $1.00 is <strong>not</strong> enough with either a
+$250k or a $100k budget, because the retail floor then needs an SRP of
+about $3.85, which conflicts with the velocity bar at about $3.65.</li>
+<li><strong>Going direct to store with no distributor</strong> saves
+about 25 points in the waterfall. This route is not modeled, and it is
+the research's own recommendation.</li>
+<li><strong>Real DTC and Amazon volume data.</strong> These two drivers,
+both unsourced, account for about 80% of the uncertainty in volume and
+profit.</li>
+<li><strong>Dropping the retail floor and cutting the budget to ≤
+$50k</strong> also reaches 70% break-even (see Bottom line item 2).
+Retail then runs as a loss-leader for velocity, and DTC carries the
+margin. With a budget near $0, though, it is doubtful you can buy the
+DTC demand the model assumes, so lower COGS remains the more robust
+lever.</li>
+<li><strong>DTC + Amazon only (no retail)</strong> is not modeled as a
+run. At the volume prices, those two channels contribute about $37k,
+which does not cover a $250k budget.</li>
+</ul>
+<h2 id="commands-run-seed-1">Commands run (seed 1)</h2>
+<pre><code>8ball validate mushroom-pricing.8ball.yaml           # ok (3 expected W103: per-can contributions are deterministic)
+8ball run mushroom-pricing.8ball.yaml --seed 1
+8ball tornado mushroom-pricing.8ball.yaml
+8ball sensitivity mushroom-pricing.8ball.yaml --seed 1 --samples 4096
+8ball decision-table ... --vars retail_srp --output total_units --points 11 --seed 1
+8ball decision-table ... --vars retail_srp --output cumulative_profit_m18 --stat prob_above --threshold 0 --points 11 --seed 1
+8ball decision-table ... --vars retail_srp --output retail_velocity --stat prob_above --threshold 1.5 --points 11 --seed 1
+8ball optimize mushroom-pricing.8ball.yaml --seed 1 --apply mushroom-pricing.optimized.8ball.yaml   # no feasible solution</code></pre>
+<p><code>--apply</code> printed "wrote
+mushroom-pricing.optimized.8ball.yaml", but <strong>no file was
+written</strong>, because there was no feasible best point. The message
+is a CLI bug (<code>crates/eightball-cli/src/optcmd.rs</code>, around
+line 185). The relaxed and what-if optimizations ran on scratch copies
+in <code>/tmp</code>.</p>
+</details>
+<details><summary>Research brief with sources (research.md)</summary><h1
+id="research-pricing-a-new-12oz-canned-functional-mushroom-beverage-us-20232025">Research:
+Pricing a new 12oz canned functional mushroom beverage (US,
+2023–2025)</h1>
+<h2 id="summary">Summary</h2>
+<p>Similar mushroom and adaptogen drinks sell for about
+<strong>$2.99–$3.99 per single 12oz can</strong> in stores,
+<strong>$2.50–$3.33 per can</strong> on brand websites (12-pack at
+$29.95–$39.95), and <strong>about $1.89–$2.50 per can</strong> on
+Amazon. Here is the price waterfall through a distributor, using common
+ranges: retailer margin 35–45%, distributor margin 22–30%, trade spend
+15–25%. With that waterfall, a <strong>$1.50 COGS loses money at a $3.99
+shelf price</strong>, because the brand nets about $1.40 per can.
+Wholesale with a distributor only works at a <strong>shelf price of
+about $5.50 or more</strong>, or with COGS of about $1.00 or less. Until
+COGS comes down, plan on selling direct to stores and DTC. Expect early
+velocity of <strong>about 1–3 units per store per week (u/s/w)</strong>
+per SKU. Retailers and distributors usually start delisting below about
+<strong>1–2 u/s/w after a 90-day review</strong>.</p>
+<h2 id="findings">Findings</h2>
+<ol type="1">
+<li><p><strong>Competitor shelf prices.</strong></p>
+<ul>
+<li><strong>Claim:</strong> Juni (lion's mane/reishi/ashwagandha) sells
+a 12-pack DTC for $29.95 ($2.50/can). Its single cans list around
+$2.99.</li>
+<li><strong>Claim:</strong> Odyssey (lion's mane/cordyceps) sells
+12-packs DTC "from $35.99" ($3.00/can). Its Linkme storefront lists
+$39.95 ($3.33/can). Amazon lists 12-packs at $22.65 ($1.89/can).</li>
+<li><strong>Claim:</strong> Melting Forest (mushroom sparkling, 12oz) is
+$3.99 per single at King Soopers/Kroger, with a $3.49 sale price. GT's
+Alive mushroom cola is $3.99–$4.49 for 16oz ($0.25–0.28/fl oz).</li>
+<li><strong>Sources:</strong> <a href="https://drinkjuni.com/">Juni</a>,
+<a
+href="https://www.priceplow.com/juni/sparkling-tea-with-adaptogen-drink">PricePlow
+Juni</a>, <a
+href="https://www.odysseyfunctionalenergy.com/collections/all">Odyssey
+site</a>, <a href="https://link.me/odysseyelixir">Odyssey Linkme</a>, <a
+href="https://www.amazon.com/Odyssey-Functional-Caffeine-Sustained-L-Theanine/dp/B09GPZ5GYZ">Amazon
+Odyssey</a>, <a
+href="https://www.kingsoopers.com/p/melting-forest-sparkling-strawberry-lavender-d-stress/0085005640604">King
+Soopers Melting Forest</a>, <a
+href="https://shop.thefreshmarket.com/store/the-fresh-market/products/26510451-gts-ancient-mushroom-elixir-cola-with-reishi-chaga-turkey-tail-16-fl-oz">Fresh
+Market GT's</a>.</li>
+<li><strong>Support:</strong> direct evidence (listing snapshots).</li>
+<li><strong>Confidence:</strong> medium, because listing prices change
+often.</li>
+<li><strong>Benchmark:</strong> OLIPOP at Whole Foods is $2.59 per
+single, with a promo of 3 for $6 (<a
+href="https://www.wholefoodsmarket.com/promotion/9bbabdb0-733f-43d9-b2ad-ef54d6044a77?store-id=10870">WFM</a>).</li>
+<li><strong>Not verified:</strong> I found no pricing for Mush,
+Wildcraft, or Rocky Mountain shroom sodas. The Mush results were for
+other products.</li>
+</ul></li>
+<li><p><strong>Retailer and distributor margins.</strong></p>
+<ul>
+<li><strong>Claim:</strong> Retailer margin is 35–45% in
+grocery/natural, 30–40% in convenience, and 35–50% in specialty/fitness.
+Distributor margin is 22–30%. Opener puts distributor margin at 15–30%
+and Avenor at 15–25%.</li>
+<li><strong>Sources:</strong> <a
+href="https://www.powerbrands.us/selling-beverages">Power Brands</a>, <a
+href="https://blog.getopener.ai/retailer-fees-slotting-free-fills">Opener</a>,
+<a
+href="https://avenor-na.com/resources/non-alcoholic-brand-us-operations-finance">Avenor</a>.</li>
+<li><strong>Support:</strong> direct.</li>
+<li><strong>Confidence:</strong> medium-high.</li>
+</ul></li>
+<li><p><strong>Trade spend.</strong></p>
+<ul>
+<li><strong>Claim:</strong> Trade spend is 15–30% of gross revenue
+all-in (Power Brands) or 15–25% of projected gross (Big Box Broker).
+Eightx says it takes 10–20 points off wholesale.</li>
+<li><strong>Claim:</strong> KeHE marketing fees run 2–5% of KeHE
+revenue. Budget 3–8% of distributor revenue in year one for marketing
+programs, new item fees and promotional events. Brokers charge a
+retainer plus 3–6% of sales.</li>
+<li><strong>Sources:</strong> <a
+href="https://www.powerbrands.us/selling-beverages">Power Brands</a>, <a
+href="https://thebigboxbroker.com/blog/how-to-budget-trade-spend-for-retail-launch/">Big
+Box Broker</a>, <a
+href="https://blog.getopener.ai/retailer-fees-slotting-free-fills">Opener</a>,
+<a
+href="https://eightx.co/blog/beverage-financial-benchmark">Eightx</a>.</li>
+<li><strong>Support:</strong> direct.</li>
+<li><strong>Confidence:</strong> medium-high.</li>
+</ul></li>
+<li><p><strong>Slotting and free fill.</strong></p>
+<ul>
+<li><strong>Claim:</strong> Natural/specialty stores usually ask for
+<strong>one free case per SKU per store</strong>. Distributors may ask
+for 1–2 cases per store at activation.</li>
+<li><strong>Claim:</strong> Small conventional chains charge cash
+slotting of $0.25–$2.00 per store per SKU. Larger chain-wide rollouts
+cost $5k–$20k. Conventional chains overall range from $5k to $75k per
+SKU, and a 1,000-store chain can cost $15k–$40k per SKU.</li>
+<li><strong>Claim:</strong> Whole Foods, Costco and Walmart/Target do
+not charge cash slotting.</li>
+<li><strong>Sources:</strong> <a
+href="https://blog.getopener.ai/retailer-fees-slotting-free-fills">Opener</a>,
+<a
+href="https://thebigboxbroker.com/blog/how-to-budget-trade-spend-for-retail-launch/">Big
+Box Broker</a>, <a
+href="https://www.moartgrp.com/blog/slotting_fees_current_market_rates_2026">MOART</a>.</li>
+<li><strong>Support:</strong> direct.</li>
+<li><strong>Confidence:</strong> medium.</li>
+<li><strong>Researcher inference:</strong> one free case is 12–24 cans.
+At $1.50 COGS that is about <strong>$18–36 per SKU per
+door</strong>.</li>
+</ul></li>
+<li><p><strong>Freight, deductions and spoilage.</strong></p>
+<ul>
+<li><strong>Claim:</strong> One worked example puts freight to the
+distributor at $0.08 per can.</li>
+<li><strong>Claim:</strong> Budget 1–3% of gross for unexplained
+deductions. Walmart charges a 3% OTIF chargeback on non-compliant
+shipments. DTC damage runs 1–3%, or 3–8% for fragile SKUs.</li>
+<li><strong>Sources:</strong> <a
+href="https://www.powerbrands.us/selling-beverages">Power Brands</a>, <a
+href="https://blog.getopener.ai/retailer-fees-slotting-free-fills">Opener</a>,
+<a
+href="https://thebigboxbroker.com/blog/how-to-budget-trade-spend-for-retail-launch/">Big
+Box Broker</a>, <a
+href="https://eightx.co/blog/beverage-financial-benchmark">Eightx</a>.</li>
+<li><strong>Support:</strong> direct for the example; freight-per-can
+figures were not found beyond it.</li>
+<li><strong>Confidence:</strong> low-medium.</li>
+<li><strong>Researcher inference:</strong> freight of $0.05–0.20 per can
+for an LTL regional brand.</li>
+</ul></li>
+<li><p><strong>Velocity and delist thresholds.</strong></p>
+<ul>
+<li><strong>Claim:</strong> BevNET says many brands start at about
+<strong>0.25 u/SKU/store/day</strong>, which is <strong>about 1.75
+u/s/w</strong>. Cascadia says most retailers want <strong>at least 1–2
+u/s/w</strong> per SKU even for new items, with discontinuation decided
+around <strong>90 days</strong>.</li>
+<li><strong>Claim:</strong> Shopra gives much higher "good" numbers: 3+
+u/s/w to justify shelf space, 4–8 in natural, and 7–10 for functional
+soda.</li>
+<li><strong>Sources:</strong> <a
+href="https://www.bevnet.com/playbooks/distribution-and-co-packing/">BevNET
+playbook</a> (search snippet only, fetch returned 403), <a
+href="https://cascadiafoodbev.com/supermarket-and-convenience-store-delays/">Cascadia</a>,
+<a
+href="https://www.shopra.ai/blog/retailer-velocity-benchmarks-no-one-publishes-so-we-did-c">Shopra</a>.</li>
+<li><strong>Support:</strong> direct.</li>
+<li><strong>Confidence:</strong> medium.</li>
+</ul></li>
+<li><p><strong>Price elasticity.</strong></p>
+<ul>
+<li><strong>Claim:</strong> At the category level, soft drinks and SSBs
+run about <strong>−0.86 to −1.26</strong>, with regular soda averaging
+about −1.25. The mean across brand/SKU estimates is
+<strong>−2.62</strong>, and SKUs are more elastic than brands.</li>
+<li><strong>Sources:</strong> <a
+href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3556391/">PMC3556391
+review</a>, <a
+href="https://journals.sagepub.com/doi/10.1509/jmkr.42.2.141.62296">Bijmolt
+et al. 2005, JMR</a>.</li>
+<li><strong>Support:</strong> interpretation. I saw these through search
+summaries and did not fetch the full texts.</li>
+<li><strong>Confidence:</strong> medium.</li>
+<li><strong>Researcher inference:</strong> I could not find an estimate
+specific to premium functional drinks. Use −1.5 as likely, with a range
+of −0.8 to −2.6.</li>
+</ul></li>
+<li><p><strong>DTC economics.</strong></p>
+<ul>
+<li><strong>Claim:</strong> Shipping liquid cross-country costs
+<strong>$8–12 per order</strong>. Pick/pack plus shipping for a
+single-item order runs $3.50–8.00, which is low for a 12-pack of about
+10 lb.</li>
+<li><strong>Claim:</strong> Payment fees are about 2.9% + $0.30.</li>
+<li><strong>Claim:</strong> CAC is <strong>$45–53</strong> for food and
+beverage per Eightx, $40–80 per Avenor, and $25–60 on paid social per
+flowsk.</li>
+<li><strong>Claim:</strong> AOV is $35–65. Repeat rate is <strong>25–40%
+at 90 days</strong>, and 30% is a good non-subscription target.
+Subscription churn is 4–7% per month for replenishment or 10–15% per
+month for beverage.</li>
+<li><strong>Sources:</strong> <a
+href="https://www.sagum.ai/beverage-brands">Sagum</a>, <a
+href="https://avenor-na.com/resources/non-alcoholic-brand-us-operations-finance">Avenor</a>,
+<a
+href="https://eightx.co/blog/beverage-financial-benchmark">Eightx</a>,
+<a
+href="https://flowsk.com/tools/cac-payback/dtc-beverage-brands">flowsk</a>.</li>
+<li><strong>Support:</strong> direct, but these are vendor blogs.</li>
+<li><strong>Confidence:</strong> medium-low.</li>
+<li><strong>Not found:</strong> a benchmark for monthly order volume at
+an early brand.</li>
+<li><strong>Researcher inference:</strong> about 100–1,000 orders per
+month in year one.</li>
+</ul></li>
+<li><p><strong>Amazon fees and ad spend.</strong></p>
+<ul>
+<li><strong>Claim:</strong> The Grocery &amp; Gourmet referral fee is
+<strong>8% at a price of $15 or less and 15% above $15</strong>. A
+12-pack priced over $15 pays 15%.</li>
+<li><strong>Claim:</strong> The 2025 FBA fee for large standard items
+weighing 3–20 lb is <strong>$6.92 + $0.08 per 4 oz over 3 lb</strong>.
+PPC Spider puts a 10 lb case at <strong>about $9.2–9.5</strong>.</li>
+<li><strong>Claim:</strong> Median TACoS for Food &amp; Bev is
+<strong>9.3%</strong>, with ACoS of 26.6%. ACoS of <strong>30–60% is
+normal in months 0–3</strong>. An illustrative launch runs TACoS from
+32% down to 15% over 3 months.</li>
+<li><strong>Sources:</strong> <a
+href="https://sell.amazon.com/pricing">Amazon pricing</a>, <a
+href="https://algorift.io/amazon-fba-fees/">Algorift 2025 FBA</a>, <a
+href="https://ppcspider.com/blog/how-wed-launch-new-beverage-brand-amazon/">PPC
+Spider</a>, <a
+href="https://eva.guru/research/state-of-amazon-ads-1m-20m-brands-2026/">Eva
+2026 study</a>.</li>
+<li><strong>Support:</strong> direct.</li>
+<li><strong>Confidence:</strong> high for fees, medium for ad
+spend.</li>
+</ul></li>
+<li><p><strong>Launch doors and budget.</strong></p>
+<ul>
+<li><strong>Claim:</strong> Power Brands' phases:
+<ul>
+<li>Seed (days 0–90): <strong>50–200 doors</strong></li>
+<li>Build (days 90–180): <strong>300–800 doors</strong></li>
+<li>Scale: months 6–12</li>
+<li>Start with 2–4 SKUs in 1–2 regions and 2 channels.</li>
+</ul></li>
+<li><strong>Claim:</strong> A regional marketing and activation budget
+runs about <strong>$50k–100k in year one</strong>, or $200k–500k for a
+multi-state launch. One example costs $28.7k in year one for 80 stores
+with 4 SKUs.</li>
+<li><strong>Sources:</strong> <a
+href="https://www.powerbrands.us/selling-beverages">Power Brands</a>, <a
+href="https://fiftysix14.com/blog/how-much-does-a-product-sampling-campaign-cost-a-realistic-budget-guide-for-cpg-brands">5614
+Marketing</a>, <a
+href="https://www.trustcultivar.com/resources/budgeting-the-real-cost-to-launch-a-cpg-product-in-retail">Cultivar</a>.</li>
+<li><strong>Support:</strong> budget figures are interpretation from a
+search summary.</li>
+<li><strong>Confidence:</strong> low-medium.</li>
+<li><strong>Researcher inference:</strong> an 18-month budget of
+$75k–$750k, likely about $250k.</li>
+</ul></li>
+<li><p><strong>Researcher inference: the $1.50 COGS
+problem.</strong></p>
+<ul>
+<li>Assumptions: retailer margin 40%, distributor margin 27%, trade
+20%.</li>
+<li>The brand nets about 0.35 × SRP. At a $3.99 SRP that is
+<strong>$1.40/can, below the $1.50 COGS</strong>.</li>
+<li>Selling direct to stores at $3.99 (no distributor): wholesale is
+$2.39 and the brand nets about $1.92, a gross margin of about 22%.</li>
+<li>A 40% gross margin through a distributor needs SRP of about
+<strong>$7.10</strong> at $1.50 COGS, or COGS of about $0.85 at
+$3.99.</li>
+<li>DTC at $35.99 per 12-pack: about $1.06 per can in fees and shipping
+(from 2.9% + $0.30 and $10 shipping/pick per 12-pack) leaves about
+<strong>$1.44/can before CAC</strong>. That is about 48% gross
+margin.</li>
+<li>Amazon at $35.99 per 12-pack: the 15% referral fee plus about $9.3
+FBA comes to about $1.22/can. The brand nets about <strong>$1.78/can
+before ads</strong>, and about 1% contribution after the $1.50 COGS.
+That falls into the negative at the 9–15% TACoS rates of finding 9.</li>
+</ul></li>
+</ol>
+<h2 id="contradictions">Contradictions</h2>
+<ul>
+<li><strong>Velocity:</strong> BevNET and Cascadia put realistic early
+velocity at about 1.75 u/s/w, with a delist floor of 1–2. Shopra treats
+3+ as the minimum and 7–10 as normal for functional soda. Shopra
+probably describes established brands in large stores.</li>
+<li><strong>Distributor margin:</strong> Power Brands says 22–30%,
+Opener says 15–30%, and Avenor says 15–25%.</li>
+<li><strong>Slotting:</strong> quotes range from $0.25–2 per store per
+SKU (Opener, small chains) to $5k–75k per SKU per chain (Big Box
+Broker). The amount depends heavily on retailer size.</li>
+</ul>
+<h2 id="missing-evidence">Missing evidence</h2>
+<ul>
+<li>Prices for Mush, Wildcraft, and Rocky Mountain shroom sodas, and
+Ryze RTD pricing.</li>
+<li>Velocity data (SPINS/NIQ) specific to the mushroom-beverage
+segment.</li>
+<li>Freight per can beyond one illustrative example.</li>
+<li>Monthly DTC order volume for early brands.</li>
+<li>A price elasticity estimate for premium functional drinks.</li>
+<li>Several sources carry 2026 dates. Most figures fall within the
+2023–2025 window, but listing prices are snapshots taken at the time of
+research.</li>
+</ul>
+<h2 id="sources">Sources</h2>
+<ul>
+<li><strong>Kept:</strong>
+<ul>
+<li>Power Brands (margins, trade, phased door counts).</li>
+<li>Opener (free fills, deductions, KeHE fees).</li>
+<li>Big Box Broker (trade spend %, slotting by channel).</li>
+<li>Shopra and Cascadia (velocity).</li>
+<li>Eightx benchmarks (DTC CAC, repeat, damage).</li>
+<li>Avenor (payment and pick/pack fees, NA channel waterfall).</li>
+<li>Amazon Sell pricing and Algorift (referral and FBA fees).</li>
+<li>PPC Spider and Eva (Amazon ad spend).</li>
+<li>Brand and retailer listings (prices).</li>
+<li>PMC review and Bijmolt (elasticity).</li>
+</ul></li>
+<li><strong>Deprioritized:</strong>
+<ul>
+<li>BevNET playbooks (returned 403, so only the snippet was used).</li>
+<li>flowsk and Sagum (vendor marketing).</li>
+<li>The budget-by-door bands from the 5614 Marketing search summary
+(planning heuristic, not data).</li>
+</ul></li>
+</ul>
+<h2 id="recommended-model-parameters">Recommended model parameters</h2>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Low</th>
+<th>Likely</th>
+<th>High</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Retail SRP, single 12oz can</td>
+<td>$2.99</td>
+<td>$3.49</td>
+<td>$3.99</td>
+<td>Juni, Melting Forest, OLIPOP listings</td>
+</tr>
+<tr>
+<td>DTC price per can (12-pack)</td>
+<td>$2.50</td>
+<td>$3.00</td>
+<td>$3.33</td>
+<td>Juni $29.95, Odyssey $35.99/$39.95</td>
+</tr>
+<tr>
+<td>Amazon price per can</td>
+<td>$1.89</td>
+<td>$2.25</td>
+<td>$2.75</td>
+<td>Odyssey $22.65/12 Amazon; inference</td>
+</tr>
+<tr>
+<td>Retailer margin (natural/independent)</td>
+<td>35%</td>
+<td>40%</td>
+<td>45%</td>
+<td>Power Brands</td>
+</tr>
+<tr>
+<td>Retailer margin (conventional)</td>
+<td>30%</td>
+<td>35%</td>
+<td>40%</td>
+<td>Power Brands, Avenor</td>
+</tr>
+<tr>
+<td>Distributor margin</td>
+<td>15%</td>
+<td>25%</td>
+<td>30%</td>
+<td>Power Brands, Opener, Avenor</td>
+</tr>
+<tr>
+<td>Trade spend, % of gross</td>
+<td>10%</td>
+<td>20%</td>
+<td>30%</td>
+<td>Power Brands, Big Box Broker, Eightx</td>
+</tr>
+<tr>
+<td>Free fill per SKU per door</td>
+<td>$0</td>
+<td>$18–36 (1 case at COGS)</td>
+<td>$50+ (2 cases)</td>
+<td>Opener (inference on case cost)</td>
+</tr>
+<tr>
+<td>Cash slotting per SKU per store (conventional)</td>
+<td>$0.25</td>
+<td>$1–2</td>
+<td>$25–75 (large chain amortized)</td>
+<td>Opener, Big Box Broker</td>
+</tr>
+<tr>
+<td>Freight to distributor, per can</td>
+<td>$0.05</td>
+<td>$0.10</td>
+<td>$0.20</td>
+<td>Power Brands ($0.08 example); inference</td>
+</tr>
+<tr>
+<td>Deductions/spoilage, % of gross</td>
+<td>1%</td>
+<td>2%</td>
+<td>3–5%</td>
+<td>Opener, Eightx, Walmart OTIF</td>
+</tr>
+<tr>
+<td>Velocity, u/s/w per SKU (early)</td>
+<td>0.5</td>
+<td>1.75</td>
+<td>4</td>
+<td>BevNET, Cascadia, Shopra</td>
+</tr>
+<tr>
+<td>Delist threshold, u/s/w</td>
+<td>1</td>
+<td>1.5</td>
+<td>3</td>
+<td>Cascadia, Shopra</td>
+</tr>
+<tr>
+<td>Price elasticity</td>
+<td>−0.8</td>
+<td>−1.5</td>
+<td>−2.6</td>
+<td>PMC review; Bijmolt 2005</td>
+</tr>
+<tr>
+<td>DTC ship + pick/pack per 12-pack</td>
+<td>$8</td>
+<td>$11</td>
+<td>$14</td>
+<td>Sagum, Avenor (inference for 10 lb)</td>
+</tr>
+<tr>
+<td>Payment fees</td>
+<td>2.9% + $0.30</td>
+<td>same</td>
+<td>3.5% + $0.30</td>
+<td>Avenor</td>
+</tr>
+<tr>
+<td>DTC CAC (first order)</td>
+<td>$25</td>
+<td>$50</td>
+<td>$80</td>
+<td>flowsk, Eightx, Avenor</td>
+</tr>
+<tr>
+<td>DTC 90-day repeat rate</td>
+<td>20%</td>
+<td>30%</td>
+<td>40%</td>
+<td>Eightx</td>
+</tr>
+<tr>
+<td>DTC orders/month (early)</td>
+<td>100</td>
+<td>300</td>
+<td>1,000</td>
+<td>inference, not sourced</td>
+</tr>
+<tr>
+<td>Amazon referral fee (price &gt; $15)</td>
+<td>8% (≤$15)</td>
+<td>15%</td>
+<td>15%</td>
+<td>Amazon</td>
+</tr>
+<tr>
+<td>FBA fee per 12-pack (about 10 lb)</td>
+<td>$9.0</td>
+<td>$9.3</td>
+<td>$9.6</td>
+<td>Algorift 2025, PPC Spider</td>
+</tr>
+<tr>
+<td>Amazon TACoS</td>
+<td>9% (mature)</td>
+<td>15–20%</td>
+<td>32% (launch)</td>
+<td>Eva, PPC Spider</td>
+</tr>
+<tr>
+<td>Launch doors (first 90 days)</td>
+<td>50</td>
+<td>150</td>
+<td>200</td>
+<td>Power Brands</td>
+</tr>
+<tr>
+<td>Doors at 6–12 months</td>
+<td>300</td>
+<td>500</td>
+<td>800</td>
+<td>Power Brands</td>
+</tr>
+<tr>
+<td>18-month launch marketing budget</td>
+<td>$75k</td>
+<td>$250k</td>
+<td>$750k</td>
+<td>5614/Cultivar (year 1 $50–100k regional, $200–500k multi-state);
+inference</td>
+</tr>
+</tbody>
+</table>
+<h2 id="next-steps">Next steps</h2>
+<ol type="1">
+<li>Get a SPINS or NIQ pull, or ask a distributor, for natural-channel
+u/s/w on Juni, Odyssey and Melting Forest.</li>
+<li>Get real freight and free-fill quotes from KeHE/UNFI or a regional
+DSD distributor.</li>
+<li>Before setting the SRP, check co-packer volume tiers for a path to
+COGS of $1.00 or less.</li>
+</ol>
+</details>
+<p class="note">Model: <code>mushroom-pricing.8ball.yaml</code> · Slide deck: <a href="pricing-deck.html">pricing-deck.html</a> · Full simulation report: <a href="model-report.html">model-report.html</a> ·
+Rebuild this page: <code>python3 build_review.py</code></p>
+</main></body></html>

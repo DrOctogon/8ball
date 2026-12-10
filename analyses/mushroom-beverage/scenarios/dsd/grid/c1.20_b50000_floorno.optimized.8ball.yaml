@@ -1,0 +1,195 @@
+schema: 8ball/v0
+name: Mushroom beverage channel pricing
+description: >-
+  Direct-to-store retail variant. Per-channel prices that maximize 18-month cans
+  sold, subject to a per-can contribution floor, break-even by month 18 and retail
+  velocity above the delist line.
+units:
+  currency: USD
+settings:
+  trials: 5000
+  sampling: monte_carlo
+  seed: 1
+timeline:
+  periods: 18
+  start: 1
+inputs:
+  cogs: 1.2
+  pack_size: 12
+  weeks_per_month: 4.33
+  months: 18
+  retailer_margin: 0.4
+  broker_fee: 0
+  self_dist_cost_planned: 0.35
+  trade_spend: 0.2
+  freight_per_can: 0.1
+  deductions_rate: 0.02
+  door_launch_cost: 28.5
+  retail_reference_price: 3.49
+  dtc_ship_pick_per_pack: 11
+  payment_rate: 0.029
+  payment_fixed_per_order: 0.3
+  dtc_reference_price: 3
+  amazon_referral_rate: 0.15
+  fba_fee_per_pack: 9.3
+  amazon_tacos: 0.18
+  amazon_reference_price: 2.25
+  launch_marketing_budget: 50000
+assumptions:
+  elasticity:
+    label: Price elasticity of demand (all channels)
+    dist:
+      type: triangular
+      min: -2.6
+      mode: -1.5
+      max: -0.8
+  base_velocity:
+    label: Retail velocity at $3.49 shelf (units/store/week)
+    dist:
+      type: triangular
+      min: 0.5
+      mode: 1.75
+      max: 4
+  dtc_base_orders:
+    label: DTC 12-pack orders per month at $3.00/can (inference, not sourced)
+    dist:
+      type: triangular
+      min: 100
+      mode: 300
+      max: 1000
+  amazon_base_packs:
+    label: Amazon 12-packs per month at $2.25/can (assumption, no benchmark found)
+    dist:
+      type: triangular
+      min: 50
+      mode: 150
+      max: 500
+  launch_doors:
+    label: Direct-to-store doors in the first 90 days (brief, 30–60)
+    dist:
+      type: triangular
+      min: 30
+      mode: 45
+      max: 60
+  target_doors:
+    label: Direct-to-store doors by month 12 (brief, 100–200)
+    dist:
+      type: triangular
+      min: 100
+      mode: 150
+      max: 200
+  self_dist_cost:
+    label: >-
+      Self-distribution cost per can (van, driver, route time; brief $0.20–0.50,
+      unsourced)
+    dist:
+      type: triangular
+      min: 0.2
+      mode: 0.35
+      max: 0.5
+formulas:
+  wholesale_price: retail_srp * (1 - retailer_margin)
+  retail_net_per_can: >-
+    wholesale_price * (1 - trade_spend - deductions_rate - broker_fee) -
+    freight_per_can - self_dist_cost_planned
+  retail_contribution: retail_net_per_can - cogs
+  retail_contribution_realized: retail_contribution + self_dist_cost_planned - self_dist_cost
+  dtc_contribution: >-
+    dtc_price_per_can * (1 - payment_rate) - (payment_fixed_per_order +
+    dtc_ship_pick_per_pack) / pack_size - cogs
+  amazon_contribution: >-
+    amazon_price_per_can * (1 - amazon_referral_rate - amazon_tacos) -
+    fba_fee_per_pack / pack_size - cogs
+  retail_velocity: base_velocity * (retail_srp / retail_reference_price) ^ elasticity
+  dtc_units: >-
+    pack_size * dtc_base_orders * (dtc_price_per_can / dtc_reference_price) ^
+    elasticity
+  amazon_units: >-
+    pack_size * amazon_base_packs * (amazon_price_per_can / amazon_reference_price)
+    ^ elasticity
+  doors: >-
+    IF(PERIOD() <= 3, launch_doors, IF(PERIOD() >= 12, target_doors, launch_doors +
+    (target_doors - launch_doors) * (PERIOD() - 3) / 9))
+  new_doors: doors - PREV(doors, 0)
+  retail_units: doors * retail_velocity * weeks_per_month
+  monthly_units: retail_units + dtc_units + amazon_units
+  monthly_profit: >-
+    retail_units * retail_contribution_realized + dtc_units * dtc_contribution +
+    amazon_units * amazon_contribution - new_doors * door_launch_cost -
+    launch_marketing_budget / months
+  total_units: SUM(monthly_units)
+  retail_units_total: SUM(retail_units)
+  self_dist_spend_total: SUM(retail_units * self_dist_cost)
+  cumulative_profit_m18: SUM(monthly_profit)
+outputs:
+  total_units:
+    label: Cans sold over 18 months
+  cumulative_profit_m18:
+    label: Cumulative profit at month 18 (after launch costs)
+    format: currency
+    certainty:
+      min: 0
+  retail_velocity:
+    label: Retail velocity (units/store/week)
+    certainty:
+      min: 1.5
+  retail_contribution:
+    label: Retail contribution per can
+    format: currency
+  dtc_contribution:
+    label: DTC contribution per can
+    format: currency
+  amazon_contribution:
+    label: Amazon contribution per can
+    format: currency
+  retail_units_total:
+    label: Retail cans over 18 months
+  self_dist_spend_total:
+    label: Self-distribution spend over 18 months
+    format: currency
+decisions:
+  retail_srp:
+    type: continuous
+    min: 2.99
+    max: 4.99
+    step: 0.1
+    initial: 3.1900000000000004
+  dtc_price_per_can:
+    type: continuous
+    min: 2.5
+    max: 5
+    step: 0.1
+    initial: 2.7
+  amazon_price_per_can:
+    type: continuous
+    min: 2.5
+    max: 5
+    step: 0.1
+    initial: 4.3
+optimize:
+  objectives:
+  - maximize:
+      output: total_units
+      stat: mean
+  constraints:
+  - dtc_contribution >= 0.25
+  - amazon_contribution >= 0.25
+  requirements:
+  - output: cumulative_profit_m18
+    stat: prob_above
+    threshold: 0
+    op: ge
+    value: 0.7
+  - output: retail_velocity
+    stat: prob_above
+    threshold: 1.5
+    op: ge
+    value: 0.7
+  algorithm: auto
+meta:
+  created_by: agent
+  tags:
+  - pricing
+  - optimization
+  - timeline
+  - beverage

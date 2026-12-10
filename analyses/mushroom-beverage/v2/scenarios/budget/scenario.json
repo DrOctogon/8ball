@@ -1,0 +1,61 @@
+{
+  "title": "Mushroom beverage v2: how much launch/trade marketing can the plan afford?",
+  "headline": "None. Even at $0 the chance of profit by month 18 is 37% at $1,500/month overhead (3% at $3,000), against a 70% bar. The plan would need about $11k of extra cash or savings ($38k at $3,000/month). Only at about $875/month of overhead does a $0 budget pass.",
+  "rows": [
+    {
+      "scenario": "Overhead $1,500/month (plan), $0 launch budget",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41)",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "37%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Overhead $1,500/month: break point. A budget of -$11.2k (a subsidy, information only) is needed to reach 70%",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "-$11.2k",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41)",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "70%",
+      "status": "warn"
+    },
+    {
+      "scenario": "Overhead $3,000/month, $0 launch budget",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41)",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "3%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Overhead $3,000/month: break point. A budget of -$38.2k (a subsidy, information only) is needed to reach 70%",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "-$38.2k",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41)",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "70%",
+      "status": "warn"
+    },
+    {
+      "scenario": "Overhead $875/month, $0 launch budget. The largest affordable budget is $0 ($73 already fails)",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41)",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "70%",
+      "status": "warn"
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+{
+  "title": "DTC cohort model (CAC-driven acquisition, repeat and retention, subscription option)",
+  "headline": "With CAC-paid cohorts DTC lifetime value is only 0.23–0.76x CAC at COGS $1.50 (0.87x at $1.20), so DTC cannot carry a loss-leader retail channel and the distributor optimization is infeasible in every case.",
+  "rows": [
+    {
+      "scenario": "Main opt, retail floor on",
+      "cogs": "$1.50",
+      "budget": "DTC acq. $0–20k/mo (opt) + $0 other",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "—",
+      "p_breakeven": "—",
+      "status": "bad"
+    },
+    {
+      "scenario": "Main opt, retail floor on",
+      "cogs": "$1.50",
+      "budget": "DTC acq. $0–20k/mo (opt) + $100k other",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "—",
+      "p_breakeven": "—",
+      "status": "bad"
+    },
+    {
+      "scenario": "Main opt, retail loss-leader (best velocity-passing point: $0 DTC spend)",
+      "cogs": "$1.50",
+      "budget": "DTC acq. $0–20k/mo (opt) + $0 other",
+      "retail_floor": "No",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "76%",
+      "p_breakeven": "4%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Main opt, retail loss-leader",
+      "cogs": "$1.50",
+      "budget": "DTC acq. $0–20k/mo (opt) + $100k other",
+      "retail_floor": "No",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "—",
+      "p_breakeven": "≤4%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Main opt, retail floor on (floor needs SRP ≥ $4.42; best floor-passing velocity 38% at $4.49)",
+      "cogs": "$1.20",
+      "budget": "DTC acq. $0–20k/mo (opt) + $0 other",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "—",
+      "p_breakeven": "—",
+      "status": "bad"
+    },
+    {
+      "scenario": "Main opt, retail floor on",
+      "cogs": "$1.20",
+      "budget": "DTC acq. $0–20k/mo (opt) + $100k other",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "—",
+      "p_breakeven": "—",
+      "status": "bad"
+    },
+    {
+      "scenario": "Main opt, retail loss-leader (best velocity-passing point: $0 DTC spend)",
+      "cogs": "$1.20",
+      "budget": "DTC acq. $0–20k/mo (opt) + $0 other",
+      "retail_floor": "No",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "73%",
+      "p_breakeven": "51%",
+      "status": "warn"
+    },
+    {
+      "scenario": "Main opt, retail loss-leader",
+      "cogs": "$1.20",
+      "budget": "DTC acq. $0–20k/mo (opt) + $100k other",
+      "retail_floor": "No",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "—",
+      "p_breakeven": "≤51%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Carry test: retail loss-leader, no DTC acquisition",
+      "cogs": "$1.50",
+      "budget": "$0",
+      "retail_floor": "No",
+      "prices": "3.59 / 5.00 / 5.00",
+      "cans": "73k",
+      "p_velocity": "74%",
+      "p_breakeven": "5%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Carry test: retail loss-leader + DTC $20k/mo, 10% subscription",
+      "cogs": "$1.50",
+      "budget": "$360k DTC acq.",
+      "retail_floor": "No",
+      "prices": "3.59 / 5.00 / 5.00",
+      "cans": "167k",
+      "p_velocity": "74%",
+      "p_breakeven": "2%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Carry test: retail loss-leader, no DTC acquisition",
+      "cogs": "$1.20",
+      "budget": "$0",
+      "retail_floor": "No",
+      "prices": "3.59 / 5.00 / 5.00",
+      "cans": "73k",
+      "p_velocity": "74%",
+      "p_breakeven": "51%",
+      "status": "warn"
+    },
+    {
+      "scenario": "Carry test: retail loss-leader + DTC $20k/mo, 10% subscription",
+      "cogs": "$1.20",
+      "budget": "$360k DTC acq.",
+      "retail_floor": "No",
+      "prices": "3.59 / 5.00 / 5.00",
+      "cans": "167k",
+      "p_velocity": "74%",
+      "p_breakeven": "6%",
+      "status": "bad"
+    }
+  ]
+}

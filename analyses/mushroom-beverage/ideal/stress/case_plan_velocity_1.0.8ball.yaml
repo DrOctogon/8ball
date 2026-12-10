@@ -1,0 +1,273 @@
+# CLOSEST POINT, NOT FEASIBLE: ideal-phased.8ball.yaml with the decisions set to the max-mean-profit
+# point under the floors and the velocity requirement (final.py / bp.py, CMA-ES 600, seed 1):
+# retail $3.59, DTC $3.70 (dormant: no ad spend), Amazon $5.00, 50k runs from month 7, $0/month DTC ads.
+# P(profit at m18 > 0) = 0%. No ideal-optimized.8ball.yaml exists because no plan is feasible.
+# PHASED variant of ideal.8ball.yaml (the operating plan). One change in structure: months 1–6 are a
+# test market run on ~7.2k-can pilot batches at today's $1.50 COGS; production_run_size and the
+# scale COGS tiers apply from month 7. RELAXATION OF THE BRIEF: the $0.25 floor is exempt for the
+# self-distributed pilot phase (it loses ~$0.02/can at $3.49); that loss is funded from the launch
+# budget. Floors for distributor, DTC and Amazon are checked at the scale COGS tier.
+# Why: in ideal.8ball.yaml every run size (even 25k) outlives the 9-month sellable window at
+# launch demand (~1–3k cans/month), so write-offs dominate (see SUMMARY.md).
+#
+# IDEAL-SCENARIO end-to-end launch model for a 12oz canned functional mushroom beverage.
+# Owner goal: maximize 18-month cans sold and retail sell-through, with a $0.25/can contribution
+# floor in every channel, P(cumulative profit at month 18 > 0) >= 70% and P(retail velocity >= 1.5
+# u/s/w) >= 70% (the velocity bar is a modeling choice).
+# "Ideal" = the levers the earlier scenarios found binding are all pulled at once:
+#   - scale COGS by run size (../scenarios/cogs: feasible only at COGS <= ~$0.90 and budget <= $100k),
+#   - negotiated retail terms (../scenarios/terms: retailer 35%, distributor 25%, trade 15%),
+#   - start direct-to-store, hand over to a distributor at month 7 (../scenarios/dsd),
+#   - DTC paid by CAC with cohort repeat (../scenarios/dtc-repeat/dtc-cohort.8ball.yaml).
+# Sources: ../research.md (R) and ../research-gapfill.md (G), findings cited as R#/G#.
+# Floors are checked at the planned (likely) per-can costs, which depend only on decisions and
+# inputs; the uncertain cost draws (COGS multiplier, route and shipping cost) hit simulated profit.
+schema: 8ball/v0
+name: Mushroom beverage ideal launch plan, pilot phase
+description: Prices, production run size and DTC spend that maximize 18-month cans with per-channel floors, 70% odds of month-18 profit and 70% odds of retail velocity >= 1.5.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  seed: 1
+
+timeline: { periods: 18, start: 1 }
+
+inputs:
+  base_velocity: 1.0 # stress case: pinned
+  pack_size: 12
+  weeks_per_month: 4.33
+  # --- Supply ---
+  # Pilot phase (months 1–6): GLBC quote 300 cases = 7,200 cans; owner's COGS today $1.50 (G13).
+  pilot_run_size: 7200
+  pilot_cogs: 1.50
+  # Co-packer setup/startup package, month 1 (Atlas $5,000/SKU; GLBC $4,250–7,500) (G13, G14).
+  copacker_setup: 5000
+  # Months a can stays sellable: 12-month shelf life less ~3 months of code date that distributors
+  # and stores want left at receipt (inference, unsourced). Older stock is written off.
+  sellable_months: 9
+  # Months of demand kept on hand after the current month (co-packer lead time; inference).
+  cover_months: 1
+  # Storage: ~$20 per pallet-month / ~2,000 cans per pallet (inference, unsourced).
+  storage_per_can_month: 0.01
+  # --- Retail, negotiated terms (R2, R3, R5; G18) ---
+  retailer_margin: 0.35 # natural 35–45%, conventional 30–40% (Power Brands): low-natural / likely-conventional
+  distributor_margin: 0.25 # 22–30% Power Brands, 15–30% Opener, 15–25% Avenor; BevNET 30–35%
+  trade_spend: 0.15 # 15–30% Power Brands, 15–25% Big Box Broker, BevNET 15–20% early
+  deductions_rate: 0.02 # share of the brand's invoice (Opener, Eightx)
+  freight_per_can: 0.10 # inbound/LTL; $0.08 Power Brands example, $0.05–0.20 inferred
+  self_dist_cost_planned: 0.30 # founder van route, likely value (G20, inference $0.15–0.50)
+  door_launch_cost: 28.50 # free case + ~$1.50 slotting per new door (Opener), as in the base model
+  retail_reference_price: 3.49 # shelf price at which the ~1.75 u/s/w start benchmark applies (G9)
+  distributor_start_month: 7 # months 1–6 self-distributed; BevNET: real reorders 3–6 months in (G18)
+  full_doors_month: 12 # distributor door build completes by month 12 (base model, Power Brands)
+  delist_velocity: 1.5 # below this no door expansion (Cascadia 1–2, BevNET ~1.75)
+  proven_velocity: 3.0 # full expansion at 3+ u/s/w, the shelf-keeping level (Shopra, G10)
+  # --- DTC (G21, G22) ---
+  payment_rate: 0.029
+  payment_fixed_per_order: 0.30
+  dtc_ship_planned: 14 # Cascadia $12–18 per 12-pack, likely ~$14
+  dtc_packaging_per_order: 4 # Cascadia service/packaging/returns $3–5
+  dtc_reference_price: 3.00 # price at which CAC $25–80 is read (Cascadia $30 case)
+  # Unpaid (organic/referral) DTC 12-pack orders per month at $3.00. 0 in the plan: no source;
+  # only used to find the break point in SUMMARY.md (G23 guesses 50–300 for a pre-retail brand).
+  unpaid_dtc_orders: 0
+  # --- Amazon (R9; same as the base model) ---
+  amazon_referral_rate: 0.15
+  fba_fee_per_pack: 9.30
+  amazon_tacos: 0.18 # 18-month average: launch ~32% falling to ~15% (PPC Spider, Eva)
+  amazon_reference_price: 2.25
+  # --- Fixed ---
+  # Non-DTC launch/brand budget (demos, sampling, POS) behind the retail velocity assumption,
+  # spent evenly over the 6-month self-distribution launch. Brief cap $100k; cogs scenario: <= $100k.
+  launch_budget: 50000
+  # Insurance ($1M+ liability that stores require, G20), store software, admin; founder unpaid
+  # (inference, unsourced).
+  monthly_overhead: 1500
+
+assumptions:
+  cogs_multiplier:
+    label: All-in COGS vs the run-size tier (co-packer quote risk; tiers above 15k cans are inferred)
+    dist: { type: triangular, min: 0.9, mode: 1.0, max: 1.2 }
+  elasticity:
+    label: Price elasticity of demand (all channels; DTC acts on conversion per ad dollar)
+    dist: { type: triangular, min: -2.6, mode: -1.5, max: -0.8 }
+  self_dist_doors:
+    label: Regional independents self-distributed in months 1–6 (dsd scenario brief 30–60)
+    dist: { type: triangular, min: 30, mode: 45, max: 60 }
+  target_doors:
+    label: Distributor doors by month 12 if velocity proves out (base model, Power Brands)
+    dist: { type: triangular, min: 300, mode: 500, max: 800 }
+  self_dist_cost:
+    label: Self-distribution cost per can (G20 inference $0.15–0.50)
+    dist: { type: triangular, min: 0.15, mode: 0.30, max: 0.50 }
+  cac:
+    label: DTC cost per first-order customer at $3.00/can (Cascadia $25–80)
+    dist: { type: triangular, min: 25, mode: 45, max: 80 }
+  repeat_share:
+    label: Share of new DTC buyers who reorder (G parameter table 20/25/35%)
+    dist: { type: triangular, min: 0.20, mode: 0.25, max: 0.35 }
+  repeat_retention:
+    label: Monthly retention of repeat buyers (cohort scenario 0.6–0.8; Recharge front-loaded churn)
+    dist: { type: triangular, min: 0.60, mode: 0.70, max: 0.80 }
+  dtc_ship_per_pack:
+    label: DTC shipping per 12-pack (Cascadia $12–18; G table $10/14/18)
+    dist: { type: triangular, min: 10, mode: 14, max: 18 }
+  amazon_base_packs:
+    label: Amazon 12-packs per month at $2.25/can (assumption, no benchmark found)
+    dist: { type: triangular, min: 50, mode: 150, max: 500 }
+
+decisions:
+  retail_srp: { type: continuous, min: 2.99, max: 4.99, step: 0.10, initial: 3.59 }
+  dtc_price_per_can: { type: continuous, min: 2.50, max: 5.00, step: 0.10, initial: 3.70 }
+  amazon_price_per_can: { type: continuous, min: 2.50, max: 5.00, step: 0.10, initial: 5.00 }
+  production_run_size: { type: discrete, values: [50000, 25000, 100000, 250000] }
+  # Monthly paid DTC acquisition, flat over 18 months ($0–20k/month; G23 $10–30k for 300–1,500 orders).
+  dtc_acquisition_per_month: { type: continuous, min: 0, max: 20000, step: 500, initial: 0.00 }
+
+formulas:
+  # --- Planned per-can economics (decisions + inputs only: used by the floor constraints) ---
+  # All-in COGS tier by run size, built from G13–G17 (low confidence above 15k cans):
+  # 25k: tolling $0.44 (Atlas 15k+) + can $0.33 + lid/tray $0.10 + ingredients ~$0.25 + freight/QA
+  # ~$0.08 = $1.20; 50k: tolling ~$0.33 and can ~$0.30 -> $1.05; 250k: research likely $0.75
+  # (range $0.55–0.95); 100k: log-interpolated between 50k and 250k -> $0.92.
+  tier_cogs: IF(production_run_size >= 250000, 0.75, IF(production_run_size >= 100000, 0.92, IF(production_run_size >= 50000, 1.05, 1.20)))
+  wholesale_price: retail_srp * (1 - retailer_margin)
+  distributor_price: wholesale_price * (1 - distributor_margin)
+  # Months 1–6: brand invoices the store; route cost replaces the distributor margin.
+  self_dist_net: wholesale_price * (1 - trade_spend - deductions_rate) - freight_per_can
+  # Month 7+: brand invoices the distributor.
+  distributor_net: distributor_price * (1 - trade_spend - deductions_rate) - freight_per_can
+  dtc_net: dtc_price_per_can * (1 - payment_rate) - (payment_fixed_per_order + dtc_packaging_per_order) / pack_size
+  amazon_net: amazon_price_per_can * (1 - amazon_referral_rate - amazon_tacos) - fba_fee_per_pack / pack_size
+  # Pilot phase runs at pilot COGS; reported, not constrained (floor exempt, see header).
+  self_dist_contribution: self_dist_net - self_dist_cost_planned - pilot_cogs
+  distributor_contribution: distributor_net - tier_cogs
+  dtc_contribution: dtc_net - dtc_ship_planned / pack_size - tier_cogs
+  amazon_contribution: amazon_net - tier_cogs
+
+  # --- Realized per-can economics (uncertain costs) ---
+  cogs_per_can: IF(PERIOD() < distributor_start_month, pilot_cogs, tier_cogs * cogs_multiplier)
+  run_size_now: IF(PERIOD() < distributor_start_month, pilot_run_size, production_run_size)
+  # --- Demand ---
+  retail_velocity: base_velocity * (retail_srp / retail_reference_price) ^ elasticity
+  # Door expansion gate: none below the delist line, full at the shelf-keeping velocity.
+  expansion_share: IF(retail_velocity < delist_velocity, 0, MIN(1, retail_velocity / proven_velocity))
+  door_ramp: IF(PERIOD() < distributor_start_month, 0, IF(PERIOD() >= full_doors_month, 1, (PERIOD() - distributor_start_month + 1) / (full_doors_month - distributor_start_month + 1)))
+  doors: self_dist_doors + (target_doors - self_dist_doors) * expansion_share * door_ramp
+  new_doors: doors - PREV(doors, 0)
+  retail_units: doors * retail_velocity * weeks_per_month
+  retail_margin_per_can: IF(PERIOD() < distributor_start_month, self_dist_net - self_dist_cost, distributor_net) - cogs_per_can
+  # DTC cohorts (dtc-cohort model): a higher price means fewer buyers per ad dollar.
+  effective_cac: cac * (dtc_price_per_can / dtc_reference_price) ^ (-elasticity)
+  dtc_new_customers: dtc_acquisition_per_month / effective_cac
+  dtc_repeat_customers: PREV(dtc_repeat_customers, 0) * repeat_retention + PREV(dtc_new_customers, 0) * repeat_share
+  dtc_units: pack_size * (dtc_new_customers + dtc_repeat_customers + unpaid_dtc_orders * (dtc_price_per_can / dtc_reference_price) ^ elasticity)
+  dtc_margin_per_can: dtc_net - dtc_ship_per_pack / pack_size - cogs_per_can
+  # Lifetime value of one paid customer (first pack + repeats, not truncated at m18) over its CAC.
+  dtc_ltv_to_cac: pack_size * dtc_contribution * (1 + repeat_share / (1 - repeat_retention)) / effective_cac
+  amazon_units: pack_size * amazon_base_packs * (amazon_price_per_can / amazon_reference_price) ^ elasticity
+  amazon_margin_per_can: amazon_net - cogs_per_can
+  sold: retail_units + dtc_units + amazon_units
+
+  # --- Inventory: whole runs, FIFO, write-off past the sellable window ---
+  # shortcut: stock age = months since the last run (leftover older cans are <= ~1 month of demand
+  # and sell first); upgrade to per-run age buckets if runs overlap more.
+  stock_age: IF(PREV(runs, 0) > 0, 1, PREV(stock_age, 0) + 1)
+  writeoff_units: IF(stock_age >= sellable_months, PREV(inventory_end, 0), 0)
+  available: PREV(inventory_end, 0) - writeoff_units
+  runs: IF(available >= sold * (1 + cover_months), 0, ROUNDUP((sold * (1 + cover_months) - available) / run_size_now, 0))
+  produced: runs * run_size_now
+  inventory_end: available + produced - sold
+
+  # --- Profit and cash ---
+  fixed_costs: monthly_overhead + IF(PERIOD() <= 6, launch_budget / 6, 0) + IF(PERIOD() = 1, copacker_setup, 0)
+  monthly_profit: retail_units * retail_margin_per_can + dtc_units * dtc_margin_per_can + amazon_units * amazon_margin_per_can - dtc_acquisition_per_month - new_doors * door_launch_cost - writeoff_units * cogs_per_can - storage_per_can_month * inventory_end - fixed_costs
+  # Cash pays for cans when produced, not when sold (receivable terms ignored).
+  monthly_cash: monthly_profit + (sold + writeoff_units - produced) * cogs_per_can
+  cumulative_profit: PREV(cumulative_profit, 0) + monthly_profit
+  cumulative_cash: PREV(cumulative_cash, 0) + monthly_cash
+  # Month index where cumulative profit is still <= 0 (else 0); break-even = the month after the last one.
+  unprofitable_month: IF(cumulative_profit <= 0, PERIOD(), 0)
+
+  # --- Outputs ---
+  total_units: SUM(sold)
+  retail_units_total: SUM(retail_units)
+  dtc_units_total: SUM(dtc_units)
+  amazon_units_total: SUM(sold) - SUM(retail_units) - SUM(dtc_units) # amazon_units is one value per trial, not a row
+  cumulative_profit_m18: SUM(monthly_profit)
+  peak_cash_need: MAX(0, -MIN(cumulative_cash))
+  breakeven_month: MAX(unprofitable_month) + 1 # first month from which cumulative profit stays > 0; 19 = not by month 18
+  inventory_writeoff: SUM(writeoff_units)
+  ending_inventory: SUM(produced) - SUM(sold) - SUM(writeoff_units)
+  production_runs: SUM(runs)
+  # Effective cost per sold can incl. write-offs and storage.
+  cogs_expense: (sold + writeoff_units) * cogs_per_can + storage_per_can_month * inventory_end
+  blended_cogs: SUM(cogs_expense) / SUM(sold)
+  final_doors: self_dist_doors + (target_doors - self_dist_doors) * expansion_share
+
+outputs:
+  total_units:
+    label: Cans sold over 18 months
+  retail_velocity:
+    label: Retail velocity (units/store/week)
+    certainty: { min: 1.5 }
+  cumulative_profit_m18:
+    label: Cumulative profit at month 18
+    format: currency
+    certainty: { min: 0 }
+  peak_cash_need:
+    label: Peak cash need (most negative cumulative cash, incl. inventory)
+    format: currency
+  breakeven_month:
+    label: Break-even month, cumulative profit > 0 from then on (19 = not by month 18)
+  inventory_writeoff:
+    label: Cans written off past the sellable window
+  ending_inventory:
+    label: Cans in stock at month 18
+  production_runs:
+    label: Production runs over 18 months
+  blended_cogs:
+    label: Effective COGS per sold can (incl. write-off and storage)
+    format: currency
+  retail_units_total:
+    label: Retail cans over 18 months
+  dtc_units_total:
+    label: DTC cans over 18 months
+  amazon_units_total:
+    label: Amazon cans over 18 months
+  final_doors:
+    label: Retail doors at month 18
+  dtc_ltv_to_cac:
+    label: DTC lifetime value / CAC (planned per-can margin)
+    certainty: { min: 1 }
+  self_dist_contribution:
+    label: Self-distributed (pilot) retail contribution per can at pilot COGS, not constrained
+    format: currency
+  distributor_contribution:
+    label: Distributor retail contribution per can (planned)
+    format: currency
+  dtc_contribution:
+    label: DTC contribution per can (planned)
+    format: currency
+  amazon_contribution:
+    label: Amazon contribution per can (planned)
+    format: currency
+
+optimize:
+  objectives:
+    - maximize: { output: total_units, stat: mean }
+  # $0.25/can floor from month 7 in distributor, DTC and Amazon at the run-size COGS tier (tier_cogs depends only on the
+  # run-size decision, so these stay decision+input expressions).
+  constraints:
+    - distributor_contribution >= 0.25
+    - dtc_contribution >= 0.25
+    - amazon_contribution >= 0.25
+  requirements:
+    - { output: cumulative_profit_m18, stat: prob_above, threshold: 0, op: ge, value: 0.70 }
+    - { output: retail_velocity, stat: prob_above, threshold: 1.5, op: ge, value: 0.70 }
+
+meta:
+  created_by: agent
+  tags: [pricing, optimization, timeline, beverage, inventory, cohort]

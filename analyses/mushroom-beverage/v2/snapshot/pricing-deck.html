@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pricing the can</title>
+<!-- Fonts: Fraunces (display, soft optical serif) + JetBrains Mono (tabular figures) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..700,0..100;1,9..144,300..700,0..100&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* ===========================================
+   === THEME: CSS CUSTOM PROPERTIES ===
+   Loam grounds, cream type, chanterelle amber as the single hot
+   accent, lichen as the quiet secondary, brick only for losses.
+   =========================================== */
+:root {
+    --loam: #16120e;
+    --loam-deep: #0d0b08;
+    --spore: #2a221a;
+    --cream: #efe4cf;
+    --cream-dim: #b9ab92;
+    --amber: #e8a13a;
+    --amber-glow: rgba(232, 161, 58, 0.18);
+    --lichen: #9aab84;
+    --lichen-dim: rgba(154, 171, 132, 0.35);
+    --brick: #c4664a;
+    --hairline: rgba(239, 228, 207, 0.14);
+
+    --font-display: 'Fraunces', serif;
+    --font-mono: 'JetBrains Mono', monospace;
+
+    --stage-bg: var(--loam-deep);
+    --slide-bg: var(--loam);
+    --pad-x: 120px;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* ===========================================
+   === VIEWPORT BASE (viewport-base.css, full) ===
+   =========================================== */
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   Slides are authored at 1920×1080 and scaled as a whole.
+   =========================================== */
+
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+/* === end viewport-base.css === */
+
+/* ===========================================
+   === SLIDE GROUND: loam gradient, ledger ruling ===
+   =========================================== */
+.slide {
+    color: var(--cream);
+    font-family: var(--font-display);
+    transition: opacity 0.5s ease, visibility 0.5s;
+    background:
+        radial-gradient(ellipse 900px 700px at 1440px 420px, rgba(232, 161, 58, 0.07), transparent 70%),
+        radial-gradient(ellipse 1400px 900px at 300px 1100px, rgba(154, 171, 132, 0.06), transparent 70%),
+        linear-gradient(180deg, #1a150f 0%, var(--loam) 45%, var(--loam-deep) 100%);
+}
+
+/* Ledger ruling: faint 60px horizontal lines + amber left margin rule */
+.ledger {
+    position: absolute;
+    inset: 0;
+    background-image: repeating-linear-gradient(180deg, transparent 0 59px, rgba(239, 228, 207, 0.035) 59px 60px);
+    pointer-events: none;
+}
+.ledger::before {
+    content: "";
+    position: absolute;
+    top: 0; bottom: 0;
+    left: 88px;
+    width: 1px;
+    background: linear-gradient(180deg, transparent, rgba(232, 161, 58, 0.28) 20%, rgba(232, 161, 58, 0.28) 80%, transparent);
+}
+
+/* ===========================================
+   === HYPHAE: seeded mycelium (title, plan beat, closing only) ===
+   Paths are generated by drawHyphae() in the script below.
+   =========================================== */
+.hyphae {
+    position: absolute;
+    pointer-events: none;
+    max-width: none;
+    max-height: none;
+}
+.hyphae path {
+    fill: none;
+    stroke-linecap: round;
+    stroke-dasharray: var(--len);
+    stroke-dashoffset: var(--len);
+}
+.hyphae circle { opacity: 0; }
+.slide.visible .hyphae path { animation: grow 3.2s var(--ease-out) forwards; animation-delay: var(--d, 0s); }
+.slide.visible .hyphae circle { animation: fade 1.2s ease forwards; animation-delay: var(--d, 1.4s); }
+
+/* Title slide network: fades before it reaches the stat row */
+.hyphae.title-net {
+    left: 700px; top: -120px;
+    width: 1400px; height: 1100px;
+    -webkit-mask-image: radial-gradient(ellipse 620px 560px at 760px 480px, #000 45%, transparent 100%);
+    mask-image: radial-gradient(ellipse 620px 560px at 760px 480px, #000 45%, transparent 100%);
+}
+/* Closing network: lower right, behind the closing line only */
+.hyphae.close-net {
+    left: 1040px; top: 560px;
+    width: 1000px; height: 620px;
+    -webkit-mask-image: radial-gradient(ellipse 440px 300px at 520px 330px, #000 30%, transparent 100%);
+    mask-image: radial-gradient(ellipse 440px 300px at 520px 330px, #000 30%, transparent 100%);
+}
+
+/* ===========================================
+   === TITLE SLIDE (from the chosen preview, unchanged) ===
+   =========================================== */
+.frame {
+    position: absolute;
+    inset: 0;
+    padding: 84px var(--pad-x) 72px 136px;
+    display: grid;
+    grid-template-rows: auto 1fr auto auto;
+}
+.topline,
+.kicker {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    font-family: var(--font-mono);
+    font-size: 24px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--amber);
+}
+.topline::after,
+.kicker::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--hairline);
+}
+.title-block { align-self: center; max-width: 1240px; padding-bottom: 20px; }
+h1 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 216px;
+    line-height: 0.9;
+    letter-spacing: -0.035em;
+    font-variation-settings: "opsz" 144, "SOFT" 100;
+    color: var(--cream);
+}
+h1 em, .head em {
+    font-style: italic;
+    font-weight: 500;
+    color: var(--amber);
+    font-variation-settings: "opsz" 144, "SOFT" 100;
+}
+.head em { padding-right: 0.04em; }
+.subtitle {
+    margin-top: 44px;
+    max-width: 1060px;
+    font-size: 46px;
+    line-height: 1.22;
+    font-weight: 300;
+    font-variation-settings: "opsz" 48, "SOFT" 50;
+    color: var(--cream-dim);
+}
+.stats {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr 1fr;
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
+}
+.stat {
+    padding: 34px 48px 36px 0;
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    gap: 14px;
+}
+.stat + .stat {
+    padding-left: 48px;
+    border-left: 1px solid var(--hairline);
+}
+.num {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-size: 96px;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    color: var(--cream);
+}
+.hot .num, .num.hot { color: var(--amber); }
+.num.neg { color: var(--brick); }
+.label {
+    font-size: 30px;
+    line-height: 1.25;
+    font-weight: 400;
+    font-variation-settings: "opsz" 24;
+    color: var(--cream-dim);
+}
+.stat .label { max-width: 470px; }
+
+/* Probability track: ticked lichen rule with an amber fill to --fill */
+.track {
+    position: relative;
+    height: 6px;
+    background: repeating-linear-gradient(90deg, var(--lichen-dim) 0 2px, transparent 2px 10%);
+}
+.track::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 0;
+    background: var(--amber);
+    box-shadow: 0 0 18px var(--amber-glow);
+}
+.slide.visible .track::before { animation: fill 1.6s var(--ease-out) 0.9s forwards; }
+.tick {
+    height: 6px;
+    background: repeating-linear-gradient(90deg, var(--lichen-dim) 0 2px, transparent 2px 10%);
+}
+
+/* Footer chrome on every slide */
+.footer {
+    margin-top: 30px;
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 22px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--lichen);
+}
+.footer .page { color: var(--cream-dim); font-variant-numeric: tabular-nums; }
+
+/* ===========================================
+   === CONTENT PAGE FRAME ===
+   kicker / headline / body / footer, fixed 1920×1080 measurements.
+   Body area is 1664px wide.
+   =========================================== */
+.sheet {
+    position: absolute;
+    inset: 0;
+    padding: 72px var(--pad-x) 56px 136px;
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.head {
+    margin-top: 28px;
+    font-weight: 400;
+    font-size: 66px;
+    line-height: 1.06;
+    letter-spacing: -0.025em;
+    font-variation-settings: "opsz" 144, "SOFT" 100;
+    color: var(--cream);
+    max-width: 1640px;
+}
+.body {
+    margin-top: 44px;
+    min-height: 0;
+    position: relative;
+}
+.sheet .footer { margin-top: 24px; }
+
+/* ===========================================
+   === SHARED TYPE & COMPONENTS ===
+   =========================================== */
+.label-mono {
+    font-family: var(--font-mono);
+    font-size: 22px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--lichen);
+}
+.label-mono.hot { color: var(--amber); }
+.copy {
+    font-size: 28px;
+    line-height: 1.34;
+    color: var(--cream-dim);
+    font-variation-settings: "opsz" 24;
+}
+.copy b, .copy strong { color: var(--cream); font-weight: 500; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.neg { color: var(--brick); }
+.amb { color: var(--amber); }
+.lich { color: var(--lichen); }
+
+/* Callout: amber margin rule, soft amber wash */
+.callout {
+    border-left: 3px solid var(--amber);
+    background: linear-gradient(90deg, rgba(232, 161, 58, 0.09), rgba(232, 161, 58, 0.015));
+    padding: 30px 40px;
+}
+.callout p {
+    font-size: 38px;
+    line-height: 1.22;
+    font-variation-settings: "opsz" 72, "SOFT" 60;
+    color: var(--cream);
+}
+.callout p em { font-style: italic; color: var(--amber); }
+.callout .label-mono { margin-bottom: 14px; }
+
+/* Ledger rows: tag column + text, hairline between */
+.rows { list-style: none; }
+.rows > li {
+    display: grid;
+    grid-template-columns: 230px 1fr;
+    gap: 28px;
+    align-items: baseline;
+    padding: 20px 0;
+    border-top: 1px solid var(--hairline);
+}
+.rows > li:last-child { border-bottom: 1px solid var(--hairline); }
+.tag {
+    font-family: var(--font-mono);
+    font-size: 22px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--lichen);
+}
+.rows p {
+    font-size: 31px;
+    line-height: 1.28;
+    color: var(--cream-dim);
+    font-variation-settings: "opsz" 36;
+}
+.rows p b { color: var(--cream); font-weight: 500; }
+.rows li.hot .tag { color: var(--amber); }
+.rows li.hot p b { color: var(--amber); }
+
+/* Table: mono headers, hairline rows, tabular figures */
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl th {
+    font-family: var(--font-mono);
+    font-size: 22px;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--lichen);
+    text-align: left;
+    padding: 0 28px 16px 0;
+    border-bottom: 1px solid rgba(239, 228, 207, 0.3);
+}
+.tbl td {
+    font-size: 28px;
+    line-height: 1.25;
+    color: var(--cream-dim);
+    padding: 22px 28px 22px 0;
+    border-bottom: 1px solid var(--hairline);
+    vertical-align: middle;
+}
+.tbl td.n {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--cream);
+    font-size: 28px;
+}
+.tbl td .sub {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 22px;
+    color: var(--cream-dim);
+    margin-top: 4px;
+}
+.tbl td.name { color: var(--cream); }
+
+/* Stat ledger strip (used on results slides) */
+.strip {
+    display: grid;
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
+}
+.strip > div { padding: 24px 40px 24px 0; }
+.strip > div + div { padding-left: 40px; border-left: 1px solid var(--hairline); }
+.strip .num { font-size: 72px; }
+.strip .label { font-size: 26px; margin-top: 10px; }
+
+/* Charts (inline SVG drawn by the script from the deck numbers) */
+.chart { display: block; overflow: visible; }
+.chart text { font-family: var(--font-mono); font-size: 22px; fill: var(--cream-dim); }
+.chart .t-serif { font-family: var(--font-display); font-size: 25px; fill: var(--cream); }
+.chart .t-strong { fill: var(--cream); }
+.chart .t-hot { fill: var(--amber); }
+.chart .t-neg { fill: var(--brick); }
+.chart .t-lich { fill: var(--lichen); }
+.chart .grid { stroke: var(--hairline); stroke-width: 1; }
+.chart .axis { stroke: rgba(239, 228, 207, 0.4); stroke-width: 1.5; }
+.chart .draw { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.slide.visible .chart .draw { animation: grow 1.8s var(--ease-out) 0.6s forwards; }
+.chart-title {
+    font-size: 32px;
+    line-height: 1.2;
+    color: var(--cream);
+    font-variation-settings: "opsz" 48;
+}
+.chart-cap { margin-top: 6px; }
+
+/* ===========================================
+   === SLIDE-SPECIFIC LAYOUTS (v2) ===
+   =========================================== */
+
+/* Assumption tag: marks an input the owner has not confirmed */
+.assume {
+    display: inline-block;
+    margin-left: 12px;
+    padding: 2px 8px;
+    border: 1px dashed var(--amber);
+    font-family: var(--font-mono);
+    font-size: 22px;
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--amber);
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+/* Shared: side column, pills, legend, simple lists */
+.side { border-left: 1px solid var(--hairline); padding-left: 40px; display: flex; flex-direction: column; gap: 18px; }
+.side .num { font-size: 80px; }
+.side hr { border: 0; border-top: 1px solid var(--hairline); margin: 4px 0; }
+.pill { font-family: var(--font-mono); font-size: 22px; letter-spacing: 0.08em; text-transform: uppercase; padding: 6px 14px; border: 1px solid currentColor; display: inline-block; }
+.legend { display: flex; gap: 32px; align-items: center; }
+.legend span { display: inline-flex; align-items: center; gap: 10px; }
+.legend i { display: inline-block; width: 22px; height: 12px; }
+.list { list-style: none; }
+.list li { padding: 12px 0; border-top: 1px solid var(--hairline); font-size: 26px; line-height: 1.3; color: var(--cream-dim); font-variation-settings: "opsz" 24; }
+.list li:last-child { border-bottom: 1px solid var(--hairline); }
+.list li b { color: var(--cream); font-weight: 500; }
+
+/* --- 02 The answer --- */
+.s02 { display: grid; grid-template-columns: 980px 1fr; grid-template-rows: auto auto; column-gap: 64px; row-gap: 28px; align-content: start; }
+.s02 .rows > li { padding: 16px 0; }
+.s02 .callout { display: flex; flex-direction: column; justify-content: center; }
+.s02 .wide { grid-column: 1 / -1; }
+
+/* --- 03 What changed --- */
+.s03 { display: grid; grid-template-columns: 1010px 1fr; grid-template-rows: 1fr auto; column-gap: 64px; row-gap: 28px; }
+.s03 .rows > li { grid-template-columns: 170px 1fr; padding: 12px 0; }
+.s03 .rows p { font-size: 27px; }
+.s03 .side { gap: 14px; }
+.s03 .list li { padding: 10px 0; font-size: 25px; }
+.s03 .callout { grid-column: 1 / -1; padding: 22px 40px; }
+.s03 .callout p { font-size: 31px; }
+
+/* --- 04 Per-can economics --- */
+.s04 { display: grid; grid-template-columns: 1040px 1fr; column-gap: 64px; }
+.s04 .tbl td { padding-top: 12px; padding-bottom: 12px; }
+.s04 .side .list li { font-size: 25px; padding: 10px 0; }
+
+/* --- 05 The best plan --- */
+.s05 { display: grid; grid-template-rows: auto auto auto; row-gap: 26px; align-content: start; }
+.s05 .strip { grid-template-columns: repeat(4, 1fr); }
+.s05 .strip > div { padding-top: 14px; padding-bottom: 14px; }
+.s05 .strip .num { font-size: 54px; }
+.s05 .strip .label { font-size: 24px; margin-top: 6px; }
+.s05 .tbl td { padding-top: 15px; padding-bottom: 15px; }
+.s05 .tbl th { padding-bottom: 10px; }
+.s05 .below { display: grid; grid-template-columns: 960px 1fr; column-gap: 64px; align-items: start; }
+.checks { display: grid; grid-template-columns: 1fr auto auto; column-gap: 24px; row-gap: 12px; align-items: center; }
+.checks .copy { font-size: 26px; }
+.checks .mono { font-size: 28px; color: var(--cream); text-align: right; }
+
+/* --- 06 Why it falls short --- */
+.s06 { display: grid; grid-template-rows: auto auto auto; row-gap: 18px; align-content: start; }
+.s06 .strip { grid-template-columns: repeat(3, 1fr); }
+.s06 .strip > div { padding-top: 16px; padding-bottom: 16px; }
+.s06 .strip .num { font-size: 64px; }
+.s06 .callout { padding: 22px 40px; }
+.s06 .callout p { font-size: 32px; }
+
+/* --- 07 Overhead --- */
+.s07 { display: grid; grid-template-columns: 1080px 1fr; column-gap: 64px; }
+
+/* --- 08 Demand levers --- */
+.s08 { display: grid; grid-template-columns: 800px 800px; column-gap: 64px; grid-template-rows: 1fr auto; row-gap: 20px; }
+.s08 .callout { grid-column: 1 / -1; padding: 22px 40px; }
+.s08 .callout p { font-size: 32px; }
+
+/* --- 09 What doesn't fix it --- */
+.s09 { display: grid; grid-template-columns: 1040px 1fr; column-gap: 64px; }
+.s09 .rows > li { grid-template-columns: 200px 1fr; padding: 18px 0; gap: 24px; }
+.s09 .rows p { font-size: 27px; }
+.s09 .rows p b { font-size: 29px; }
+
+/* --- 10 Combinations --- */
+.s10 { display: grid; grid-template-columns: 1080px 1fr; grid-template-rows: auto auto; column-gap: 64px; row-gap: 30px; align-content: start; }
+.s10 .wide { grid-column: 1 / -1; }
+.s10 .strip { grid-template-columns: repeat(3, 1fr); }
+.s10 .strip .num { font-size: 52px; }
+.s10 .strip .label { font-size: 24px; }
+
+/* --- 11 Stress test --- */
+.s11 { display: grid; grid-template-columns: 1040px 1fr; column-gap: 64px; }
+.s11 .callout { padding: 22px 32px; }
+.s11 .callout p { font-size: 30px; }
+
+/* --- 12 Kill criteria --- */
+.s12 { display: grid; grid-template-rows: auto auto; row-gap: 28px; align-content: start; }
+.s12 .tbl td { padding-top: 12px; padding-bottom: 12px; }
+.s12 .tbl td.n { font-size: 26px; }
+.chk { display: inline-block; width: 22px; height: 22px; border: 2px solid var(--amber); margin-right: 18px; vertical-align: -2px; }
+.s12 .callout { padding: 22px 40px; }
+.s12 .callout p { font-size: 32px; }
+
+/* --- 13 Decisions --- */
+.s13 { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; border-top: 1px solid var(--hairline); }
+.dec { padding: 26px 48px 24px 0; border-bottom: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 12px; }
+.dec:nth-child(2n) { padding-left: 48px; padding-right: 0; border-left: 1px solid var(--hairline); }
+.dec .n { font-family: var(--font-mono); font-size: 34px; color: var(--amber); }
+.dec h3 { font-weight: 400; font-size: 38px; line-height: 1.12; font-variation-settings: "opsz" 72, "SOFT" 60; color: var(--cream); }
+.dec .why { margin-top: auto; padding-top: 12px; border-top: 1px dashed var(--lichen-dim); }
+
+/* --- 14 Next 90 days --- */
+.s14 { display: grid; grid-template-rows: auto 1fr; row-gap: 30px; }
+.exps { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
+.exp { padding: 24px 40px 26px 0; display: flex; flex-direction: column; gap: 12px; }
+.exp + .exp { padding-left: 40px; border-left: 1px solid var(--hairline); }
+.exp .n { font-family: var(--font-mono); font-size: 40px; color: var(--amber); }
+.exp h3 { font-weight: 400; font-size: 36px; line-height: 1.12; font-variation-settings: "opsz" 72, "SOFT" 60; color: var(--cream); }
+.exp .copy { font-size: 26px; }
+.exp .pass { margin-top: auto; padding-top: 14px; border-top: 1px dashed var(--lichen-dim); }
+.exp .pass .mono { font-size: 24px; color: var(--cream); line-height: 1.4; display: block; margin-top: 6px; }
+.closing {
+    align-self: end;
+    font-size: 80px;
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    font-weight: 400;
+    font-variation-settings: "opsz" 144, "SOFT" 100;
+    color: var(--cream);
+    position: relative;
+    max-width: 1300px;
+    margin-bottom: 10px;
+}
+.closing em { font-style: italic; font-weight: 500; color: var(--amber); }
+.tbl td.n.neg { color: var(--brick); }
+.tbl td.n.amb { color: var(--amber); }
+
+/* ===========================================
+   === ANIMATIONS: staggered reveal on the active slide ===
+   =========================================== */
+.reveal { opacity: 0; transform: translateY(26px); }
+.slide.visible .reveal { animation: rise 1s var(--ease-out) forwards; }
+.r1 { animation-delay: 0.1s !important; }
+.r2 { animation-delay: 0.3s !important; }
+.r3 { animation-delay: 0.55s !important; }
+.r4 { animation-delay: 0.8s !important; }
+.r5 { animation-delay: 0.95s !important; }
+.r6 { animation-delay: 1.1s !important; }
+.r7 { animation-delay: 1.3s !important; }
+
+@keyframes rise { to { opacity: 1; transform: none; } }
+@keyframes grow { to { stroke-dashoffset: 0; } }
+@keyframes fade { to { opacity: 1; } }
+@keyframes fill { to { width: var(--fill, 86%); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .reveal, .slide.visible .reveal { opacity: 1; transform: none; animation: none; }
+    .hyphae path, .slide.visible .hyphae path { stroke-dashoffset: 0; animation: none; }
+    .hyphae circle, .slide.visible .hyphae circle { opacity: 1; animation: none; }
+    .chart .draw, .slide.visible .chart .draw { stroke-dashoffset: 0; animation: none; }
+    .track::before, .slide.visible .track::before { width: var(--fill, 86%); animation: none; }
+    .slide { transition: none; }
+}
+@media print {
+    .reveal { opacity: 1 !important; transform: none !important; animation: none !important; }
+    .hyphae path, .chart .draw { stroke-dashoffset: 0 !important; animation: none !important; }
+    .hyphae circle { opacity: 1 !important; }
+    .track::before { width: var(--fill, 86%) !important; animation: none !important; }
+    .deck-progress, .edit-hotzone, .edit-toggle { display: none !important; }
+}
+
+/* ===========================================
+   === DECK CHROME (outside the stage): progress, edit toggle ===
+   =========================================== */
+.deck-progress { position: fixed; left: 0; right: 0; bottom: 0; height: 3px; z-index: 1000; background: rgba(239, 228, 207, 0.06); }
+.deck-progress span { display: block; height: 100%; width: 0; background: var(--amber); transition: width 0.4s var(--ease-out); }
+
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle {
+    position: fixed; top: 16px; left: 16px; z-index: 10001;
+    width: 48px; height: 48px; border-radius: 50%;
+    border: 1px solid var(--amber); background: var(--loam-deep); color: var(--amber);
+    font-size: 22px; cursor: pointer;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+}
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.edit-toggle.active { background: var(--amber); color: var(--loam-deep); }
+body.editing [contenteditable="true"] { outline: 1px dashed rgba(232, 161, 58, 0.45); outline-offset: 4px; }
+body.editing [contenteditable="true"]:focus { outline: 2px solid var(--amber); }
+</style>
+</head>
+<body>
+<div class="edit-hotzone" aria-hidden="true"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E) · Ctrl+S saves" aria-label="Toggle edit mode">✎</button>
+
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- ===========================================
+     === 01 TITLE ===
+     =========================================== -->
+<section class="slide title-slide" aria-label="Title">
+    <div class="ledger"></div>
+    <svg class="hyphae title-net" data-hyphae="title" viewBox="0 0 1400 1100" aria-hidden="true"></svg>
+    <div class="frame">
+        <div class="topline reveal r1">Launch pricing review · v2</div>
+        <div class="title-block">
+            <h1 class="reveal r2">Pricing the <em>can</em></h1>
+            <p class="subtitle reveal r3">v2 · your costs, your shelf price</p>
+        </div>
+        <div class="stats">
+            <div class="stat hot reveal r4">
+                <div class="num">37%</div>
+                <div class="track" style="--fill: 37%"></div>
+                <div class="label">chance of break-even by month 18 (best plan)</div>
+            </div>
+            <div class="stat reveal r5">
+                <div class="num">51k</div>
+                <div class="tick"></div>
+                <div class="label">cans in 18 months</div>
+            </div>
+            <div class="stat reveal r6">
+                <div class="num">$875</div>
+                <div class="tick"></div>
+                <div class="label">monthly overhead that makes it work</div>
+            </div>
+        </div>
+        <div class="footer reveal r7">
+            <span>Internal · Founder &amp; team</span>
+            <span class="page">01 / 14</span>
+        </div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 02 THE ANSWER (executive summary) ===
+     =========================================== -->
+<section class="slide" aria-label="The answer">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">The answer</div>
+        <h2 class="head reveal r2">No plan meets the brief, <em>but the gap is small</em>.</h2>
+        <div class="body s02">
+            <ol class="rows reveal r3">
+                <li><span class="tag">Best plan</span><p><b>36.6%</b> chance of break-even by month 18 (bar 70%).</p></li>
+                <li><span class="tag">Profit, m18</span><p>Mean <b>−$2.6k</b> · P50 −$4.7k.</p></li>
+                <li><span class="tag">The gap</span><p><b>$35.4k</b> contribution vs <b>$38.0k</b> costs over 18 months.</p></li>
+                <li><span class="tag">Volume</span><p><b>51k cans</b> in 18 months (mean).</p></li>
+            </ol>
+            <aside class="callout reveal r4">
+                <div class="label-mono hot">Recommendation</div>
+                <p>Launch only as a <em>gated pilot</em>. It passes if <em>one</em> lever on the right moves.</p>
+            </aside>
+            <div class="wide reveal r5">
+                <div class="label-mono">Chance of break-even by month 18 · one lever at a time · bar = 70%</div>
+                <svg class="chart" id="chartAnswer" width="1664" height="334" viewBox="0 0 1664 334" role="img" aria-label="Best plan 36.6%; overhead at most $875 a month 70.1%; Amazon at least about 321 packs a month 70.3%; velocity at least about 3.26 units per store per week 70.3%"></svg>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">02 / 14</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 03 WHAT CHANGED (owner facts + v1 contrast) ===
+     =========================================== -->
+<section class="slide" aria-label="What changed">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">What changed</div>
+        <h2 class="head reveal r2">Your numbers replaced <em>our guesses</em>.</h2>
+        <div class="body s03">
+            <div class="reveal r3">
+                <div class="label-mono hot">Owner facts</div>
+                <ol class="rows" style="margin-top:14px">
+                    <li><span class="tag">COGS</span><p><b>$1.30/can</b> for the first 10k-can run (MOQ 10k) · <b>$0.90/can</b> every later run.</p></li>
+                    <li><span class="tag">Shelf</span><p><b>$3.49</b> retail, fixed.</p></li>
+                    <li><span class="tag">Shelf life</span><p><b>3 years</b>: nothing expires inside 18 months.</p></li>
+                    <li><span class="tag">DTC</span><p><b>~0 sales</b> without paid marketing.</p></li>
+                    <li><span class="tag">Retail</span><p>Months 1–6 <b>self-distributed</b> to ~30–60 independents; months 7–18 <b>distributor</b>.</p></li>
+                    <li><span class="tag">Terms</span><p>Retailer 35% · distributor 25% · trade 15% · deductions 2% · freight $0.10.</p></li>
+                </ol>
+            </div>
+            <aside class="side reveal r4">
+                <div class="label-mono hot">Not confirmed by owner</div>
+                <ul class="list">
+                    <li><b>Overhead $1,500/month</b><span class="assume">assumption</span></li>
+                    <li><b>Amazon demand</b> 50&nbsp;/&nbsp;150&nbsp;/&nbsp;500&nbsp;12&#8209;packs/month at a $2.25 reference; no benchmark<span class="assume">assumption</span></li>
+                    <li><b>$1.30 is all-in</b>, including co-packer setup<span class="assume">assumption</span></li>
+                </ul>
+                <div class="label-mono" style="margin-top:8px">Constraints kept</div>
+                <ul class="list">
+                    <li><b>$0.25/can</b> floor in every channel</li>
+                    <li><b>≥70%</b> chance of break-even by month 18</li>
+                    <li><b>≥70%</b> chance velocity ≥1.5 units/store/week</li>
+                </ul>
+            </aside>
+            <div class="callout reveal r5">
+                <div class="label-mono hot">Change from v1</div>
+                <p>v1's staged plan reached <em>86%</em> only by assuming ~300 unpaid DTC orders a month. With DTC at ~0 that path is gone, even though COGS fell to $0.90 and expiry write-offs vanished.</p>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">03 / 14</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 04 PER-CAN ECONOMICS AT $3.49 ===
+     =========================================== -->
+<section class="slide" aria-label="Per-can economics at $3.49">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Unit economics · $3.49 shelf</div>
+        <h2 class="head reveal r2">The first run <em>misses the retail floor</em>; later runs clear it.</h2>
+        <div class="body s04">
+            <div class="reveal r3">
+                <div class="chart-title">Retail contribution per can at $3.49</div>
+                <div class="legend label-mono" style="margin-top:10px"><span><i style="background:rgba(239,228,207,0.22);border:1px solid var(--cream-dim)"></i>First run · $1.30 COGS</span><span><i style="background:var(--lichen)"></i>Later runs · $0.90 COGS</span></div>
+                <svg class="chart" id="chartPerCan" width="1040" height="390" viewBox="0 0 1040 390" role="img" aria-label="Self-distributed retail $0.18 first run, $0.58 later; distributor retail $0.01 first run, $0.41 later; floor $0.25"></svg>
+                <table class="tbl" style="margin-top:22px">
+                    <thead><tr><th style="width:46%">Price for the $0.25 floor</th><th>1st run $1.30</th><th>Later $0.90</th></tr></thead>
+                    <tbody>
+                        <tr><td class="name">DTC, per can</td><td class="n">$3.17</td><td class="n">$2.76</td></tr>
+                        <tr><td class="name">Amazon, per can</td><td class="n">$3.47</td><td class="n">$2.87</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <aside class="side reveal r4">
+                <div class="label-mono">First-run floor shortfall</div>
+                <div class="num neg">~$594</div>
+                <div class="copy">total across the first 10k run · P10 $161 · P90 $1,148. Self-distributed cans miss by <b>$0.07/can</b>.</div>
+                <hr>
+                <div class="label-mono hot">Any one of these fixes it</div>
+                <ul class="list">
+                    <li>Route cost <b>≤ $0.23/can</b></li>
+                    <li>Trade <b>≤ 12%</b> (from 15%)</li>
+                    <li>Retailer margin <b>≤ 32.7%</b> (from 35%)</li>
+                </ul>
+            </aside>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">04 / 14</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 05 THE BEST PLAN (results table) ===
+     =========================================== -->
+<section class="slide" aria-label="The best plan">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">The best plan · Results</div>
+        <h2 class="head reveal r2">The best plan sells <em>51k cans</em>, but breaks even only 37% of the time.</h2>
+        <div class="body s05">
+            <div class="strip reveal r3">
+                <div><div class="num">$3.49</div><div class="label">retail shelf (owner)</div></div>
+                <div><div class="num hot">$5.00</div><div class="label">Amazon per can ($60&nbsp;/&nbsp;12&#8209;pack)</div></div>
+                <div><div class="num">$0</div><div class="label">DTC ads: DTC sells nothing</div></div>
+                <div><div class="num">$0</div><div class="label">launch budget</div></div>
+            </div>
+            <table class="tbl reveal r4">
+                <thead><tr><th style="width:34%">18 months · 5,000 trials</th><th>P10</th><th>P50</th><th>P90</th><th>Mean</th></tr></thead>
+                <tbody>
+                    <tr><td class="name">Cans sold</td><td class="n">15.9k</td><td class="n">48.5k</td><td class="n">88.8k</td><td class="n amb">51.2k</td></tr>
+                    <tr><td class="name">Profit at month 18</td><td class="n neg">−$18.3k</td><td class="n neg">−$4.7k</td><td class="n">+$15.8k</td><td class="n neg">−$2.6k</td></tr>
+                    <tr><td class="name">Peak cash need</td><td class="n">$12.1k</td><td class="n">$22.2k</td><td class="n">$30.8k</td><td class="n" style="color:var(--cream-dim)">—</td></tr>
+                    <tr><td class="name">First 10k run sells out</td><td class="n">month 6</td><td class="n">month 8</td><td class="n">month 12</td><td class="n" style="color:var(--cream-dim)">—</td></tr>
+                </tbody>
+            </table>
+            <div class="below reveal r5">
+                <div>
+                    <div class="label-mono">Where the cans sell · mean</div>
+                    <svg class="chart" id="chartMix" width="960" height="120" viewBox="0 0 960 120" role="img" aria-label="Mean cans: retail 37.1k, Amazon 14.2k, DTC 0"></svg>
+                </div>
+                <div class="checks">
+                    <span class="copy">Break-even by m18 · bar 70%</span><span class="mono neg">36.6%</span><span class="pill neg">Misses</span>
+                    <span class="copy">Velocity ≥1.5 · bar 70%</span><span class="mono">77.6%</span><span class="pill lich">Clears</span>
+                    <span class="copy">$0.25 floor, retail</span><span class="mono">1st run</span><span class="pill neg">Misses</span>
+                </div>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">05 / 14</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 06 WHY IT FALLS SHORT (contribution vs costs) ===
+     =========================================== -->
+<section class="slide" aria-label="Why it falls short">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">The best plan · The gap</div>
+        <h2 class="head reveal r2">Contribution falls <em>$2.6k short</em> of a $38k cost base.</h2>
+        <div class="body s06">
+            <div class="reveal r3">
+                <div class="chart-title">18-month contribution vs 18-month costs</div>
+                <svg class="chart" id="chartGap" width="1664" height="326" viewBox="0 0 1664 326" role="img" aria-label="Contribution $35.4k versus costs $38.0k: overhead $27.0k, new-door costs about $9.6k, storage about $1.4k"></svg>
+            </div>
+            <div class="strip reveal r4">
+                <div><div class="label-mono">Contribution</div><div class="num">$35.4k</div><div class="label">18 months, all channels</div></div>
+                <div><div class="label-mono">Costs</div><div class="num">$38.0k</div><div class="label">overhead $27.0k · doors ~$9.6k · storage ~$1.4k</div></div>
+                <div><div class="label-mono">Profit at month 18</div><div class="num neg">−$2.6k</div><div class="label">mean · P50 −$4.7k</div></div>
+            </div>
+            <div class="callout reveal r5">
+                <p>Overhead is the biggest block: every <em>$1,500/month</em> costs <em>$27k</em> over 18 months, and $1,500 is our assumption, not your number.</p>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">06 / 14</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 07 OVERHEAD DECIDES IT (sweep line chart) ===
+     =========================================== -->
+<section class="slide" aria-label="Overhead decides it">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Levers · Overhead</div>
+        <h2 class="head reveal r2">Overhead decides it: <em>≤ $875/month</em> clears 70%.</h2>
+        <div class="body s07">
+            <div class="reveal r3">
+                <div class="chart-title">Chance of break-even by month 18 vs monthly overhead</div>
+                <div class="label-mono chart-cap">everything else as in the best plan · bar = 70%</div>
+                <svg class="chart" id="chartOverhead" width="1080" height="560" viewBox="0 0 1080 560" role="img" aria-label="Break-even chance by overhead: $500 89.3%, $750 76.9%, $875 70.1%, $1,000 63.1%, $1,250 49.2%, $1,500 36.6%, $2,000 18.8%, $2,500 8.2%, $3,000 3.3%"></svg>
+            </div>
+            <aside class="side reveal r4">
+                <div class="label-mono hot">Clears the 70% bar at</div>
+                <div class="num hot">$875</div>
+                <div class="copy">a month or less: <b>70.1%</b> chance of break-even.</div>
+                <hr>
+                <div class="label-mono">Modeled today<span class="assume">assumption</span></div>
+                <div class="num">$1,500</div>
+                <div class="copy">a month: <b>36.6%</b>. Every $1,500/month costs <b>$27k</b> over 18 months.</div>
+                <hr>
+                <div class="copy">At $500/month: <b>89.3%</b>. At $3,000/month: <b>3.3%</b>. Quote the real number first; it costs $0.</div>
+            </aside>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">07 / 14</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 08 DEMAND LEVERS (Amazon + velocity sweeps) ===
+     =========================================== -->
+<section class="slide" aria-label="Demand levers">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Levers · Demand</div>
+        <h2 class="head reveal r2">Either demand lever works alone, <em>if demand is far higher</em>.</h2>
+        <div class="body s08">
+            <div class="reveal r3">
+                <div class="chart-title">Break-even chance vs Amazon base demand</div>
+                <div class="label-mono chart-cap">12-packs/month at $2.25 reference · bar = 70%</div>
+                <svg class="chart" id="chartAmazon" width="800" height="470" viewBox="0 0 800 470" role="img" aria-label="Break-even chance by Amazon packs per month: 50 0.1%, 100 2.0%, 150 8.8%, 200 23.6%, 250 44.1%, 300 63.4%, 321 70.3%, 400 85.9%, 500 95.7%"></svg>
+            </div>
+            <div class="reveal r4">
+                <div class="chart-title">Break-even chance vs retail velocity</div>
+                <div class="label-mono chart-cap">units/store/week at $3.49 · bar = 70%</div>
+                <svg class="chart" id="chartVelocity" width="800" height="470" viewBox="0 0 800 470" role="img" aria-label="Break-even chance by velocity: 1.0 22.4%, 1.5 22.2%, 1.75 25.4%, 2.0 29.2%, 2.5 41.5%, 3.0 60.9%, 3.26 70.3%, 3.5 77.9%, 4.0 91.4%"></svg>
+            </div>
+            <div class="callout reveal r5">
+                <p>Amazon must reach <em>~321 packs/month</em> against an assumed 150; velocity must reach <em>~3.26</em> against a new-brand benchmark of ~1.75 (BevNET).</p>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">08 / 14</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 09 WHAT DOESN'T FIX IT ===
+     =========================================== -->
+<section class="slide" aria-label="What doesn't fix it">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Levers · Dead ends</div>
+        <h2 class="head reveal r2">Five levers that <em>don't close the gap</em>.</h2>
+        <div class="body s09">
+            <ol class="rows reveal r3">
+                <li><span class="tag">Launch budget</span><p><b>Pure cost.</b> $25k → 4.2%; $50k → 0.1%. The plan affords $0: ~$11.2k short at $1,500 overhead, ~$38.2k short at $3,000.</p></li>
+                <li><span class="tag">Trade terms</span><p><b>Worst 15.0%, owner 36.6%, best 63.4%</b> (retailer 30% · trade 10% · route $0.15 · distributor 20%). Distributor margin is the lever: ~9 points per 5 points of margin.</p></li>
+                <li><span class="tag">More doors</span><p><b>64% even at 5,000 doors.</b></p></li>
+                <li><span class="tag">Paid DTC</span><p><b>LTV/CAC 0.23–0.52</b> across $3–$5. Ads add profit only if CAC ≤ $22.3; 70% only at CAC ≤ $18.0 ($5k/mo at $5.00). Research CAC: $25–80.</p></li>
+                <li><span class="tag">Day-one distributor</span><p><b>At 40/25/20 it fails the floor</b> even at $0.90 ($0.225/can) and reaches only 23% with the floor waived.</p></li>
+            </ol>
+            <aside class="side reveal r4">
+                <div class="chart-title">Best chance each lever reaches</div>
+                <div class="label-mono">break-even by m18 · bar = 70%</div>
+                <svg class="chart" id="chartDeadEnds" width="520" height="560" viewBox="0 0 520 560" role="img" aria-label="Best plan 36.6%; best trade terms 63.4%; 5,000 doors 64%; day-one distributor with floor waived 23%; $25k launch budget 4.2%; $50k launch budget 0.1%"></svg>
+            </aside>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">09 / 14</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 10 COMBINATIONS THAT WORK ===
+     =========================================== -->
+<section class="slide" aria-label="Combinations that work">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Levers · Combinations</div>
+        <h2 class="head reveal r2">Two partial fixes <em>together</em> clear the bar.</h2>
+        <div class="body s10">
+            <div class="reveal r3">
+                <div class="label-mono">Chance of break-even by month 18 · bar = 70%</div>
+                <svg class="chart" id="chartCombos" width="1080" height="410" viewBox="0 0 1080 410" role="img" aria-label="Best plan 36.6%; overhead $1,000 alone 63.1%; overhead $1,000 plus Amazon 250 packs 80.1%; overhead $1,200 plus better terms 75.6%"></svg>
+            </div>
+            <aside class="side reveal r4">
+                <div class="callout" style="padding:24px 30px">
+                    <p style="font-size:32px">Neither lever has to hit its solo threshold: <em>$1,000</em> overhead plus <em>250 packs</em> reaches 80.1%.</p>
+                </div>
+                <div class="label-mono">Method note</div>
+                <p class="copy">Audit spot checks on temporary model copies; optimistic where a value is pinned rather than uncertain.</p>
+            </aside>
+            <div class="wide reveal r5">
+                <div class="label-mono">Solo thresholds, for reference</div>
+                <div class="strip" style="margin-top:12px">
+                    <div><div class="num">≤ $875</div><div class="label">overhead/month → 70.1%</div></div>
+                    <div><div class="num">≥ ~321</div><div class="label">Amazon packs/month → 70.3%<span class="assume">assumption</span></div></div>
+                    <div><div class="num">≥ ~3.26</div><div class="label">velocity, u/s/w → 70.3%</div></div>
+                </div>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">10 / 14</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 11 STRESS TEST ===
+     =========================================== -->
+<section class="slide" aria-label="Stress test">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Risks &amp; gates · Stress test</div>
+        <h2 class="head reveal r2">The biggest risks: <em>Amazon demand and price sensitivity</em>.</h2>
+        <div class="body s11">
+            <div class="reveal r3">
+                <div class="label-mono">Break-even by month 18 under stress</div>
+                <svg class="chart" id="chartStress" width="1040" height="640" viewBox="0 0 1040 640" role="img" aria-label="Plan 36.6%; velocity 1.0 all months 22.4%; velocity 1.0 months 1 to 6 only 34.5%; elasticity −2.2 8.7%; self-distribution cost $0.50 35.3%; $5k a month DTC ads at CAC $80 0.0%"></svg>
+            </div>
+            <aside class="side reveal r4">
+                <div class="chart-title">What drives profit uncertainty</div>
+                <div class="label-mono">total Sobol index on profit</div>
+                <svg class="chart" id="chartSobol" width="520" height="240" viewBox="0 0 520 240" role="img" aria-label="Total Sobol index on profit: Amazon packs 0.57, elasticity 0.30"></svg>
+                <div class="callout">
+                    <p>Amazon at <em>$5.00</em> is 2.2× the $2.25 reference. If shoppers are more price-sensitive than modeled, that volume is the first to go.</p>
+                </div>
+            </aside>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">11 / 14</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 12 KILL CRITERIA (checklist table) ===
+     =========================================== -->
+<section class="slide" aria-label="Kill criteria">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Risks &amp; gates · Kill criteria</div>
+        <h2 class="head reveal r2">Stop before the second 10k run <em>if a kill line trips</em>.</h2>
+        <div class="body s12">
+            <table class="tbl reveal r3">
+                <thead><tr><th style="width:28%">Signal</th><th style="width:15%">Kill · m3</th><th style="width:22%">Kill · m6</th><th style="width:19%">Go line</th><th>Go → break-even</th></tr></thead>
+                <tbody>
+                    <tr><td class="name"><span class="chk"></span>Total cans sold</td><td class="n">&lt; 2,500 <span class="sub">months 1–3</span></td><td class="n">&lt; 6,000 <span class="sub">months 1–6</span></td><td class="n">≥ 3,400 · ≥ 6,800 <span class="sub">m3 · m6</span></td><td class="n amb">73%</td></tr>
+                    <tr><td class="name"><span class="chk"></span>Amazon packs/month at $5.00<span class="assume">assumption</span></td><td class="n">&lt; 40</td><td class="n">&lt; 50</td><td class="n">≥ 62</td><td class="n amb">71%</td></tr>
+                    <tr><td class="name"><span class="chk"></span>Retail velocity, u/s/w</td><td class="n">&lt; 1.5</td><td class="n">&lt; 1.5 <span class="sub">before signing the distributor</span></td><td class="n">≥ 3.0</td><td class="n amb">71%</td></tr>
+                    <tr><td class="name"><span class="chk"></span>Overhead run-rate</td><td class="n" colspan="2">&gt; $1,500/month</td><td class="n">≤ $875/month</td><td class="n" style="color:var(--cream-dim)">—</td></tr>
+                    <tr><td class="name"><span class="chk"></span>Cumulative cash</td><td class="n" style="color:var(--cream-dim)">—</td><td class="n">worse than −$15.2k</td><td class="n" style="color:var(--cream-dim)">—</td><td class="n" style="color:var(--cream-dim)">—</td></tr>
+                </tbody>
+            </table>
+            <div class="callout reveal r4">
+                <div class="label-mono hot">Rule</div>
+                <p>Any kill line → <em>do not order the second 10k run</em> or sign the distributor expansion. Go = at least one go line, no kill line.</p>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">12 / 14</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 13 DECISIONS FOR YOU ===
+     =========================================== -->
+<section class="slide" aria-label="Decisions for you">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Decisions for you</div>
+        <h2 class="head reveal r2">Four calls <em>only you can make</em>.</h2>
+        <div class="body s13">
+            <div class="dec reveal r3">
+                <span class="n">01</span>
+                <h3>Confirm monthly overhead</h3>
+                <p class="copy">Target <b>≤ $875/month</b>. We modeled $1,500<span class="assume">assumption</span></p>
+                <p class="copy why">At $875 the plan reaches <b>70.1%</b>; at $1,500 it reaches 36.6%.</p>
+            </div>
+            <div class="dec reveal r3">
+                <span class="n">02</span>
+                <h3>Confirm $1.30 includes co-packer setup</h3>
+                <p class="copy">We read $1.30/can as all-in<span class="assume">assumption</span></p>
+                <p class="copy why">A separate <b>$5k setup fee</b> drops the plan to <b>26%</b>.</p>
+            </div>
+            <div class="dec reveal r4">
+                <span class="n">03</span>
+                <h3>Accept the first-run floor shortfall, or negotiate</h3>
+                <p class="copy">~<b>$594</b> total (P10 $161 · P90 $1,148).</p>
+                <p class="copy why">Or fix it: route ≤ $0.23/can, trade ≤ 12%, or retailer margin ≤ 32.7%.</p>
+            </div>
+            <div class="dec reveal r4">
+                <span class="n">04</span>
+                <h3>Does Amazon at $5.00/can fit the brand?</h3>
+                <p class="copy"><b>$60 per 12-pack</b> vs competitors at $1.89–2.50 per can.</p>
+                <p class="copy why">Amazon demand at $5.00 is the single biggest driver of profit uncertainty.</p>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">13 / 14</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 14 NEXT 90 DAYS (closing) ===
+     =========================================== -->
+<section class="slide" aria-label="Next 90 days">
+    <div class="ledger"></div>
+    <svg class="hyphae close-net" data-hyphae="close" viewBox="0 0 1000 620" aria-hidden="true"></svg>
+    <div class="sheet">
+        <div class="kicker reveal r1">Next 90 days</div>
+        <h2 class="head reveal r2">Three experiments, <em>cheapest first</em>.</h2>
+        <div class="body s14">
+            <div class="exps reveal r3">
+                <div class="exp">
+                    <span class="n">01</span>
+                    <h3>Quote real overhead; confirm $1.30 is all-in</h3>
+                    <p class="copy">Cost $0 · ~1 week. A separate $5k setup fee drops the plan to 26%.</p>
+                    <div class="pass"><span class="label-mono">Go</span><span class="mono">overhead ≤ $875/month<br>no separate setup fee</span></div>
+                </div>
+                <div class="exp">
+                    <span class="n">02</span>
+                    <h3>Amazon listing at $5.00 with first-run cans</h3>
+                    <p class="copy">4–8 weeks · TACoS 18%.</p>
+                    <div class="pass"><span class="label-mono">Go · Kill</span><span class="mono">go ≥ 62 packs/month<br>kill &lt; 40 packs/month</span></div>
+                </div>
+                <div class="exp">
+                    <span class="n">03</span>
+                    <h3>Weekly scan data, 10–15 self-distributed doors</h3>
+                    <p class="copy">Months 1–2. Decides whether to sign the distributor in month 7.</p>
+                    <div class="pass"><span class="label-mono">Go · Kill</span><span class="mono">go ≥ 3.0 u/s/w<br>kill &lt; 1.5 u/s/w</span></div>
+                </div>
+            </div>
+            <p class="closing reveal r4">Prove the overhead and the demand <em>before you order the second run.</em></p>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">14 / 14</span></div>
+    </div>
+</section>
+
+</main>
+</div>
+<div class="deck-progress" aria-hidden="true"><span id="deckProgress"></span></div>
+
+<script>
+/* ===========================================
+   === SVG HELPERS ===
+   =========================================== */
+const NS = 'http://www.w3.org/2000/svg';
+function S(parent, tag, attrs, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    parent.appendChild(e);
+    return e;
+}
+const lin = (d0, d1, r0, r1) => v => r0 + (v - d0) / (d1 - d0) * (r1 - r0);
+const usd = v => (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(2);
+const sUsd = v => (v < 0 ? '−' : '+') + '$' + Math.abs(v).toFixed(2);
+const BRICK = '#c4664a', AMBER = '#e8a13a', CREAM = '#efe4cf', DIM = '#b9ab92', LICHEN = '#9aab84';
+
+/* ===========================================
+   === HYPHAE: seeded radial mycelium (identical on every render) ===
+   =========================================== */
+function drawHyphae(svg, o) {
+    svg.replaceChildren();
+    let seed = o.seed;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    function branch(x, y, angle, len, depth, delay) {
+        const segs = 5;
+        let d = `M${x.toFixed(1)} ${y.toFixed(1)}`, a = angle, px = x, py = y, total = 0;
+        for (let i = 0; i < segs; i++) {
+            a += (rnd() - 0.5) * 0.5;
+            const step = len / segs;
+            const nx = px + Math.cos(a) * step, ny = py + Math.sin(a) * step;
+            d += ` Q${(px + Math.cos(a + 0.3) * step * 0.5).toFixed(1)} ${(py + Math.sin(a + 0.3) * step * 0.5).toFixed(1)} ${nx.toFixed(1)} ${ny.toFixed(1)}`;
+            total += step;
+            if (depth > 0 && rnd() < 0.42) {
+                branch(nx, ny, a + (rnd() < 0.5 ? -1 : 1) * (0.4 + rnd() * 0.5), len * 0.55, depth - 1, delay + 0.15 * (i + 1));
+            }
+            px = nx; py = ny;
+        }
+        const p = S(svg, 'path', { d, stroke: depth >= 2 ? 'rgba(239,228,207,0.16)' : 'rgba(154,171,132,0.22)', 'stroke-width': (0.6 + depth * 0.45).toFixed(2) });
+        p.style.setProperty('--len', Math.ceil(total * 1.3));
+        p.style.setProperty('--d', delay.toFixed(2) + 's');
+        if (depth === 0 && rnd() < 0.35) {
+            const c = S(svg, 'circle', { cx: px.toFixed(1), cy: py.toFixed(1), r: (1.6 + rnd() * 2).toFixed(1), fill: rnd() < 0.3 ? 'rgba(232,161,58,0.55)' : 'rgba(154,171,132,0.45)' });
+            c.style.setProperty('--d', (delay + 1.4).toFixed(2) + 's');
+        }
+    }
+    for (let i = 0; i < o.arms; i++) {
+        const ang = (o.a0 || 0) + (i / o.arms) * (o.sweep || Math.PI * 2) + rnd() * 0.2;
+        branch(o.cx, o.cy, ang, o.len + rnd() * o.lenVar, o.depth, 0.2 + rnd() * 0.5);
+    }
+    const core = S(svg, 'circle', { cx: o.cx, cy: o.cy, r: o.core || 5, fill: 'rgba(232,161,58,0.7)' });
+    core.style.setProperty('--d', '0.4s');
+}
+const HYPHAE = {
+    title: { seed: 7, cx: 760, cy: 520, arms: 22, len: 340, lenVar: 260, depth: 3 },
+    gate:  { seed: 11, cx: 350, cy: 130, arms: 14, len: 150, lenVar: 120, depth: 2, core: 0.01 },
+    close: { seed: 23, cx: 560, cy: 360, arms: 18, len: 260, lenVar: 200, depth: 3 }
+};
+
+const pct = v => v.toFixed(1) + '%';
+
+/* Positions use fixed mono widths (0.6em per glyph) so layout never waits on font loading */
+const monoW = (s, px) => s.length * px * 0.6;
+const ASSUME_W = 10 * (22 * 0.6 + 2.2) + 16;
+/* Dashed "ASSUMPTION" tag in SVG; x is the left edge, y the text baseline it sits on */
+function svgAssume(svg, x, y) {
+    S(svg, 'text', { x: x + 8, y: y - 2, class: 't-hot', style: 'font-size:22px;letter-spacing:0.1em' }, 'ASSUMPTION');
+    S(svg, 'rect', { x, y: y - 25, width: ASSUME_W, height: 31, fill: 'none', stroke: AMBER, 'stroke-dasharray': '4 3' });
+}
+
+/* ===========================================
+   === HORIZONTAL BARS: chance of break-even (or any 0..max value) ===
+   rows: { name, sub, v, t (label override), base (plan reference), assume }
+   stacked: name above a full-width bar (narrow side columns).
+   =========================================== */
+function hbars(svg, o) {
+    svg.replaceChildren();
+    const W = +svg.getAttribute('width'), rh = o.rowH || 76, bh = o.barH || 24, T = 52, max = o.max || 100;
+    const L = o.stacked ? 0 : o.labelW, R = o.stacked ? W : W - 120;
+    const x = lin(0, max, L, R), fmt = o.fmt || pct, B = T + o.rows.length * rh;
+    (o.ticks || [0, 50, 100]).forEach(v => {
+        S(svg, 'line', { x1: x(v), x2: x(v), y1: T - 6, y2: B, class: v === 0 ? 'axis' : 'grid' });
+        S(svg, 'text', { x: x(v), y: B + 30, 'text-anchor': v === 0 ? 'start' : v === max ? 'end' : 'middle' }, o.fmtTick ? o.fmtTick(v) : v + '%');
+    });
+    o.rows.forEach((r, i) => {
+        const top = T + i * rh, has = o.bar != null, ok = has && r.v >= o.bar;
+        const by = o.stacked ? top + rh - bh - 12 : top + (rh - bh) / 2;
+        const ny = o.stacked ? by - 14 : (r.sub ? by + bh / 2 - 6 : by + bh / 2 + 8);
+        S(svg, 'text', { x: 0, y: ny, class: 't-serif' }, r.name);
+        if (r.sub) S(svg, 'text', { x: 0, y: ny + 30 }, r.sub);
+        // tag sits at the right edge of the label column (stacked: just left of the value)
+        if (r.assume) svgAssume(svg, o.stacked ? W - monoW(r.t || fmt(r.v), 30) - 20 - ASSUME_W : L - 24 - ASSUME_W, ny);
+        S(svg, 'rect', { x: L, y: by, width: R - L, height: bh, fill: 'rgba(239,228,207,0.05)' });
+        const fill = r.base ? 'rgba(185,171,146,0.6)' : ok ? AMBER : has ? 'rgba(196,102,74,0.8)' : LICHEN;
+        S(svg, 'rect', { x: L, y: by, width: Math.max(x(r.v) - L, 3), height: bh, fill });
+        const cls = r.base || !has ? 't-strong' : ok ? 't-hot' : 't-neg';
+        S(svg, 'text', { x: W, y: o.stacked ? ny : by + bh / 2 + 10, 'text-anchor': 'end', class: cls, style: 'font-size:30px;font-weight:500' }, r.t || fmt(r.v));
+    });
+    if (o.bar != null) {
+        S(svg, 'line', { x1: x(o.bar), x2: x(o.bar), y1: T - 22, y2: B, stroke: CREAM, 'stroke-width': 2, 'stroke-dasharray': '8 6' });
+        S(svg, 'text', { x: x(o.bar), y: T - 28, 'text-anchor': 'middle', class: 't-strong' }, o.bar + '% bar');
+    }
+}
+
+/* ===========================================
+   === SWEEP LINE CHART: chance of break-even vs one input ===
+   =========================================== */
+function sweep(svg, o) {
+    svg.replaceChildren();
+    const W = +svg.getAttribute('width'), H = +svg.getAttribute('height');
+    const L = 90, R = W - 30, T = 50, B = H - 80;
+    const x = lin(o.xMin, o.xMax, L, R), y = lin(0, 100, B, T);
+    [0, 25, 50, 75, 100].forEach(v => {
+        S(svg, 'line', { x1: L, x2: R, y1: y(v), y2: y(v), class: v === 0 ? 'axis' : 'grid' });
+        S(svg, 'text', { x: L - 14, y: y(v) + 8, 'text-anchor': 'end' }, v + '%');
+    });
+    o.xTicks.forEach(v => S(svg, 'text', { x: x(v), y: B + 36, 'text-anchor': 'middle' }, o.fmtX(v)));
+    S(svg, 'text', { x: R, y: B + 70, 'text-anchor': 'end', class: 't-lich' }, o.xLabel);
+    // reference point (assumed base or benchmark)
+    const m = o.mark;
+    S(svg, 'line', { x1: x(m.x), x2: x(m.x), y1: T - 10, y2: B, stroke: LICHEN, 'stroke-width': 2, 'stroke-dasharray': '2 6' });
+    S(svg, 'text', { x: x(m.x) + 10, y: T - 16, class: 't-lich' }, m.label);
+    if (m.assume) svgAssume(svg, x(m.x) + 24 + monoW(m.label, 22), T - 16);
+    // 70% bar and the crossing
+    S(svg, 'line', { x1: L, x2: R, y1: y(70), y2: y(70), stroke: AMBER, 'stroke-width': 2, 'stroke-dasharray': '8 6' });
+    S(svg, 'text', { x: o.barAtEnd ? R : L + 10, y: y(70) - 12, 'text-anchor': o.barAtEnd ? 'end' : 'start', class: 't-hot' }, '70% bar');
+    S(svg, 'line', { x1: x(o.cross), x2: x(o.cross), y1: y(70), y2: B, stroke: AMBER, 'stroke-width': 1.5, 'stroke-dasharray': '3 5' });
+    S(svg, 'text', { x: x(o.cross) + (o.crossLeft ? -12 : 12), y: B - 16, 'text-anchor': o.crossLeft ? 'end' : 'start', class: 't-hot' }, o.crossLabel);
+    const d = o.xs.map((v, i) => (i ? 'L' : 'M') + x(v).toFixed(1) + ' ' + y(o.ys[i]).toFixed(1)).join(' ');
+    S(svg, 'path', { d, fill: 'none', stroke: CREAM, 'stroke-width': 3, pathLength: 1, class: 'draw' });
+    o.xs.forEach((v, i) => {
+        const p = o.ys[i], ok = p >= 70;
+        S(svg, 'circle', { cx: x(v), cy: y(p), r: 6, fill: ok ? AMBER : '#16120e', stroke: ok ? AMBER : CREAM, 'stroke-width': 2.5 });
+        if (o.labelIdx.includes(i)) {
+            const a = o.anchor && o.anchor[i] || 'middle';
+            S(svg, 'text', { x: x(v) + (a === 'start' ? 10 : a === 'end' ? -10 : 0), y: y(p) - 18, 'text-anchor': a, class: ok ? 't-hot' : 't-strong' }, pct(p));
+        }
+    });
+}
+
+/* ===========================================
+   === CHART 04: retail contribution per can at $3.49 ===
+   =========================================== */
+function chartPerCan(svg) {
+    svg.replaceChildren();
+    const x = lin(0, 0.7, 330, 980), T = 50, gh = 140, bh = 34, B = T + 2 * gh + 10;
+    [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].forEach(v => {
+        S(svg, 'line', { x1: x(v), x2: x(v), y1: T - 6, y2: B, class: v === 0 ? 'axis' : 'grid' });
+        S(svg, 'text', { x: x(v), y: B + 32, 'text-anchor': 'middle' }, usd(v));
+    });
+    // floor first so the haloed value labels paint over it
+    S(svg, 'line', { x1: x(0.25), x2: x(0.25), y1: T - 22, y2: B, stroke: AMBER, 'stroke-width': 2, 'stroke-dasharray': '6 6' });
+    S(svg, 'text', { x: x(0.25), y: T - 28, 'text-anchor': 'middle', class: 't-hot' }, '$0.25 floor');
+    [['Self-distributed retail', 'months 1–6', 0.18, 0.58], ['Distributor retail', 'months 7–18', 0.01, 0.41]].forEach(([n, sub, first, later], i) => {
+        const gy = T + i * gh + 8;
+        S(svg, 'text', { x: 0, y: gy + bh, class: 't-serif' }, n);
+        S(svg, 'text', { x: 0, y: gy + bh + 30 }, sub);
+        S(svg, 'rect', { x: x(0), y: gy, width: Math.max(x(first) - x(0), 3), height: bh, fill: 'rgba(239,228,207,0.22)', stroke: DIM });
+        S(svg, 'rect', { x: x(0), y: gy + bh + 8, width: x(later) - x(0), height: bh, fill: LICHEN, opacity: 0.8 });
+        // dark halo keeps value labels readable where they cross the floor line
+        [[first, gy], [later, gy + bh + 8]].forEach(([v, yy]) => S(svg, 'text', { x: x(v) + 12, y: yy + bh / 2 + 8, class: v < 0.25 ? 't-neg' : 't-hot', style: 'font-size:26px;font-weight:500;paint-order:stroke;stroke:#16120e;stroke-width:8px' }, usd(v)));
+    });
+}
+
+/* ===========================================
+   === CHART 05: where the mean 51.2k cans sell ===
+   =========================================== */
+function chartMix(svg) {
+    svg.replaceChildren();
+    const x = v => v / 52 * 800, y = 24, h = 50;
+    S(svg, 'rect', { x: 0, y, width: x(37.1), height: h, fill: LICHEN, opacity: 0.8 });
+    S(svg, 'text', { x: 16, y: y + 34, style: 'fill:#16120e;font-weight:700' }, 'Retail 37.1k');
+    S(svg, 'rect', { x: x(37.1) + 2, y, width: x(14.2), height: h, fill: AMBER, opacity: 0.8 });
+    S(svg, 'text', { x: x(37.1) + 16, y: y + 34, style: 'fill:#16120e;font-weight:700' }, 'Amazon 14.2k');
+    svgAssume(svg, x(37.1) + 2, y + h + 36);
+    S(svg, 'text', { x: x(51.3) + 20, y: y + 34, class: 't-strong' }, 'DTC 0');
+}
+
+/* ===========================================
+   === CHART 06: 18-month contribution vs costs ===
+   =========================================== */
+function chartGap(svg) {
+    svg.replaceChildren();
+    const x = lin(0, 40, 360, 1480), bh = 64, y1 = 40, y2 = 190, B = 290;
+    [0, 10, 20, 30, 40].forEach(v => {
+        S(svg, 'line', { x1: x(v), x2: x(v), y1: 20, y2: B, class: v === 0 ? 'axis' : 'grid' });
+        S(svg, 'text', { x: x(v), y: B + 32, 'text-anchor': 'middle' }, '$' + v + 'k');
+    });
+    S(svg, 'text', { x: 0, y: y1 + 28, class: 't-serif' }, 'Contribution');
+    S(svg, 'text', { x: 0, y: y1 + 58 }, 'all channels');
+    S(svg, 'rect', { x: x(0), y: y1, width: x(35.4) - x(0), height: bh, fill: LICHEN, opacity: 0.8 });
+    S(svg, 'text', { x: x(35.4) - 16, y: y1 + 42, 'text-anchor': 'end', style: 'fill:#16120e;font-weight:700;font-size:28px' }, '$35.4k');
+    S(svg, 'text', { x: 0, y: y2 + 28, class: 't-serif' }, 'Costs');
+    S(svg, 'text', { x: 0, y: y2 + 58 }, '$38.0k total');
+    S(svg, 'rect', { x: x(0), y: y2, width: x(27) - x(0), height: bh, fill: 'rgba(185,171,146,0.55)' });
+    S(svg, 'text', { x: x(0) + 16, y: y2 + 42, style: 'fill:#16120e;font-weight:700;font-size:28px' }, 'Overhead $27.0k');
+    svgAssume(svg, x(0) + 30 + monoW('Overhead $27.0k', 28), y2 + 40);
+    S(svg, 'rect', { x: x(27) + 2, y: y2, width: x(9.6) - x(0) - 2, height: bh, fill: 'rgba(196,102,74,0.55)' });
+    S(svg, 'text', { x: x(27) + 16, y: y2 + 42, class: 't-strong', style: 'font-size:28px' }, 'Doors ~$9.6k');
+    S(svg, 'rect', { x: x(36.6) + 2, y: y2, width: x(1.4) - x(0) - 2, height: bh, fill: BRICK });
+    S(svg, 'text', { x: x(38), y: y2 + bh + 30, 'text-anchor': 'end' }, 'storage ~$1.4k');
+    // the gap between contribution and costs
+    S(svg, 'line', { x1: x(35.4), x2: x(35.4), y1: y1 + bh, y2: y2, stroke: CREAM, 'stroke-dasharray': '4 5' });
+    S(svg, 'path', { d: `M${x(35.4)} ${y2 - 34} L${x(35.4)} ${y2 - 24} L${x(38)} ${y2 - 24} L${x(38)} ${y2 - 34}`, fill: 'none', stroke: BRICK, 'stroke-width': 2.5 });
+    S(svg, 'text', { x: x(38) + 16, y: y2 - 20, class: 't-neg', style: 'font-size:28px;font-weight:500' }, 'gap $2.6k');
+}
+
+/* ===========================================
+   === CHART 11 (side): total Sobol index on profit ===
+   =========================================== */
+function chartSobol(svg) {
+    hbars(svg, {
+        stacked: true, max: 1, ticks: [0, 0.5, 1], fmtTick: v => v.toFixed(1), fmt: v => v.toFixed(2), rowH: 74,
+        rows: [{ name: 'Amazon packs', v: 0.57, assume: true }, { name: 'Price elasticity', v: 0.30 }]
+    });
+}
+
+/* ===========================================
+   === BUILD ALL CHARTS (idempotent: each clears its SVG first) ===
+   =========================================== */
+function buildCharts() {
+    hbars(document.getElementById('chartAnswer'), {
+        labelW: 640, rowH: 62, rows: [
+            { name: 'Best plan as modeled', sub: 'overhead $1,500/month', v: 36.6, base: true, assume: true },
+            { name: 'Overhead ≤ $875/month', sub: 'rest of the plan unchanged', v: 70.1 },
+            { name: 'Amazon ≥ ~321 packs/month', sub: 'at $2.25 reference', v: 70.3, assume: true },
+            { name: 'Retail velocity ≥ ~3.26 u/s/w', sub: 'at $3.49 shelf', v: 70.3 }
+        ], bar: 70
+    });
+    chartPerCan(document.getElementById('chartPerCan'));
+    chartMix(document.getElementById('chartMix'));
+    chartGap(document.getElementById('chartGap'));
+    sweep(document.getElementById('chartOverhead'), {
+        xs: [500, 750, 875, 1000, 1250, 1500, 2000, 2500, 3000], ys: [89.3, 76.9, 70.1, 63.1, 49.2, 36.6, 18.8, 8.2, 3.3],
+        xMin: 500, xMax: 3000, xTicks: [500, 1000, 1500, 2000, 2500, 3000], fmtX: v => '$' + v.toLocaleString('en-US'),
+        xLabel: 'overhead per month →', labelIdx: [0, 2, 4, 5, 6, 7, 8], anchor: { 0: 'start', 2: 'start', 5: 'start' },
+        mark: { x: 1500, label: 'modeled $1,500', assume: true },
+        barAtEnd: true, cross: 875, crossLabel: '≤ $875'
+    });
+    sweep(document.getElementById('chartAmazon'), {
+        xs: [50, 100, 150, 200, 250, 300, 321, 400, 500], ys: [0.1, 2.0, 8.8, 23.6, 44.1, 63.4, 70.3, 85.9, 95.7],
+        xMin: 50, xMax: 500, xTicks: [50, 150, 250, 350, 500], fmtX: v => String(v),
+        xLabel: 'packs/month →', labelIdx: [0, 2, 3, 4, 6, 7, 8], anchor: { 0: 'start', 2: 'end', 3: 'end', 4: 'end', 6: 'end', 7: 'end', 8: 'end' },
+        mark: { x: 150, label: 'assumed base 150', assume: true },
+        cross: 321, crossLabel: '≥ ~321'
+    });
+    sweep(document.getElementById('chartVelocity'), {
+        xs: [1.0, 1.5, 1.75, 2.0, 2.5, 3.0, 3.26, 3.5, 4.0], ys: [22.4, 22.2, 25.4, 29.2, 41.5, 60.9, 70.3, 77.9, 91.4],
+        xMin: 1, xMax: 4, xTicks: [1, 1.5, 2, 2.5, 3, 3.5, 4], fmtX: v => v.toFixed(1),
+        xLabel: 'units/store/week →', labelIdx: [0, 3, 4, 6, 8], anchor: { 0: 'start', 3: 'end', 4: 'end', 6: 'end', 8: 'end' },
+        mark: { x: 1.75, label: 'benchmark ~1.75 (BevNET)' },
+        cross: 3.26, crossLabel: '≥ ~3.26'
+    });
+    hbars(document.getElementById('chartDeadEnds'), {
+        stacked: true, rowH: 78, rows: [
+            { name: 'Best plan as modeled', v: 36.6, base: true },
+            { name: 'Best trade terms', v: 63.4 },
+            { name: '5,000 doors', v: 64, t: '64%' },
+            { name: 'Day-one distributor, no floor', v: 23, t: '23%' },
+            { name: 'Launch budget $25k', v: 4.2 },
+            { name: 'Launch budget $50k', v: 0.1 }
+        ], bar: 70
+    });
+    hbars(document.getElementById('chartCombos'), {
+        labelW: 610, rowH: 80, rows: [
+            { name: 'Best plan as modeled', sub: 'overhead $1,500/month', v: 36.6, base: true },
+            { name: 'Overhead $1,000 alone', sub: 'one lever', v: 63.1 },
+            { name: 'Overhead $1,000 + Amazon 250', sub: 'packs/month at $2.25 reference', v: 80.1, assume: true },
+            { name: 'Overhead $1,200 + better terms', sub: 'retailer 30% · trade 10% · distributor 20%', v: 75.6 }
+        ], bar: 70
+    });
+    hbars(document.getElementById('chartStress'), {
+        labelW: 520, rowH: 88, rows: [
+            { name: 'Best plan as modeled', v: 36.6, base: true },
+            { name: 'Velocity 1.0', sub: 'all 18 months', v: 22.4 },
+            { name: 'Velocity 1.0', sub: 'months 1–6 only', v: 34.5 },
+            { name: 'Price elasticity −2.2', v: 8.7 },
+            { name: 'Self-distribution cost', sub: '$0.50/can', v: 35.3 },
+            { name: '$5k/month DTC ads', sub: 'at CAC $80', v: 0.0 }
+        ], bar: 70
+    });
+    chartSobol(document.getElementById('chartSobol'));
+}
+
+/* ===========================================
+   === SLIDE PRESENTATION CONTROLLER ===
+   Fixed 1920×1080 stage, keyboard / touch / wheel nav,
+   progress bar, ?slide=N and #N deep links.
+   =========================================== */
+class SlidePresentation {
+    constructor() {
+        this.slides = document.querySelectorAll('.slide');
+        this.stage = document.getElementById('deckStage');
+        this.progress = document.getElementById('deckProgress');
+        this.currentSlide = 0;
+        this.setupStageScale();
+        this.setupKeyboardNav();
+        this.setupTouchNav();
+        this.setupWheelNav();
+        const q = new URLSearchParams(location.search).get('slide');
+        const h = parseInt(location.hash.slice(1), 10);
+        this.showSlide((parseInt(q, 10) || h || 1) - 1);
+        window.addEventListener('hashchange', () => {
+            const n = parseInt(location.hash.slice(1), 10);
+            if (n && n - 1 !== this.currentSlide) this.showSlide(n - 1);
+        });
+    }
+    setupStageScale() {
+        const scale = () => {
+            const f = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+            this.stage.style.transform = `translate(${(window.innerWidth - 1920 * f) / 2}px, ${(window.innerHeight - 1080 * f) / 2}px) scale(${f})`;
+        };
+        scale();
+        window.addEventListener('resize', scale);
+    }
+    isTyping(e) { return e.target.isContentEditable; }
+    setupKeyboardNav() {
+        document.addEventListener('keydown', e => {
+            if (this.isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+            const next = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'];
+            const prev = ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'];
+            if (next.includes(e.key)) { e.preventDefault(); this.showSlide(this.currentSlide + 1); }
+            else if (prev.includes(e.key)) { e.preventDefault(); this.showSlide(this.currentSlide - 1); }
+            else if (e.key === 'Home') this.showSlide(0);
+            else if (e.key === 'End') this.showSlide(this.slides.length - 1);
+        });
+    }
+    setupTouchNav() {
+        let sx = 0, sy = 0;
+        document.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+        document.addEventListener('touchend', e => {
+            if (document.body.classList.contains('editing')) return;
+            const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 50) return;
+            const fwd = Math.abs(dx) > Math.abs(dy) ? dx < 0 : dy < 0;
+            this.showSlide(this.currentSlide + (fwd ? 1 : -1));
+        });
+    }
+    setupWheelNav() {
+        let locked = false;
+        document.addEventListener('wheel', e => {
+            if (locked || Math.abs(e.deltaY) < 30 || document.body.classList.contains('editing')) return;
+            locked = true;
+            this.showSlide(this.currentSlide + (e.deltaY > 0 ? 1 : -1));
+            setTimeout(() => { locked = false; }, 700);
+        }, { passive: true });
+    }
+    showSlide(index) {
+        this.currentSlide = Math.max(0, Math.min(index, this.slides.length - 1));
+        this.slides.forEach((s, i) => {
+            const on = i === this.currentSlide;
+            s.classList.toggle('active', on);
+            s.classList.toggle('visible', on);
+            s.setAttribute('aria-hidden', on ? 'false' : 'true');
+        });
+        this.progress.style.width = ((this.currentSlide + 1) / this.slides.length * 100) + '%';
+        history.replaceState(null, '', '#' + (this.currentSlide + 1));
+    }
+}
+
+/* ===========================================
+   === INLINE EDITOR ===
+   Hover the top-left corner or press E to toggle. Text edits auto-save
+   to localStorage; Ctrl/Cmd+S downloads the edited HTML file.
+   =========================================== */
+class InlineEditor {
+    constructor() {
+        this.isActive = false;
+        this.key = 'pricing-deck-edits-v2';
+        this.selector = '.slide h1, .slide h2, .slide h3, .slide p, .slide td, .slide th, .slide .num, .slide .label, .slide .label-mono, .slide .topline, .slide .kicker, .slide .tag, .slide .who, .slide .chip, .slide .copy';
+        this.toggleBtn = document.getElementById('editToggle');
+        this.restore();
+    }
+    restore() {
+        try {
+            const saved = JSON.parse(localStorage.getItem(this.key) || '{}');
+            document.querySelectorAll('.slide').forEach((s, i) => { if (saved[i]) s.innerHTML = saved[i]; });
+        } catch (_) { /* corrupt or blocked storage: keep authored content */ }
+    }
+    persist() {
+        clearTimeout(this.t);
+        this.t = setTimeout(() => {
+            const out = {};
+            document.querySelectorAll('.slide').forEach((s, i) => {
+                const c = s.cloneNode(true);
+                c.querySelectorAll('[contenteditable]').forEach(n => n.removeAttribute('contenteditable'));
+                out[i] = c.innerHTML;
+            });
+            try { localStorage.setItem(this.key, JSON.stringify(out)); } catch (_) { /* storage full or blocked */ }
+        }, 400);
+    }
+    toggleEditMode() {
+        this.isActive = !this.isActive;
+        document.body.classList.toggle('editing', this.isActive);
+        this.toggleBtn.classList.toggle('active', this.isActive);
+        document.querySelectorAll(this.selector).forEach(n => {
+            if (this.isActive) n.setAttribute('contenteditable', 'true');
+            else n.removeAttribute('contenteditable');
+        });
+        if (!this.isActive) { this.toggleBtn.classList.remove('show'); this.persist(); }
+    }
+    saveFile() {
+        if (this.isActive) this.toggleEditMode();
+        const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+        a.download = 'pricing-deck.html';
+        a.click();
+        URL.revokeObjectURL(a.href);
+    }
+}
+
+/* ===========================================
+   === BOOT ===
+   Order matters: restore edits → draw SVGs → start navigation.
+   =========================================== */
+const editor = new InlineEditor();
+document.querySelectorAll('svg[data-hyphae]').forEach(svg => drawHyphae(svg, HYPHAE[svg.dataset.hyphae]));
+buildCharts();
+const deck = new SlidePresentation();
+
+document.addEventListener('input', e => { if (e.target.isContentEditable) editor.persist(); });
+document.getElementById('editToggle').addEventListener('click', () => editor.toggleEditMode());
+const hotzone = document.querySelector('.edit-hotzone');
+const editToggle = document.getElementById('editToggle');
+let hideTimeout = null;
+hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); editToggle.classList.add('show'); });
+hotzone.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+editToggle.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+editToggle.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+hotzone.addEventListener('click', () => editor.toggleEditMode());
+document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) { e.preventDefault(); editor.saveFile(); return; }
+    if ((e.key === 'e' || e.key === 'E') && !e.target.isContentEditable && !e.ctrlKey && !e.metaKey) editor.toggleEditMode();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+{
+  "title": "Mushroom beverage v2, DTC scenario: does paid DTC pay back at $0.90 COGS after the first run, with zero unpaid demand?",
+  "headline": "No. LTV/CAC is only 0.23-0.52 at DTC $3.00-$5.00, so every ad dollar lowers P(break-even at m18) below the $0-ad 37%; no spend keeps it at 70%. Paid DTC adds profit only at CAC <= $22.3 (at $5.00) and meets the 70% bar only at CAC <= $18.0, both below the $25-80 research range.",
+  "rows": [
+    {
+      "scenario": "No DTC ads (any DTC price): v2 closest plan",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0 launch, $0/mo DTC ads",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41)",
+      "prices": "$3.49 / no ads / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "37%",
+      "status": "bad"
+    },
+    {
+      "scenario": "$2k/mo DTC ads at $5.00 (best price): LTV/CAC 0.52, 7k DTC cans, mean profit -$21.8k",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0 launch, $2k/mo DTC ads",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41)",
+      "prices": "$3.49 / $5.00 / $5.00",
+      "cans": "58k",
+      "p_velocity": "78%",
+      "p_breakeven": "10%",
+      "status": "bad"
+    },
+    {
+      "scenario": "$5k/mo DTC ads at $5.00: 17k DTC cans, mean profit -$50.5k",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0 launch, $5k/mo DTC ads",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41)",
+      "prices": "$3.49 / $5.00 / $5.00",
+      "cans": "69k",
+      "p_velocity": "78%",
+      "p_breakeven": "2%",
+      "status": "bad"
+    },
+    {
+      "scenario": "$10k/mo DTC ads at $5.00: 35k DTC cans, mean profit -$98.3k",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0 launch, $10k/mo DTC ads",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41)",
+      "prices": "$3.49 / $5.00 / $5.00",
+      "cans": "86k",
+      "p_velocity": "78%",
+      "p_breakeven": "1%",
+      "status": "bad"
+    },
+    {
+      "scenario": "$20k/mo DTC ads at $5.00: 70k DTC cans, mean profit -$194.1k",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0 launch, $20k/mo DTC ads",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41)",
+      "prices": "$3.49 / $5.00 / $5.00",
+      "cans": "121k",
+      "p_velocity": "78%",
+      "p_breakeven": "1%",
+      "status": "bad"
+    },
+    {
+      "scenario": "$20k/mo DTC ads at $3.00 (most volume): LTV/CAC 0.23, 157k DTC cans, mean profit -$287.2k; DTC $3.00 fails the strict $1.30 floor ($0.09/can)",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0 launch, $20k/mo DTC ads",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41)",
+      "prices": "$3.49 / $3.00 / $5.00",
+      "cans": "209k",
+      "p_velocity": "78%",
+      "p_breakeven": "0%",
+      "status": "bad"
+    },
+    {
+      "scenario": "CAC payback point: CAC pinned at $22.3 (below the $25-80 range), $5k/mo at $5.00. Ads just add m18 profit (LTV/CAC 1.11)",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0 launch, $5k/mo DTC ads",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41)",
+      "prices": "$3.49 / $5.00 / $5.00",
+      "cans": "88k",
+      "p_velocity": "78%",
+      "p_breakeven": "44%",
+      "status": "bad"
+    },
+    {
+      "scenario": "CAC that meets the 70% bar: CAC pinned at $18.0, $5k/mo at $5.00. LTV/CAC 1.37, mean profit +$19.1k; needs CAC below the research range",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0 launch, $5k/mo DTC ads",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41)",
+      "prices": "$3.49 / $5.00 / $5.00",
+      "cans": "97k",
+      "p_velocity": "78%",
+      "p_breakeven": "70%",
+      "status": "warn"
+    }
+  ]
+}

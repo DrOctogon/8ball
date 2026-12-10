@@ -1,0 +1,171 @@
+{
+  "title": "Mushroom beverage ideal launch plan: one model end to end (supply, phased retail, DTC cohorts, Amazon)",
+  "headline": "As specified ($50k budget, no unpaid DTC demand) no plan meets the brief. The ideal plan does: pilot runs in months 1-6, 50k-can runs from month 7, $0 launch budget and about 250-300 unpaid DTC orders a month. That gives an 85.5% chance of break-even and 82k cans, with every floor met.",
+  "rows": [
+    {
+      "scenario": "IDEAL PLAN: pilot runs m1-6, then 50k runs; $0 budget; 300 unpaid DTC orders/mo (ideal-plan.8ball.yaml)",
+      "cogs": "$1.50 pilot / $1.05 scale",
+      "budget": "$0",
+      "retail_floor": "Yes (from m7)",
+      "prices": "$3.49 / $5.00 / $4.50",
+      "cans": "82k",
+      "p_velocity": "78%",
+      "p_breakeven": "86%",
+      "status": "good"
+    },
+    {
+      "scenario": "Ideal plan, 250 unpaid DTC orders/mo",
+      "cogs": "$1.50 / $1.05",
+      "budget": "$0",
+      "retail_floor": "Yes (from m7)",
+      "prices": "$3.49 / $5.00 / $4.50",
+      "cans": "78k",
+      "p_velocity": "78%",
+      "p_breakeven": "74%",
+      "status": "good"
+    },
+    {
+      "scenario": "Ideal plan, 200 unpaid DTC orders/mo",
+      "cogs": "$1.50 / $1.05",
+      "budget": "$0",
+      "retail_floor": "Yes (from m7)",
+      "prices": "$3.49 / $5.00 / $4.50",
+      "cans": "73k",
+      "p_velocity": "78%",
+      "p_breakeven": "58%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Ideal plan + $25k budget, 400 unpaid DTC orders/mo",
+      "cogs": "$1.50 / $1.05",
+      "budget": "$25k",
+      "retail_floor": "Yes (from m7)",
+      "prices": "$3.49 / $5.00 / $4.50",
+      "cans": "92k",
+      "p_velocity": "78%",
+      "p_breakeven": "80%",
+      "status": "good"
+    },
+    {
+      "scenario": "Ideal plan + $50k budget, 400 unpaid DTC orders/mo",
+      "cogs": "$1.50 / $1.05",
+      "budget": "$50k",
+      "retail_floor": "Yes (from m7)",
+      "prices": "$3.49 / $5.00 / $4.50",
+      "cans": "92k",
+      "p_velocity": "78%",
+      "p_breakeven": "50%",
+      "status": "bad"
+    },
+    {
+      "scenario": "A: as specified (one run size from month 1)",
+      "cogs": "$1.05 x tri(0.9,1,1.2) at 50k runs from m1",
+      "budget": "$50k",
+      "retail_floor": "met in all 4 channels",
+      "prices": "retail $3.59 / DTC $3.00 / Amazon $5.00; DTC ads $0/mo",
+      "cans": "48k",
+      "p_velocity": "74%",
+      "p_breakeven": "0%",
+      "status": "bad"
+    },
+    {
+      "scenario": "B: pilot phase m1-6, scale runs m7+ (pilot-phase floor exempt), closest point",
+      "cogs": "$1.50 pilot (7.2k runs) m1-6; $1.05 x tri(0.9,1,1.2) at 50k runs m7+",
+      "budget": "$50k",
+      "retail_floor": "exempt m1-6 (pilot); met m7+",
+      "prices": "retail $3.59 / DTC $3.70 / Amazon $5.00; DTC ads $0/mo",
+      "cans": "48k",
+      "p_velocity": "74%",
+      "p_breakeven": "0%",
+      "status": "warn"
+    },
+    {
+      "scenario": "B alt: 25k runs from m7, same prices",
+      "cogs": "$1.50 pilot (7.2k runs) m1-6; $1.20 x tri(0.9,1,1.2) at 25k runs m7+",
+      "budget": "$50k",
+      "retail_floor": "exempt m1-6; distributor floor FAILS at $1.20 COGS",
+      "prices": "retail $3.59 / DTC $3.70 / Amazon $5.00; DTC ads $0/mo",
+      "cans": "48k",
+      "p_velocity": "74%",
+      "p_breakeven": "0%",
+      "status": "bad"
+    },
+    {
+      "scenario": "B alt: 100k runs from m7, same prices",
+      "cogs": "$1.50 pilot (7.2k runs) m1-6; $0.92 x tri(0.9,1,1.2) at 100k runs m7+",
+      "budget": "$50k",
+      "retail_floor": "exempt m1-6; met m7+",
+      "prices": "retail $3.59 / DTC $3.70 / Amazon $5.00; DTC ads $0/mo",
+      "cans": "48k",
+      "p_velocity": "74%",
+      "p_breakeven": "0%",
+      "status": "bad"
+    },
+    {
+      "scenario": "B alt: 250k runs from m7, same prices",
+      "cogs": "$1.50 pilot (7.2k runs) m1-6; $0.75 x tri(0.9,1,1.2) at 250k runs m7+",
+      "budget": "$50k",
+      "retail_floor": "exempt m1-6; met m7+",
+      "prices": "retail $3.59 / DTC $3.70 / Amazon $5.00; DTC ads $0/mo",
+      "cans": "48k",
+      "p_velocity": "74%",
+      "p_breakeven": "0%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Break point: unpaid DTC >= 477 orders/month (12-packs at $3.00)",
+      "cogs": "$1.50 pilot (7.2k runs) m1-6; $1.05 x tri(0.9,1,1.2) at 50k runs m7+",
+      "budget": "$50k",
+      "retail_floor": "exempt m1-6; met m7+",
+      "prices": "retail $3.49 / DTC $5.00 / Amazon $4.50; DTC ads $0/mo",
+      "cans": "99k",
+      "p_velocity": "78%",
+      "p_breakeven": "71%",
+      "status": "warn"
+    },
+    {
+      "scenario": "Break point: base velocity mode >= 8.65 u/s/w (triangular x4.945)",
+      "cogs": "$1.50 pilot (7.2k runs) m1-6; $1.05 x tri(0.9,1,1.2) at 50k runs m7+",
+      "budget": "$50k",
+      "retail_floor": "exempt m1-6; met m7+",
+      "prices": "retail $4.99 / DTC $4.80 / Amazon $5.00; DTC ads $0/mo",
+      "cans": "151k",
+      "p_velocity": "100%",
+      "p_breakeven": "70%",
+      "status": "warn"
+    },
+    {
+      "scenario": "Break point: scale COGS - none (tiers x0.2 = $0.15-0.24 still fails)",
+      "cogs": "$1.50 pilot m1-6; $0.24 at 25k runs m7+ (tiers x0.2)",
+      "budget": "$50k",
+      "retail_floor": "exempt m1-6; met m7+",
+      "prices": "retail $2.99 / DTC $2.60 / Amazon $5.00; DTC ads $0/mo",
+      "cans": "70k",
+      "p_velocity": "90%",
+      "p_breakeven": "17%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Break point: sellable window 12 months instead of 9 - not enough",
+      "cogs": "$1.50 pilot (7.2k runs) m1-6; $0.92 x tri(0.9,1,1.2) at 100k runs m7+",
+      "budget": "$50k",
+      "retail_floor": "exempt m1-6; met m7+",
+      "prices": "retail $3.59 / DTC $3.90 / Amazon $4.90; DTC ads $0/mo",
+      "cans": "49k",
+      "p_velocity": "74%",
+      "p_breakeven": "0%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Extra: launch budget $0 and overhead $0",
+      "cogs": "$1.50 pilot (7.2k runs) m1-6; $1.05 x tri(0.9,1,1.2) at 50k runs m7+",
+      "budget": "$0 (+$0 overhead)",
+      "retail_floor": "exempt m1-6; met m7+",
+      "prices": "retail $3.59 / DTC $3.70 / Amazon $5.00; DTC ads $0/mo",
+      "cans": "48k",
+      "p_velocity": "74%",
+      "p_breakeven": "37%",
+      "status": "bad"
+    }
+  ]
+}

@@ -1,0 +1,267 @@
+Sobol indices · N = 8192 · 106496 evaluations · seed 1
+
+total_units  (variance 662,713,621.58)
+  assumption             first-order       total
+  base_velocity                0.827       0.862
+  target_doors                 0.044       0.077
+  amazon_base_packs            0.053       0.057
+  elasticity                   0.034       0.041
+  self_dist_doors              0.001       0.001
+  cogs_multiplier              0.000       0.000
+  self_dist_cost               0.000       0.000
+  cac                          0.000       0.000
+  repeat_share                 0.000       0.000
+  repeat_retention             0.000       0.000
+  dtc_ship_per_pack            0.000       0.000
+
+retail_velocity  (variance 0.4787)
+  assumption             first-order       total
+  base_velocity                0.999       0.999
+  elasticity                   0.001       0.001
+  cogs_multiplier              0.000       0.000
+  self_dist_doors              0.000       0.000
+  target_doors                 0.000       0.000
+  self_dist_cost               0.000       0.000
+  cac                          0.000       0.000
+  repeat_share                 0.000       0.000
+  repeat_retention             0.000       0.000
+  dtc_ship_per_pack            0.000       0.000
+  amazon_base_packs            0.000       0.000
+
+cumulative_profit_m18  (variance 436,242,877.27)
+  assumption             first-order       total
+  base_velocity                0.281       0.621
+  amazon_base_packs            0.204       0.571
+  elasticity                   0.096       0.462
+  self_dist_doors             -0.006       0.092
+  target_doors                 0.002       0.054
+  cogs_multiplier              0.032       0.037
+  self_dist_cost              -0.000       0.000
+  cac                         -0.000       0.000
+  repeat_share                -0.000       0.000
+  repeat_retention            -0.000       0.000
+  dtc_ship_per_pack           -0.000       0.000
+  ≈39% of variance comes from interactions between assumptions
+
+peak_cash_need  (variance 338,752,334.53)
+  assumption             first-order       total
+  amazon_base_packs            0.179       0.647
+  base_velocity                0.192       0.600
+  elasticity                   0.070       0.542
+  self_dist_doors             -0.009       0.120
+  cogs_multiplier              0.103       0.107
+  target_doors                 0.007       0.056
+  self_dist_cost               0.000       0.000
+  cac                          0.000       0.000
+  repeat_share                 0.000       0.000
+  repeat_retention             0.000       0.000
+  dtc_ship_per_pack            0.000       0.000
+  ≈46% of variance comes from interactions between assumptions
+
+breakeven_month  (variance 0)
+  assumption             first-order       total
+  cogs_multiplier              0.000       0.000
+  elasticity                   0.000       0.000
+  base_velocity                0.000       0.000
+  self_dist_doors              0.000       0.000
+  target_doors                 0.000       0.000
+  self_dist_cost               0.000       0.000
+  cac                          0.000       0.000
+  repeat_share                 0.000       0.000
+  repeat_retention             0.000       0.000
+  dtc_ship_per_pack            0.000       0.000
+  amazon_base_packs            0.000       0.000
+  ≈100% of variance comes from interactions between assumptions
+
+inventory_writeoff  (variance 210,687,736.70)
+  assumption             first-order       total
+  base_velocity                0.319       0.888
+  amazon_base_packs            0.027       0.629
+  elasticity                   0.013       0.594
+  self_dist_doors             -0.001       0.152
+  target_doors                 0.022       0.095
+  cogs_multiplier              0.000       0.000
+  self_dist_cost               0.000       0.000
+  cac                          0.000       0.000
+  repeat_share                 0.000       0.000
+  repeat_retention             0.000       0.000
+  dtc_ship_per_pack            0.000       0.000
+  ≈62% of variance comes from interactions between assumptions
+
+ending_inventory  (variance 61,123,081.73)
+  assumption             first-order       total
+  base_velocity                0.358       0.937
+  target_doors                -0.015       0.470
+  amazon_base_packs           -0.006       0.443
+  elasticity                   0.029       0.428
+  self_dist_doors              0.010       0.141
+  cogs_multiplier              0.000       0.000
+  self_dist_cost               0.000       0.000
+  cac                          0.000       0.000
+  repeat_share                 0.000       0.000
+  repeat_retention             0.000       0.000
+  dtc_ship_per_pack            0.000       0.000
+  ≈62% of variance comes from interactions between assumptions
+
+production_runs  (variance 0.5239)
+  assumption             first-order       total
+  amazon_base_packs            0.315       0.501
+  base_velocity                0.305       0.475
+  elasticity                   0.158       0.337
+  self_dist_doors              0.015       0.070
+  target_doors                -0.020       0.050
+  cogs_multiplier              0.000       0.000
+  self_dist_cost               0.000       0.000
+  cac                          0.000       0.000
+  repeat_share                 0.000       0.000
+  repeat_retention             0.000       0.000
+  dtc_ship_per_pack            0.000       0.000
+  ≈23% of variance comes from interactions between assumptions
+
+blended_cogs  (variance 0.8902)
+  assumption             first-order       total
+  base_velocity                0.405       0.874
+  amazon_base_packs            0.038       0.587
+  elasticity                   0.012       0.546
+  self_dist_doors             -0.001       0.130
+  target_doors                 0.006       0.025
+  cogs_multiplier              0.008       0.012
+  self_dist_cost               0.000       0.000
+  cac                          0.000       0.000
+  repeat_share                 0.000       0.000
+  repeat_retention             0.000       0.000
+  dtc_ship_per_pack            0.000       0.000
+  ≈53% of variance comes from interactions between assumptions
+
+retail_units_total  (variance 602,611,537.48)
+  assumption             first-order       total
+  base_velocity                0.910       0.948
+  target_doors                 0.048       0.085
+  elasticity                   0.000       0.003
+  self_dist_doors              0.001       0.001
+  cogs_multiplier              0.000       0.000
+  self_dist_cost               0.000       0.000
+  cac                          0.000       0.000
+  repeat_share                 0.000       0.000
+  repeat_retention             0.000       0.000
+  dtc_ship_per_pack            0.000       0.000
+  amazon_base_packs            0.000       0.000
+
+dtc_units_total  (variance 0)
+  assumption             first-order       total
+  cogs_multiplier              0.000       0.000
+  elasticity                   0.000       0.000
+  base_velocity                0.000       0.000
+  self_dist_doors              0.000       0.000
+  target_doors                 0.000       0.000
+  self_dist_cost               0.000       0.000
+  cac                          0.000       0.000
+  repeat_share                 0.000       0.000
+  repeat_retention             0.000       0.000
+  dtc_ship_per_pack            0.000       0.000
+  amazon_base_packs            0.000       0.000
+  ≈100% of variance comes from interactions between assumptions
+
+amazon_units_total  (variance 54,645,445.33)
+  assumption             first-order       total
+  amazon_base_packs            0.637       0.690
+  elasticity                   0.311       0.363
+  base_velocity               -0.000       0.000
+  target_doors                -0.000       0.000
+  self_dist_doors             -0.000       0.000
+  cogs_multiplier              0.000       0.000
+  self_dist_cost               0.000       0.000
+  cac                          0.000       0.000
+  repeat_share                 0.000       0.000
+  repeat_retention             0.000       0.000
+  dtc_ship_per_pack            0.000       0.000
+  ≈5% of variance comes from interactions between assumptions
+
+final_doors  (variance 35,045.18)
+  assumption             first-order       total
+  base_velocity                0.859       0.910
+  target_doors                 0.088       0.131
+  elasticity                  -0.001       0.008
+  self_dist_doors              0.000       0.000
+  cogs_multiplier              0.000       0.000
+  self_dist_cost               0.000       0.000
+  cac                          0.000       0.000
+  repeat_share                 0.000       0.000
+  repeat_retention             0.000       0.000
+  dtc_ship_per_pack            0.000       0.000
+  amazon_base_packs            0.000       0.000
+  ≈5% of variance comes from interactions between assumptions
+
+dtc_ltv_to_cac  (variance 0.0088)
+  assumption             first-order       total
+  cac                          0.798       0.809
+  elasticity                   0.083       0.088
+  repeat_retention             0.064       0.069
+  repeat_share                 0.043       0.047
+  cogs_multiplier              0.000       0.000
+  base_velocity                0.000       0.000
+  self_dist_doors              0.000       0.000
+  target_doors                 0.000       0.000
+  self_dist_cost               0.000       0.000
+  dtc_ship_per_pack            0.000       0.000
+  amazon_base_packs            0.000       0.000
+
+self_dist_contribution  (variance 6.9897e-30)
+  assumption             first-order       total
+  cogs_multiplier              0.000       0.000
+  elasticity                   0.000       0.000
+  base_velocity                0.000       0.000
+  self_dist_doors              0.000       0.000
+  target_doors                 0.000       0.000
+  self_dist_cost               0.000       0.000
+  cac                          0.000       0.000
+  repeat_share                 0.000       0.000
+  repeat_retention             0.000       0.000
+  dtc_ship_per_pack            0.000       0.000
+  amazon_base_packs            0.000       0.000
+  ≈100% of variance comes from interactions between assumptions
+
+distributor_contribution  (variance 4.0543e-27)
+  assumption             first-order       total
+  cogs_multiplier              0.000       0.000
+  elasticity                   0.000       0.000
+  base_velocity                0.000       0.000
+  self_dist_doors              0.000       0.000
+  target_doors                 0.000       0.000
+  self_dist_cost               0.000       0.000
+  cac                          0.000       0.000
+  repeat_share                 0.000       0.000
+  repeat_retention             0.000       0.000
+  dtc_ship_per_pack            0.000       0.000
+  amazon_base_packs            0.000       0.000
+  ≈100% of variance comes from interactions between assumptions
+
+dtc_contribution  (variance 2.2532e-26)
+  assumption             first-order       total
+  cogs_multiplier              0.000       0.000
+  elasticity                   0.000       0.000
+  base_velocity                0.000       0.000
+  self_dist_doors              0.000       0.000
+  target_doors                 0.000       0.000
+  self_dist_cost               0.000       0.000
+  cac                          0.000       0.000
+  repeat_share                 0.000       0.000
+  repeat_retention             0.000       0.000
+  dtc_ship_per_pack            0.000       0.000
+  amazon_base_packs            0.000       0.000
+  ≈100% of variance comes from interactions between assumptions
+
+amazon_contribution  (variance 4.9801e-26)
+  assumption             first-order       total
+  cogs_multiplier              0.000       0.000
+  elasticity                   0.000       0.000
+  base_velocity                0.000       0.000
+  self_dist_doors              0.000       0.000
+  target_doors                 0.000       0.000
+  self_dist_cost               0.000       0.000
+  cac                          0.000       0.000
+  repeat_share                 0.000       0.000
+  repeat_retention             0.000       0.000
+  dtc_ship_per_pack            0.000       0.000
+  amazon_base_packs            0.000       0.000
+  ≈100% of variance comes from interactions between assumptions

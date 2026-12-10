@@ -1,0 +1,200 @@
+
+## A: as specified (one run size from month 1)
+work/row0.8ball.yaml
+retail $3.59 / DTC $3.00 / Amazon $5.00; DTC ads $0/mo | P(vel>=1.5) 0.7402 | P(profit>0) 0.0
+  total_units                mean     48,102.23  P10     14,715.40  P50     45,647.18  P90     84,221.89
+  cumulative_profit_m18      mean   -107,429.46  P10   -127,382.93  P50   -110,059.16  P90    -83,169.56
+  peak_cash_need             mean    160,056.63  P10    141,228.39  P50    160,940.73  P90    177,542.21
+  breakeven_month            mean         19.00  P10         19.00  P50         19.00  P90         19.00
+  inventory_writeoff         mean     36,578.48  P10     29,636.21  P50     37,051.02  P90     42,945.12
+  ending_inventory           mean     30,649.29  P10     11,547.10  P50     30,926.92  P90     47,509.85
+  blended_cogs               mean          2.67  P10          1.54  P50          2.12  P90          4.79
+  retail_units_total         mean     33,943.60  P10      3,784.46  P50     31,587.42  P90     69,186.56
+  dtc_units_total            mean          0.00  P10          0.00  P50          0.00  P90          0.00
+  amazon_units_total         mean     14,158.63  P10      6,099.02  P50     12,679.93  P90     24,391.05
+  final_doors                mean        316.95  P10         43.30  P50        348.08  P90        541.05
+  dtc_ltv_to_cac             mean          0.16  P10          0.11  P50          0.16  P90          0.22
+  self_dist_contribution     mean          0.49  P10          0.49  P50          0.49  P90          0.49
+  distributor_contribution   mean          0.30  P10          0.30  P50          0.30  P90          0.30
+  dtc_contribution           mean          0.34  P10          0.34  P50          0.34  P90          0.34
+  amazon_contribution        mean          1.52  P10          1.52  P50          1.52  P90          1.52
+
+## B: pilot phase m1-6, scale runs m7+ (pilot-phase floor exempt), closest point
+work/row1.8ball.yaml
+retail $3.59 / DTC $3.70 / Amazon $5.00; DTC ads $0/mo | P(vel>=1.5) 0.7402 | P(profit>0) 0.0
+  total_units                mean     48,102.23  P10     14,715.40  P50     45,647.18  P90     84,221.89
+  cumulative_profit_m18      mean    -85,269.59  P10   -115,548.00  P50    -83,518.78  P90    -59,987.44
+  peak_cash_need             mean    140,279.52  P10    117,958.94  P50    137,473.99  P90    167,795.33
+  breakeven_month            mean         19.00  P10         19.00  P50         19.00  P90         19.00
+  inventory_writeoff         mean     15,895.26  P10          0.00  P50     15,452.43  P90     37,391.28
+  ending_inventory           mean     40,206.75  P10     30,161.21  P50     42,173.48  P90     47,261.67
+  blended_cogs               mean          1.90  P10          1.18  P50          1.62  P90          2.85
+  retail_units_total         mean     33,943.60  P10      3,784.46  P50     31,587.42  P90     69,186.56
+  dtc_units_total            mean          0.00  P10          0.00  P50          0.00  P90          0.00
+  amazon_units_total         mean     14,158.63  P10      6,099.02  P50     12,679.93  P90     24,391.05
+  final_doors                mean        316.95  P10         43.30  P50        348.08  P90        541.05
+  dtc_ltv_to_cac             mean          0.35  P10          0.24  P50          0.33  P90          0.48
+  self_dist_contribution     mean          0.04  P10          0.04  P50          0.04  P90          0.04
+  distributor_contribution   mean          0.30  P10          0.30  P50          0.30  P90          0.30
+  dtc_contribution           mean          1.02  P10          1.02  P50          1.02  P90          1.02
+  amazon_contribution        mean          1.52  P10          1.52  P50          1.52  P90          1.52
+
+## B alt: 25k runs from m7, same prices
+work/row2.8ball.yaml
+retail $3.59 / DTC $3.70 / Amazon $5.00; DTC ads $0/mo | P(vel>=1.5) 0.7402 | P(profit>0) 0.0
+  total_units                mean     48,102.23  P10     14,715.40  P50     45,647.18  P90     84,221.89
+  cumulative_profit_m18      mean    -75,546.66  P10    -90,962.02  P50    -76,245.79  P90    -60,494.42
+  peak_cash_need             mean    109,388.49  P10     95,183.15  P50    109,611.17  P90    123,152.23
+  breakeven_month            mean         19.00  P10         19.00  P50         19.00  P90         19.00
+  inventory_writeoff         mean      2,692.32  P10          0.00  P50          0.00  P90     12,391.28
+  ending_inventory           mean     18,584.69  P10      9,560.84  P50     19,216.08  P90     26,178.68
+  blended_cogs               mean          1.55  P10          1.25  P50          1.37  P90          2.09
+  retail_units_total         mean     33,943.60  P10      3,784.46  P50     31,587.42  P90     69,186.56
+  dtc_units_total            mean          0.00  P10          0.00  P50          0.00  P90          0.00
+  amazon_units_total         mean     14,158.63  P10      6,099.02  P50     12,679.93  P90     24,391.05
+  final_doors                mean        316.95  P10         43.30  P50        348.08  P90        541.05
+  dtc_ltv_to_cac             mean          0.30  P10          0.21  P50          0.28  P90          0.41
+  self_dist_contribution     mean          0.04  P10          0.04  P50          0.04  P90          0.04
+  distributor_contribution   mean          0.15  P10          0.15  P50          0.15  P90          0.15
+  dtc_contribution           mean          0.87  P10          0.87  P50          0.87  P90          0.87
+  amazon_contribution        mean          1.37  P10          1.37  P50          1.37  P90          1.37
+
+## B alt: 100k runs from m7, same prices
+work/row3.8ball.yaml
+retail $3.59 / DTC $3.70 / Amazon $5.00; DTC ads $0/mo | P(vel>=1.5) 0.7402 | P(profit>0) 0.0
+  total_units                mean     48,102.23  P10     14,715.40  P50     45,647.18  P90     84,221.89
+  cumulative_profit_m18      mean   -121,270.75  P10   -161,194.79  P50   -126,616.03  P90    -71,236.18
+  peak_cash_need             mean    215,255.57  P10    166,516.15  P50    219,552.64  P90    256,138.32
+  breakeven_month            mean         19.00  P10         19.00  P50         19.00  P90         19.00
+  inventory_writeoff         mean     56,349.01  P10        774.88  P50     65,452.43  P90     87,391.28
+  ending_inventory           mean     89,963.00  P10     80,106.39  P50     91,679.82  P90     97,094.37
+  blended_cogs               mean          2.82  P10          1.48  P50          2.33  P90          4.49
+  retail_units_total         mean     33,943.60  P10      3,784.46  P50     31,587.42  P90     69,186.56
+  dtc_units_total            mean          0.00  P10          0.00  P50          0.00  P90          0.00
+  amazon_units_total         mean     14,158.63  P10      6,099.02  P50     12,679.93  P90     24,391.05
+  final_doors                mean        316.95  P10         43.30  P50        348.08  P90        541.05
+  dtc_ltv_to_cac             mean          0.39  P10          0.27  P50          0.38  P90          0.54
+  self_dist_contribution     mean          0.04  P10          0.04  P50          0.04  P90          0.04
+  distributor_contribution   mean          0.43  P10          0.43  P50          0.43  P90          0.43
+  dtc_contribution           mean          1.15  P10          1.15  P50          1.15  P90          1.15
+  amazon_contribution        mean          1.65  P10          1.65  P50          1.65  P90          1.65
+
+## B alt: 250k runs from m7, same prices
+work/row4.8ball.yaml
+retail $3.59 / DTC $3.70 / Amazon $5.00; DTC ads $0/mo | P(vel>=1.5) 0.7402 | P(profit>0) 0.0
+  total_units                mean     48,102.23  P10     14,715.40  P50     45,647.18  P90     84,221.89
+  cumulative_profit_m18      mean   -216,430.27  P10   -276,798.25  P50   -237,965.74  P90    -90,253.19
+  peak_cash_need             mean    409,936.95  P10    278,891.38  P50    428,751.28  P90    478,664.18
+  breakeven_month            mean         19.00  P10         19.00  P50         19.00  P90         19.00
+  inventory_writeoff         mean    180,432.76  P10        788.48  P50    215,452.43  P90    237,391.28
+  ending_inventory           mean    239,959.26  P10    230,102.30  P50    241,679.82  P90    247,094.37
+  blended_cogs               mean          5.20  P10          1.99  P50          4.24  P90          8.70
+  retail_units_total         mean     33,943.60  P10      3,784.46  P50     31,587.42  P90     69,186.56
+  dtc_units_total            mean          0.00  P10          0.00  P50          0.00  P90          0.00
+  amazon_units_total         mean     14,158.63  P10      6,099.02  P50     12,679.93  P90     24,391.05
+  final_doors                mean        316.95  P10         43.30  P50        348.08  P90        541.05
+  dtc_ltv_to_cac             mean          0.45  P10          0.31  P50          0.43  P90          0.62
+  self_dist_contribution     mean          0.04  P10          0.04  P50          0.04  P90          0.04
+  distributor_contribution   mean          0.60  P10          0.60  P50          0.60  P90          0.60
+  dtc_contribution           mean          1.32  P10          1.32  P50          1.32  P90          1.32
+  amazon_contribution        mean          1.82  P10          1.82  P50          1.82  P90          1.82
+
+## Break point: unpaid DTC >= 477 orders/month (12-packs at $3.00)
+work/row5.8ball.yaml
+retail $3.49 / DTC $5.00 / Amazon $4.50; DTC ads $0/mo | P(vel>=1.5) 0.7758 | P(profit>0) 0.7066
+  total_units                mean     99,293.09  P10     61,790.79  P50     97,301.24  P90    139,526.74
+  cumulative_profit_m18      mean     16,729.27  P10    -22,252.96  P50     16,573.85  P90     54,773.69
+  peak_cash_need             mean     88,315.92  P10     76,692.55  P50     88,590.97  P90     99,360.41
+  breakeven_month            mean         15.13  P10         11.00  P50         15.00  P90         19.00
+  inventory_writeoff         mean      7,027.92  P10          0.00  P50          0.00  P90     23,667.68
+  ending_inventory           mean     34,930.26  P10     18,561.78  P50     35,987.04  P90     47,636.44
+  blended_cogs               mean          1.36  P10          1.16  P50          1.27  P90          1.71
+  retail_units_total         mean     37,077.73  P10      3,984.13  P50     34,235.30  P90     73,794.46
+  dtc_units_total            mean     45,575.17  P10     34,310.03  P50     45,396.30  P90     57,235.79
+  amazon_units_total         mean     16,640.20  P10      7,422.77  P50     15,101.37  P90     28,173.74
+  final_doors                mean        336.29  P10         44.38  P50        363.87  P90        555.53
+  dtc_ltv_to_cac             mean          0.49  P10          0.31  P50          0.46  P90          0.70
+  self_dist_contribution     mean         -0.02  P10         -0.02  P50         -0.02  P90         -0.02
+  distributor_contribution   mean          0.26  P10          0.26  P50          0.26  P90          0.26
+  dtc_contribution           mean          2.28  P10          2.28  P50          2.28  P90          2.28
+  amazon_contribution        mean          1.19  P10          1.19  P50          1.19  P90          1.19
+
+## Break point: base velocity mode >= 8.65 u/s/w (triangular x4.945)
+work/row6.8ball.yaml
+retail $4.99 / DTC $4.80 / Amazon $5.00; DTC ads $0/mo | P(vel>=1.5) 0.9994 | P(profit>0) 0.7026
+  total_units                mean    151,239.02  P10     80,340.55  P50    143,347.61  P90    232,916.26
+  cumulative_profit_m18      mean     29,682.65  P10    -29,077.26  P50     24,483.64  P90     99,807.76
+  peak_cash_need             mean    113,452.56  P10    104,759.81  P50    113,361.22  P90    121,356.65
+  breakeven_month            mean         16.05  P10         13.00  P50         16.00  P90         19.00
+  inventory_writeoff         mean      1,126.88  P10          0.00  P50          0.00  P90          0.00
+  ending_inventory           mean     39,601.30  P10     19,263.80  P50     39,363.62  P90     59,658.07
+  blended_cogs               mean          1.18  P10          1.08  P50          1.15  P90          1.27
+  retail_units_total         mean    137,080.39  P10     68,509.52  P50    129,298.91  P90    217,224.52
+  dtc_units_total            mean          0.00  P10          0.00  P50          0.00  P90          0.00
+  amazon_units_total         mean     14,158.63  P10      6,099.02  P50     12,679.93  P90     24,391.05
+  final_doors                mean        526.21  P10        390.14  P50        517.87  P90        673.18
+  dtc_ltv_to_cac             mean          0.47  P10          0.31  P50          0.45  P90          0.67
+  self_dist_contribution     mean          0.79  P10          0.79  P50          0.79  P90          0.79
+  distributor_contribution   mean          0.87  P10          0.87  P50          0.87  P90          0.87
+  dtc_contribution           mean          2.09  P10          2.09  P50          2.09  P90          2.09
+  amazon_contribution        mean          1.52  P10          1.52  P50          1.52  P90          1.52
+
+## Break point: scale COGS - none (tiers x0.2 = $0.15-0.24 still fails)
+work/row7.8ball.yaml
+retail $2.99 / DTC $2.60 / Amazon $5.00; DTC ads $0/mo | P(vel>=1.5) 0.9002 | P(profit>0) 0.17
+  total_units                mean     70,077.92  P10     28,705.25  P50     68,170.71  P90    112,748.74
+  cumulative_profit_m18      mean    -25,283.81  P10    -56,775.66  P50    -27,210.80  P90      8,508.98
+  peak_cash_need             mean     74,717.77  P10     68,458.01  P50     74,937.65  P90     80,527.38
+  breakeven_month            mean         18.66  P10         17.00  P50         19.00  P90         19.00
+  inventory_writeoff         mean      1,136.45  P10          0.00  P50          0.00  P90      3,272.77
+  ending_inventory           mean     19,402.56  P10      9,730.64  P50     19,394.02  P90     29,276.94
+  blended_cogs               mean          0.48  P10          0.36  P50          0.43  P90          0.72
+  retail_units_total         mean     55,919.29  P10     14,486.06  P50     53,554.62  P90     98,856.43
+  dtc_units_total            mean          0.00  P10          0.00  P50          0.00  P90          0.00
+  amazon_units_total         mean     14,158.63  P10      6,099.02  P50     12,679.93  P90     24,391.05
+  final_doors                mean        421.67  P10        186.74  P50        437.81  P90        618.32
+  dtc_ltv_to_cac             mean          0.46  P10          0.32  P50          0.44  P90          0.63
+  self_dist_contribution     mean         -0.29  P10         -0.29  P50         -0.29  P90         -0.29
+  distributor_contribution   mean          0.87  P10          0.87  P50          0.87  P90          0.87
+  dtc_contribution           mean          0.76  P10          0.76  P50          0.76  P90          0.76
+  amazon_contribution        mean          2.33  P10          2.33  P50          2.33  P90          2.33
+
+## Break point: sellable window 12 months instead of 9 - not enough
+work/row8.8ball.yaml
+retail $3.59 / DTC $3.90 / Amazon $4.90; DTC ads $0/mo | P(vel>=1.5) 0.7402 | P(profit>0) 0.0
+  total_units                mean     48,545.96  P10     15,104.08  P50     46,115.46  P90     84,601.45
+  cumulative_profit_m18      mean    -67,368.85  P10    -80,973.98  P50    -68,473.92  P90    -50,655.58
+  peak_cash_need             mean    163,530.92  P10    153,649.91  P50    163,136.98  P90    173,736.00
+  breakeven_month            mean         19.00  P10         19.00  P50         19.00  P90         19.00
+  inventory_writeoff         mean         36.52  P10          0.00  P50          0.00  P90          0.00
+  ending_inventory           mean     65,601.68  P10     32,990.26  P50     66,751.68  P90     94,478.30
+  blended_cogs               mean          1.34  P10          1.09  P50          1.25  P90          1.83
+  retail_units_total         mean     33,943.60  P10      3,784.46  P50     31,587.42  P90     69,186.56
+  dtc_units_total            mean          0.00  P10          0.00  P50          0.00  P90          0.00
+  amazon_units_total         mean     14,602.36  P10      6,329.75  P50     13,097.15  P90     25,062.70
+  final_doors                mean        316.95  P10         43.30  P50        348.08  P90        541.05
+  dtc_ltv_to_cac             mean          0.42  P10          0.29  P50          0.40  P90          0.58
+  self_dist_contribution     mean          0.04  P10          0.04  P50          0.04  P90          0.04
+  distributor_contribution   mean          0.43  P10          0.43  P50          0.43  P90          0.43
+  dtc_contribution           mean          1.34  P10          1.34  P50          1.34  P90          1.34
+  amazon_contribution        mean          1.59  P10          1.59  P50          1.59  P90          1.59
+
+## Extra: launch budget $0 and overhead $0
+work/row9.8ball.yaml
+retail $3.59 / DTC $3.70 / Amazon $5.00; DTC ads $0/mo | P(vel>=1.5) 0.7402 | P(profit>0) 0.3714
+  total_units                mean     48,102.23  P10     14,715.40  P50     45,647.18  P90     84,221.89
+  cumulative_profit_m18      mean     -8,269.59  P10    -38,548.00  P50     -6,518.78  P90     17,012.56
+  peak_cash_need             mean     68,566.32  P10     52,071.16  P50     64,248.73  P90     92,693.19
+  breakeven_month            mean         15.81  P10          6.00  P50         19.00  P90         19.00
+  inventory_writeoff         mean     15,895.26  P10          0.00  P50     15,452.43  P90     37,391.28
+  ending_inventory           mean     40,206.75  P10     30,161.21  P50     42,173.48  P90     47,261.67
+  blended_cogs               mean          1.90  P10          1.18  P50          1.62  P90          2.85
+  retail_units_total         mean     33,943.60  P10      3,784.46  P50     31,587.42  P90     69,186.56
+  dtc_units_total            mean          0.00  P10          0.00  P50          0.00  P90          0.00
+  amazon_units_total         mean     14,158.63  P10      6,099.02  P50     12,679.93  P90     24,391.05
+  final_doors                mean        316.95  P10         43.30  P50        348.08  P90        541.05
+  dtc_ltv_to_cac             mean          0.35  P10          0.24  P50          0.33  P90          0.48
+  self_dist_contribution     mean          0.04  P10          0.04  P50          0.04  P90          0.04
+  distributor_contribution   mean          0.30  P10          0.30  P50          0.30  P90          0.30
+  dtc_contribution           mean          1.02  P10          1.02  P50          1.02  P90          1.02
+  amazon_contribution        mean          1.52  P10          1.52  P50          1.52  P90          1.52

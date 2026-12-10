@@ -1,0 +1,274 @@
+5000 trials · MonteCarlo · seed 1 · 31 ms · stop: TrialsReached
+
+total_units — Cans sold over 18 months
+  mean             48,102.23
+  median           45,647.18
+  std dev          25,829.68
+  P5               11,549.59
+  P95              95,014.76
+  min               5,566.67
+  max             144,348.65
+  sensitivity (contribution to variance):
+    base_velocity          87.1%  ██████████████████████████
+    amazon_base_packs       5.8%  ██
+    elasticity              3.7%  █
+    target_doors            3.3%  █
+    self_dist_doors         0.0%  
+
+retail_velocity — Retail velocity (units/store/week)
+  mean                2.0004
+  median              1.9428
+  std dev             0.6938
+  P5                  0.9379
+  P95                 3.2333
+  min                 0.5155
+  max                 3.8332
+  certainty P(1.5000 ≤ x ≤ +inf) = 74.02%
+  sensitivity (contribution to variance):
+    base_velocity          99.8%  ██████████████████████████████
+    elasticity              0.1%  
+    self_dist_doors        -0.0%  
+    repeat_retention        0.0%  
+    cac                     0.0%  
+
+cumulative_profit_m18 — Cumulative profit at month 18
+  mean            -85,269.59
+  median          -83,518.78
+  std dev          20,787.57
+  P5             -119,442.75
+  P95             -54,254.84
+  min            -134,019.34
+  max             -20,223.12
+  certainty P(0 ≤ x ≤ +inf) = 0.00%
+  sensitivity (contribution to variance):
+    amazon_base_packs      39.7%  ████████████
+    base_velocity          31.1%  █████████
+    elasticity             19.1%  ██████
+    cogs_multiplier        -6.2%  ██
+    target_doors            3.6%  █
+
+peak_cash_need — Peak cash need (most negative cumulative cash, incl. inventory)
+  mean            140,279.52
+  median          137,473.99
+  std dev          18,389.94
+  P5              114,477.11
+  P95             172,936.68
+  min             100,808.13
+  max             196,278.48
+  sensitivity (contribution to variance):
+    amazon_base_packs     -40.7%  ████████████
+    cogs_multiplier        25.4%  ████████
+    elasticity            -18.8%  ██████
+    base_velocity         -13.7%  ████
+    target_doors           -1.0%  
+
+breakeven_month — Break-even month, cumulative profit > 0 from then on (19 = not by month 18)
+  mean               19.0000
+  median             19.0000
+  std dev                  0
+  P5                 19.0000
+  P95                19.0000
+  min                19.0000
+  max                19.0000
+  sensitivity (contribution to variance):
+    cogs_multiplier         0.0%  
+    elasticity              0.0%  
+    base_velocity           0.0%  
+    self_dist_doors         0.0%  
+    target_doors            0.0%  
+
+inventory_writeoff — Cans written off past the sellable window
+  mean             15,895.26
+  median           15,452.43
+  std dev          14,369.18
+  P5                       0
+  P95              43,261.00
+  min                      0
+  max              44,940.87
+  sensitivity (contribution to variance):
+    base_velocity         -79.1%  ████████████████████████
+    target_doors          -13.8%  ████
+    amazon_base_packs      -4.3%  █
+    elasticity             -2.3%  █
+    cac                    -0.3%  
+
+ending_inventory — Cans in stock at month 18
+  mean             40,206.75
+  median           42,173.48
+  std dev           7,762.17
+  P5               24,202.86
+  P95              48,441.56
+  min               9,436.18
+  max              59,843.94
+  sensitivity (contribution to variance):
+    base_velocity         -95.4%  █████████████████████████████
+    target_doors           -1.8%  █
+    elasticity             -1.3%  
+    amazon_base_packs      -1.1%  
+    self_dist_cost          0.1%  
+
+production_runs — Production runs over 18 months
+  mean                3.4744
+  median              3.0000
+  std dev             0.7290
+  P5                  2.0000
+  P95                 5.0000
+  min                 2.0000
+  max                 6.0000
+  sensitivity (contribution to variance):
+    amazon_base_packs      41.2%  ████████████
+    base_velocity          37.1%  ███████████
+    elasticity             19.9%  ██████
+    self_dist_doors         1.3%  
+    target_doors            0.4%  
+
+blended_cogs — Effective COGS per sold can (incl. write-off and storage)
+  mean                1.9029
+  median              1.6157
+  std dev             0.9361
+  P5                  1.1399
+  P95                 4.4642
+  min                 1.0325
+  max                 5.9652
+  sensitivity (contribution to variance):
+    base_velocity         -80.2%  ████████████████████████
+    target_doors           -6.3%  ██
+    amazon_base_packs      -5.8%  ██
+    cogs_multiplier         4.2%  █
+    elasticity             -3.2%  █
+
+retail_units_total — Retail cans over 18 months
+  mean             33,943.60
+  median           31,587.42
+  std dev          24,627.57
+  P5                3,146.68
+  P95              79,575.17
+  min               1,483.50
+  max             124,206.62
+  sensitivity (contribution to variance):
+    base_velocity          96.2%  █████████████████████████████
+    target_doors            3.5%  █
+    self_dist_doors         0.2%  
+    elasticity              0.1%  
+    repeat_retention        0.0%  
+
+dtc_units_total — DTC cans over 18 months
+  mean                     0
+  median                   0
+  std dev                  0
+  P5                       0
+  P95                      0
+  min                      0
+  max                      0
+  sensitivity (contribution to variance):
+    cogs_multiplier         0.0%  
+    elasticity              0.0%  
+    base_velocity           0.0%  
+    self_dist_doors         0.0%  
+    target_doors            0.0%  
+
+amazon_units_total — Amazon cans over 18 months
+  mean             14,158.63
+  median           12,679.93
+  std dev           7,326.87
+  P5                4,826.31
+  P95              28,631.89
+  min               2,161.90
+  max              47,358.24
+  sensitivity (contribution to variance):
+    amazon_base_packs      70.8%  █████████████████████
+    elasticity             29.0%  █████████
+    cac                     0.1%  
+    target_doors            0.0%  
+    self_dist_doors         0.0%  
+
+final_doors — Retail doors at month 18
+  mean                316.95
+  median              348.08
+  std dev             187.22
+  P5                 39.3150
+  P95                 597.76
+  min                30.1470
+  max                 784.27
+  sensitivity (contribution to variance):
+    base_velocity          85.1%  ██████████████████████████
+    target_doors           14.4%  ████
+    self_dist_doors         0.4%  
+    elasticity              0.1%  
+    self_dist_cost         -0.0%  
+
+dtc_ltv_to_cac — DTC lifetime value / CAC (planned per-can margin)
+  mean                0.3487
+  median              0.3338
+  std dev             0.0933
+  P5                  0.2241
+  P95                 0.5238
+  min                 0.1646
+  max                 0.7898
+  certainty P(1.0000 ≤ x ≤ +inf) = 0.00%
+  sensitivity (contribution to variance):
+    cac                   -81.7%  █████████████████████████
+    elasticity              7.3%  ██
+    repeat_retention        5.9%  ██
+    repeat_share            4.9%  █
+    dtc_ship_per_pack      -0.1%  
+
+self_dist_contribution — Self-distributed (pilot) retail contribution per can at pilot COGS, not constrained
+  mean                0.0368
+  median              0.0368
+  std dev         3.1436e-15
+  P5                  0.0368
+  P95                 0.0368
+  min                 0.0368
+  max                 0.0368
+  sensitivity (contribution to variance):
+    cogs_multiplier         0.0%  
+    elasticity              0.0%  
+    base_velocity           0.0%  
+    self_dist_doors         0.0%  
+    target_doors            0.0%  
+
+distributor_contribution — Distributor retail contribution per can (planned)
+  mean                0.3026
+  median              0.3026
+  std dev         3.3754e-14
+  P5                  0.3026
+  P95                 0.3026
+  min                 0.3026
+  max                 0.3026
+  sensitivity (contribution to variance):
+    cogs_multiplier         0.0%  
+    elasticity              0.0%  
+    base_velocity           0.0%  
+    self_dist_doors         0.0%  
+    target_doors            0.0%  
+
+dtc_contribution — DTC contribution per can (planned)
+  mean                1.0177
+  median              1.0177
+  std dev         3.4420e-14
+  P5                  1.0177
+  P95                 1.0177
+  min                 1.0177
+  max                 1.0177
+  sensitivity (contribution to variance):
+    cogs_multiplier         0.0%  
+    elasticity              0.0%  
+    base_velocity           0.0%  
+    self_dist_doors         0.0%  
+    target_doors            0.0%  
+
+amazon_contribution — Amazon contribution per can (planned)
+  mean                1.5250
+  median              1.5250
+  std dev         1.3368e-13
+  P5                  1.5250
+  P95                 1.5250
+  min                 1.5250
+  max                 1.5250
+  sensitivity (contribution to variance):
+    cogs_multiplier         0.0%  
+    elasticity              0.0%  
+    base_velocity           0.0%  
+    self_dist_doors         0.0%  
+    target_doors            0.0%  

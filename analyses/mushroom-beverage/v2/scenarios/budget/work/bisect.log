@@ -1,0 +1,123 @@
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh1500-b-150000.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh1500-b150000.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh1500-b0.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh1500-b-75000.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh1500-b-37500.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh1500-b-18750.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh1500-b-9375.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh1500-b-14063.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh1500-b-11719.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh1500-b-10547.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh1500-b-11133.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh1500-b-11426.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh1500-b-11280.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh1500-b-11207.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh1500-b0.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+{
+ "at_zero": {
+  "budget": 0,
+  "p_be": 0.3662,
+  "p_velocity": 0.7758,
+  "cans": 51236.35236516725,
+  "profit_mean": -2624.6191468038937,
+  "model": "work/fixed-oh1500-b0.8ball.yaml"
+ },
+ "largest_ok": {
+  "budget": -11207,
+  "p_be": 0.7006,
+  "p_velocity": 0.7758,
+  "cans": 51236.35236516725,
+  "profit_mean": 8582.380853196084,
+  "model": "work/fixed-oh1500-b-11207.8ball.yaml"
+ },
+ "first_fail": {
+  "budget": -11133,
+  "p_be": 0.6988,
+  "p_velocity": 0.7758,
+  "cans": 51236.35236516725,
+  "profit_mean": 8508.380853196082,
+  "model": "work/fixed-oh1500-b-11133.8ball.yaml"
+ }
+}
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh3000-b-150000.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh3000-b150000.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh3000-b0.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh3000-b-75000.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh3000-b-37500.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh3000-b-56250.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh3000-b-46875.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh3000-b-42188.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh3000-b-39844.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh3000-b-38672.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh3000-b-38086.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh3000-b-38379.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh3000-b-38233.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh3000-b-38160.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh3000-b0.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+{
+ "at_zero": {
+  "budget": 0,
+  "p_be": 0.0326,
+  "p_velocity": 0.7758,
+  "cans": 51236.35236516725,
+  "profit_mean": -29624.61914680404,
+  "model": "work/fixed-oh3000-b0.8ball.yaml"
+ },
+ "largest_ok": {
+  "budget": -38233,
+  "p_be": 0.701,
+  "p_velocity": 0.7758,
+  "cans": 51236.35236516725,
+  "profit_mean": 8608.380853196086,
+  "model": "work/fixed-oh3000-b-38233.8ball.yaml"
+ },
+ "first_fail": {
+  "budget": -38160,
+  "p_be": 0.6992,
+  "p_velocity": 0.7758,
+  "cans": 51236.35236516725,
+  "profit_mean": 8535.380853196082,
+  "model": "work/fixed-oh3000-b-38160.8ball.yaml"
+ }
+}
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh875-b-150000.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh875-b150000.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh875-b0.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh875-b75000.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh875-b37500.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh875-b18750.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh875-b9375.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh875-b4687.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh875-b2343.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh875-b1171.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh875-b585.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh875-b292.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh875-b146.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh875-b73.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+$ /Users/tylerkrebs/workspace/8ball/target/release/8ball run /Users/tylerkrebs/workspace/8ball/analyses/mushroom-beverage/v2/scenarios/budget/work/fixed-oh875-b0.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+{
+ "at_zero": {
+  "budget": 0,
+  "p_be": 0.7014,
+  "p_velocity": 0.7758,
+  "cans": 51236.35236516725,
+  "profit_mean": 8625.380853196082,
+  "model": "work/fixed-oh875-b0.8ball.yaml"
+ },
+ "largest_ok": {
+  "budget": 0,
+  "p_be": 0.7014,
+  "p_velocity": 0.7758,
+  "cans": 51236.35236516725,
+  "profit_mean": 8625.380853196082,
+  "model": "work/fixed-oh875-b0.8ball.yaml"
+ },
+ "first_fail": {
+  "budget": 73,
+  "p_be": 0.6996,
+  "p_velocity": 0.7758,
+  "cans": 51236.35236516725,
+  "profit_mean": 8552.380853196084,
+  "model": "work/fixed-oh875-b73.8ball.yaml"
+ }
+}

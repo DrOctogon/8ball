@@ -1,0 +1,76 @@
+grid/c1.20_b100000_floorno.opt.json: INFEASIBLE (303 candidates, best=None) min violation per constraint/requirement: [0.0, 0.0, 0.0, 0.0]
+grid/c1.20_b100000_flooryes.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.0, 0.0, 0.0, 0.0, 0.09647058823529407]
+grid/c1.20_b250000_floorno.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.0, 0.0, 0.3794117647058823, 0.0]
+grid/c1.20_b250000_flooryes.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.0, 0.0, 0.0, 0.38352941176470584, 0.09647058823529407]
+grid/c1.20_b50000_floorno.opt.json: FEASIBLE #302 retail 3.19 dtc 2.70 amz 4.30 cans 160,023 P(be) 0.703 P(vel) 0.859 trials 5000
+grid/c1.20_b50000_flooryes.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.0, 0.0, 0.0, 0.0, 0.09647058823529407]
+grid/c1.50_b100000_floorno.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.0, 0.0, 0.05058823529411763, 0.0]
+grid/c1.50_b100000_flooryes.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.0, 0.0, 0.0, 0.10470588235294113, 0.24823529411764703]
+grid/c1.50_b250000_floorno.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.0, 0.0, 0.3994117647058823, 0.0]
+grid/c1.50_b250000_flooryes.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.0, 0.0, 0.0, 0.41058823529411764, 0.24823529411764703]
+grid/c1.50_b50000_floorno.opt.json: FEASIBLE #303 retail 3.39 dtc 3.30 amz 4.70 cans 121,862 P(be) 0.701 P(vel) 0.804 trials 5000
+grid/c1.50_b50000_flooryes.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.0, 0.0, 0.0, 0.0, 0.24823529411764703]
+grid/dist_c1.20_b100000_floorno.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.0, 0.0, 0.0, 0.0]
+grid/dist_c1.20_b100000_flooryes.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.0, 0.0, 0.0, 0.0, 0.18941176470588234]
+grid/dist_c1.20_b250000_floorno.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.0, 0.0, 0.37999999999999995, 0.0]
+grid/dist_c1.20_b250000_flooryes.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.0, 0.0, 0.0, 0.38352941176470584, 0.18941176470588234]
+grid/dist_c1.20_b50000_floorno.opt.json: FEASIBLE #301 retail 3.49 dtc 3.00 amz 4.00 cans 183,919 P(be) 0.708 P(vel) 0.776 trials 5000
+grid/dist_c1.20_b50000_flooryes.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.0, 0.0, 0.0, 0.0, 0.18941176470588234]
+grid/dist_c1.50_b100000_floorno.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.0, 0.0, 0.11882352941176469, 0.0]
+grid/dist_c1.50_b100000_flooryes.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.09850999999999988, 0.0, 0.0, None, None]
+grid/dist_c1.50_b250000_floorno.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.0, 0.0, 0.40352941176470586, 0.0]
+grid/dist_c1.50_b250000_flooryes.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.09850999999999988, 0.0, 0.0, None, None]
+grid/dist_c1.50_b50000_floorno.opt.json: FEASIBLE #304 retail 3.59 dtc 4.40 amz 4.90 cans 128,839 P(be) 0.704 P(vel) 0.740 trials 5000
+grid/dist_c1.50_b50000_flooryes.opt.json: INFEASIBLE (300 candidates, best=None) min violation per constraint/requirement: [0.09850999999999988, 0.0, 0.0, None, None]
+
+best-seen requirement values among candidates passing the per-can floors:
+grid/c1.20_b100000_floorno.opt.json: max P(be) 0.743 at {'amazon_price_per_can': 4.7, 'dtc_price_per_can': 5.0, 'retail_srp': 4.890000000000001} [1000 trials]; max P(vel) 0.898 at retail 2.99 [1000 trials]
+grid/c1.20_b100000_flooryes.opt.json: max P(be) 0.744 at {'amazon_price_per_can': 5.0, 'dtc_price_per_can': 4.800000000000001, 'retail_srp': 4.79} [1000 trials]; max P(vel) 0.536 at retail 4.09 [1000 trials]
+grid/c1.20_b250000_floorno.opt.json: max P(be) 0.055 at {'amazon_price_per_can': 5.0, 'dtc_price_per_can': 5.0, 'retail_srp': 4.890000000000001} [1000 trials]; max P(vel) 0.898 at retail 2.99 [1000 trials]
+grid/c1.20_b250000_flooryes.opt.json: max P(be) 0.048 at {'amazon_price_per_can': 5.0, 'dtc_price_per_can': 5.0, 'retail_srp': 4.19} [1000 trials]; max P(vel) 0.536 at retail 4.09 [1000 trials]
+grid/c1.20_b50000_floorno.opt.json: max P(be) 0.983 at {'amazon_price_per_can': 5.0, 'dtc_price_per_can': 3.9000000000000004, 'retail_srp': 4.09} [1000 trials]; max P(vel) 0.898 at retail 2.99 [1000 trials]
+grid/c1.20_b50000_flooryes.opt.json: max P(be) 0.986 at {'amazon_price_per_can': 4.800000000000001, 'dtc_price_per_can': 4.0, 'retail_srp': 4.99} [1000 trials]; max P(vel) 0.536 at retail 4.09 [1000 trials]
+grid/c1.50_b100000_floorno.opt.json: max P(be) 0.614 at {'amazon_price_per_can': 5.0, 'dtc_price_per_can': 5.0, 'retail_srp': 4.79} [1000 trials]; max P(vel) 0.898 at retail 2.99 [1000 trials]
+grid/c1.50_b100000_flooryes.opt.json: max P(be) 0.522 at {'amazon_price_per_can': 4.0, 'dtc_price_per_can': 4.5, 'retail_srp': 4.79} [1000 trials]; max P(vel) 0.278 at retail 4.79 [1000 trials]
+grid/c1.50_b250000_floorno.opt.json: max P(be) 0.021 at {'amazon_price_per_can': 5.0, 'dtc_price_per_can': 5.0, 'retail_srp': 4.99} [1000 trials]; max P(vel) 0.898 at retail 2.99 [1000 trials]
+grid/c1.50_b250000_flooryes.opt.json: max P(be) 0.002 at {'amazon_price_per_can': 4.0, 'dtc_price_per_can': 4.5, 'retail_srp': 4.79} [1000 trials]; max P(vel) 0.278 at retail 4.79 [1000 trials]
+grid/c1.50_b50000_floorno.opt.json: max P(be) 0.954 at {'amazon_price_per_can': 4.6, 'dtc_price_per_can': 5.0, 'retail_srp': 4.890000000000001} [1000 trials]; max P(vel) 0.898 at retail 2.99 [1000 trials]
+grid/c1.50_b50000_flooryes.opt.json: max P(be) 0.919 at {'amazon_price_per_can': 4.0, 'dtc_price_per_can': 4.5, 'retail_srp': 4.79} [1000 trials]; max P(vel) 0.278 at retail 4.79 [1000 trials]
+grid/dist_c1.20_b100000_floorno.opt.json: max P(be) 0.730 at {'amazon_price_per_can': 5.0, 'dtc_price_per_can': 4.800000000000001, 'retail_srp': 4.99} [1000 trials]; max P(vel) 0.898 at retail 2.99 [1000 trials]
+grid/dist_c1.20_b100000_flooryes.opt.json: max P(be) 0.718 at {'amazon_price_per_can': 5.0, 'dtc_price_per_can': 4.3, 'retail_srp': 4.99} [1000 trials]; max P(vel) 0.378 at retail 4.49 [1000 trials]
+grid/dist_c1.20_b250000_floorno.opt.json: max P(be) 0.054 at {'amazon_price_per_can': 5.0, 'dtc_price_per_can': 5.0, 'retail_srp': 4.99} [1000 trials]; max P(vel) 0.898 at retail 2.99 [1000 trials]
+grid/dist_c1.20_b250000_flooryes.opt.json: max P(be) 0.048 at {'amazon_price_per_can': 5.0, 'dtc_price_per_can': 5.0, 'retail_srp': 4.59} [1000 trials]; max P(vel) 0.378 at retail 4.49 [1000 trials]
+grid/dist_c1.20_b50000_floorno.opt.json: max P(be) 0.960 at {'amazon_price_per_can': 4.5, 'dtc_price_per_can': 4.4, 'retail_srp': 4.19} [1000 trials]; max P(vel) 0.898 at retail 2.99 [1000 trials]
+grid/dist_c1.20_b50000_flooryes.opt.json: max P(be) 0.980 at {'amazon_price_per_can': 5.0, 'dtc_price_per_can': 4.0, 'retail_srp': 4.99} [1000 trials]; max P(vel) 0.378 at retail 4.49 [1000 trials]
+grid/dist_c1.50_b100000_floorno.opt.json: max P(be) 0.498 at {'amazon_price_per_can': 4.3, 'dtc_price_per_can': 5.0, 'retail_srp': 4.79} [1000 trials]; max P(vel) 0.898 at retail 2.99 [1000 trials]
+grid/dist_c1.50_b100000_flooryes.opt.json: no candidate passes the per-can floors
+grid/dist_c1.50_b250000_floorno.opt.json: max P(be) 0.014 at {'amazon_price_per_can': 5.0, 'dtc_price_per_can': 5.0, 'retail_srp': 4.79} [1000 trials]; max P(vel) 0.898 at retail 2.99 [1000 trials]
+grid/dist_c1.50_b250000_flooryes.opt.json: no candidate passes the per-can floors
+grid/dist_c1.50_b50000_floorno.opt.json: max P(be) 0.865 at {'amazon_price_per_can': 4.9, 'dtc_price_per_can': 3.9000000000000004, 'retail_srp': 4.99} [1000 trials]; max P(vel) 0.898 at retail 2.99 [1000 trials]
+grid/dist_c1.50_b50000_flooryes.opt.json: no candidate passes the per-can floors
+
+joint points:
+grid/c1.20_b100000_floorno.opt.json: #88 retail 3.59 dtc 4.80 amz 5.00 cans 78,964 P(be) 0.699 P(vel) 0.726 [1000 trials]
+grid/c1.20_b100000_flooryes.opt.json: #160 retail 4.09 dtc 5.00 amz 5.00 cans 72,806 P(be) 0.727 P(vel) 0.536 [1000 trials]
+grid/c1.20_b250000_floorno.opt.json: #62 retail 3.59 dtc 5.00 amz 5.00 cans 75,992 P(be) 0.045 P(vel) 0.726 [1000 trials]
+grid/c1.20_b250000_flooryes.opt.json: #252 retail 4.09 dtc 4.90 amz 5.00 cans 74,252 P(be) 0.047 P(vel) 0.536 [1000 trials]
+grid/c1.20_b50000_floorno.opt.json: #23 retail 3.59 dtc 4.10 amz 4.70 cans 93,926 P(be) 0.975 P(vel) 0.726 [1000 trials]
+grid/c1.20_b50000_flooryes.opt.json: #143 retail 4.09 dtc 3.30 amz 4.50 cans 117,409 P(be) 0.968 P(vel) 0.536 [1000 trials]
+grid/c1.50_b100000_floorno.opt.json: #94 retail 3.59 dtc 5.00 amz 5.00 cans 75,992 P(be) 0.545 P(vel) 0.726 [1000 trials]
+grid/c1.50_b100000_flooryes.opt.json: #181 retail 4.79 dtc 4.50 amz 4.00 cans 83,700 P(be) 0.522 P(vel) 0.278 [1000 trials]
+grid/c1.50_b250000_floorno.opt.json: #240 retail 3.29 dtc 5.00 amz 5.00 cans 78,558 P(be) 0.014 P(vel) 0.824 [1000 trials]
+grid/c1.50_b250000_flooryes.opt.json: #181 retail 4.79 dtc 4.50 amz 4.00 cans 83,700 P(be) 0.002 P(vel) 0.278 [1000 trials]
+grid/c1.50_b50000_floorno.opt.json: #226 retail 3.59 dtc 5.00 amz 5.00 cans 75,992 P(be) 0.916 P(vel) 0.726 [1000 trials]
+grid/c1.50_b50000_flooryes.opt.json: #181 retail 4.79 dtc 4.50 amz 4.00 cans 83,700 P(be) 0.919 P(vel) 0.278 [1000 trials]
+grid/dist_c1.20_b100000_floorno.opt.json: #54 retail 3.59 dtc 5.00 amz 5.00 cans 117,105 P(be) 0.597 P(vel) 0.726 [1000 trials]
+grid/dist_c1.20_b100000_flooryes.opt.json: #203 retail 4.49 dtc 5.00 amz 5.00 cans 99,576 P(be) 0.705 P(vel) 0.378 [1000 trials]
+grid/dist_c1.20_b250000_floorno.opt.json: #77 retail 3.59 dtc 5.00 amz 5.00 cans 117,105 P(be) 0.039 P(vel) 0.726 [1000 trials]
+grid/dist_c1.20_b250000_flooryes.opt.json: #278 retail 4.49 dtc 5.00 amz 5.00 cans 99,576 P(be) 0.047 P(vel) 0.378 [1000 trials]
+grid/dist_c1.20_b50000_floorno.opt.json: #23 retail 3.59 dtc 4.80 amz 4.90 cans 120,521 P(be) 0.920 P(vel) 0.726 [1000 trials]
+grid/dist_c1.20_b50000_flooryes.opt.json: #160 retail 4.49 dtc 4.00 amz 4.80 cans 119,478 P(be) 0.976 P(vel) 0.378 [1000 trials]
+grid/dist_c1.50_b100000_floorno.opt.json: #139 retail 3.59 dtc 5.00 amz 5.00 cans 117,105 P(be) 0.370 P(vel) 0.726 [1000 trials]
+grid/dist_c1.50_b100000_flooryes.opt.json: no candidate passes the per-can floors
+grid/dist_c1.50_b250000_floorno.opt.json: #285 retail 3.59 dtc 5.00 amz 5.00 cans 117,105 P(be) 0.005 P(vel) 0.726 [1000 trials]
+grid/dist_c1.50_b250000_flooryes.opt.json: no candidate passes the per-can floors
+grid/dist_c1.50_b50000_floorno.opt.json: #125 retail 3.59 dtc 4.80 amz 5.00 cans 120,077 P(be) 0.735 P(vel) 0.726 [1000 trials]
+grid/dist_c1.50_b50000_flooryes.opt.json: no candidate passes the per-can floors

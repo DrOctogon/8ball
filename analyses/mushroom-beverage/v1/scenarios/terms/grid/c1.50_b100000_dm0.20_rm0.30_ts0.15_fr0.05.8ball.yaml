@@ -1,0 +1,128 @@
+# Launch pricing for a 12oz canned functional mushroom beverage (COGS $1.50/can) across three
+# channels: retail via a distributor, DTC 12-packs, and Amazon 12-packs. Owner goal: the most cans
+# sold and the best retail sell-through, with (a) a per-can contribution floor in every channel and
+# (b) break-even within 18 months including launch costs.
+# Parameters come from the research brief (research.md, 2023–2025 US sources); see RESULTS.md.
+# Contract and fee terms (margins, trade, fees) are fixed inputs at their likely values: they are
+# known once terms are signed, and the optimizer's constraints may only use decisions and inputs.
+# Demand-side quantities (elasticity, velocity, volumes, doors) are the uncertain assumptions.
+schema: 8ball/v0
+name: Mushroom beverage channel pricing
+description: Per-channel prices that maximize 18-month cans sold, subject to a per-can contribution floor, break-even by month 18 and retail velocity above the delist line.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  seed: 1
+
+timeline: { periods: 18, start: 1 }
+
+inputs:
+  cogs: 1.5
+  pack_size: 12
+  weeks_per_month: 4.33
+  months: 18 # must match timeline.periods (spreads the launch budget)
+  # Retail waterfall, natural/independent channel likely values (Power Brands, Opener, Avenor).
+  retailer_margin: 0.3
+  distributor_margin: 0.2
+  trade_spend: 0.15 # share of gross, taken off the brand's net
+  freight_per_can: 0.05 # Power Brands $0.08 example; $0.05–0.20 inferred
+  deductions_rate: 0.02 # deductions/spoilage, share of the brand's invoice price (Opener, Eightx)
+  door_launch_cost: 28.50 # one free case (~$27 at COGS) + ~$1.50 cash slotting per new door (Opener)
+  retail_reference_price: 3.49 # shelf price at which the 1.75 u/s/w benchmark applies
+  # DTC: $11 ship + pick per 12-pack (Sagum, Avenor); card fees 2.9% + $0.30 per order.
+  dtc_ship_pick_per_pack: 11.0
+  payment_rate: 0.029
+  payment_fixed_per_order: 0.30
+  dtc_reference_price: 3.00 # Odyssey $35.99/12
+  # Amazon: 12-pack is always > $15 here, so the 15% referral tier applies; FBA ~$9.30 for a 10 lb case.
+  amazon_referral_rate: 0.15
+  fba_fee_per_pack: 9.30
+  amazon_tacos: 0.18 # 18-month average ad spend/sales: launch ~32% falling to ~15% (PPC Spider, Eva)
+  amazon_reference_price: 2.25 # Odyssey $22.65/12 and inference
+  # Launch marketing over 18 months (regional, likely $250k). DTC paid acquisition (CAC $25–80) is
+  # paid from this budget rather than charged per customer, to avoid counting it twice.
+  launch_marketing_budget: 100000
+
+assumptions:
+  elasticity:
+    label: Price elasticity of demand (all channels)
+    dist: { type: triangular, min: -2.6, mode: -1.5, max: -0.8 }
+  base_velocity:
+    label: Retail velocity at $3.49 shelf (units/store/week)
+    dist: { type: triangular, min: 0.5, mode: 1.75, max: 4.0 }
+  dtc_base_orders:
+    label: DTC 12-pack orders per month at $3.00/can (inference, not sourced)
+    dist: { type: triangular, min: 100, mode: 300, max: 1000 }
+  amazon_base_packs:
+    label: Amazon 12-packs per month at $2.25/can (assumption, no benchmark found)
+    dist: { type: triangular, min: 50, mode: 150, max: 500 }
+  launch_doors:
+    label: Doors in the first 90 days
+    dist: { type: triangular, min: 50, mode: 150, max: 200 }
+  target_doors:
+    label: Doors reached by month 12
+    dist: { type: triangular, min: 300, mode: 500, max: 800 }
+
+decisions:
+  retail_srp: { type: continuous, min: 2.99, max: 4.99, step: 0.10, initial: 3.49 }
+  dtc_price_per_can: { type: continuous, min: 2.50, max: 5.00, step: 0.10, initial: 3.00 }
+  amazon_price_per_can: { type: continuous, min: 2.50, max: 5.00, step: 0.10, initial: 2.50 }
+
+formulas:
+  # Price waterfall per can.
+  distributor_price: retail_srp * (1 - retailer_margin) * (1 - distributor_margin)
+  retail_net_per_can: distributor_price * (1 - trade_spend) - freight_per_can - deductions_rate * distributor_price
+  retail_contribution: retail_net_per_can - cogs
+  dtc_contribution: dtc_price_per_can * (1 - payment_rate) - (payment_fixed_per_order + dtc_ship_pick_per_pack) / pack_size - cogs
+  amazon_contribution: amazon_price_per_can * (1 - amazon_referral_rate - amazon_tacos) - fba_fee_per_pack / pack_size - cogs
+  # Constant-elasticity demand around each channel's reference price.
+  retail_velocity: base_velocity * (retail_srp / retail_reference_price) ^ elasticity
+  dtc_units: pack_size * dtc_base_orders * (dtc_price_per_can / dtc_reference_price) ^ elasticity
+  amazon_units: pack_size * amazon_base_packs * (amazon_price_per_can / amazon_reference_price) ^ elasticity
+  # Doors: launch set for months 1–3, linear build to the target by month 12, then flat.
+  doors: IF(PERIOD() <= 3, launch_doors, IF(PERIOD() >= 12, target_doors, launch_doors + (target_doors - launch_doors) * (PERIOD() - 3) / 9))
+  new_doors: doors - PREV(doors, 0)
+  retail_units: doors * retail_velocity * weeks_per_month
+  monthly_units: retail_units + dtc_units + amazon_units
+  monthly_profit: retail_units * retail_contribution + dtc_units * dtc_contribution + amazon_units * amazon_contribution - new_doors * door_launch_cost - launch_marketing_budget / months
+  total_units: SUM(monthly_units)
+  cumulative_profit_m18: SUM(monthly_profit)
+
+outputs:
+  total_units:
+    label: Cans sold over 18 months
+  cumulative_profit_m18:
+    label: Cumulative profit at month 18 (after launch costs)
+    format: currency
+    certainty: { min: 0 }
+  retail_velocity:
+    label: Retail velocity (units/store/week)
+  retail_contribution:
+    label: Retail contribution per can
+    format: currency
+  dtc_contribution:
+    label: DTC contribution per can
+    format: currency
+  amazon_contribution:
+    label: Amazon contribution per can
+    format: currency
+
+optimize:
+  objectives:
+    - maximize: { output: total_units, stat: mean }
+  # Floor $0.25/can in every channel: covers the 1–3% deduction swing and fee drift (~$0.05–0.10/can)
+  # and still leaves ~$0.15 toward fixed costs; below it a channel adds volume but not payback.
+  constraints:
+    - retail_contribution >= 0.25
+    - dtc_contribution >= 0.25
+    - amazon_contribution >= 0.25
+  requirements:
+    - { output: cumulative_profit_m18, stat: prob_above, threshold: 0, op: ge, value: 0.70 }
+    # 1.5 u/s/w = likely delist line at the 90-day review (Cascadia 1–2, BevNET ~1.75 start).
+    - { output: retail_velocity, stat: prob_above, threshold: 1.5, op: ge, value: 0.70 }
+
+meta:
+  created_by: agent
+  tags: [pricing, optimization, timeline, beverage]

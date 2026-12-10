@@ -2,9 +2,12 @@
 
 User-visible changes per release, in plain language. The full list, with developer detail, is in [CHANGELOG.md](../CHANGELOG.md). All releases so far are unsigned testing prereleases.
 
-## Unreleased
+## 7.0.0-rc.3
 
 - **Wine club templates and a tutorial.** Six ready-made five-year models of a winery's wine club: how big the club gets and what one new member is worth (with higher churn in a member's first year, card declines and summer heat holds), the club design (discount, shipments a year, skipping) with the trade-off between club value and club size, how much to spend on keeping members, offering a smaller tier instead of a cancellation, where to spend the sign-up budget, and whether to give members loyalty points redeemed for wine (flat points, an anniversary bonus, Silver and Gold status or expiring points, compared side by side with the same random numbers, with the points still owed at year 5). Choices are compared on club value: five years of club contribution plus what the members still in the club after five years will bring. In the desktop gallery under Wine, with a step-by-step [tutorial](guide/tutorial-wine-club.md) that also shows the 5th-percentile risk view and which effect to measure first. Every behavioural number is an illustrative assumption. See [wine club templates](guide/build-a-model.md#wine-club-templates).
+- **Value-add real estate template.** `re-res-small-multifamily-value-add` now prices its sales on the next year's net operating income, the usual convention. Its results changed (selling in year 2 now returns 9.7% instead of 6.1%; holding still comes out ahead).
+- **Decision tables check the statistic.** A percentile needs a fraction such as 0.05 for the 5th percentile; `--p 5` used to give the largest value without warning and now stops with an error. A missing threshold for a probability is also an error.
+
 
 ## 7.0.0-rc.2
 

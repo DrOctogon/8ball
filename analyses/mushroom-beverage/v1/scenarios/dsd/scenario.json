@@ -1,0 +1,270 @@
+{
+  "title": "Direct-to-store retail vs distributor: feasibility at $1.50 and $1.20 COGS",
+  "headline": "Going direct to store cuts the shelf price needed for the $0.25 floor to $4.71 (COGS $1.50) or $4.06 (COGS $1.20), but 70% velocity holds only up to about $3.59-3.74, so the floor is still infeasible at every budget; without the floor it works only at a $50k budget, with fewer cans than the distributor route.",
+  "rows": [
+    {
+      "scenario": "Direct to store",
+      "cogs": "$1.50",
+      "budget": "$250k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "28%",
+      "p_breakeven": "0%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Direct to store",
+      "cogs": "$1.50",
+      "budget": "$100k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "28%",
+      "p_breakeven": "52%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Direct to store",
+      "cogs": "$1.50",
+      "budget": "$50k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "28%",
+      "p_breakeven": "92%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Direct to store",
+      "cogs": "$1.20",
+      "budget": "$250k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "54%",
+      "p_breakeven": "5%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Direct to store",
+      "cogs": "$1.20",
+      "budget": "$100k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "54%",
+      "p_breakeven": "73%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Direct to store",
+      "cogs": "$1.20",
+      "budget": "$50k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "54%",
+      "p_breakeven": "97%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Direct to store",
+      "cogs": "$1.50",
+      "budget": "$250k",
+      "retail_floor": "No",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "82%",
+      "p_breakeven": "1%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Direct to store",
+      "cogs": "$1.50",
+      "budget": "$100k",
+      "retail_floor": "No",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "73%",
+      "p_breakeven": "55%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Direct to store",
+      "cogs": "$1.50",
+      "budget": "$50k",
+      "retail_floor": "No",
+      "prices": "$3.39 / $3.30 / $4.70",
+      "cans": "122k",
+      "p_velocity": "80%",
+      "p_breakeven": "70%",
+      "status": "warn"
+    },
+    {
+      "scenario": "Direct to store",
+      "cogs": "$1.20",
+      "budget": "$250k",
+      "retail_floor": "No",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "73%",
+      "p_breakeven": "4%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Direct to store",
+      "cogs": "$1.20",
+      "budget": "$100k",
+      "retail_floor": "No",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "74%",
+      "p_breakeven": "69%",
+      "status": "warn"
+    },
+    {
+      "scenario": "Direct to store",
+      "cogs": "$1.20",
+      "budget": "$50k",
+      "retail_floor": "No",
+      "prices": "$3.19 / $2.70 / $4.30",
+      "cans": "160k",
+      "p_velocity": "86%",
+      "p_breakeven": "70%",
+      "status": "warn"
+    },
+    {
+      "scenario": "Distributor (comparison)",
+      "cogs": "$1.50",
+      "budget": "$250k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "—",
+      "p_breakeven": "—",
+      "status": "bad"
+    },
+    {
+      "scenario": "Distributor (comparison)",
+      "cogs": "$1.50",
+      "budget": "$100k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "—",
+      "p_breakeven": "—",
+      "status": "bad"
+    },
+    {
+      "scenario": "Distributor (comparison)",
+      "cogs": "$1.50",
+      "budget": "$50k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "—",
+      "p_breakeven": "—",
+      "status": "bad"
+    },
+    {
+      "scenario": "Distributor (comparison)",
+      "cogs": "$1.20",
+      "budget": "$250k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "38%",
+      "p_breakeven": "5%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Distributor (comparison)",
+      "cogs": "$1.20",
+      "budget": "$100k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "38%",
+      "p_breakeven": "70%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Distributor (comparison)",
+      "cogs": "$1.20",
+      "budget": "$50k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "38%",
+      "p_breakeven": "98%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Distributor (comparison)",
+      "cogs": "$1.50",
+      "budget": "$250k",
+      "retail_floor": "No",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "73%",
+      "p_breakeven": "0%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Distributor (comparison)",
+      "cogs": "$1.50",
+      "budget": "$100k",
+      "retail_floor": "No",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "73%",
+      "p_breakeven": "37%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Distributor (comparison)",
+      "cogs": "$1.50",
+      "budget": "$50k",
+      "retail_floor": "No",
+      "prices": "$3.59 / $4.40 / $4.90",
+      "cans": "129k",
+      "p_velocity": "74%",
+      "p_breakeven": "70%",
+      "status": "warn"
+    },
+    {
+      "scenario": "Distributor (comparison)",
+      "cogs": "$1.20",
+      "budget": "$250k",
+      "retail_floor": "No",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "73%",
+      "p_breakeven": "4%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Distributor (comparison)",
+      "cogs": "$1.20",
+      "budget": "$100k",
+      "retail_floor": "No",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "73%",
+      "p_breakeven": "60%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Distributor (comparison)",
+      "cogs": "$1.20",
+      "budget": "$50k",
+      "retail_floor": "No",
+      "prices": "$3.49 / $3.00 / $4.00",
+      "cans": "184k",
+      "p_velocity": "78%",
+      "p_breakeven": "71%",
+      "status": "warn"
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "title": "Mushroom beverage v2 stress test: staged launch, $1.30/$0.90 FIFO COGS, SRP $3.49, paid-only DTC (closest plan, infeasible)",
+  "headline": "The closest plan has a 37% chance of profit by month 18 (bar 70%). Elasticity -2.2 drops it to 9%, velocity 1.0 to 22%, paid DTC at CAC $80 to 0%; a slow first-run sell-out or $0.50 self-distribution cost barely matter. Kill at month 3 if fewer than 2,500 cans or under 40 Amazon packs/month at $5.00 (P(profit) 0% / 2%); on track at 3,400+ cans or 62+ packs (73% / 71%).",
+  "rows": [
+    {
+      "scenario": "Plan as is (plan-closest: Amazon $5.00, DTC ads $0). Peak cash P50 $22.2k; first 10k sold out month 8 (P50)",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41); no at $1.30",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "37%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Stress: base velocity pinned at 1.0 u/s/w all months. Peak cash P50 $17.6k; first 10k sold out month 12 (P50)",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41); no at $1.30",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "18k",
+      "p_velocity": "0%",
+      "p_breakeven": "22%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Stress: CAC $80 at the plan ($0 DTC ads, so no effect). Peak cash P50 $22.2k; first 10k sold out month 8 (P50)",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41); no at $1.30",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "37%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Reference: $5k/mo DTC ads at $5.00, CAC as planned. Peak cash P50 $64.2k; first 10k sold out month 6 (P50)",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41); no at $1.30",
+      "prices": "$3.49 / $5.00 ($5k/mo ads) / $5.00",
+      "cans": "69k",
+      "p_velocity": "78%",
+      "p_breakeven": "2%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Stress: CAC $80 with $5k/mo DTC ads at $5.00. Peak cash P50 $79.4k; first 10k sold out month 7 (P50)",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41); no at $1.30",
+      "prices": "$3.49 / $5.00 ($5k/mo ads) / $5.00",
+      "cans": "62k",
+      "p_velocity": "78%",
+      "p_breakeven": "0%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Stress: elasticity pinned at -2.2. Peak cash P50 $27.5k; first 10k sold out month 9 (P50)",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41); no at $1.30",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "46k",
+      "p_velocity": "78%",
+      "p_breakeven": "9%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Stress: self-distribution cost $0.50/can. Peak cash P50 $22.7k; first 10k sold out month 8 (P50)",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41); no at $1.30",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "35%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Stress: slow first-run sell-out (velocity 1.0 in months 1-6, normal from month 7). Peak cash P50 $22.9k; first 10k sold out month 9 (P50)",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0",
+      "retail_floor": "Yes at $0.90 ($0.58 / $0.41); no at $1.30",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "50k",
+      "p_velocity": "78%",
+      "p_breakeven": "35%",
+      "status": "bad"
+    }
+  ]
+}

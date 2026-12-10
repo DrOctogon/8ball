@@ -1,0 +1,114 @@
+{
+ "plan_closest": {
+  "p_profit": 0.3662,
+  "p_velocity": 0.7758,
+  "mean_profit": -2624.6191468038937,
+  "mean_cans": 51236.35236516725
+ },
+ "base_velocity": {
+  "lever": "base_velocity",
+  "break_point": 3.2578125,
+  "monotone_on_grid": true,
+  "p_profit": 0.7018,
+  "p_velocity": 1.0,
+  "mean_profit": 7994.395317240384,
+  "mean_cans": 91118.60239038263
+ },
+ "amazon_base_packs": {
+  "lever": "amazon_base_packs",
+  "break_point": 321.09375,
+  "monotone_on_grid": true,
+  "p_profit": 0.703,
+  "p_velocity": 0.7758,
+  "mean_profit": 6612.396242157426,
+  "mean_cans": 56778.529625331605
+ },
+ "target_doors": {
+  "lever": "target_doors",
+  "break_point": null,
+  "scan": [
+   [
+    500,
+    0.359
+   ],
+   [
+    800,
+    0.429
+   ],
+   [
+    1200,
+    0.4916
+   ],
+   [
+    2000,
+    0.559
+   ],
+   [
+    3000,
+    0.5994
+   ],
+   [
+    5000,
+    0.6398
+   ]
+  ]
+ },
+ "monthly_overhead": {
+  "lever": "monthly_overhead",
+  "break_point": 875.0,
+  "monotone_on_grid": true,
+  "p_profit": 0.7014,
+  "p_velocity": 0.7758,
+  "mean_profit": 8625.380853196082,
+  "mean_cans": 51236.35236516725
+ },
+ "with_copacker_setup_5k": {
+  "p_profit": 0.2596,
+  "p_velocity": 0.7758,
+  "mean_profit": -7624.61914680388,
+  "mean_cans": 51236.35236516725
+ },
+ "dtc_cac": {
+  "lever": "cac",
+  "break_point": 22.265625,
+  "gain_at_break": 121.80375545478546,
+  "p_profit_with_ads": 0.4388,
+  "scan": [
+   [
+    45,
+    -45407.47731406343,
+    0.0166
+   ],
+   [
+    35,
+    -32668.47130050154,
+    0.065
+   ],
+   [
+    30,
+    -23111.826790330215,
+    0.1386
+   ],
+   [
+    25,
+    -9732.736476090273,
+    0.298
+   ],
+   [
+    20,
+    10331.978995269441,
+    0.5746
+   ],
+   [
+    15,
+    43768.42478086918,
+    0.8726
+   ],
+   [
+    10,
+    110650.71635206837,
+    0.9996
+   ]
+  ]
+ }
+}

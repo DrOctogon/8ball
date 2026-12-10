@@ -1,0 +1,6151 @@
+{
+  "percentiles": [
+    0.1,
+    0.9
+  ],
+  "outputs": [
+    {
+      "output": "total_units",
+      "base": 47027.62556889554,
+      "bars": [
+        {
+          "assumption": "base_velocity",
+          "swing": 68446.49496316258,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 17227.0915064805
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 85673.58646964308
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 15461.055612518277,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 40000.38773409455
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 55461.443346612825
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 15434.622248970853,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 40894.18470116722
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 56328.806950138074
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 10363.240520948784,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 42352.28070295492
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 52715.52122390371
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 1681.4471111373205,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 46186.90201332687
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 47868.34912446419
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 47027.62556889554
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 47027.62556889554
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 47027.62556889554
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 47027.62556889554
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 47027.62556889554
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 47027.62556889554
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 47027.62556889554
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 47027.62556889554
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 47027.62556889554
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 47027.62556889554
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "retail_velocity",
+      "base": 2.0156865167015567,
+      "bars": [
+        {
+          "assumption": "base_velocity",
+          "swing": 1.9511502047689102,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 1.1614378277661477
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 3.112588032535058
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 2.0156865167015567
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 2.0156865167015567
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 2.0156865167015567
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 2.0156865167015567
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 2.0156865167015567
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 2.0156865167015567
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 2.0156865167015567
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 2.0156865167015567
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 2.0156865167015567
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 2.0156865167015567
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 2.0156865167015567
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 2.0156865167015567
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 2.0156865167015567
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 2.0156865167015567
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 2.0156865167015567
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 2.0156865167015567
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 2.0156865167015567
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 2.0156865167015567
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "cumulative_profit_m18",
+      "base": -6461.2598500358035,
+      "bars": [
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 25819.28138067844,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": -16817.450185914946
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 9001.831194763492
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 17342.93572207934,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": -14336.620262750705
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 3006.315459328634
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 14235.964958794943,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": -9420.554825782354
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 4815.410133012588
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 793.236156732487,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": -7021.75871144808
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": -6228.522554715593
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 772.54217115559,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": -6897.5309356136
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": -6124.98876445801
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 456.87900012469436,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": -6248.08674054487
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": -6704.965740669564
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": -6461.2598500358035
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": -6461.2598500358035
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": -6461.2598500358035
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": -6461.2598500358035
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": -6461.2598500358035
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": -6461.2598500358035
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": -6461.2598500358035
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": -6461.2598500358035
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "contribution_m18",
+      "base": 32364.992662024215,
+      "bars": [
+        {
+          "assumption": "base_velocity",
+          "swing": 28569.572235998425,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 19925.371481102
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 48494.943717100425
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 25852.992267026202,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 22091.479208579272
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 47944.471475605475
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 17358.427872589204,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 24533.79001157368
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 41892.217884162885
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 6372.138786462794,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 29468.778076742037
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 35840.91686320483
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 830.0309027247422,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 31949.977210661847
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 32780.00811338659
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 456.87900012469254,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 32578.16577151515
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 32121.286771390456
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 32364.992662024215
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 32364.992662024215
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 32364.992662024215
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 32364.992662024215
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 32364.992662024215
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 32364.992662024215
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 32364.992662024215
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 32364.992662024215
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "costs_m18",
+      "base": 38826.25251206002,
+      "bars": [
+        {
+          "assumption": "base_velocity",
+          "swing": 14333.607277203486,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 29345.926306884354
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 43679.53358408784
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 5578.902629730306,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 36490.53678819012
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 42069.439417920425
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 57.48873156915215,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 38847.508146275446
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 38904.9968778446
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 33.710886347762425,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 38908.92939449422
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 38942.64028084198
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 15.492150509868225,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 38870.410274324386
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 38885.902424834254
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 38826.25251206002
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 38826.25251206002
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 38826.25251206002
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 38826.25251206002
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 38826.25251206002
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 38826.25251206002
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 38826.25251206002
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 38826.25251206002
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 38826.25251206002
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 38826.25251206002
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "peak_cash_need",
+      "base": 22689.65455843286,
+      "bars": [
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 17138.332865196586,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 30519.606730065767
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 13381.273864869181
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 10063.050000858842,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 27614.30885971443
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 17551.25885885559
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 4584.879689285448,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 21616.045876950127
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 26200.925566235575
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 3506.854564103858,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 16855.47025784864
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 20362.324821952498
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 1894.9536255516578,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 23687.131371208685
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 21792.177745657027
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 456.8790001246962,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 22476.481448941926
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 22933.360449066622
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 22689.65455843286
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 22689.65455843286
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 22689.65455843286
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 22689.65455843286
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 22689.65455843286
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 22689.65455843286
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 22689.65455843286
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 22689.65455843286
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "breakeven_month",
+      "base": 19.0,
+      "bars": [
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 5.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 19.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 14.0
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 3.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 19.0
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 16.0
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 2.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 19.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 17.0
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 19.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 19.0
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 19.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 19.0
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 19.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 19.0
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 19.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 19.0
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 19.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 19.0
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 19.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 19.0
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 19.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 19.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "first_run_sellout_month",
+      "base": 8.0,
+      "bars": [
+        {
+          "assumption": "base_velocity",
+          "swing": 4.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 11.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 7.0
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 3.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 10.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 7.0
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 2.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 9.0
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 7.0
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 1.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 9.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 8.0
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 8.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 8.0
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 8.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 8.0
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 8.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 8.0
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 8.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 8.0
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 8.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 8.0
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 8.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 8.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "self_dist_contribution_first_run",
+      "base": 0.182855,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 0.182855
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 0.182855
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 0.182855
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 0.182855
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 0.182855
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 0.182855
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 0.182855
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 0.182855
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 0.182855
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 0.182855
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 0.182855
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 0.182855
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 0.182855
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 0.182855
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 0.182855
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 0.182855
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 0.182855
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 0.182855
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 0.182855
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 0.182855
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "self_dist_contribution_later",
+      "base": 0.582855,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 0.582855
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 0.582855
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 0.582855
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 0.582855
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 0.582855
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 0.582855
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 0.582855
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 0.582855
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 0.582855
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 0.582855
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 0.582855
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 0.582855
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 0.582855
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 0.582855
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 0.582855
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 0.582855
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 0.582855
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 0.582855
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 0.582855
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 0.582855
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "distributor_contribution_first_run",
+      "base": 0.012141249999999992,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 0.012141249999999992
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 0.012141249999999992
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 0.012141249999999992
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 0.012141249999999992
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 0.012141249999999992
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 0.012141249999999992
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 0.012141249999999992
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 0.012141249999999992
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 0.012141249999999992
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 0.012141249999999992
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 0.012141249999999992
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 0.012141249999999992
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 0.012141249999999992
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 0.012141249999999992
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 0.012141249999999992
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 0.012141249999999992
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 0.012141249999999992
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 0.012141249999999992
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 0.012141249999999992
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 0.012141249999999992
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "distributor_contribution_later",
+      "base": 0.41214125,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 0.41214125
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 0.41214125
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 0.41214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 0.41214125
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 0.41214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 0.41214125
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 0.41214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 0.41214125
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 0.41214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 0.41214125
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 0.41214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 0.41214125
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 0.41214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 0.41214125
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 0.41214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 0.41214125
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 0.41214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 0.41214125
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 0.41214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 0.41214125
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "dtc_contribution_first_run",
+      "base": 1.9328999999999998,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 1.9328999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 1.9328999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 1.9328999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 1.9328999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 1.9328999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 1.9328999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 1.9328999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 1.9328999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 1.9328999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 1.9328999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 1.9328999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 1.9328999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 1.9328999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 1.9328999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 1.9328999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 1.9328999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 1.9328999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 1.9328999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 1.9328999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 1.9328999999999998
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "dtc_contribution_later",
+      "base": 2.3329,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 2.3329
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 2.3329
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 2.3329
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 2.3329
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 2.3329
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 2.3329
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 2.3329
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 2.3329
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 2.3329
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 2.3329
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 2.3329
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 2.3329
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 2.3329
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 2.3329
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 2.3329
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 2.3329
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 2.3329
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 2.3329
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 2.3329
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 2.3329
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "amazon_contribution_first_run",
+      "base": 1.2749999999999997,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 1.2749999999999997
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 1.2749999999999997
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 1.2749999999999997
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 1.2749999999999997
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 1.2749999999999997
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 1.2749999999999997
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 1.2749999999999997
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 1.2749999999999997
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 1.2749999999999997
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 1.2749999999999997
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 1.2749999999999997
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 1.2749999999999997
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 1.2749999999999997
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 1.2749999999999997
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 1.2749999999999997
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 1.2749999999999997
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 1.2749999999999997
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 1.2749999999999997
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 1.2749999999999997
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 1.2749999999999997
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "amazon_contribution_later",
+      "base": 1.6749999999999998,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 1.6749999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 1.6749999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 1.6749999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 1.6749999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 1.6749999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 1.6749999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 1.6749999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 1.6749999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 1.6749999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 1.6749999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 1.6749999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 1.6749999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 1.6749999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 1.6749999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 1.6749999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 1.6749999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 1.6749999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 1.6749999999999998
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 1.6749999999999998
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 1.6749999999999998
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "self_dist_first_run_cans",
+      "base": 2356.5391066757893,
+      "bars": [
+        {
+          "assumption": "base_velocity",
+          "swing": 2281.089704395332,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 1357.8369644414036
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 3638.9266688367356
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 868.4418532287009,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 1922.3181800614398
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 2790.7600332901407
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 9.094947017729282e-13,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 2356.5391066757893
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 2356.53910667579
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 2356.5391066757893
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 2356.5391066757893
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 2356.5391066757893
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 2356.5391066757893
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 2356.5391066757893
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 2356.5391066757893
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 2356.5391066757893
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 2356.5391066757893
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 2356.5391066757893
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 2356.5391066757893
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 2356.5391066757893
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 2356.5391066757893
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 2356.53910667579
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 2356.53910667579
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "distributor_first_run_cans",
+      "base": 1938.634867620576,
+      "bars": [
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 4049.0008514562514,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 4113.830028074712
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 64.82917661846004
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 2911.7304115684847,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 3527.648771079002
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 615.9183595105173
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 494.01027062971957,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 2185.8524391346314
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 1691.8421685049118
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 372.44688172883764,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 1006.7588768193428
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 1379.2057585481805
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 249.2943916519405,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 1809.0823720880087
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 2058.376763739949
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 1938.634867620576
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 1938.634867620576
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 1938.634867620576
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 1938.634867620576
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 1938.634867620576
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 1938.634867620576
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 1938.634867620576
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 1938.634867620576
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 1938.634867620576
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 1938.634867620576
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "dtc_first_run_cans",
+      "base": 0.0,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "amazon_first_run_cans",
+      "base": 5704.8260257036345,
+      "bars": [
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 4049.000851456251,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 3529.6308652494986
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 7578.63171670575
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 2911.7304115684838,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 4115.812122245208
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 7027.542533813692
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 2653.53658612417,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 7635.404158739252
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 4981.867572615082
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 374.43158259898337,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 5891.829380803931
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 5517.397798204947
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 249.2943916519407,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 5834.378521236202
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 5585.084129584261
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 5704.8260257036345
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 5704.8260257036345
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 5704.8260257036345
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 5704.8260257036345
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 5704.8260257036345
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 5704.8260257036345
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 5704.8260257036345
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 5704.8260257036345
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 5704.8260257036345
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 5704.8260257036345
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "first_run_floor_shortfall",
+      "base": 619.3510846363915,
+      "bars": [
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 963.0902812763196,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 1136.7402865080617
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 173.65000523174209
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 692.5805560326653,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 997.3119454456335
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 304.7313894129682
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 241.7535179310438,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 330.63837096907093
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 572.3918889001147
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 59.296852380340965,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 588.5358899896346
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 647.8327423699756
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 59.19313722410561,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 648.9981830572399
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 589.8050458331343
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 619.3510846363915
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 619.3510846363915
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 619.3510846363915
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 619.3510846363915
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 619.3510846363915
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 619.3510846363915
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 619.3510846363915
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 619.3510846363915
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 619.3510846363915
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 619.3510846363915
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "dtc_ltv_to_cac",
+      "base": 0.48842911912982506,
+      "bars": [
+        {
+          "assumption": "cac",
+          "swing": 0.3123087851934928,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 0.6740632035935251
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 0.3617544184000323
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 0.23619691265629528,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 0.3729126237630257
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 0.609109536419321
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.08710957083071524,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 0.4528998314573096
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 0.5400094022880249
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0727220302707437,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 0.4572096261357477
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 0.5299316564064914
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 0.48842911912982506
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 0.48842911912982506
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 0.48842911912982506
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 0.48842911912982506
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 0.48842911912982506
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 0.48842911912982506
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 0.48842911912982506
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 0.48842911912982506
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 0.48842911912982506
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 0.48842911912982506
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 0.48842911912982506
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 0.48842911912982506
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "wholesale_price",
+      "base": 2.2685000000000004,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 2.2685000000000004
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 2.2685000000000004
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 2.2685000000000004
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 2.2685000000000004
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 2.2685000000000004
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 2.2685000000000004
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 2.2685000000000004
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 2.2685000000000004
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 2.2685000000000004
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 2.2685000000000004
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 2.2685000000000004
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 2.2685000000000004
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 2.2685000000000004
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 2.2685000000000004
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 2.2685000000000004
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 2.2685000000000004
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 2.2685000000000004
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 2.2685000000000004
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 2.2685000000000004
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 2.2685000000000004
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "distributor_price",
+      "base": 1.7013750000000003,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 1.7013750000000003
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 1.7013750000000003
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 1.7013750000000003
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 1.7013750000000003
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 1.7013750000000003
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 1.7013750000000003
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 1.7013750000000003
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 1.7013750000000003
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 1.7013750000000003
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 1.7013750000000003
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 1.7013750000000003
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 1.7013750000000003
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 1.7013750000000003
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 1.7013750000000003
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 1.7013750000000003
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 1.7013750000000003
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 1.7013750000000003
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 1.7013750000000003
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 1.7013750000000003
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 1.7013750000000003
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "self_dist_net",
+      "base": 1.782855,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 1.782855
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 1.782855
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 1.782855
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 1.782855
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 1.782855
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 1.782855
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 1.782855
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 1.782855
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 1.782855
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 1.782855
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 1.782855
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 1.782855
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 1.782855
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 1.782855
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 1.782855
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 1.782855
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 1.782855
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 1.782855
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 1.782855
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 1.782855
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "distributor_net",
+      "base": 1.31214125,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 1.31214125
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 1.31214125
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 1.31214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 1.31214125
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 1.31214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 1.31214125
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 1.31214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 1.31214125
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 1.31214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 1.31214125
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 1.31214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 1.31214125
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 1.31214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 1.31214125
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 1.31214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 1.31214125
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 1.31214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 1.31214125
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 1.31214125
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 1.31214125
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "dtc_floor_price_first_run",
+      "base": 3.1668383110195677,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 3.1668383110195677
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 3.1668383110195677
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 3.1668383110195677
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 3.1668383110195677
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 3.1668383110195677
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 3.1668383110195677
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 3.1668383110195677
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 3.1668383110195677
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 3.1668383110195677
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 3.1668383110195677
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 3.1668383110195677
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 3.1668383110195677
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 3.1668383110195677
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 3.1668383110195677
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 3.1668383110195677
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 3.1668383110195677
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 3.1668383110195677
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 3.1668383110195677
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 3.1668383110195677
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 3.1668383110195677
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "dtc_floor_price_later",
+      "base": 2.7548918640576723,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 2.7548918640576723
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 2.7548918640576723
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 2.7548918640576723
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 2.7548918640576723
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 2.7548918640576723
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 2.7548918640576723
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 2.7548918640576723
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 2.7548918640576723
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 2.7548918640576723
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 2.7548918640576723
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 2.7548918640576723
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 2.7548918640576723
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 2.7548918640576723
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 2.7548918640576723
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 2.7548918640576723
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 2.7548918640576723
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 2.7548918640576723
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 2.7548918640576723
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 2.7548918640576723
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 2.7548918640576723
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "amazon_floor_price_first_run",
+      "base": 3.470149253731344,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 3.470149253731344
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 3.470149253731344
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 3.470149253731344
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 3.470149253731344
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 3.470149253731344
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 3.470149253731344
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 3.470149253731344
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 3.470149253731344
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 3.470149253731344
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 3.470149253731344
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 3.470149253731344
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 3.470149253731344
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 3.470149253731344
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 3.470149253731344
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 3.470149253731344
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 3.470149253731344
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 3.470149253731344
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 3.470149253731344
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 3.470149253731344
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 3.470149253731344
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "amazon_floor_price_later",
+      "base": 2.873134328358209,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 2.873134328358209
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 2.873134328358209
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 2.873134328358209
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 2.873134328358209
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 2.873134328358209
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 2.873134328358209
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 2.873134328358209
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 2.873134328358209
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 2.873134328358209
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 2.873134328358209
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 2.873134328358209
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 2.873134328358209
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 2.873134328358209
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 2.873134328358209
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 2.873134328358209
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 2.873134328358209
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 2.873134328358209
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 2.873134328358209
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 2.873134328358209
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 2.873134328358209
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "retail_units_total",
+      "base": 33874.044955739264,
+      "bars": [
+        {
+          "assumption": "base_velocity",
+          "swing": 68446.4949631626,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 4073.510893324209
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 72520.00585648681
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 15461.055612518274,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 26846.80712093825
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 42307.862733456524
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 1681.447111137335,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 33033.321400170586
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 34714.76851130792
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 33874.044955739264
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 33874.044955739264
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 33874.044955739264
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 33874.044955739264
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 33874.044955739264
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 33874.044955739264
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 33874.044955739264
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 33874.044955739264
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 33874.044955739264
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 33874.044955739264
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 33874.044955739264
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 33874.044955739264
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 33874.044955739264
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 33874.044955739264
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "dtc_units_total",
+      "base": 0.0,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "amazon_units_total",
+      "base": 13153.580613156279,
+      "bars": [
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 15434.622248970853,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 7020.139745427958
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 22454.76199439881
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 10363.240520948784,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 8478.235747215658
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 18841.476268164442
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 2.1827872842550278e-11,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 13153.580613156293
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 13153.580613156271
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 1.4551915228366852e-11,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 13153.580613156286
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 13153.580613156271
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 3.637978807091713e-12,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 13153.580613156297
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 13153.5806131563
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 13153.580613156279
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 13153.580613156279
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 13153.580613156279
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 13153.580613156279
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 13153.580613156279
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 13153.580613156279
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 13153.580613156279
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 13153.580613156279
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 13153.580613156279
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 13153.580613156279
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "dtc_spend_total",
+      "base": 0.0,
+      "bars": [
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "base_velocity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 0.0
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 0.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "ending_inventory",
+      "base": 12972.374431104457,
+      "bars": [
+        {
+          "assumption": "base_velocity",
+          "swing": 11553.505036837421,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 2772.9084935194987
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 14326.41353035692
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 4565.3777510291475,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 9105.815298832778
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 13671.193049861926
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 4538.9443874817225,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 9999.612265905453
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 14538.556653387175
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 1681.4471111373205,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 13813.097986673129
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 12131.650875535808
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 363.24052094878425,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 7647.719297045078
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 7284.478776096294
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 12972.374431104457
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 12972.374431104457
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 12972.374431104457
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 12972.374431104457
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 12972.374431104457
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 12972.374431104457
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 12972.374431104457
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 12972.374431104457
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 12972.374431104457
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 12972.374431104457
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "production_runs",
+      "base": 6.0,
+      "bars": [
+        {
+          "assumption": "base_velocity",
+          "swing": 8.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 2.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 10.0
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 2.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 5.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 7.0
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 2.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 5.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 7.0
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 1.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 5.0
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 6.0
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 6.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 6.0
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 6.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 6.0
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 6.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 6.0
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 6.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 6.0
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 6.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 6.0
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 6.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 6.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "output": "final_doors",
+      "base": 368.2749443604824,
+      "bars": [
+        {
+          "assumption": "base_velocity",
+          "swing": 481.1387212474169,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 1.1614378277661477,
+              "output": 45.0
+            },
+            {
+              "percentile": 0.9,
+              "input": 3.112588032535058,
+              "output": 526.1387212474169
+            }
+          ]
+        },
+        {
+          "assumption": "target_doors",
+          "swing": 186.46814477142732,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 400.0,
+              "output": 283.52290447635085
+            },
+            {
+              "percentile": 0.9,
+              "input": 677.5255128608411,
+              "output": 469.99104924777816
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_doors",
+          "swing": 5.44115111333457,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 36.70820393249937,
+              "output": 365.55436880381507
+            },
+            {
+              "percentile": 0.9,
+              "input": 53.291796067500634,
+              "output": 370.99551991714964
+            }
+          ]
+        },
+        {
+          "assumption": "elasticity",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": -2.1550280907742603,
+              "output": 368.2749443604824
+            },
+            {
+              "percentile": 0.9,
+              "input": -1.154964786985977,
+              "output": 368.2749443604824
+            }
+          ]
+        },
+        {
+          "assumption": "self_dist_cost",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.22245688373094719,
+              "output": 368.2749443604824
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.4163339973465925,
+              "output": 368.2749443604824
+            }
+          ]
+        },
+        {
+          "assumption": "cac",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 35.48808848170152,
+              "output": 368.2749443604824
+            },
+            {
+              "percentile": 0.9,
+              "input": 66.1255630744884,
+              "output": 368.2749443604824
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_share",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.2273861278752583,
+              "output": 368.2749443604824
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.31127016653792583,
+              "output": 368.2749443604824
+            }
+          ]
+        },
+        {
+          "assumption": "repeat_retention",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 0.6447213595499958,
+              "output": 368.2749443604824
+            },
+            {
+              "percentile": 0.9,
+              "input": 0.7552786404500043,
+              "output": 368.2749443604824
+            }
+          ]
+        },
+        {
+          "assumption": "dtc_ship_per_pack",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 11.788854381999831,
+              "output": 368.2749443604824
+            },
+            {
+              "percentile": 0.9,
+              "input": 16.211145618000167,
+              "output": 368.2749443604824
+            }
+          ]
+        },
+        {
+          "assumption": "amazon_base_packs",
+          "swing": 0.0,
+          "points": [
+            {
+              "percentile": 0.1,
+              "input": 117.08203932499369,
+              "output": 368.2749443604824
+            },
+            {
+              "percentile": 0.9,
+              "input": 374.5009960198887,
+              "output": 368.2749443604824
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "warnings": []
+}

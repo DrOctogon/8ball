@@ -1,0 +1,183 @@
+# v4 OPERATING MODEL: the next 18 months from today (month 1 = first month after batch 3 lands).
+# Built from ../v2/actual-cogs/plan-actual.8ball.yaml (same demand engine, same sources), changed to:
+#   - Start with stock on hand, already paid: ~7,000 batch-2 cans + batch 3 (~28,057 at batch-2 yield).
+#     Profit charges those cans at stock_cogs ($1.91 central actual); cash does not (sunk), except the
+#     batch-3 co-packer balance still due before release (25% of $20,203.55, Delta Bev SR261027-12).
+#   - New runs (3,000 gal ~ run_size cans) cost new_run_cogs, a DECISION = the landed COGS target the
+#     plan must hit before batch 4 is ordered.
+#   - Shelf price (retail_srp) is a DECISION, capped at $3.99 = top of the mushroom-can category
+#     (Melting Forest $3.99 at Kroger, research.md).
+#   - Retail stays self-distributed/DSD until distributor_start_month (19 = never in 18 months); the
+#     regional DSD footprint grows by dsd_doors_m12 doors over months 1-12, gated by velocity like the
+#     distributor build. Existing doors carry no launch cost (existing_doors = 1).
+#   - Paid DTC is dropped (v2: LTV/CAC 0.23-0.52, never pays). Amazon price is a decision.
+#   - demand_scale multiplies every channel's units (1 = research-based demand; see PLAN.md for the
+#     calibration to the ~21k batch-2 cans the brand actually sold).
+# Success (owner): $0.25/can contribution floor in every ACTIVE channel at new_run_cogs; P(velocity >= 1.5)
+# >= 70%; and, because stock on hand is sunk, the forward test P(cash_m18 >= 0) >= 70%. Accounting profit
+# (cumulative_profit_m18, stock charged at $1.91) is reported alongside. Evaluated by ./plan.py.
+schema: 8ball/v0
+name: Mushroom beverage v4 operating model
+description: 18-month operating model from today with stock on hand, actual batch COGS, and the levers (shelf price, landed COGS target, DSD footprint, distributor timing, Amazon price) the plan must set.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  seed: 1
+
+timeline: { periods: 18, start: 1 }
+
+inputs:
+  pack_size: 12
+  weeks_per_month: 4.33
+  # --- Stock and supply (Drive invoices; owner) ---
+  stock_cans: 0 # ~7,000 batch-2 unsold (owner) + 28,057 batch 3 at batch-2 yield
+  stock_cogs: 1.91 # central actual landed COGS of those cans (v2/actual-cogs)
+  committed_cash_due: 0 # batch-3 co-packer balance, 25% of $20,203.55, due before release (month 1)
+  run_size: 28057 # one 3,000-gal batch at batch-2 yield
+  cover_months: 1
+  storage_per_can_month: 0.01
+  contribution_floor: 0.25
+  existing_doors: 0 # 1 = month-1 doors already stocked (no launch cost); 0 = charge them (v2 validation)
+  demand_scale: 1
+  # --- Retail terms (owner) ---
+  retail_reference_price: 3.49
+  retailer_margin: 0.35
+  distributor_margin: 0.25
+  trade_spend: 0.15
+  deductions_rate: 0.02
+  freight_per_can: 0.10
+  self_dist_cost_planned: 0.30
+  door_launch_cost: 28.50
+  delist_velocity: 1.5
+  proven_velocity: 3.0
+  # --- Amazon (R9) ---
+  amazon_referral_rate: 0.15
+  fba_fee_per_pack: 9.30
+  amazon_tacos: 0.18
+  amazon_reference_price: 2.25
+  # --- Fixed ---
+  monthly_overhead: 1500
+
+assumptions:
+  elasticity:
+    label: Price elasticity of demand
+    dist: { type: triangular, min: -2.6, mode: -1.5, max: -0.8 }
+  base_velocity:
+    label: Retail velocity at $3.49 shelf (u/s/w)
+    dist: { type: triangular, min: 0.5, mode: 1.75, max: 4.0 }
+  self_dist_doors:
+    label: Doors carried today (self-distributed)
+    dist: { type: triangular, min: 30, mode: 45, max: 60 }
+  target_doors:
+    label: Distributor doors 6 months after the distributor starts, if velocity proves out
+    dist: { type: triangular, min: 300, mode: 500, max: 800 }
+  self_dist_cost:
+    label: Self-distribution cost per can
+    dist: { type: triangular, min: 0.15, mode: 0.30, max: 0.50 }
+  amazon_base_packs:
+    label: Amazon 12-packs per month at $2.25/can
+    dist: { type: triangular, min: 50, mode: 150, max: 500 }
+
+decisions:
+  retail_srp: { type: continuous, min: 3.49, max: 3.99, step: 0.10, initial: 3.99 }
+  new_run_cogs: { type: continuous, min: 0.90, max: 1.91, step: 0.01, initial: 1.25 }
+  dsd_doors_m12: { type: continuous, min: 0, max: 200, step: 10, initial: 100 }
+  distributor_start_month: { type: continuous, min: 7, max: 19, step: 1, initial: 19 }
+  amazon_price_per_can: { type: continuous, min: 3.00, max: 5.00, step: 0.10, initial: 4.00 }
+
+formulas:
+  # --- Per-can economics ---
+  wholesale_price: retail_srp * (1 - retailer_margin)
+  distributor_price: wholesale_price * (1 - distributor_margin)
+  self_dist_net: wholesale_price * (1 - trade_spend - deductions_rate) - freight_per_can
+  distributor_net: distributor_price * (1 - trade_spend - deductions_rate) - freight_per_can
+  amazon_net: amazon_price_per_can * (1 - amazon_referral_rate - amazon_tacos) - fba_fee_per_pack / pack_size
+  self_dist_contribution_new: self_dist_net - self_dist_cost_planned - new_run_cogs
+  distributor_contribution_new: distributor_net - new_run_cogs
+  amazon_contribution_new: amazon_net - new_run_cogs
+  self_dist_contribution_stock: self_dist_net - self_dist_cost_planned - stock_cogs
+  distributor_contribution_stock: distributor_net - stock_cogs
+  amazon_contribution_stock: amazon_net - stock_cogs
+
+  # --- Demand ---
+  retail_velocity: base_velocity * (retail_srp / retail_reference_price) ^ elasticity
+  expansion_share: IF(retail_velocity < delist_velocity, 0, MIN(1, retail_velocity / proven_velocity))
+  dsd_ramp: IF(PERIOD() >= 12, 1, PERIOD() / 12)
+  dsd_doors: self_dist_doors + dsd_doors_m12 * expansion_share * dsd_ramp
+  dist_ramp: IF(PERIOD() < distributor_start_month, 0, IF(PERIOD() >= distributor_start_month + 5, 1, (PERIOD() - distributor_start_month + 1) / 6))
+  doors: IF(PERIOD() < distributor_start_month, dsd_doors, dsd_doors + (target_doors - dsd_doors) * expansion_share * dist_ramp)
+  new_doors: doors - PREV(doors, existing_doors * self_dist_doors)
+  retail_units: doors * retail_velocity * weeks_per_month * demand_scale
+  self_dist_units: IF(PERIOD() < distributor_start_month, retail_units, 0)
+  distributor_units: retail_units - self_dist_units
+  amazon_units: pack_size * amazon_base_packs * (amazon_price_per_can / amazon_reference_price) ^ elasticity * demand_scale
+  sold: retail_units + amazon_units
+
+  # --- Stock first (FIFO), then new runs ---
+  cum_sold: PREV(cum_sold, 0) + sold
+  stock_units_sold: IF(cum_sold < stock_cans, cum_sold, stock_cans) - IF(PREV(cum_sold, 0) < stock_cans, PREV(cum_sold, 0), stock_cans)
+  cogs_expense: stock_cogs * stock_units_sold + new_run_cogs * (sold - stock_units_sold)
+  stock_open_month: IF(cum_sold < stock_cans, PERIOD(), 0)
+  available: PREV(inventory_end, stock_cans)
+  runs: IF(available >= sold * (1 + cover_months), 0, ROUNDUP((sold * (1 + cover_months) - available) / run_size, 0))
+  produced: runs * run_size
+  inventory_end: available + produced - sold
+  production_cost: new_run_cogs * produced
+  first_run_month_flag: IF(runs > 0, PERIOD(), 19)
+
+  # --- Profit and cash ---
+  storage_cost: storage_per_can_month * inventory_end
+  monthly_profit: self_dist_units * (self_dist_net - self_dist_cost) + distributor_units * distributor_net + amazon_units * amazon_net - cogs_expense - storage_cost - new_doors * door_launch_cost - monthly_overhead
+  # Stock on hand is sunk: cash pays for new runs when made, plus the batch-3 balance in month 1.
+  monthly_cash: monthly_profit + cogs_expense - production_cost - IF(PERIOD() <= 1, committed_cash_due, 0)
+  cumulative_cash: PREV(cumulative_cash, 0) + monthly_cash
+
+  # --- Outputs ---
+  total_units: SUM(sold)
+  retail_units_total: SUM(retail_units)
+  amazon_units_total: SUM(sold) - SUM(retail_units)
+  cumulative_profit_m18: SUM(monthly_profit)
+  cash_m18: SUM(monthly_cash)
+  peak_cash_need: MAX(0, -MIN(cumulative_cash))
+  production_runs: SUM(runs)
+  first_new_run_month: MIN(first_run_month_flag) # 19 = no new run within 18 months
+  stock_sellout_month: MAX(stock_open_month) + 1 # 19 = stock not sold through by month 18
+  ending_inventory: stock_cans + SUM(produced) - SUM(sold)
+  final_doors: MAX(doors)
+
+outputs:
+  total_units: { label: Cans sold over 18 months }
+  retail_velocity:
+    label: Retail velocity (units/store/week)
+    certainty: { min: 1.5 }
+  cash_m18:
+    label: Cumulative cash at month 18 (stock on hand already paid)
+    format: currency
+    certainty: { min: 0 }
+  cumulative_profit_m18:
+    label: Cumulative accounting profit at month 18 (stock charged at stock_cogs)
+    format: currency
+    certainty: { min: 0 }
+  peak_cash_need: { label: Peak new cash needed, format: currency }
+  production_runs: { label: "New 3,000-gal runs in 18 months" }
+  first_new_run_month: { label: Month of first new run (19 = none) }
+  stock_sellout_month: { label: Month stock on hand sells through (19 = not by month 18) }
+  ending_inventory: { label: Cans in stock at month 18 }
+  final_doors: { label: Retail doors at month 18 }
+  retail_units_total: { label: Retail cans over 18 months }
+  amazon_units_total: { label: Amazon cans over 18 months }
+  self_dist_net: { label: Self-distributed net per can, format: currency }
+  distributor_net: { label: Distributor net per can, format: currency }
+  amazon_net: { label: Amazon net per can, format: currency }
+  self_dist_contribution_new: { label: Self-dist contribution/can at new_run_cogs (planned route cost), format: currency }
+  distributor_contribution_new: { label: Distributor contribution/can at new_run_cogs, format: currency }
+  amazon_contribution_new: { label: Amazon contribution/can at new_run_cogs, format: currency }
+  self_dist_contribution_stock: { label: Self-dist contribution/can on stock at stock_cogs, format: currency }
+  distributor_contribution_stock: { label: Distributor contribution/can on stock at stock_cogs, format: currency }
+  amazon_contribution_stock: { label: Amazon contribution/can on stock at stock_cogs, format: currency }
+
+meta:
+  created_by: agent
+  tags: [operating-plan, timeline, beverage, inventory]

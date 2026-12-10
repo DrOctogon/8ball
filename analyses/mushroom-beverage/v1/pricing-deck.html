@@ -1,0 +1,1837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pricing the can</title>
+<!-- Fonts: Fraunces (display, soft optical serif) + JetBrains Mono (tabular figures) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..700,0..100;1,9..144,300..700,0..100&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* ===========================================
+   === THEME: CSS CUSTOM PROPERTIES ===
+   Loam grounds, cream type, chanterelle amber as the single hot
+   accent, lichen as the quiet secondary, brick only for losses.
+   =========================================== */
+:root {
+    --loam: #16120e;
+    --loam-deep: #0d0b08;
+    --spore: #2a221a;
+    --cream: #efe4cf;
+    --cream-dim: #b9ab92;
+    --amber: #e8a13a;
+    --amber-glow: rgba(232, 161, 58, 0.18);
+    --lichen: #9aab84;
+    --lichen-dim: rgba(154, 171, 132, 0.35);
+    --brick: #c4664a;
+    --hairline: rgba(239, 228, 207, 0.14);
+
+    --font-display: 'Fraunces', serif;
+    --font-mono: 'JetBrains Mono', monospace;
+
+    --stage-bg: var(--loam-deep);
+    --slide-bg: var(--loam);
+    --pad-x: 120px;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* ===========================================
+   === VIEWPORT BASE (viewport-base.css, full) ===
+   =========================================== */
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   Slides are authored at 1920×1080 and scaled as a whole.
+   =========================================== */
+
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+/* === end viewport-base.css === */
+
+/* ===========================================
+   === SLIDE GROUND: loam gradient, ledger ruling ===
+   =========================================== */
+.slide {
+    color: var(--cream);
+    font-family: var(--font-display);
+    transition: opacity 0.5s ease, visibility 0.5s;
+    background:
+        radial-gradient(ellipse 900px 700px at 1440px 420px, rgba(232, 161, 58, 0.07), transparent 70%),
+        radial-gradient(ellipse 1400px 900px at 300px 1100px, rgba(154, 171, 132, 0.06), transparent 70%),
+        linear-gradient(180deg, #1a150f 0%, var(--loam) 45%, var(--loam-deep) 100%);
+}
+
+/* Ledger ruling: faint 60px horizontal lines + amber left margin rule */
+.ledger {
+    position: absolute;
+    inset: 0;
+    background-image: repeating-linear-gradient(180deg, transparent 0 59px, rgba(239, 228, 207, 0.035) 59px 60px);
+    pointer-events: none;
+}
+.ledger::before {
+    content: "";
+    position: absolute;
+    top: 0; bottom: 0;
+    left: 88px;
+    width: 1px;
+    background: linear-gradient(180deg, transparent, rgba(232, 161, 58, 0.28) 20%, rgba(232, 161, 58, 0.28) 80%, transparent);
+}
+
+/* ===========================================
+   === HYPHAE: seeded mycelium (title, plan beat, closing only) ===
+   Paths are generated by drawHyphae() in the script below.
+   =========================================== */
+.hyphae {
+    position: absolute;
+    pointer-events: none;
+    max-width: none;
+    max-height: none;
+}
+.hyphae path {
+    fill: none;
+    stroke-linecap: round;
+    stroke-dasharray: var(--len);
+    stroke-dashoffset: var(--len);
+}
+.hyphae circle { opacity: 0; }
+.slide.visible .hyphae path { animation: grow 3.2s var(--ease-out) forwards; animation-delay: var(--d, 0s); }
+.slide.visible .hyphae circle { animation: fade 1.2s ease forwards; animation-delay: var(--d, 1.4s); }
+
+/* Title slide network: fades before it reaches the stat row */
+.hyphae.title-net {
+    left: 700px; top: -120px;
+    width: 1400px; height: 1100px;
+    -webkit-mask-image: radial-gradient(ellipse 620px 560px at 760px 480px, #000 45%, transparent 100%);
+    mask-image: radial-gradient(ellipse 620px 560px at 760px 480px, #000 45%, transparent 100%);
+}
+/* Closing network: lower right, behind the closing line only */
+.hyphae.close-net {
+    left: 1040px; top: 560px;
+    width: 1000px; height: 620px;
+    -webkit-mask-image: radial-gradient(ellipse 440px 300px at 520px 330px, #000 30%, transparent 100%);
+    mask-image: radial-gradient(ellipse 440px 300px at 520px 330px, #000 30%, transparent 100%);
+}
+
+/* ===========================================
+   === TITLE SLIDE (from the chosen preview, unchanged) ===
+   =========================================== */
+.frame {
+    position: absolute;
+    inset: 0;
+    padding: 84px var(--pad-x) 72px 136px;
+    display: grid;
+    grid-template-rows: auto 1fr auto auto;
+}
+.topline,
+.kicker {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    font-family: var(--font-mono);
+    font-size: 24px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--amber);
+}
+.topline::after,
+.kicker::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--hairline);
+}
+.title-block { align-self: center; max-width: 1240px; padding-bottom: 20px; }
+h1 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 216px;
+    line-height: 0.9;
+    letter-spacing: -0.035em;
+    font-variation-settings: "opsz" 144, "SOFT" 100;
+    color: var(--cream);
+}
+h1 em, .head em {
+    font-style: italic;
+    font-weight: 500;
+    color: var(--amber);
+    font-variation-settings: "opsz" 144, "SOFT" 100;
+}
+.head em { padding-right: 0.04em; }
+.subtitle {
+    margin-top: 44px;
+    max-width: 1060px;
+    font-size: 46px;
+    line-height: 1.22;
+    font-weight: 300;
+    font-variation-settings: "opsz" 48, "SOFT" 50;
+    color: var(--cream-dim);
+}
+.stats {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr 1fr;
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
+}
+.stat {
+    padding: 34px 48px 36px 0;
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    gap: 14px;
+}
+.stat + .stat {
+    padding-left: 48px;
+    border-left: 1px solid var(--hairline);
+}
+.num {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-size: 96px;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    color: var(--cream);
+}
+.hot .num, .num.hot { color: var(--amber); }
+.num.neg { color: var(--brick); }
+.label {
+    font-size: 30px;
+    line-height: 1.25;
+    font-weight: 400;
+    font-variation-settings: "opsz" 24;
+    color: var(--cream-dim);
+}
+.stat .label { max-width: 470px; }
+
+/* Probability track: ticked lichen rule with an amber fill to --fill */
+.track {
+    position: relative;
+    height: 6px;
+    background: repeating-linear-gradient(90deg, var(--lichen-dim) 0 2px, transparent 2px 10%);
+}
+.track::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 0;
+    background: var(--amber);
+    box-shadow: 0 0 18px var(--amber-glow);
+}
+.slide.visible .track::before { animation: fill 1.6s var(--ease-out) 0.9s forwards; }
+.tick {
+    height: 6px;
+    background: repeating-linear-gradient(90deg, var(--lichen-dim) 0 2px, transparent 2px 10%);
+}
+
+/* Footer chrome on every slide */
+.footer {
+    margin-top: 30px;
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 22px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--lichen);
+}
+.footer .page { color: var(--cream-dim); font-variant-numeric: tabular-nums; }
+
+/* ===========================================
+   === CONTENT PAGE FRAME ===
+   kicker / headline / body / footer, fixed 1920×1080 measurements.
+   Body area is 1664px wide.
+   =========================================== */
+.sheet {
+    position: absolute;
+    inset: 0;
+    padding: 72px var(--pad-x) 56px 136px;
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.head {
+    margin-top: 28px;
+    font-weight: 400;
+    font-size: 66px;
+    line-height: 1.06;
+    letter-spacing: -0.025em;
+    font-variation-settings: "opsz" 144, "SOFT" 100;
+    color: var(--cream);
+    max-width: 1640px;
+}
+.body {
+    margin-top: 44px;
+    min-height: 0;
+    position: relative;
+}
+.sheet .footer { margin-top: 24px; }
+
+/* ===========================================
+   === SHARED TYPE & COMPONENTS ===
+   =========================================== */
+.label-mono {
+    font-family: var(--font-mono);
+    font-size: 22px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--lichen);
+}
+.label-mono.hot { color: var(--amber); }
+.copy {
+    font-size: 28px;
+    line-height: 1.34;
+    color: var(--cream-dim);
+    font-variation-settings: "opsz" 24;
+}
+.copy b, .copy strong { color: var(--cream); font-weight: 500; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.neg { color: var(--brick); }
+.amb { color: var(--amber); }
+.lich { color: var(--lichen); }
+
+/* Callout: amber margin rule, soft amber wash */
+.callout {
+    border-left: 3px solid var(--amber);
+    background: linear-gradient(90deg, rgba(232, 161, 58, 0.09), rgba(232, 161, 58, 0.015));
+    padding: 30px 40px;
+}
+.callout p {
+    font-size: 38px;
+    line-height: 1.22;
+    font-variation-settings: "opsz" 72, "SOFT" 60;
+    color: var(--cream);
+}
+.callout p em { font-style: italic; color: var(--amber); }
+.callout .label-mono { margin-bottom: 14px; }
+
+/* Ledger rows: tag column + text, hairline between */
+.rows { list-style: none; }
+.rows > li {
+    display: grid;
+    grid-template-columns: 230px 1fr;
+    gap: 28px;
+    align-items: baseline;
+    padding: 20px 0;
+    border-top: 1px solid var(--hairline);
+}
+.rows > li:last-child { border-bottom: 1px solid var(--hairline); }
+.tag {
+    font-family: var(--font-mono);
+    font-size: 22px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--lichen);
+}
+.rows p {
+    font-size: 31px;
+    line-height: 1.28;
+    color: var(--cream-dim);
+    font-variation-settings: "opsz" 36;
+}
+.rows p b { color: var(--cream); font-weight: 500; }
+.rows li.hot .tag { color: var(--amber); }
+.rows li.hot p b { color: var(--amber); }
+
+/* Table: mono headers, hairline rows, tabular figures */
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl th {
+    font-family: var(--font-mono);
+    font-size: 22px;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--lichen);
+    text-align: left;
+    padding: 0 28px 16px 0;
+    border-bottom: 1px solid rgba(239, 228, 207, 0.3);
+}
+.tbl td {
+    font-size: 28px;
+    line-height: 1.25;
+    color: var(--cream-dim);
+    padding: 22px 28px 22px 0;
+    border-bottom: 1px solid var(--hairline);
+    vertical-align: middle;
+}
+.tbl td.n {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--cream);
+    font-size: 28px;
+}
+.tbl td .sub {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 22px;
+    color: var(--cream-dim);
+    margin-top: 4px;
+}
+.tbl td.name { color: var(--cream); }
+
+/* Stat ledger strip (used on results slides) */
+.strip {
+    display: grid;
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
+}
+.strip > div { padding: 24px 40px 24px 0; }
+.strip > div + div { padding-left: 40px; border-left: 1px solid var(--hairline); }
+.strip .num { font-size: 72px; }
+.strip .label { font-size: 26px; margin-top: 10px; }
+
+/* Charts (inline SVG drawn by the script from the deck numbers) */
+.chart { display: block; overflow: visible; }
+.chart text { font-family: var(--font-mono); font-size: 22px; fill: var(--cream-dim); }
+.chart .t-serif { font-family: var(--font-display); font-size: 25px; fill: var(--cream); }
+.chart .t-strong { fill: var(--cream); }
+.chart .t-hot { fill: var(--amber); }
+.chart .t-neg { fill: var(--brick); }
+.chart .t-lich { fill: var(--lichen); }
+.chart .grid { stroke: var(--hairline); stroke-width: 1; }
+.chart .axis { stroke: rgba(239, 228, 207, 0.4); stroke-width: 1.5; }
+.chart .draw { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.slide.visible .chart .draw { animation: grow 1.8s var(--ease-out) 0.6s forwards; }
+.chart-title {
+    font-size: 32px;
+    line-height: 1.2;
+    color: var(--cream);
+    font-variation-settings: "opsz" 48;
+}
+.chart-cap { margin-top: 6px; }
+
+/* ===========================================
+   === SLIDE-SPECIFIC LAYOUTS ===
+   =========================================== */
+
+/* --- 02 The answer --- */
+.s02 { display: grid; grid-template-columns: 1040px 1fr; grid-template-rows: auto 1fr; column-gap: 64px; }
+.s02 .callout { align-self: start; padding: 40px 44px; }
+.s02 .callout p { font-size: 44px; }
+.s02 .contrast { grid-column: 1 / -1; align-self: end; }
+.vs { display: grid; grid-template-columns: 520px 1fr 150px; column-gap: 36px; align-items: center; row-gap: 14px; margin-top: 16px; }
+.vs .who { font-size: 28px; color: var(--cream); line-height: 1.2; }
+.vs .who .sub { display: block; font-family: var(--font-mono); font-size: 22px; color: var(--cream-dim); margin-top: 4px; }
+.vs .v { font-family: var(--font-mono); font-size: 56px; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+.vs .track { height: 10px; }
+.vs .track.zero::before { display: none; }
+
+/* --- 03 Brief & method --- */
+.s03 { display: grid; grid-template-rows: auto auto 1fr; row-gap: 40px; }
+.s03 .goal { display: grid; grid-template-columns: 230px 1fr; gap: 28px; align-items: baseline; }
+.s03 .goal p { font-size: 40px; line-height: 1.2; color: var(--cream); font-variation-settings: "opsz" 72, "SOFT" 60; }
+.floors { grid-template-columns: 1fr 1fr 1.2fr; }
+.floors .num { font-size: 80px; }
+.floors .note { margin-top: 12px; }
+.method { display: grid; grid-template-columns: 230px 1fr; gap: 28px; align-self: end; }
+.pipe { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; }
+.pipe li { position: relative; padding: 18px 24px 18px 0; border-top: 2px solid var(--lichen-dim); }
+.pipe li::before { content: ""; position: absolute; left: 0; top: -8px; width: 14px; height: 14px; border-radius: 50%; background: var(--loam); border: 2px solid var(--amber); }
+.pipe .step-n { font-family: var(--font-mono); font-size: 22px; color: var(--amber); display: block; margin-top: 8px; }
+.pipe p { font-size: 32px; color: var(--cream); line-height: 1.2; }
+.facts { grid-column: 2; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--hairline); padding-top: 20px; }
+.facts div { padding-right: 24px; }
+.facts .mono { font-size: 34px; color: var(--cream); display: block; }
+.facts .copy { font-size: 24px; }
+
+/* --- 04 Waterfall --- */
+.s04 { display: grid; grid-template-columns: 1160px 1fr; column-gap: 64px; }
+.side { border-left: 1px solid var(--hairline); padding-left: 40px; display: flex; flex-direction: column; gap: 20px; }
+.side .num { font-size: 88px; }
+.side hr { border: 0; border-top: 1px solid var(--hairline); margin: 8px 0; }
+
+/* --- 05 Trade-off charts --- */
+.s05 { display: grid; grid-template-columns: 800px 800px; column-gap: 64px; grid-template-rows: 1fr auto; row-gap: 24px; }
+.s05 .callout { grid-column: 1 / -1; }
+.s05 .callout p { font-size: 34px; }
+
+/* --- 06 Channel table --- */
+.s06 { display: grid; grid-template-rows: auto auto auto; row-gap: 28px; align-content: start; }
+.s06 .tbl td { padding-top: 14px; padding-bottom: 14px; }
+.s06 .strip > div { padding-top: 18px; padding-bottom: 18px; }
+.s06 .callout { padding: 22px 40px; }
+.s06 .callout p { font-size: 34px; }
+.cbar { position: relative; width: 300px; height: 16px; display: inline-block; vertical-align: middle; margin-right: 24px; }
+.cbar::before { content: ""; position: absolute; left: 150px; top: -8px; bottom: -8px; width: 1.5px; background: rgba(239, 228, 207, 0.4); }
+.cbar .fl { position: absolute; left: 243px; top: -10px; bottom: -10px; border-left: 2px dashed var(--amber); }
+.cbar .b { position: absolute; top: 0; bottom: 0; }
+.pill { font-family: var(--font-mono); font-size: 22px; letter-spacing: 0.08em; text-transform: uppercase; padding: 6px 14px; border: 1px solid currentColor; display: inline-block; }
+.s06 .strip { grid-template-columns: 1.3fr 1fr 1fr; }
+
+/* --- 07 COGS frontier --- */
+.s07 { display: grid; grid-template-columns: 860px 1fr; column-gap: 64px; }
+.s07 .tbl td { padding-top: 20px; padding-bottom: 20px; }
+.yes { color: var(--lichen); }
+.cans-bar { display: block; height: 6px; margin-top: 10px; background: var(--cream-dim); opacity: 0.6; }
+
+/* --- 08 Terms & DSD --- */
+.s08 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 72px; }
+.panel { display: flex; flex-direction: column; gap: 22px; }
+.chips { display: flex; flex-wrap: wrap; gap: 12px; }
+.chip { font-family: var(--font-mono); font-size: 22px; padding: 8px 16px; border: 1px solid var(--lichen-dim); color: var(--cream); }
+.chip s { color: var(--cream-dim); text-decoration-color: var(--brick); }
+.verdict { display: grid; grid-template-columns: 210px 1fr; gap: 24px; padding: 20px 0; border-top: 1px solid var(--hairline); align-items: baseline; }
+.verdict:last-child { border-bottom: 1px solid var(--hairline); }
+.verdict .copy b { color: var(--cream); }
+
+/* --- 09 Paid DTC --- */
+.s09 { display: grid; grid-template-columns: 820px 1fr; column-gap: 72px; grid-template-rows: 1fr auto; row-gap: 28px; }
+.s09 .callout { grid-column: 1 / -1; }
+.carry { display: flex; flex-direction: column; gap: 22px; }
+.pair { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.pair .hdr { display: flex; justify-content: space-between; align-items: baseline; }
+.pair .hdr .copy { color: var(--cream); }
+.pair .mono { font-size: 30px; color: var(--cream); }
+.bar2 { height: 12px; background: rgba(239, 228, 207, 0.08); position: relative; }
+.bar2 i { position: absolute; left: 0; top: 0; bottom: 0; display: block; }
+.legend { display: flex; gap: 32px; align-items: center; }
+.legend span { display: inline-flex; align-items: center; gap: 10px; }
+.legend i { display: inline-block; width: 22px; height: 12px; }
+
+/* --- 10 Big runs --- */
+.s10 { display: grid; grid-template-columns: 920px 1fr; column-gap: 72px; }
+
+/* --- 11 Timeline --- */
+.s11 { display: grid; grid-template-rows: auto 1fr auto; row-gap: 28px; }
+.phases { display: grid; grid-template-columns: 555px 1109px; }
+.phase { padding: 8px 40px 0 0; }
+.phase + .phase { padding-left: 40px; border-left: 1px dashed rgba(232, 161, 58, 0.5); }
+.phase .rows > li { grid-template-columns: 1fr; gap: 4px; padding: 14px 0; }
+.phase .rows p { font-size: 28px; }
+.terms { display: grid; grid-template-columns: repeat(5, 1fr); }
+.terms .num { font-size: 56px; }
+.terms .label { font-size: 24px; margin-top: 6px; }
+
+/* --- 12 Results ledger --- */
+.s12 { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; border-top: 1px solid var(--hairline); }
+.cell { padding: 26px 40px 22px 0; border-bottom: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 14px; }
+.cell:not(:nth-child(3n+1)) { padding-left: 40px; border-left: 1px solid var(--hairline); }
+.cell .num { font-size: 84px; }
+.cell .label { font-size: 26px; }
+.meter { position: relative; height: 22px; }
+.meter .track, .meter .tick { position: absolute; left: 0; right: 0; top: 8px; }
+.meter .thr { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--cream); }
+.meter .span { position: absolute; top: 6px; height: 10px; background: var(--lichen); opacity: 0.75; }
+.meter .dot { position: absolute; top: 3px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 14px var(--amber-glow); }
+.meter .zero { position: absolute; top: -2px; bottom: -2px; width: 2px; background: rgba(239, 228, 207, 0.55); }
+
+/* --- 13 Heatmap --- */
+.s13 { display: grid; grid-template-rows: auto auto; row-gap: 32px; align-content: start; }
+.heat { width: 100%; border-collapse: separate; border-spacing: 8px; margin: -8px; }
+.heat th { font-family: var(--font-mono); font-size: 22px; font-weight: 400; color: var(--lichen); letter-spacing: 0.08em; text-align: left; padding: 0 12px 4px; }
+.heat th.rowh { font-size: 30px; color: var(--cream); letter-spacing: 0; text-align: left; padding: 0 20px 0 0; font-family: var(--font-mono); }
+.heat td { height: 112px; padding: 14px 20px; vertical-align: middle; border: 2px solid transparent; position: relative; }
+.heat td.meets { border-color: rgba(232, 161, 58, 0.85); }
+.heat td.plan { border-color: var(--cream); }
+.heat .p { font-family: var(--font-mono); font-size: 42px; font-weight: 500; color: var(--cream); display: block; line-height: 1; }
+.heat .c { font-family: var(--font-mono); font-size: 22px; color: var(--cream); opacity: 0.85; display: block; margin-top: 8px; }
+.heat .flag { position: absolute; right: 12px; top: 10px; font-family: var(--font-mono); font-size: 22px; color: var(--cream); letter-spacing: 0.08em; text-transform: uppercase; }
+.s13 .below { display: grid; grid-template-columns: 1fr 560px; column-gap: 56px; align-items: start; }
+.s13 .callout p { font-size: 34px; }
+
+/* --- 14 Risks --- */
+.s14 { display: grid; grid-template-columns: 1060px 1fr; column-gap: 64px; }
+.s14 .rows > li { grid-template-columns: 64px 1fr; padding: 15px 0; gap: 20px; }
+.s14 .rows p { font-size: 27px; }
+.s14 .rows p b { display: block; font-size: 29px; }
+.s14 .rows .tag { color: var(--amber); }
+
+/* --- 15 Kill criteria --- */
+.s15 { display: grid; grid-template-rows: auto auto; row-gap: 28px; align-content: start; }
+.s15 .tbl td { padding-top: 16px; padding-bottom: 16px; }
+.chk { display: inline-block; width: 22px; height: 22px; border: 2px solid var(--amber); margin-right: 18px; vertical-align: -2px; }
+.s15 .callout p { font-size: 34px; }
+
+/* --- 16 Next 90 days --- */
+.s16 { display: grid; grid-template-rows: auto auto 1fr; row-gap: 30px; }
+.exps { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
+.exp { padding: 26px 40px 28px 0; display: flex; flex-direction: column; gap: 12px; }
+.exp + .exp { padding-left: 40px; border-left: 1px solid var(--hairline); }
+.exp .n { font-family: var(--font-mono); font-size: 40px; color: var(--amber); }
+.exp h3 { font-weight: 400; font-size: 38px; line-height: 1.1; font-variation-settings: "opsz" 72, "SOFT" 60; color: var(--cream); }
+.exp .copy { min-height: 2.7em; }
+.exp .pass { padding-top: 14px; border-top: 1px dashed var(--lichen-dim); }
+.exp .pass .mono { font-size: 24px; color: var(--cream); line-height: 1.35; display: block; margin-top: 6px; }
+.closing {
+    align-self: end;
+    font-size: 84px;
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    font-weight: 400;
+    font-variation-settings: "opsz" 144, "SOFT" 100;
+    color: var(--cream);
+    position: relative;
+    margin-bottom: 18px;
+}
+.closing em { font-style: italic; font-weight: 500; color: var(--amber); }
+
+/* ===========================================
+   === ANIMATIONS: staggered reveal on the active slide ===
+   =========================================== */
+.reveal { opacity: 0; transform: translateY(26px); }
+.slide.visible .reveal { animation: rise 1s var(--ease-out) forwards; }
+.r1 { animation-delay: 0.1s !important; }
+.r2 { animation-delay: 0.3s !important; }
+.r3 { animation-delay: 0.55s !important; }
+.r4 { animation-delay: 0.8s !important; }
+.r5 { animation-delay: 0.95s !important; }
+.r6 { animation-delay: 1.1s !important; }
+.r7 { animation-delay: 1.3s !important; }
+
+@keyframes rise { to { opacity: 1; transform: none; } }
+@keyframes grow { to { stroke-dashoffset: 0; } }
+@keyframes fade { to { opacity: 1; } }
+@keyframes fill { to { width: var(--fill, 86%); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .reveal, .slide.visible .reveal { opacity: 1; transform: none; animation: none; }
+    .hyphae path, .slide.visible .hyphae path { stroke-dashoffset: 0; animation: none; }
+    .hyphae circle, .slide.visible .hyphae circle { opacity: 1; animation: none; }
+    .chart .draw, .slide.visible .chart .draw { stroke-dashoffset: 0; animation: none; }
+    .track::before, .slide.visible .track::before { width: var(--fill, 86%); animation: none; }
+    .slide { transition: none; }
+}
+@media print {
+    .reveal { opacity: 1 !important; transform: none !important; animation: none !important; }
+    .hyphae path, .chart .draw { stroke-dashoffset: 0 !important; animation: none !important; }
+    .hyphae circle { opacity: 1 !important; }
+    .track::before { width: var(--fill, 86%) !important; animation: none !important; }
+    .deck-progress, .edit-hotzone, .edit-toggle { display: none !important; }
+}
+
+/* ===========================================
+   === DECK CHROME (outside the stage): progress, edit toggle ===
+   =========================================== */
+.deck-progress { position: fixed; left: 0; right: 0; bottom: 0; height: 3px; z-index: 1000; background: rgba(239, 228, 207, 0.06); }
+.deck-progress span { display: block; height: 100%; width: 0; background: var(--amber); transition: width 0.4s var(--ease-out); }
+
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle {
+    position: fixed; top: 16px; left: 16px; z-index: 10001;
+    width: 48px; height: 48px; border-radius: 50%;
+    border: 1px solid var(--amber); background: var(--loam-deep); color: var(--amber);
+    font-size: 22px; cursor: pointer;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+}
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.edit-toggle.active { background: var(--amber); color: var(--loam-deep); }
+body.editing [contenteditable="true"] { outline: 1px dashed rgba(232, 161, 58, 0.45); outline-offset: 4px; }
+body.editing [contenteditable="true"]:focus { outline: 2px solid var(--amber); }
+</style>
+</head>
+<body>
+<div class="edit-hotzone" aria-hidden="true"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E) · Ctrl+S saves" aria-label="Toggle edit mode">✎</button>
+
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- ===========================================
+     === 01 TITLE ===
+     =========================================== -->
+<section class="slide title-slide" aria-label="Title">
+    <div class="ledger"></div>
+    <svg class="hyphae title-net" data-hyphae="title" viewBox="0 0 1400 1100" aria-hidden="true"></svg>
+    <div class="frame">
+        <div class="topline reveal r1">Launch pricing review · November 2026</div>
+        <div class="title-block">
+            <h1 class="reveal r2">Pricing the <em>can</em></h1>
+            <p class="subtitle reveal r3">Can a 12&nbsp;oz functional mushroom drink hit volume and break even by month&nbsp;18?</p>
+        </div>
+        <div class="stats">
+            <div class="stat hot reveal r4">
+                <div class="num">86%</div>
+                <div class="track" style="--fill: 86%"></div>
+                <div class="label">chance of break-even by month 18 in the staged plan</div>
+            </div>
+            <div class="stat reveal r5">
+                <div class="num">82k</div>
+                <div class="tick"></div>
+                <div class="label">cans in 18 months</div>
+            </div>
+            <div class="stat reveal r6">
+                <div class="num">≥250</div>
+                <div class="tick"></div>
+                <div class="label">unpaid DTC orders a month it depends on</div>
+            </div>
+        </div>
+        <div class="footer reveal r7">
+            <span>Internal · Founder &amp; team</span>
+            <span class="page">01 / 16</span>
+        </div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 02 THE ANSWER (executive summary) ===
+     =========================================== -->
+<section class="slide" aria-label="The answer">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">The answer</div>
+        <h2 class="head reveal r2">Achievable only as a <em>lean, staged</em> launch.</h2>
+        <div class="body s02">
+            <ol class="rows reveal r3">
+                <li><span class="tag">Months 1–6</span><p>Pilot runs of <b>7.2k cans</b>, self-distributed to <b>~45 stores</b>.</p></li>
+                <li><span class="tag">Month 7 on</span><p><b>50k-can runs</b> (COGS ~$1.05) through a distributor.</p></li>
+                <li><span class="tag">Prices</span><p><b>$3.49</b> retail · <b>$5.00</b> DTC · <b>$4.50</b> Amazon.</p></li>
+                <li><span class="tag">Spend</span><p><b>$0</b> launch marketing · <b>$0</b> paid DTC.</p></li>
+                <li class="hot"><span class="tag">Result</span><p><b>86%</b> chance of break-even by month 18, <b>82k cans</b>, every floor met.</p></li>
+            </ol>
+            <aside class="callout reveal r4">
+                <div class="label-mono hot">The one dependency</div>
+                <p>It depends on <em>~250–300 DTC orders/month</em> arriving without paid ads.</p>
+            </aside>
+            <div class="contrast reveal r5">
+                <div class="label-mono">Chance of break-even by month 18</div>
+                <div class="vs">
+                    <div class="who">Staged plan<span class="sub">pilot first, scale from month 7</span></div>
+                    <div class="track" style="--fill: 86%"></div>
+                    <div class="v amb">86%</div>
+                    <div class="who">As specified<span class="sub">$1.50 COGS · $250k budget · distributor from day one</span></div>
+                    <div class="track zero"></div>
+                    <div class="v neg">0%</div>
+                </div>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">02 / 16</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 03 THE BRIEF & METHOD ===
+     =========================================== -->
+<section class="slide" aria-label="The brief and method">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Brief &amp; method</div>
+        <h2 class="head reveal r2">Maximize volume, <em>inside three floors</em>.</h2>
+        <div class="body s03">
+            <div class="goal reveal r3">
+                <span class="tag">Goal</span>
+                <p>Maximize 18-month volume and retail sell-through.</p>
+            </div>
+            <div class="strip floors reveal r4">
+                <div>
+                    <div class="label-mono">Margin floor</div>
+                    <div class="num hot">$0.25</div>
+                    <div class="label">contribution per can, in every channel</div>
+                </div>
+                <div>
+                    <div class="label-mono">Cash floor</div>
+                    <div class="num hot">≥70%</div>
+                    <div class="label">chance of break-even by month 18</div>
+                </div>
+                <div>
+                    <div class="label-mono">Delist line</div>
+                    <div class="num hot">≥70%</div>
+                    <div class="label">chance retail velocity is ≥1.5 units/store/week</div>
+                    <div class="label-mono note">The 70% bar is a modeling choice</div>
+                </div>
+            </div>
+            <div class="method reveal r5">
+                <span class="tag">Method</span>
+                <ol class="pipe">
+                    <li><span class="step-n">01</span><p>Research</p></li>
+                    <li><span class="step-n">02</span><p>Model</p></li>
+                    <li><span class="step-n">03</span><p>Independent audit</p></li>
+                    <li><span class="step-n">04</span><p>Stress test</p></li>
+                </ol>
+                <div class="facts">
+                    <div><span class="mono">5,000</span><span class="copy">Monte Carlo trials (8ball)</span></div>
+                    <div><span class="mono">CMA-ES</span><span class="copy">optimizer</span></div>
+                    <div><span class="mono">5 models</span><span class="copy">4 scenario + 1 end-to-end</span></div>
+                    <div><span class="mono">~60</span><span class="copy">sources</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">03 / 16</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 04 WHY RETAIL BREAKS (price waterfall) ===
+     =========================================== -->
+<section class="slide" aria-label="Why retail breaks">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Why the brief fails · Retail margin</div>
+        <h2 class="head reveal r2">At $3.49 on shelf, each retail can <em>loses $0.38</em>.</h2>
+        <div class="body s04">
+            <div class="reveal r3">
+                <svg class="chart" id="chartWaterfall" width="1160" height="620" viewBox="0 0 1160 620" role="img" aria-label="Price waterfall from $3.49 shelf price to minus $0.38 contribution per can"></svg>
+            </div>
+            <aside class="side reveal r4">
+                <div class="label-mono">To clear the $0.25 floor</div>
+                <div class="num hot">$5.27</div>
+                <div class="copy">shelf price needed at $1.50 COGS.</div>
+                <hr>
+                <div class="label-mono">Competitor singles</div>
+                <div class="num" style="font-size:60px">$2.99–3.99</div>
+                <div class="copy">Juni, Odyssey, Melting Forest, Recess</div>
+                <svg class="chart" id="chartPriceRuler" width="398" height="140" viewBox="0 0 398 140" role="img" aria-label="Price ruler: competitors $2.99 to $3.99, our shelf $3.49, floor price $5.27"></svg>
+            </aside>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">04 / 16</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 05 THE RETAIL TRADE-OFF (two line charts) ===
+     =========================================== -->
+<section class="slide" aria-label="The retail trade-off">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Why the brief fails · The trade-off</div>
+        <h2 class="head reveal r2">Velocity and margin <em>pull apart</em>.</h2>
+        <div class="body s05">
+            <div class="reveal r3">
+                <div class="chart-title">Chance velocity stays ≥1.5 units/store/week</div>
+                <div class="label-mono chart-cap">vs shelf price · bar = 70%</div>
+                <svg class="chart" id="chartVelocity" width="800" height="470" viewBox="0 0 800 470" role="img" aria-label="Chance of velocity above delist line falls from 90% at $2.99 to 23% at $4.99"></svg>
+            </div>
+            <div class="reveal r4">
+                <div class="chart-title">Retail contribution per can</div>
+                <div class="label-mono chart-cap">vs shelf price · floor reached only at $5.27</div>
+                <svg class="chart" id="chartContribution" width="800" height="470" viewBox="0 0 800 470" role="img" aria-label="Retail contribution per can rises from minus $0.55 at $2.99 to plus $0.15 at $4.99"></svg>
+            </div>
+            <div class="callout reveal r5">
+                <p>Velocity needs <em>≤$3.69</em>; margin needs <em>≥$5.27</em>. No price satisfies both at $1.50 COGS.</p>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">05 / 16</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 06 CHANNEL ECONOMICS (closest to brief) ===
+     Contribution mini-bars: axis −$0.40..+$0.40 over 300px, zero at 150px, floor at 243px.
+     =========================================== -->
+<section class="slide" aria-label="Channel economics">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Why the brief fails · Channel economics</div>
+        <h2 class="head reveal r2">Closest to the brief: <em>0% chance of break-even</em>.</h2>
+        <div class="body s06">
+            <table class="tbl reveal r3">
+                <thead><tr><th style="width:24%">Channel · $1.50 COGS</th><th style="width:30%">Price</th><th>Contribution per can</th><th style="width:15%">$0.25 floor</th></tr></thead>
+                <tbody>
+                    <tr><td class="name">Retail via distributor</td><td class="n">$3.59 <span class="sub">shelf, single can</span></td>
+                        <td class="n"><span class="cbar"><span class="b" style="left:22.5px;width:127.5px;background:var(--brick)"></span><span class="fl"></span></span><span class="neg">−$0.34</span></td>
+                        <td><span class="pill neg">Misses</span></td></tr>
+                    <tr><td class="name">DTC</td><td class="n">$2.80 / can <span class="sub">$33.60 per 12-pack</span></td>
+                        <td class="n"><span class="cbar"><span class="b" style="left:150px;width:105px;background:var(--lichen)"></span><span class="fl"></span></span>+$0.28</td>
+                        <td><span class="pill lich">Clears</span></td></tr>
+                    <tr><td class="name">Amazon</td><td class="n">$3.80 <span class="sub">competitors $1.89–2.50</span></td>
+                        <td class="n"><span class="cbar"><span class="b" style="left:150px;width:101px;background:var(--lichen)"></span><span class="fl"></span></span>+$0.27</td>
+                        <td><span class="pill lich">Clears</span></td></tr>
+                </tbody>
+            </table>
+            <div class="strip reveal r4">
+                <div><div class="label-mono">18-month volume</div><div class="num">~195k</div><div class="label">cans · P10 127k · P90 270k</div></div>
+                <div><div class="label-mono">Break-even by m18</div><div class="num neg">0%</div><div class="label">chance, against a 70% bar</div></div>
+                <div><div class="label-mono">Median profit</div><div class="num neg">−$248k</div><div class="label">at month 18</div></div>
+            </div>
+            <div class="callout reveal r5">
+                <p>Paid DTC can't rescue it: a customer is worth <em>0.23–0.76×</em> their acquisition cost (CAC $25–80).</p>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">06 / 16</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 07 SCENARIO · COGS FRONTIER ===
+     =========================================== -->
+<section class="slide" aria-label="Scenario: COGS frontier">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Scenarios · COGS frontier</div>
+        <h2 class="head reveal r2">Feasible only at <em>COGS ≤ $0.90</em> and a small budget.</h2>
+        <div class="body s07">
+            <div class="reveal r3">
+                <table class="tbl">
+                    <thead><tr><th>Budget</th><th>At ≤$0.90</th><th>Cans</th><th>Break-even</th></tr></thead>
+                    <tbody>
+                        <tr><td class="n">$0</td><td class="yes">Feasible</td><td class="n">230k<span class="cans-bar" style="width:100%"></span></td><td class="n">100%</td></tr>
+                        <tr><td class="n">$50k</td><td class="yes">Feasible</td><td class="n">230k<span class="cans-bar" style="width:100%"></span></td><td class="n amb">87%</td></tr>
+                        <tr><td class="n">$100k</td><td class="yes">Feasible</td><td class="n">175k<span class="cans-bar" style="width:76%"></span></td><td class="n">71%</td></tr>
+                        <tr><td class="n">$250k</td><td class="neg" colspan="3">Never feasible — even at $0.80 COGS</td></tr>
+                    </tbody>
+                </table>
+                <div class="callout" style="margin-top:32px">
+                    <div class="label-mono hot">Caveat</div>
+                    <p style="font-size:32px">At a 30% distributor margin, the COGS ceiling falls to <em>~$0.83</em>.</p>
+                </div>
+            </div>
+            <div class="reveal r4">
+                <div class="chart-title">COGS is a function of run size</div>
+                <div class="label-mono chart-cap">per-can COGS vs run size (log scale)</div>
+                <svg class="chart" id="chartRunSize" width="740" height="440" viewBox="0 0 740 440" role="img" aria-label="COGS falls from $1.50 at a 7k-can pilot to about $0.55–0.95 at 250k–500k can runs"></svg>
+                <p class="copy" style="margin-top:14px">$1.50 ≈ a 7k-can pilot. ~$0.55–0.95 needs <b>250k–500k-can runs</b> — low confidence.</p>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">07 / 16</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 08 SCENARIO · TRADE TERMS & DIRECT-TO-STORE ===
+     =========================================== -->
+<section class="slide" aria-label="Scenario: trade terms and direct-to-store">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Scenarios · Trade terms &amp; direct-to-store</div>
+        <h2 class="head reveal r2">Better terms <em>narrow the gap</em>; they don't close it.</h2>
+        <div class="body s08">
+            <div class="panel reveal r3">
+                <div class="chart-title">Trade-term concessions</div>
+                <div class="chips">
+                    <span class="chip">Distributor <s>25%</s> → 15%</span>
+                    <span class="chip">Retailer <s>40%</s> → 30%</span>
+                    <span class="chip">Trade <s>20%</s> → 10%</span>
+                    <span class="chip">Freight <s>$0.10</s> → $0.05</span>
+                </div>
+                <div>
+                    <div class="verdict"><span class="tag">$1.50 COGS</span><p class="copy"><b class="neg">No concession works</b> — not even all four together.</p></div>
+                    <div class="verdict"><span class="tag">$1.20 COGS<br>+ $100k</span><p class="copy">Needs <b>≥2 concessions</b> and lands at <b>~70%</b>. Example: distributor 15% + retailer 30% → <b>145k cans, 70.1%</b> break-even.</p></div>
+                </div>
+            </div>
+            <div class="panel reveal r4">
+                <div class="chart-title">Direct-to-store: lowest shelf price that clears the floor</div>
+                <svg class="chart" id="chartLadder" width="796" height="330" viewBox="0 0 796 330" role="img" aria-label="Floor shelf prices: $5.27 via distributor, $4.71 direct at $1.50 COGS, $4.06 direct at $1.20 COGS, all above the $3.59–3.69 velocity limit"></svg>
+                <p class="copy">Cutting out the distributor still leaves the floor price above the velocity limit. It works only if the retail floor is dropped, at a $50k budget: <b>122k cans</b> at $1.50 COGS.</p>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">08 / 16</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 09 SCENARIO · PAID DTC ===
+     =========================================== -->
+<section class="slide" aria-label="Scenario: paid DTC">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Scenarios · Paid DTC</div>
+        <h2 class="head reveal r2">Paid DTC buys volume <em>at a loss</em>.</h2>
+        <div class="body s09">
+            <div class="reveal r3">
+                <div class="chart-title">Customer value ÷ acquisition cost</div>
+                <div class="label-mono chart-cap">range across DTC prices · CAC $25–80</div>
+                <svg class="chart" id="chartLtv" width="820" height="330" viewBox="0 0 820 330" role="img" aria-label="LTV to CAC: 0.23 to 0.76 at $1.50 COGS, 0.38 to 0.87 at $1.20 COGS, all below 1.0"></svg>
+                <p class="copy">Low end: $3.00/can. High end: $5.00/can with a subscription.</p>
+            </div>
+            <div class="carry reveal r4">
+                <div>
+                    <div class="chart-title">Carry test: add $20k/mo of DTC ads</div>
+                    <div class="label-mono chart-cap">retail at $3.59 as a loss-leader</div>
+                </div>
+                <div class="legend label-mono"><span><i style="background:var(--cream-dim)"></i>Without ads</span><span><i style="background:var(--amber)"></i>With ads</span></div>
+                <div class="pair">
+                    <div class="hdr"><span class="copy">Cans, 18 months</span><span class="mono">73k → <span class="amb">167k</span></span></div>
+                    <div class="bar2"><i style="width:43.7%;background:var(--cream-dim)"></i></div>
+                    <div class="bar2"><i style="width:100%;background:var(--amber)"></i></div>
+                </div>
+                <div class="pair">
+                    <div class="hdr"><span class="copy">Break-even · $1.50 COGS</span><span class="mono">5% → <span class="neg">2%</span></span></div>
+                    <div class="bar2"><i style="width:5%;background:var(--cream-dim)"></i></div>
+                    <div class="bar2"><i style="width:2%;background:var(--brick)"></i></div>
+                </div>
+                <div class="pair">
+                    <div class="hdr"><span class="copy">Break-even · $1.20 COGS</span><span class="mono">51% → <span class="neg">6%</span></span></div>
+                    <div class="bar2"><i style="width:51%;background:var(--cream-dim)"></i></div>
+                    <div class="bar2"><i style="width:6%;background:var(--brick)"></i></div>
+                </div>
+            </div>
+            <div class="callout reveal r5">
+                <p>Every paid customer loses money. <em>Spend $0 on DTC acquisition.</em></p>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">09 / 16</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 10 WHY BIG RUNS EARLY FAIL ===
+     =========================================== -->
+<section class="slide" aria-label="Why big runs early fail">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Scenarios · Run size</div>
+        <h2 class="head reveal r2">A big first run <em>buys write-offs</em>, not sales.</h2>
+        <div class="body s10">
+            <div class="reveal r3">
+                <div class="chart-title">One run size from month 1: cans written off</div>
+                <div class="legend label-mono" style="margin-top:10px"><span><i style="border:2px solid var(--cream-dim)"></i>Run size</span><span><i style="background:var(--brick)"></i>Written off</span></div>
+                <svg class="chart" id="chartWriteoff" width="920" height="560" viewBox="0 0 920 560" role="img" aria-label="Write-offs: 11.4k cans on a 25k run, 36.6k on 50k, 86.1k on 100k"></svg>
+            </div>
+            <div class="side reveal r4" style="gap:26px">
+                <div><div class="num" style="font-size:80px">~1.1k</div><div class="copy">cans a month of launch demand.</div></div>
+                <div><div class="num" style="font-size:80px">9 mo</div><div class="copy">sellable window before a can must be written off.</div></div>
+                <hr>
+                <p class="copy" style="font-size:34px;color:var(--cream);line-height:1.2">Run size changes cost, <em class="amb">not cans sold.</em></p>
+                <div><div class="label-mono">Closest point to the brief</div><div class="num neg" style="font-size:72px;margin-top:8px">−$107k</div><div class="copy">mean profit at month 18.</div></div>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">10 / 16</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 11 THE STAGED PLAN (timeline) ===
+     Timeline columns: months 1–6 = 555px, months 7–18 = 1109px (6/18 and 12/18 of 1664px).
+     =========================================== -->
+<section class="slide" aria-label="The staged plan">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">The staged plan</div>
+        <h2 class="head reveal r2">Pilot small, <em>gate at month 7</em>, then scale.</h2>
+        <div class="body s11">
+            <div class="reveal r3" style="position:relative">
+                <svg class="hyphae" data-hyphae="gate" viewBox="0 0 700 260" style="left:205px;top:-50px;width:700px;height:260px;-webkit-mask-image:radial-gradient(ellipse 300px 120px at 350px 130px,#000 30%,transparent 100%);mask-image:radial-gradient(ellipse 300px 120px at 350px 130px,#000 30%,transparent 100%)" aria-hidden="true"></svg>
+                <svg class="chart" id="chartTimeline" width="1664" height="170" viewBox="0 0 1664 170" role="img" aria-label="Timeline: pilot months 1 to 6, gate at month 7, scale months 7 to 18" style="position:relative"></svg>
+            </div>
+            <div class="phases reveal r4">
+                <div class="phase">
+                    <div class="label-mono" style="color:var(--lichen)">Pilot · months 1–6</div>
+                    <ul class="rows" style="margin-top:12px">
+                        <li><p><b>7.2k-can runs</b> at $1.50 COGS</p></li>
+                        <li><p>Self-distribute to <b>~45 stores</b></p></li>
+                        <li><p>Prove demand; margin floor waived</p></li>
+                    </ul>
+                </div>
+                <div class="phase scale">
+                    <div class="label-mono hot">Scale · months 7–18 · only if the month-7 gate passes</div>
+                    <ul class="rows" style="margin-top:12px">
+                        <li><p><b>50k-can runs</b> at ~$1.05 COGS</p></li>
+                        <li><p>Through a distributor</p></li>
+                        <li><p>Retailer 35% · distributor 25% · trade 15%</p></li>
+                        <li><p>Doors expand <b>only if velocity holds</b></p></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="strip terms reveal r5">
+                <div><div class="num">$3.49</div><div class="label">retail shelf</div></div>
+                <div><div class="num">$5.00</div><div class="label">DTC per can</div></div>
+                <div><div class="num">$4.50</div><div class="label">Amazon</div></div>
+                <div><div class="num hot">$0</div><div class="label">launch marketing</div></div>
+                <div><div class="num hot">$0</div><div class="label">paid DTC</div></div>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">11 / 16</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 12 STAGED PLAN · RESULTS (stat ledger) ===
+     Meter positions are percentages of each stated axis.
+     =========================================== -->
+<section class="slide" aria-label="Staged plan results">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">The staged plan · Results</div>
+        <h2 class="head reveal r2">The staged plan <em>clears every floor</em>.</h2>
+        <div class="body s12">
+            <div class="cell hot reveal r3">
+                <div class="label-mono">Break-even by month 18</div>
+                <div class="num">86%</div>
+                <div class="meter"><div class="track" style="--fill:86%"></div><div class="thr" style="left:70%"></div></div>
+                <div class="label">chance · white mark is the 70% bar</div>
+            </div>
+            <div class="cell reveal r3">
+                <div class="label-mono">Volume, 18 months</div>
+                <div class="num">82k</div>
+                <!-- axis 0–150k -->
+                <div class="meter"><div class="tick"></div><div class="span" style="left:26.7%;width:61.3%"></div><div class="dot" style="left:54.7%"></div></div>
+                <div class="label">mean cans · P5 40k · P95 132k</div>
+            </div>
+            <div class="cell reveal r3">
+                <div class="label-mono">Retail velocity</div>
+                <div class="num">~2.1</div>
+                <div class="meter"><div class="track" style="--fill:78%"></div><div class="thr" style="left:70%"></div></div>
+                <div class="label">units/store/week · 78% of trials above the delist line</div>
+            </div>
+            <div class="cell reveal r4">
+                <div class="label-mono">Profit at month 18</div>
+                <div class="num hot">+$27k</div>
+                <!-- axis −20k..+80k, zero at 20% -->
+                <div class="meter"><div class="tick"></div><div class="span" style="left:6%;width:82%"></div><div class="zero" style="left:20%"></div><div class="dot" style="left:47%"></div></div>
+                <div class="label">mean · P5 −$14k · P95 +$68k</div>
+            </div>
+            <div class="cell reveal r4">
+                <div class="label-mono">Peak cash need</div>
+                <div class="num">$51k</div>
+                <!-- axis 0–80k -->
+                <div class="meter"><div class="tick"></div><div class="span" style="left:0;width:63.75%"></div><div class="thr" style="left:87.5%"></div></div>
+                <div class="label">median (mark: P95 $70k) · mostly inventory</div>
+            </div>
+            <div class="cell reveal r4">
+                <div class="label-mono">Volume driver</div>
+                <div class="num">79%</div>
+                <div class="meter"><div class="track" style="--fill:79%"></div></div>
+                <div class="label">of volume variance explained by retail base velocity</div>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">12 / 16</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 13 THE ONE ASSUMPTION (heatmap) ===
+     Cell wash: amber alpha = 0.05 + 0.55 × P(break-even). Outline = meets 70% bar.
+     =========================================== -->
+<section class="slide" aria-label="The one assumption">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">The staged plan · The one assumption</div>
+        <h2 class="head reveal r2">It all rides on <em>unpaid DTC orders</em>.</h2>
+        <div class="body s13">
+            <div class="reveal r3">
+                <table class="heat">
+                    <thead>
+                        <tr><th style="width:200px">Launch budget</th><th colspan="5">Unpaid DTC orders / month (at $3 reference price) → P(break-even) · mean cans</th></tr>
+                        <tr><th></th><th>150</th><th>200</th><th>250</th><th>300</th><th>400</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><th class="rowh">$0</th>
+                            <td style="background:rgba(232,161,58,.26)"><span class="p">39%</span><span class="c">68k cans</span></td>
+                            <td style="background:rgba(232,161,58,.37)"><span class="p">58%</span><span class="c">73k cans</span></td>
+                            <td class="meets" style="background:rgba(232,161,58,.46)"><span class="p">74%</span><span class="c">78k cans</span></td>
+                            <td class="meets plan" style="background:rgba(232,161,58,.52)"><span class="flag">Plan</span><span class="p">86%</span><span class="c">82k cans</span></td>
+                            <td class="meets" style="background:rgba(232,161,58,.58)"><span class="p">97%</span><span class="c">92k cans</span></td></tr>
+                        <tr><th class="rowh">$25k</th>
+                            <td style="background:rgba(232,161,58,.09)"><span class="p">7%</span><span class="c">68k cans</span></td>
+                            <td style="background:rgba(232,161,58,.15)"><span class="p">18%</span><span class="c">73k cans</span></td>
+                            <td style="background:rgba(232,161,58,.24)"><span class="p">35%</span><span class="c">78k cans</span></td>
+                            <td style="background:rgba(232,161,58,.34)"><span class="p">53%</span><span class="c">82k cans</span></td>
+                            <td class="meets" style="background:rgba(232,161,58,.49)"><span class="p">80%</span><span class="c">92k cans</span></td></tr>
+                        <tr><th class="rowh">$50k</th>
+                            <td style="background:rgba(232,161,58,.05)"><span class="p">0%</span><span class="c">68k cans</span></td>
+                            <td style="background:rgba(232,161,58,.06)"><span class="p">2%</span><span class="c">73k cans</span></td>
+                            <td style="background:rgba(232,161,58,.09)"><span class="p">8%</span><span class="c">78k cans</span></td>
+                            <td style="background:rgba(232,161,58,.15)"><span class="p">18%</span><span class="c">82k cans</span></td>
+                            <td style="background:rgba(232,161,58,.33)"><span class="p">50%</span><span class="c">92k cans</span></td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="below reveal r4">
+                <div class="callout">
+                    <div class="label-mono hot">Rule of thumb</div>
+                    <p>Need <em>≥~250 unpaid orders/month</em> at a $0 budget. Each +$25k of launch spend needs ~+100 more.</p>
+                </div>
+                <p class="copy">Outlined cells meet the 70% break-even bar. Volume doesn't move with budget; the chance of break-even does.</p>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">13 / 16</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 14 RISKS TO THE PLAN ===
+     =========================================== -->
+<section class="slide" aria-label="Risks to the plan">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Risks &amp; gates · Risks</div>
+        <h2 class="head reveal r2">Six ways <em>the plan could be wrong</em>.</h2>
+        <div class="body s14">
+            <ol class="rows reveal r3">
+                <li><span class="tag">01</span><p><b>DTC at $5.00 is a premium bet</b>$60 per 12-pack vs competitors at $2.50–3.17 per can.</p></li>
+                <li><span class="tag">02</span><p><b>Price sensitivity dominates</b>Elasticity drives most profit uncertainty (Sobol total 0.73).</p></li>
+                <li><span class="tag">03</span><p><b>Distributor takes 30%, not 25%</b>Retail contribution falls to $0.17/can at $3.49, a floor miss; break-even still ~84%.</p></li>
+                <li><span class="tag">04</span><p><b>Amazon at $4.50</b>The market sits at $1.89–2.50.</p></li>
+                <li><span class="tag">05</span><p><b>Scale COGS is an inference</b>A quote 20% high cuts break-even from ~71% to 53%.</p></li>
+                <li><span class="tag">06</span><p><b>Model blind spots</b>No velocity ramp; no delisting inside 18 months.</p></li>
+            </ol>
+            <div class="side reveal r4">
+                <div class="chart-title">Break-even vs price elasticity</div>
+                <div class="label-mono">stress test · bar = 70%</div>
+                <svg class="chart" id="chartElasticity" width="498" height="420" viewBox="0 0 498 420" role="img" aria-label="Break-even chance: 92% at elasticity −1.5, 74% at −1.7, 47% at −1.9"></svg>
+                <p class="copy">A little more price sensitivity than assumed and the plan drops below the bar.</p>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">14 / 16</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 15 KILL CRITERIA (checklist table) ===
+     =========================================== -->
+<section class="slide" aria-label="Kill criteria">
+    <div class="ledger"></div>
+    <div class="sheet">
+        <div class="kicker reveal r1">Risks &amp; gates · Kill criteria</div>
+        <h2 class="head reveal r2">Stop before the first 50k run <em>if the signals miss</em>.</h2>
+        <div class="body s15">
+            <table class="tbl reveal r3">
+                <thead><tr><th style="width:52%">Signal</th><th>Month 3 · warning if</th><th>Month 6 · hard gate if</th></tr></thead>
+                <tbody>
+                    <tr><td class="name"><span class="chk"></span>Unpaid DTC demand at $5/can</td><td class="n">&lt; ~177 packs/mo</td><td class="n">&lt; ~211 packs/mo</td></tr>
+                    <tr><td class="name"><span class="chk"></span>Price response <span class="sub" style="display:inline;margin-left:8px">$5 vol ÷ $3 vol, DTC split</span></td><td class="n">&lt; 0.38</td><td class="n">&lt; 0.42</td></tr>
+                    <tr><td class="name"><span class="chk"></span>Retail velocity, self-distributed doors</td><td class="n">&lt; 1.5 u/s/w</td><td class="n">&lt; 2.0 u/s/w</td></tr>
+                    <tr><td class="name"><span class="chk"></span>Amazon sell-through at $4.50</td><td class="n">&lt; ~600 cans/mo</td><td class="n">&lt; ~1,200 cans/mo</td></tr>
+                    <tr><td class="name"><span class="chk"></span>Co-packer quote for a 50k run</td><td class="n" style="color:var(--cream-dim)">—</td><td class="n">&gt; $1.26/can</td></tr>
+                    <tr><td class="name"><span class="chk"></span>Paid DTC</td><td class="n" style="color:var(--brick)" colspan="2">Any spend → stop</td></tr>
+                </tbody>
+            </table>
+            <div class="callout reveal r4">
+                <p>Two or more month-3 misses → <em>do not scale.</em> Month 6 is the hard gate before the first 50k-can run.</p>
+            </div>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">15 / 16</span></div>
+    </div>
+</section>
+
+<!-- ===========================================
+     === 16 NEXT 90 DAYS (closing) ===
+     =========================================== -->
+<section class="slide" aria-label="Next 90 days">
+    <div class="ledger"></div>
+    <svg class="hyphae close-net" data-hyphae="close" viewBox="0 0 1000 620" aria-hidden="true"></svg>
+    <div class="sheet">
+        <div class="kicker reveal r1">Next 90 days</div>
+        <h2 class="head reveal r2">Three cheap experiments, <em>then re-optimize</em>.</h2>
+        <div class="body s16">
+            <div class="exps reveal r3">
+                <div class="exp">
+                    <span class="n">01</span>
+                    <h3>DTC pre-order page</h3>
+                    <p class="copy">$3 vs $5 price split. No ads.</p>
+                    <div class="pass"><span class="label-mono">Pass</span><span class="mono">≥~210 packs/mo at $5<br>$5 volume ≥0.42× $3</span></div>
+                </div>
+                <div class="exp">
+                    <span class="n">02</span>
+                    <h3>Door velocity read</h3>
+                    <p class="copy">10–15 doors on one 7.2k-can pilot run.</p>
+                    <div class="pass"><span class="label-mono">Pass</span><span class="mono">≥2.0 u/s/w by month 6</span></div>
+                </div>
+                <div class="exp">
+                    <span class="n">03</span>
+                    <h3>Co-packer quotes</h3>
+                    <p class="copy">Firm quotes at 25k and 50k cans. It's an email.</p>
+                    <div class="pass"><span class="label-mono">Pass</span><span class="mono">50k quote ≤$1.26/can</span></div>
+                </div>
+            </div>
+            <p class="copy reveal r4"><span class="label-mono hot" style="margin-right:18px">Plus</span>A distributor margin quote at <b>≤25%</b>. Then re-optimize prices for the staged plan with real numbers.</p>
+            <p class="closing reveal r5">Prove the demand <em>before you buy the cans.</em></p>
+        </div>
+        <div class="footer"><span>Internal · Founder &amp; team</span><span class="page">16 / 16</span></div>
+    </div>
+</section>
+
+</main>
+</div>
+<div class="deck-progress" aria-hidden="true"><span id="deckProgress"></span></div>
+
+<script>
+/* ===========================================
+   === SVG HELPERS ===
+   =========================================== */
+const NS = 'http://www.w3.org/2000/svg';
+function S(parent, tag, attrs, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    parent.appendChild(e);
+    return e;
+}
+const lin = (d0, d1, r0, r1) => v => r0 + (v - d0) / (d1 - d0) * (r1 - r0);
+const usd = v => (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(2);
+const sUsd = v => (v < 0 ? '−' : '+') + '$' + Math.abs(v).toFixed(2);
+const BRICK = '#c4664a', AMBER = '#e8a13a', CREAM = '#efe4cf', DIM = '#b9ab92', LICHEN = '#9aab84';
+
+/* ===========================================
+   === HYPHAE: seeded radial mycelium (identical on every render) ===
+   =========================================== */
+function drawHyphae(svg, o) {
+    svg.replaceChildren();
+    let seed = o.seed;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    function branch(x, y, angle, len, depth, delay) {
+        const segs = 5;
+        let d = `M${x.toFixed(1)} ${y.toFixed(1)}`, a = angle, px = x, py = y, total = 0;
+        for (let i = 0; i < segs; i++) {
+            a += (rnd() - 0.5) * 0.5;
+            const step = len / segs;
+            const nx = px + Math.cos(a) * step, ny = py + Math.sin(a) * step;
+            d += ` Q${(px + Math.cos(a + 0.3) * step * 0.5).toFixed(1)} ${(py + Math.sin(a + 0.3) * step * 0.5).toFixed(1)} ${nx.toFixed(1)} ${ny.toFixed(1)}`;
+            total += step;
+            if (depth > 0 && rnd() < 0.42) {
+                branch(nx, ny, a + (rnd() < 0.5 ? -1 : 1) * (0.4 + rnd() * 0.5), len * 0.55, depth - 1, delay + 0.15 * (i + 1));
+            }
+            px = nx; py = ny;
+        }
+        const p = S(svg, 'path', { d, stroke: depth >= 2 ? 'rgba(239,228,207,0.16)' : 'rgba(154,171,132,0.22)', 'stroke-width': (0.6 + depth * 0.45).toFixed(2) });
+        p.style.setProperty('--len', Math.ceil(total * 1.3));
+        p.style.setProperty('--d', delay.toFixed(2) + 's');
+        if (depth === 0 && rnd() < 0.35) {
+            const c = S(svg, 'circle', { cx: px.toFixed(1), cy: py.toFixed(1), r: (1.6 + rnd() * 2).toFixed(1), fill: rnd() < 0.3 ? 'rgba(232,161,58,0.55)' : 'rgba(154,171,132,0.45)' });
+            c.style.setProperty('--d', (delay + 1.4).toFixed(2) + 's');
+        }
+    }
+    for (let i = 0; i < o.arms; i++) {
+        const ang = (o.a0 || 0) + (i / o.arms) * (o.sweep || Math.PI * 2) + rnd() * 0.2;
+        branch(o.cx, o.cy, ang, o.len + rnd() * o.lenVar, o.depth, 0.2 + rnd() * 0.5);
+    }
+    const core = S(svg, 'circle', { cx: o.cx, cy: o.cy, r: o.core || 5, fill: 'rgba(232,161,58,0.7)' });
+    core.style.setProperty('--d', '0.4s');
+}
+const HYPHAE = {
+    title: { seed: 7, cx: 760, cy: 520, arms: 22, len: 340, lenVar: 260, depth: 3 },
+    gate:  { seed: 11, cx: 350, cy: 130, arms: 14, len: 150, lenVar: 120, depth: 2, core: 0.01 },
+    close: { seed: 23, cx: 560, cy: 360, arms: 18, len: 260, lenVar: 200, depth: 3 }
+};
+
+/* ===========================================
+   === CHART 04: price waterfall, $3.49 shelf → −$0.38/can ===
+   =========================================== */
+function chartWaterfall(svg) {
+    svg.replaceChildren();
+    const x = lin(-0.5, 3.5, 400, 1000), top = 64, rh = 88, bh = 40;
+    const rows = [
+        { name: 'Shelf price', sub: 'what the shopper pays', from: 0, to: 3.49, total: '$3.49', kind: 'base' },
+        { name: 'Retailer margin · 40%', sub: '−$1.40', from: 3.49, to: 2.09, total: '$2.09' },
+        { name: 'Distributor margin · 25%', sub: '−$0.52', from: 2.09, to: 1.57, total: '$1.57' },
+        { name: 'Trade 20% · deductions 2%', sub: '+ freight $0.10 · −$0.44', from: 1.57, to: 1.13, total: '$1.13 net' },
+        { name: 'COGS', sub: '−$1.50', from: 1.13, to: -0.38, total: '−$0.38', kind: 'cogs' },
+        { name: 'Contribution per can', sub: 'before any marketing', from: 0, to: -0.38, total: '−$0.38', kind: 'loss' }
+    ];
+    const bottom = top + rows.length * rh;
+    // grid + axis
+    [0, 1, 2, 3].forEach(v => {
+        S(svg, 'line', { x1: x(v), x2: x(v), y1: top - 10, y2: bottom, class: v === 0 ? 'axis' : 'grid' });
+        S(svg, 'text', { x: x(v), y: bottom + 32, 'text-anchor': 'middle' }, '$' + v);
+    });
+    // $0.25 floor
+    S(svg, 'line', { x1: x(0.25), x2: x(0.25), y1: top - 26, y2: bottom, stroke: AMBER, 'stroke-width': 2, 'stroke-dasharray': '6 6' });
+    S(svg, 'text', { x: x(0.25) + 10, y: top - 34, class: 't-hot' }, '$0.25 floor');
+    rows.forEach((r, i) => {
+        const cy = top + i * rh + rh / 2;
+        S(svg, 'text', { x: 0, y: cy - 4, class: 't-serif' }, r.name);
+        S(svg, 'text', { x: 0, y: cy + 26, class: r.kind === 'loss' ? '' : (r.kind === 'base' ? '' : 't-strong') }, r.sub);
+        const x0 = x(Math.min(r.from, r.to)), x1 = x(Math.max(r.from, r.to));
+        if (r.kind === 'cogs') {
+            S(svg, 'rect', { x: x(0), y: cy - bh / 2, width: x1 - x(0), height: bh, fill: 'rgba(239,228,207,0.14)', stroke: 'rgba(239,228,207,0.35)' });
+            S(svg, 'rect', { x: x0, y: cy - bh / 2, width: x(0) - x0, height: bh, fill: 'rgba(196,102,74,0.55)', stroke: BRICK });
+        } else {
+            const fill = r.kind === 'base' ? 'rgba(185,171,146,0.6)' : r.kind === 'loss' ? BRICK : 'rgba(239,228,207,0.14)';
+            S(svg, 'rect', { x: x0, y: cy - bh / 2, width: x1 - x0, height: bh, fill, stroke: r.kind ? 'none' : 'rgba(239,228,207,0.35)' });
+        }
+        // connector to next row
+        if (i < rows.length - 2) {
+            S(svg, 'line', { x1: x(r.to), x2: x(r.to), y1: cy + bh / 2, y2: cy + rh - bh / 2, stroke: DIM, 'stroke-dasharray': '3 4' });
+        }
+        S(svg, 'text', { x: 1160, y: cy + 8, 'text-anchor': 'end', class: r.total.startsWith('−') ? 't-neg' : 't-strong' }, r.total);
+    });
+}
+
+/* Price ruler beside the waterfall: competitor band, our shelf, floor price */
+function chartPriceRuler(svg) {
+    svg.replaceChildren();
+    const x = lin(2.5, 5.5, 14, 384), y = 82;
+    S(svg, 'rect', { x: x(2.99), y: y - 14, width: x(3.99) - x(2.99), height: 28, fill: 'rgba(154,171,132,0.3)' });
+    S(svg, 'line', { x1: x(2.5), x2: x(5.5), y1: y, y2: y, class: 'axis' });
+    [2.5, 3.5, 4.5, 5.5].forEach((v, i) => {
+        S(svg, 'line', { x1: x(v), x2: x(v), y1: y - 6, y2: y + 6, class: 'axis' });
+        S(svg, 'text', { x: x(v), y: y + 44, 'text-anchor': i === 0 ? 'start' : i === 3 ? 'end' : 'middle' }, '$' + v.toFixed(2));
+    });
+    S(svg, 'line', { x1: x(3.49), x2: x(3.49), y1: y - 30, y2: y + 14, stroke: CREAM, 'stroke-width': 3 });
+    S(svg, 'text', { x: x(3.49), y: y - 40, 'text-anchor': 'middle', class: 't-strong' }, 'us $3.49');
+    S(svg, 'line', { x1: x(5.27), x2: x(5.27), y1: y - 30, y2: y + 14, stroke: AMBER, 'stroke-width': 3 });
+    S(svg, 'text', { x: x(5.27) + 12, y: y - 40, 'text-anchor': 'end', class: 't-hot' }, 'floor $5.27');
+}
+
+/* ===========================================
+   === CHART 05: line charts vs shelf price ===
+   =========================================== */
+const SHELF = [2.99, 3.19, 3.39, 3.59, 3.79, 3.99, 4.19, 4.39, 4.59, 4.79, 4.99];
+function lineChart(svg, o) {
+    svg.replaceChildren();
+    const L = 100, R = 780, T = 30, B = 400;
+    const x = lin(2.99, 4.99, L, R), y = lin(o.yMin, o.yMax, B, T);
+    if (o.shadeTo) {
+        S(svg, 'rect', { x: L, y: T, width: x(o.shadeTo) - L, height: B - T, fill: 'rgba(154,171,132,0.09)' });
+    }
+    o.yTicks.forEach(v => {
+        S(svg, 'line', { x1: L, x2: R, y1: y(v), y2: y(v), class: v === 0 && o.zero ? 'axis' : 'grid' });
+        S(svg, 'text', { x: L - 14, y: y(v) + 8, 'text-anchor': 'end' }, o.fmtTick(v));
+    });
+    SHELF.forEach((p, i) => {
+        if (i % 2 === 0) S(svg, 'text', { x: x(p), y: B + 36, 'text-anchor': 'middle' }, '$' + p.toFixed(2));
+    });
+    S(svg, 'text', { x: R, y: B + 68, 'text-anchor': 'end', class: 't-lich' }, 'shelf price →');
+    // requirement line
+    S(svg, 'line', { x1: L, x2: R, y1: y(o.bar), y2: y(o.bar), stroke: AMBER, 'stroke-width': 2, 'stroke-dasharray': '8 6' });
+    S(svg, 'text', { x: o.barLabelX || R, y: y(o.bar) - 12, 'text-anchor': 'end', class: 't-hot' }, o.barLabel);
+    if (o.cross) {
+        S(svg, 'line', { x1: x(o.cross), x2: x(o.cross), y1: y(o.bar), y2: B, stroke: AMBER, 'stroke-width': 1.5, 'stroke-dasharray': '3 5' });
+        S(svg, 'text', { x: x(o.cross) + 12, y: B - 16, class: 't-hot' }, o.crossLabel);
+    }
+    const d = o.ys.map((v, i) => (i ? 'L' : 'M') + x(SHELF[i]).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
+    S(svg, 'path', { d, fill: 'none', stroke: CREAM, 'stroke-width': 3, pathLength: 1, class: 'draw' });
+    o.ys.forEach((v, i) => {
+        const ok = o.meets(v);
+        S(svg, 'circle', { cx: x(SHELF[i]), cy: y(v), r: 6, fill: ok ? AMBER : '#16120e', stroke: ok ? AMBER : (v < 0 && o.zero ? BRICK : CREAM), 'stroke-width': 2.5 });
+        // a first label near the top would collide with the 100% tick label, so nudge it right
+        const nudge = i === 0 && y(v) - 18 < T + 30;
+        if (i % 2 === 0) S(svg, 'text', { x: x(SHELF[i]) + (nudge ? 10 : 0), y: y(v) - 18, 'text-anchor': nudge ? 'start' : i === SHELF.length - 1 ? 'end' : 'middle', class: ok ? 't-hot' : (v < 0 && o.zero ? 't-neg' : 't-strong') }, o.fmt(v));
+    });
+}
+
+/* ===========================================
+   === CHART 07: COGS vs run size (log x) ===
+   =========================================== */
+function chartRunSize(svg) {
+    svg.replaceChildren();
+    const lx = lin(Math.log10(5000), Math.log10(600000), 90, 720), x = v => lx(Math.log10(v));
+    const y = lin(0.4, 1.6, 370, 20);
+    [0.5, 1.0, 1.5].forEach(v => {
+        S(svg, 'line', { x1: 90, x2: 720, y1: y(v), y2: y(v), class: 'grid' });
+        S(svg, 'text', { x: 76, y: y(v) + 8, 'text-anchor': 'end' }, '$' + v.toFixed(2));
+    });
+    [[10000, '10k'], [50000, '50k'], [100000, '100k'], [500000, '500k']].forEach(([v, t]) => {
+        S(svg, 'line', { x1: x(v), x2: x(v), y1: 370, y2: 378, class: 'axis' });
+        S(svg, 'text', { x: x(v), y: 406, 'text-anchor': 'middle' }, t);
+    });
+    S(svg, 'line', { x1: 90, x2: 720, y1: 370, y2: 370, class: 'axis' });
+    S(svg, 'text', { x: 720, y: 436, 'text-anchor': 'end', class: 't-lich' }, 'cans per run →');
+    // low-confidence band
+    S(svg, 'rect', { x: x(250000), y: y(0.95), width: x(500000) - x(250000), height: y(0.55) - y(0.95), fill: 'rgba(154,171,132,0.16)', stroke: LICHEN, 'stroke-dasharray': '5 5' });
+    S(svg, 'text', { x: x(250000) - 12, y: y(0.62), 'text-anchor': 'end', class: 't-lich' }, '250k–500k runs');
+    S(svg, 'text', { x: x(250000) - 12, y: y(0.62) + 28, 'text-anchor': 'end', class: 't-lich' }, '~$0.55–0.95 · low confidence');
+    // ceilings
+    S(svg, 'line', { x1: 90, x2: 720, y1: y(0.90), y2: y(0.90), stroke: AMBER, 'stroke-width': 2, 'stroke-dasharray': '8 6' });
+    S(svg, 'text', { x: 100, y: y(0.90) - 12, class: 't-hot' }, 'brief ceiling $0.90');
+    S(svg, 'line', { x1: 90, x2: 720, y1: y(0.83), y2: y(0.83), stroke: AMBER, 'stroke-width': 1.5, 'stroke-dasharray': '2 6', opacity: 0.7 });
+    S(svg, 'text', { x: 100, y: y(0.83) + 30 }, '$0.83 at 30% distributor');
+    // known points
+    S(svg, 'path', { d: `M${x(7200)} ${y(1.5)} L${x(50000)} ${y(1.05)}`, stroke: DIM, 'stroke-dasharray': '4 6', fill: 'none' });
+    S(svg, 'circle', { cx: x(7200), cy: y(1.5), r: 8, fill: CREAM });
+    S(svg, 'text', { x: x(7200) + 18, y: y(1.5) + 8, class: 't-strong' }, '7.2k pilot · $1.50');
+    S(svg, 'circle', { cx: x(50000), cy: y(1.05), r: 8, fill: CREAM });
+    S(svg, 'text', { x: x(50000) + 18, y: y(1.05) + 8, class: 't-strong' }, '50k · ~$1.05');
+}
+
+/* ===========================================
+   === CHART 08: floor shelf price ladder vs velocity limit ===
+   =========================================== */
+function chartLadder(svg) {
+    svg.replaceChildren();
+    const x = lin(3.0, 5.5, 250, 780), T = 48, B = 270;
+    // velocity zone: holds up to ~$3.59–3.69
+    S(svg, 'rect', { x: x(3.0), y: T, width: x(3.59) - x(3.0), height: B - T, fill: 'rgba(154,171,132,0.16)' });
+    S(svg, 'rect', { x: x(3.59), y: T, width: x(3.69) - x(3.59), height: B - T, fill: 'rgba(154,171,132,0.08)' });
+    S(svg, 'text', { x: x(3.0) + 4, y: T - 16, class: 't-lich' }, 'velocity holds ≤ ~$3.59–3.69');
+    S(svg, 'line', { x1: x(3.0), x2: x(5.5), y1: B, y2: B, class: 'axis' });
+    [3.0, 3.5, 4.0, 4.5, 5.0, 5.5].forEach(v => {
+        S(svg, 'line', { x1: x(v), x2: x(v), y1: T, y2: B, class: 'grid' });
+        S(svg, 'text', { x: x(v), y: B + 34, 'text-anchor': 'middle' }, '$' + v.toFixed(2));
+    });
+    const rows = [
+        ['Via distributor', '$1.50 COGS', 5.27],
+        ['Direct-to-store', '$1.50 COGS', 4.71],
+        ['Direct-to-store', '$1.20 COGS', 4.06]
+    ];
+    rows.forEach(([a, b, v], i) => {
+        const cy = T + 40 + i * 70;
+        S(svg, 'text', { x: 0, y: cy - 2, class: 't-serif' }, a);
+        S(svg, 'text', { x: 0, y: cy + 26 }, b);
+        S(svg, 'line', { x1: x(3.69), x2: x(v), y1: cy, y2: cy, stroke: BRICK, 'stroke-width': 3, 'stroke-dasharray': '6 5' });
+        S(svg, 'circle', { cx: x(v), cy, r: 9, fill: AMBER });
+        S(svg, 'text', { x: x(v) - 16, y: cy - 14, 'text-anchor': 'end', class: 't-hot' }, '$' + v.toFixed(2));
+    });
+}
+
+/* ===========================================
+   === CHART 09: customer value ÷ acquisition cost ranges ===
+   =========================================== */
+function chartLtv(svg) {
+    svg.replaceChildren();
+    const x = lin(0, 1.2, 190, 800), T = 50, B = 270;
+    [0, 0.25, 0.5, 0.75, 1.0].forEach(v => {
+        S(svg, 'line', { x1: x(v), x2: x(v), y1: T, y2: B, class: v === 0 ? 'axis' : 'grid' });
+        S(svg, 'text', { x: x(v), y: B + 34, 'text-anchor': 'middle' }, v.toFixed(2) + '×');
+    });
+    S(svg, 'rect', { x: x(1.0), y: T, width: x(1.2) - x(1.0), height: B - T, fill: 'rgba(154,171,132,0.1)' });
+    S(svg, 'line', { x1: x(1.0), x2: x(1.0), y1: T - 20, y2: B, stroke: AMBER, 'stroke-width': 2, 'stroke-dasharray': '8 6' });
+    S(svg, 'text', { x: x(1.0), y: T - 28, 'text-anchor': 'middle', class: 't-hot' }, 'pays back at 1.0×');
+    [['$1.50 COGS', 0.23, 0.76], ['$1.20 COGS', 0.38, 0.87]].forEach(([lab, lo, hi], i) => {
+        const cy = T + 60 + i * 100;
+        S(svg, 'text', { x: 0, y: cy + 8, class: 't-serif' }, lab);
+        S(svg, 'line', { x1: x(lo), x2: x(hi), y1: cy, y2: cy, stroke: 'rgba(196,102,74,0.6)', 'stroke-width': 14, 'stroke-linecap': 'round' });
+        S(svg, 'circle', { cx: x(lo), cy, r: 9, fill: BRICK });
+        S(svg, 'circle', { cx: x(hi), cy, r: 9, fill: BRICK });
+        S(svg, 'text', { x: x(lo), y: cy - 20, 'text-anchor': 'middle', class: 't-strong' }, lo.toFixed(2));
+        S(svg, 'text', { x: x(hi), y: cy - 20, 'text-anchor': 'middle', class: 't-strong' }, hi.toFixed(2));
+    });
+}
+
+/* ===========================================
+   === CHART 10: write-offs by single run size ===
+   =========================================== */
+function chartWriteoff(svg) {
+    svg.replaceChildren();
+    const y = lin(0, 100000, 470, 50), L = 110, bw = 170;
+    [0, 25000, 50000, 75000, 100000].forEach(v => {
+        S(svg, 'line', { x1: L, x2: 900, y1: y(v), y2: y(v), class: v === 0 ? 'axis' : 'grid' });
+        S(svg, 'text', { x: L - 16, y: y(v) + 8, 'text-anchor': 'end' }, v ? v / 1000 + 'k' : '0');
+    });
+    [[25000, 11400, '11.4k'], [50000, 36600, '36.6k'], [100000, 86100, '86.1k']].forEach(([run, wo, t], i) => {
+        const cx = L + 140 + i * 260, x0 = cx - bw / 2;
+        S(svg, 'rect', { x: x0, y: y(run), width: bw, height: y(0) - y(run), fill: 'rgba(239,228,207,0.04)', stroke: DIM, 'stroke-width': 2 });
+        S(svg, 'rect', { x: x0, y: y(wo), width: bw, height: y(0) - y(wo), fill: BRICK, opacity: 0.85 });
+        S(svg, 'text', { x: cx, y: y(wo) - 14, 'text-anchor': 'middle', class: 't-neg', style: 'font-size:30px;font-weight:500' }, t);
+        S(svg, 'text', { x: cx, y: y(0) + 40, 'text-anchor': 'middle', class: 't-strong' }, (run / 1000) + 'k-can run');
+    });
+}
+
+/* ===========================================
+   === CHART 11: 18-month timeline with month-7 gate ===
+   =========================================== */
+function chartTimeline(svg) {
+    svg.replaceChildren();
+    const W = 1664, m = i => (i - 1) / 18 * W, y0 = 64, h = 48;
+    for (let i = 1; i <= 18; i++) {
+        S(svg, 'line', { x1: m(i), x2: m(i), y1: 40, y2: y0 + h + 10, class: 'grid' });
+        S(svg, 'text', { x: m(i) + W / 36, y: 28, 'text-anchor': 'middle', class: i === 7 ? 't-hot' : '' }, String(i));
+    }
+    const g = S(svg, 'defs', {});
+    const lg = S(g, 'linearGradient', { id: 'scaleGrad', x1: 0, x2: 1, y1: 0, y2: 0 });
+    S(lg, 'stop', { offset: 0, 'stop-color': AMBER, 'stop-opacity': 0.25 });
+    S(lg, 'stop', { offset: 1, 'stop-color': AMBER, 'stop-opacity': 0.7 });
+    S(svg, 'rect', { x: 0, y: y0, width: m(7) - 6, height: h, fill: 'rgba(154,171,132,0.4)' });
+    S(svg, 'text', { x: 18, y: y0 + 32, class: 't-strong' }, 'PILOT · months 1–6');
+    S(svg, 'rect', { x: m(7) + 6, y: y0, width: W - m(7) - 6, height: h, fill: 'url(#scaleGrad)' });
+    S(svg, 'text', { x: m(7) + 40, y: y0 + 32, class: 't-strong' }, 'SCALE · months 7–18');
+    const gx = m(7), gy = y0 + h / 2;
+    S(svg, 'path', { d: `M${gx} ${gy - 22} L${gx + 22} ${gy} L${gx} ${gy + 22} L${gx - 22} ${gy} Z`, fill: AMBER, stroke: '#16120e', 'stroke-width': 3 });
+    S(svg, 'text', { x: gx, y: y0 + h + 44, 'text-anchor': 'middle', class: 't-hot' }, 'MONTH 7 GATE');
+    S(svg, 'text', { x: 0, y: y0 + h + 44, class: 't-lich' }, 'months →');
+}
+
+/* ===========================================
+   === CHART 14: break-even vs price elasticity ===
+   =========================================== */
+function chartElasticity(svg) {
+    svg.replaceChildren();
+    const y = lin(0, 100, 350, 30), bw = 110;
+    [0, 50, 100].forEach(v => {
+        S(svg, 'line', { x1: 70, x2: 498, y1: y(v), y2: y(v), class: v === 0 ? 'axis' : 'grid' });
+        S(svg, 'text', { x: 58, y: y(v) + 8, 'text-anchor': 'end' }, v + '%');
+    });
+    [['−1.5', 92], ['−1.7', 74], ['−1.9', 47]].forEach(([e, p], i) => {
+        const cx = 145 + i * 140, ok = p >= 70;
+        S(svg, 'rect', { x: cx - bw / 2, y: y(p), width: bw, height: y(0) - y(p), fill: ok ? 'rgba(232,161,58,0.75)' : 'rgba(196,102,74,0.8)' });
+        S(svg, 'text', { x: cx, y: y(p) - 14, 'text-anchor': 'middle', class: ok ? 't-hot' : 't-neg', style: 'font-size:30px;font-weight:500' }, p + '%');
+        S(svg, 'text', { x: cx, y: 388, 'text-anchor': 'middle', class: 't-strong' }, e);
+    });
+    S(svg, 'line', { x1: 70, x2: 498, y1: y(70), y2: y(70), stroke: CREAM, 'stroke-width': 2, 'stroke-dasharray': '8 6' });
+    S(svg, 'text', { x: 498, y: 416, 'text-anchor': 'end', class: 't-lich' }, 'elasticity →');
+}
+
+/* ===========================================
+   === BUILD ALL CHARTS (idempotent: each clears its SVG first) ===
+   =========================================== */
+function buildCharts() {
+    chartWaterfall(document.getElementById('chartWaterfall'));
+    chartPriceRuler(document.getElementById('chartPriceRuler'));
+    lineChart(document.getElementById('chartVelocity'), {
+        ys: [90, 86, 80, 74, 66, 59, 51, 43, 36, 29, 23], yMin: 0, yMax: 100,
+        yTicks: [0, 25, 50, 75, 100], fmtTick: v => v + '%', fmt: v => v + '%',
+        bar: 70, barLabel: '70% bar', shadeTo: 3.69, cross: 3.69, crossLabel: '≤ $3.69',
+        meets: v => v >= 70
+    });
+    lineChart(document.getElementById('chartContribution'), {
+        ys: [-0.55, -0.48, -0.41, -0.34, -0.27, -0.20, -0.13, -0.06, 0.01, 0.08, 0.15], yMin: -0.6, yMax: 0.3,
+        yTicks: [-0.6, -0.4, -0.2, 0, 0.2], fmtTick: v => usd(v), fmt: v => sUsd(v),
+        bar: 0.25, barLabel: '$0.25 floor', barLabelX: 360, zero: true,
+        meets: v => v >= 0.25
+    });
+    chartRunSize(document.getElementById('chartRunSize'));
+    chartLadder(document.getElementById('chartLadder'));
+    chartLtv(document.getElementById('chartLtv'));
+    chartWriteoff(document.getElementById('chartWriteoff'));
+    chartTimeline(document.getElementById('chartTimeline'));
+    chartElasticity(document.getElementById('chartElasticity'));
+}
+
+/* ===========================================
+   === SLIDE PRESENTATION CONTROLLER ===
+   Fixed 1920×1080 stage, keyboard / touch / wheel nav,
+   progress bar, ?slide=N and #N deep links.
+   =========================================== */
+class SlidePresentation {
+    constructor() {
+        this.slides = document.querySelectorAll('.slide');
+        this.stage = document.getElementById('deckStage');
+        this.progress = document.getElementById('deckProgress');
+        this.currentSlide = 0;
+        this.setupStageScale();
+        this.setupKeyboardNav();
+        this.setupTouchNav();
+        this.setupWheelNav();
+        const q = new URLSearchParams(location.search).get('slide');
+        const h = parseInt(location.hash.slice(1), 10);
+        this.showSlide((parseInt(q, 10) || h || 1) - 1);
+        window.addEventListener('hashchange', () => {
+            const n = parseInt(location.hash.slice(1), 10);
+            if (n && n - 1 !== this.currentSlide) this.showSlide(n - 1);
+        });
+    }
+    setupStageScale() {
+        const scale = () => {
+            const f = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+            this.stage.style.transform = `translate(${(window.innerWidth - 1920 * f) / 2}px, ${(window.innerHeight - 1080 * f) / 2}px) scale(${f})`;
+        };
+        scale();
+        window.addEventListener('resize', scale);
+    }
+    isTyping(e) { return e.target.isContentEditable; }
+    setupKeyboardNav() {
+        document.addEventListener('keydown', e => {
+            if (this.isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+            const next = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'];
+            const prev = ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'];
+            if (next.includes(e.key)) { e.preventDefault(); this.showSlide(this.currentSlide + 1); }
+            else if (prev.includes(e.key)) { e.preventDefault(); this.showSlide(this.currentSlide - 1); }
+            else if (e.key === 'Home') this.showSlide(0);
+            else if (e.key === 'End') this.showSlide(this.slides.length - 1);
+        });
+    }
+    setupTouchNav() {
+        let sx = 0, sy = 0;
+        document.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+        document.addEventListener('touchend', e => {
+            if (document.body.classList.contains('editing')) return;
+            const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 50) return;
+            const fwd = Math.abs(dx) > Math.abs(dy) ? dx < 0 : dy < 0;
+            this.showSlide(this.currentSlide + (fwd ? 1 : -1));
+        });
+    }
+    setupWheelNav() {
+        let locked = false;
+        document.addEventListener('wheel', e => {
+            if (locked || Math.abs(e.deltaY) < 30 || document.body.classList.contains('editing')) return;
+            locked = true;
+            this.showSlide(this.currentSlide + (e.deltaY > 0 ? 1 : -1));
+            setTimeout(() => { locked = false; }, 700);
+        }, { passive: true });
+    }
+    showSlide(index) {
+        this.currentSlide = Math.max(0, Math.min(index, this.slides.length - 1));
+        this.slides.forEach((s, i) => {
+            const on = i === this.currentSlide;
+            s.classList.toggle('active', on);
+            s.classList.toggle('visible', on);
+            s.setAttribute('aria-hidden', on ? 'false' : 'true');
+        });
+        this.progress.style.width = ((this.currentSlide + 1) / this.slides.length * 100) + '%';
+        history.replaceState(null, '', '#' + (this.currentSlide + 1));
+    }
+}
+
+/* ===========================================
+   === INLINE EDITOR ===
+   Hover the top-left corner or press E to toggle. Text edits auto-save
+   to localStorage; Ctrl/Cmd+S downloads the edited HTML file.
+   =========================================== */
+class InlineEditor {
+    constructor() {
+        this.isActive = false;
+        this.key = 'pricing-deck-edits-v1';
+        this.selector = '.slide h1, .slide h2, .slide h3, .slide p, .slide td, .slide th, .slide .num, .slide .label, .slide .label-mono, .slide .topline, .slide .kicker, .slide .tag, .slide .who, .slide .chip, .slide .copy';
+        this.toggleBtn = document.getElementById('editToggle');
+        this.restore();
+    }
+    restore() {
+        try {
+            const saved = JSON.parse(localStorage.getItem(this.key) || '{}');
+            document.querySelectorAll('.slide').forEach((s, i) => { if (saved[i]) s.innerHTML = saved[i]; });
+        } catch (_) { /* corrupt or blocked storage: keep authored content */ }
+    }
+    persist() {
+        clearTimeout(this.t);
+        this.t = setTimeout(() => {
+            const out = {};
+            document.querySelectorAll('.slide').forEach((s, i) => {
+                const c = s.cloneNode(true);
+                c.querySelectorAll('[contenteditable]').forEach(n => n.removeAttribute('contenteditable'));
+                out[i] = c.innerHTML;
+            });
+            try { localStorage.setItem(this.key, JSON.stringify(out)); } catch (_) { /* storage full or blocked */ }
+        }, 400);
+    }
+    toggleEditMode() {
+        this.isActive = !this.isActive;
+        document.body.classList.toggle('editing', this.isActive);
+        this.toggleBtn.classList.toggle('active', this.isActive);
+        document.querySelectorAll(this.selector).forEach(n => {
+            if (this.isActive) n.setAttribute('contenteditable', 'true');
+            else n.removeAttribute('contenteditable');
+        });
+        if (!this.isActive) { this.toggleBtn.classList.remove('show'); this.persist(); }
+    }
+    saveFile() {
+        if (this.isActive) this.toggleEditMode();
+        const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+        a.download = 'pricing-deck.html';
+        a.click();
+        URL.revokeObjectURL(a.href);
+    }
+}
+
+/* ===========================================
+   === BOOT ===
+   Order matters: restore edits → draw SVGs → start navigation.
+   =========================================== */
+const editor = new InlineEditor();
+document.querySelectorAll('svg[data-hyphae]').forEach(svg => drawHyphae(svg, HYPHAE[svg.dataset.hyphae]));
+buildCharts();
+const deck = new SlidePresentation();
+
+document.addEventListener('input', e => { if (e.target.isContentEditable) editor.persist(); });
+document.getElementById('editToggle').addEventListener('click', () => editor.toggleEditMode());
+const hotzone = document.querySelector('.edit-hotzone');
+const editToggle = document.getElementById('editToggle');
+let hideTimeout = null;
+hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); editToggle.classList.add('show'); });
+hotzone.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+editToggle.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+editToggle.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+hotzone.addEventListener('click', () => editor.toggleEditMode());
+document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) { e.preventDefault(); editor.saveFile(); return; }
+    if ((e.key === 'e' || e.key === 'E') && !e.target.isContentEditable && !e.ctrlKey && !e.metaKey) editor.toggleEditMode();
+});
+</script>
+</body>
+</html>

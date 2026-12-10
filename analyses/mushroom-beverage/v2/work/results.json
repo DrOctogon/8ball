@@ -1,0 +1,101 @@
+{
+ "strict-0": {
+  "model": "work/plan-strict.8ball.yaml",
+  "feasible_count": 0,
+  "floor_ok_count": 0,
+  "candidates": 600,
+  "point": "none: no candidate meets the floor constraints (none simulated)"
+ },
+ "strict-0-dtc-amazon-only": {
+  "model": "work/plan-strict-dtc-amazon-only.8ball.yaml",
+  "feasible_count": 0,
+  "floor_ok_count": 465,
+  "candidates": 600,
+  "point": "closest (max P(profit>0) meeting floors)",
+  "decisions": {
+   "amazon_price_per_can": 5.0,
+   "dtc_acquisition_per_month": 0.0,
+   "dtc_price_per_can": 4.9
+  },
+  "optimizer_requirements": [
+   0.349,
+   0.764
+  ],
+  "run_json": "work/run-strict-0-dtc-amazon-only.json"
+ },
+ "excepted-0": {
+  "model": "plan.8ball.yaml",
+  "feasible_count": 0,
+  "floor_ok_count": 506,
+  "candidates": 600,
+  "point": "closest (max P(profit>0) meeting floors)",
+  "decisions": {
+   "amazon_price_per_can": 5.0,
+   "dtc_acquisition_per_month": 0.0,
+   "dtc_price_per_can": 4.9
+  },
+  "optimizer_requirements": [
+   0.349,
+   0.764
+  ],
+  "run_json": "work/run-excepted-0.json"
+ },
+ "excepted-25k": {
+  "model": "work/plan-budget25k.8ball.yaml",
+  "feasible_count": 0,
+  "floor_ok_count": 581,
+  "candidates": 600,
+  "point": "closest (max P(profit>0) meeting floors)",
+  "decisions": {
+   "amazon_price_per_can": 5.0,
+   "dtc_acquisition_per_month": 0.0,
+   "dtc_price_per_can": 4.9
+  },
+  "optimizer_requirements": [
+   0.04,
+   0.764
+  ],
+  "run_json": "work/run-excepted-25k.json"
+ },
+ "excepted-50k": {
+  "model": "work/plan-budget50k.8ball.yaml",
+  "feasible_count": 0,
+  "floor_ok_count": 542,
+  "candidates": 600,
+  "point": "closest (max P(profit>0) meeting floors)",
+  "decisions": {
+   "amazon_price_per_can": 3.9000000000000004,
+   "dtc_acquisition_per_month": 20000.0,
+   "dtc_price_per_can": 2.9
+  },
+  "optimizer_requirements": [
+   0.0,
+   0.764
+  ],
+  "run_json": "work/run-excepted-50k.json"
+ },
+ "base": {
+  "model": "base.8ball.yaml",
+  "feasible_count": 0,
+  "floor_ok_count": 0,
+  "candidates": 600,
+  "point": "none: no candidate meets the floor constraints (none simulated)"
+ },
+ "base-retail-floor-waived": {
+  "model": "work/base-retail-floor-waived.8ball.yaml",
+  "feasible_count": 0,
+  "floor_ok_count": 511,
+  "candidates": 600,
+  "point": "closest (max P(profit>0) meeting floors)",
+  "decisions": {
+   "amazon_price_per_can": 5.0,
+   "dtc_acquisition_per_month": 0.0,
+   "dtc_price_per_can": 4.9
+  },
+  "optimizer_requirements": [
+   0.227,
+   0.764
+  ],
+  "run_json": "work/run-base-retail-floor-waived.json"
+ }
+}

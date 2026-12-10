@@ -1,0 +1,3120 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mushroom beverage pricing — review (v2)</title>
+<style>
+:root{--ink:#1d2421;--mute:#5d6a64;--line:#dfe5e1;--bg:#f7f8f6;--good:#2f6f4f;--bad:#a5462f;--warn:#a0761d}
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:1080px;margin:0 auto;padding:40px 24px 80px}
+h1{font-size:2rem;margin:0 0 4px}h2{margin:48px 0 12px;font-size:1.35rem}.sub{color:var(--mute);margin:0 0 28px}
+.verdict{background:#fff;border-left:6px solid var(--bad);padding:18px 22px;border-radius:6px;box-shadow:0 1px 2px #0001}
+.verdict b{color:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:18px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.kpi .v{font-size:1.6rem;font-weight:700}.kpi .l{color:var(--mute);font-size:.85rem}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:14px}
+.charts svg{background:#fff;border:1px solid var(--line);border-radius:8px;width:100%;height:auto}
+.ct{font-weight:600;font-size:13px;fill:var(--ink)}.ax{font-size:11px;fill:var(--mute)}
+.grid{stroke:var(--line)}.ref{stroke:var(--bad);stroke-dasharray:5 4}.refl{font-size:11px;fill:var(--bad)}
+.mark{stroke:var(--mute);stroke-dasharray:2 3}.markl{font-size:10px;fill:var(--mute)}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:.92rem}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#eef2ef}
+td.fact{color:var(--good);font-weight:600}td.assume{color:var(--warn);font-weight:600}
+.note{color:var(--mute);font-size:.88rem}
+.tw{overflow-x:auto}tr.good td:last-child{color:var(--good);font-weight:600}tr.bad td:last-child{color:var(--bad);font-weight:600}tr.warn td:last-child{color:var(--warn);font-weight:600}
+details{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 18px;margin-top:12px}summary{cursor:pointer;font-weight:600;padding:8px 0}details table{font-size:.85rem}
+code{background:#eef2ef;padding:1px 4px;border-radius:3px}
+a{color:#2f5f8c}
+</style></head><body><main>
+<h1>Mushroom beverage pricing — review (v2)</h1>
+<p class="sub">Best plan: <a href="../../v2/plan-closest.8ball.yaml"><code>v2/plan-closest.8ball.yaml</code></a> · shelf $3.49 · COGS $1.30 first 10k run, $0.90 after ·
+staged retail (self-distributed months 1–6, distributor months 7–18), Amazon, paid-only DTC · 18-month Monte Carlo (8ball, seed 1, 5,000 trials; audited twice).
+Goal: $0.25/can floor in every channel, ≥ 70% chance of break-even by month 18, ≥ 70% chance retail velocity ≥ 1.5 u/s/w.
+Previous version: <a href="../../v1/review.html">v1/review.html</a>.</p>
+
+<div class="verdict"><b>Verdict: no plan meets the brief.</b>
+The best plan has a <b>36.6% chance of break-even by month 18</b> against a 70% bar.
+The gap is small: 18-month contribution is $35.4k against $38.0k of costs ($27.0k overhead, ~$9.6k new-door costs, ~$1.4k storage).
+<b>Recommendation: launch only as a gated pilot.</b> The plan passes if <b>one</b> of these turns out true:
+<ul>
+<li>monthly overhead ≤ $875 (70.1%);</li>
+<li>Amazon demand ≥ ~321 packs/month at the $2.25 reference (70.3%);</li>
+<li>retail velocity ≥ ~3.26 units/store/week (70.3%).</li>
+</ul>
+<b>Change from v1:</b> v1's staged plan reached 86% only by assuming ~300 unpaid DTC orders/month.
+With DTC ~0 without marketing that path is gone, even though COGS fell to $0.90 and expiry write-offs vanished.</div>
+
+<div class="kpis">
+<div class="kpi"><div class="v">36.6%</div><div class="l">chance of break-even by month 18, best plan (bar 70%)</div></div>
+<div class="kpi"><div class="v">−$2.6k</div><div class="l">mean profit at month 18 (P50 −$4.7k; P10 −$18.3k, P90 +$15.8k)</div></div>
+<div class="kpi"><div class="v">51.2k</div><div class="l">mean cans in 18 months: retail 37.1k, Amazon 14.2k, DTC 0 (P10 15.9k, P90 88.8k)</div></div>
+<div class="kpi"><div class="v">$22.2k</div><div class="l">peak cash need, P50 (P10 $12.1k, P90 $30.8k)</div></div>
+<div class="kpi"><div class="v">77.6%</div><div class="l">chance retail velocity ≥ 1.5 u/s/w (bar 70%: met)</div></div>
+</div>
+
+<h2>Best plan</h2>
+<ul>
+<li>Shelf $3.49, Amazon $5.00/can, no DTC ads (so DTC sells nothing), $0 launch budget.</li>
+<li>First 10k run sells out in month 6 / 8 / 12 (P10 / P50 / P90).</li>
+<li>Biggest risk: Amazon demand at $5.00 (2.2× the reference) and price sensitivity. Total Sobol index on profit: Amazon packs 0.57, elasticity 0.30.</li>
+</ul>
+
+<h2>What moves the answer</h2>
+<p class="note">Each point is a 5,000-trial run of the best plan with one input changed; the y-axis is the chance of break-even by month 18. Hard-coded from the audited v2 sweeps.
+Every $1,500/month of overhead costs $27k over 18 months.</p>
+<div class="charts"><svg viewBox="0 0 520 260" role="img" aria-label="Chance of break-even by month 18 vs monthly overhead"><text x="64" y="20" class="ct">Chance of break-even by month 18 vs monthly overhead</text><line x1="64" x2="492" y1="220.0" y2="220.0" class="grid"/><text x="58" y="224.0" class="ax" text-anchor="end">0%</text><line x1="64" x2="492" y1="173.5" y2="173.5" class="grid"/><text x="58" y="177.5" class="ax" text-anchor="end">25%</text><line x1="64" x2="492" y1="127.0" y2="127.0" class="grid"/><text x="58" y="131.0" class="ax" text-anchor="end">50%</text><line x1="64" x2="492" y1="80.5" y2="80.5" class="grid"/><text x="58" y="84.5" class="ax" text-anchor="end">75%</text><line x1="64" x2="492" y1="34.0" y2="34.0" class="grid"/><text x="58" y="38.0" class="ax" text-anchor="end">100%</text><text x="64.0" y="238" class="ax" text-anchor="middle">$500</text><text x="149.6" y="238" class="ax" text-anchor="middle">$1,000</text><text x="235.2" y="238" class="ax" text-anchor="middle">$1,500</text><text x="320.8" y="238" class="ax" text-anchor="middle">$2,000</text><text x="406.4" y="238" class="ax" text-anchor="middle">$2,500</text><text x="492.0" y="238" class="ax" text-anchor="middle">$3,000</text><text x="278.0" y="254" class="ax" text-anchor="middle">Monthly overhead ($/month, assumed $1,500)</text><line x1="235.2" x2="235.2" y1="34" y2="220" class="mark"/><text x="239.2" y="46" class="markl">assumed $1,500</text><line x1="64" x2="492" y1="89.8" y2="89.8" class="ref"/><text x="492" y="83.8" class="refl" text-anchor="end">70% bar</text><polyline points="64.0,53.9 106.8,77.0 128.2,89.6 149.6,102.6 192.4,128.5 235.2,151.9 320.8,185.0 406.4,204.7 492.0,213.9" fill="none" stroke="#2f6f4f" stroke-width="2.5"/><circle cx="64.0" cy="53.9" r="3.5" fill="#2f6f4f"><title>$500: 89.3%</title></circle><circle cx="106.8" cy="77.0" r="3.5" fill="#2f6f4f"><title>$750: 76.9%</title></circle><circle cx="128.2" cy="89.6" r="3.5" fill="#2f6f4f"><title>$875: 70.1%</title></circle><circle cx="149.6" cy="102.6" r="3.5" fill="#2f6f4f"><title>$1,000: 63.1%</title></circle><circle cx="192.4" cy="128.5" r="3.5" fill="#2f6f4f"><title>$1,250: 49.2%</title></circle><circle cx="235.2" cy="151.9" r="3.5" fill="#2f6f4f"><title>$1,500: 36.6%</title></circle><circle cx="320.8" cy="185.0" r="3.5" fill="#2f6f4f"><title>$2,000: 18.8%</title></circle><circle cx="406.4" cy="204.7" r="3.5" fill="#2f6f4f"><title>$2,500: 8.2%</title></circle><circle cx="492.0" cy="213.9" r="3.5" fill="#2f6f4f"><title>$3,000: 3.3%</title></circle></svg><svg viewBox="0 0 520 260" role="img" aria-label="Chance of break-even vs Amazon demand"><text x="64" y="20" class="ct">Chance of break-even vs Amazon demand</text><line x1="64" x2="492" y1="220.0" y2="220.0" class="grid"/><text x="58" y="224.0" class="ax" text-anchor="end">0%</text><line x1="64" x2="492" y1="173.5" y2="173.5" class="grid"/><text x="58" y="177.5" class="ax" text-anchor="end">25%</text><line x1="64" x2="492" y1="127.0" y2="127.0" class="grid"/><text x="58" y="131.0" class="ax" text-anchor="end">50%</text><line x1="64" x2="492" y1="80.5" y2="80.5" class="grid"/><text x="58" y="84.5" class="ax" text-anchor="end">75%</text><line x1="64" x2="492" y1="34.0" y2="34.0" class="grid"/><text x="58" y="38.0" class="ax" text-anchor="end">100%</text><text x="64.0" y="238" class="ax" text-anchor="middle">50</text><text x="159.1" y="238" class="ax" text-anchor="middle">150</text><text x="254.2" y="238" class="ax" text-anchor="middle">250</text><text x="321.8" y="238" class="ax" text-anchor="middle">321</text><text x="396.9" y="238" class="ax" text-anchor="middle">400</text><text x="492.0" y="238" class="ax" text-anchor="middle">500</text><text x="278.0" y="254" class="ax" text-anchor="middle">Base Amazon 12-packs/month at $2.25 reference (assumed 150)</text><line x1="159.1" x2="159.1" y1="34" y2="220" class="mark"/><text x="163.1" y="46" class="markl">assumed 150</text><line x1="64" x2="492" y1="89.8" y2="89.8" class="ref"/><text x="492" y="83.8" class="refl" text-anchor="end">70% bar</text><polyline points="64.0,219.8 111.6,216.3 159.1,203.6 206.7,176.1 254.2,138.0 301.8,102.1 321.8,89.2 396.9,60.2 492.0,42.0" fill="none" stroke="#3b5b8c" stroke-width="2.5"/><circle cx="64.0" cy="219.8" r="3.5" fill="#3b5b8c"><title>50: 0.1%</title></circle><circle cx="111.6" cy="216.3" r="3.5" fill="#3b5b8c"><title>100: 2.0%</title></circle><circle cx="159.1" cy="203.6" r="3.5" fill="#3b5b8c"><title>150: 8.8%</title></circle><circle cx="206.7" cy="176.1" r="3.5" fill="#3b5b8c"><title>200: 23.6%</title></circle><circle cx="254.2" cy="138.0" r="3.5" fill="#3b5b8c"><title>250: 44.1%</title></circle><circle cx="301.8" cy="102.1" r="3.5" fill="#3b5b8c"><title>300: 63.4%</title></circle><circle cx="321.8" cy="89.2" r="3.5" fill="#3b5b8c"><title>321: 70.3%</title></circle><circle cx="396.9" cy="60.2" r="3.5" fill="#3b5b8c"><title>400: 85.9%</title></circle><circle cx="492.0" cy="42.0" r="3.5" fill="#3b5b8c"><title>500: 95.7%</title></circle></svg><svg viewBox="0 0 520 260" role="img" aria-label="Chance of break-even vs retail velocity"><text x="64" y="20" class="ct">Chance of break-even vs retail velocity</text><line x1="64" x2="492" y1="220.0" y2="220.0" class="grid"/><text x="58" y="224.0" class="ax" text-anchor="end">0%</text><line x1="64" x2="492" y1="173.5" y2="173.5" class="grid"/><text x="58" y="177.5" class="ax" text-anchor="end">25%</text><line x1="64" x2="492" y1="127.0" y2="127.0" class="grid"/><text x="58" y="131.0" class="ax" text-anchor="end">50%</text><line x1="64" x2="492" y1="80.5" y2="80.5" class="grid"/><text x="58" y="84.5" class="ax" text-anchor="end">75%</text><line x1="64" x2="492" y1="34.0" y2="34.0" class="grid"/><text x="58" y="38.0" class="ax" text-anchor="end">100%</text><text x="64.0" y="238" class="ax" text-anchor="middle">1</text><text x="135.3" y="238" class="ax" text-anchor="middle">1.5</text><text x="206.7" y="238" class="ax" text-anchor="middle">2</text><text x="278.0" y="238" class="ax" text-anchor="middle">2.5</text><text x="349.3" y="238" class="ax" text-anchor="middle">3</text><text x="420.7" y="238" class="ax" text-anchor="middle">3.5</text><text x="492.0" y="238" class="ax" text-anchor="middle">4</text><text x="278.0" y="254" class="ax" text-anchor="middle">Retail velocity at $3.49 (units/store/week)</text><line x1="171.0" x2="171.0" y1="34" y2="220" class="mark"/><text x="175.0" y="46" class="markl">benchmark ~1.75 (BevNET)</text><line x1="64" x2="492" y1="89.8" y2="89.8" class="ref"/><text x="492" y="83.8" class="refl" text-anchor="end">70% bar</text><polyline points="64.0,178.3 135.3,178.7 171.0,172.8 206.7,165.7 278.0,142.8 349.3,106.7 386.4,89.2 420.7,75.1 492.0,50.0" fill="none" stroke="#7a4f8c" stroke-width="2.5"/><circle cx="64.0" cy="178.3" r="3.5" fill="#7a4f8c"><title>1: 22.4%</title></circle><circle cx="135.3" cy="178.7" r="3.5" fill="#7a4f8c"><title>1.5: 22.2%</title></circle><circle cx="171.0" cy="172.8" r="3.5" fill="#7a4f8c"><title>1.75: 25.4%</title></circle><circle cx="206.7" cy="165.7" r="3.5" fill="#7a4f8c"><title>2: 29.2%</title></circle><circle cx="278.0" cy="142.8" r="3.5" fill="#7a4f8c"><title>2.5: 41.5%</title></circle><circle cx="349.3" cy="106.7" r="3.5" fill="#7a4f8c"><title>3: 60.9%</title></circle><circle cx="386.4" cy="89.2" r="3.5" fill="#7a4f8c"><title>3.26: 70.3%</title></circle><circle cx="420.7" cy="75.1" r="3.5" fill="#7a4f8c"><title>3.5: 77.9%</title></circle><circle cx="492.0" cy="50.0" r="3.5" fill="#7a4f8c"><title>4: 91.4%</title></circle></svg></div>
+
+<h2>Owner facts vs assumptions</h2>
+<table><thead><tr><th>Input</th><th>Value used</th><th>Status</th></tr></thead><tbody>
+<tr><td>COGS</td><td>$1.30/can for the first 10,000 cans (first run, MOQ 10k); $0.90/can for every later run</td><td class="fact">Owner fact</td></tr>
+<tr><td>Retail shelf price</td><td>$3.49, fixed</td><td class="fact">Owner fact</td></tr>
+<tr><td>Shelf life</td><td>3 years (no expiry within 18 months)</td><td class="fact">Owner fact</td></tr>
+<tr><td>DTC demand</td><td>~0 without paid marketing</td><td class="fact">Owner fact</td></tr>
+<tr><td>Retail route</td><td>Months 1–6 self-distributed to ~30–60 independents; months 7–18 via distributor. Retailer 35%, distributor 25%, trade 15%, deductions 2%, freight $0.10</td><td class="fact">Owner fact</td></tr>
+<tr><td>Constraints</td><td>$0.25/can floor in every channel; ≥ 70% chance of break-even by month 18; ≥ 70% chance retail velocity ≥ 1.5 u/s/w</td><td class="fact">Owner brief</td></tr>
+<tr><td>Monthly overhead</td><td>$1,500</td><td class="assume">Assumption, not confirmed</td></tr>
+<tr><td>Amazon demand</td><td>50 / 150 / 500 12-packs/month at $2.25 reference (no benchmark)</td><td class="assume">Assumption, not confirmed</td></tr>
+<tr><td>Co-packer setup</td><td>$1.30 read as all-in, including setup</td><td class="assume">Assumption, not confirmed</td></tr>
+</tbody></table>
+
+<h2>Per-can contribution at $3.49</h2>
+<table><thead><tr><th>Channel</th><th>First run ($1.30)</th><th>Later runs ($0.90)</th></tr></thead><tbody>
+<tr><td>Self-distributed retail</td><td>$0.18 (misses floor by $0.07)</td><td>$0.58</td></tr>
+<tr><td>Distributor retail</td><td>$0.01</td><td>$0.41</td></tr>
+<tr><td>DTC price needed for the $0.25 floor</td><td>$3.17</td><td>$2.76</td></tr>
+<tr><td>Amazon price needed for the $0.25 floor</td><td>$3.47</td><td>$2.87</td></tr>
+</tbody></table>
+<p class="note">Total first-run floor shortfall ~$594 (P10 $161, P90 $1,148). Fixes for the first run: route cost ≤ $0.23/can, or trade ≤ 12%, or retailer margin ≤ 32.7%.</p>
+
+<h2>What does not fix it</h2>
+<ul>
+<li><b>Launch budget</b> is pure cost: $25k → 4.2%, $50k → 0.1%. The plan affords $0; it is ~$11.2k short at $1,500 overhead and ~$38.2k short at $3,000.</li>
+<li><b>Trade terms alone</b>: worst 15.0%, owner terms 36.6%, best 63.4% (retailer 30% / trade 10% / route $0.15 / distributor 20%). Distributor margin is the lever: ~9 points per 5 points of margin.</li>
+<li><b>More doors</b>: 64% even at 5,000 doors.</li>
+<li><b>Paid DTC</b>: LTV/CAC 0.23–0.52 across $3–$5. Ads add profit only if CAC ≤ $22.3; they meet 70% only at CAC ≤ $18.0 with $5k/month at $5.00. Research CAC is $25–80.</li>
+<li><b>Distributor from day one</b> at 40/25/20 fails the floor even at $0.90 ($0.225/can) and reaches only 23% with the floor waived.</li>
+</ul>
+<p><b>Combinations</b> (audit spot checks on temporary copies; optimistic where a value is pinned):
+overhead $1,000 alone 63.1%; overhead $1,000 + Amazon 250 packs 80.1%; overhead $1,200 + retailer 30% / trade 10% / distributor 20% 75.6%.</p>
+
+<h2>Stress tests</h2>
+<table><thead><tr><th>Case</th><th>P(break-even)</th></tr></thead><tbody>
+<tr><td>Plan as is</td><td>36.6%</td></tr>
+<tr><td>Velocity 1.0 all months</td><td>22.4%</td></tr>
+<tr><td>Velocity 1.0 in months 1–6 only</td><td>34.5%</td></tr>
+<tr><td>Elasticity −2.2</td><td>8.7%</td></tr>
+<tr><td>Self-distribution cost $0.50/can</td><td>35.3%</td></tr>
+<tr><td>$5k/month DTC ads at CAC $80</td><td>0.0%</td></tr>
+</tbody></table>
+
+<h2>Kill criteria</h2>
+<table><thead><tr><th>Metric</th><th>Kill at month 3</th><th>Kill at month 6</th><th>Go line (P(break-even) if met)</th></tr></thead><tbody>
+<tr><td>Total cans sold</td><td>&lt; 2,500 (months 1–3)</td><td>&lt; 6,000 (months 1–6)</td><td>≥ 3,400 by month 3 / ≥ 6,800 by month 6 (73%)</td></tr>
+<tr><td>Amazon packs/month at $5.00</td><td>&lt; 40</td><td>&lt; 50</td><td>≥ 62 (71%)</td></tr>
+<tr><td>Retail velocity (u/s/w)</td><td>&lt; 1.5</td><td>&lt; 1.5 before signing the distributor</td><td>≥ 3.0 (71%)</td></tr>
+<tr><td>Overhead run-rate</td><td colspan="2">&gt; $1,500/month</td><td>≤ $875/month</td></tr>
+<tr><td>Cumulative cash</td><td>—</td><td>worse than −$15.2k</td><td>—</td></tr>
+</tbody></table>
+<p class="note">Rule: any kill line → do not order the second 10k run or sign the distributor expansion. Go = at least one go line and no kill line.</p>
+
+<h2>Next 3 experiments</h2>
+<ol>
+<li><b>Quote real overhead and confirm $1.30 is all-in</b> (cost $0, ~1 week). A separate $5k setup fee drops the plan to 26%.</li>
+<li><b>Amazon listing at $5.00</b> with first-run cans, 4–8 weeks, TACoS 18%: go ≥ 62 packs/month, kill &lt; 40.</li>
+<li><b>Weekly scan data from 10–15 self-distributed doors</b> in months 1–2: kill &lt; 1.5, go ≥ 3.0 u/s/w. This decides whether to sign the distributor in month 7.</li>
+</ol>
+
+<h2>Owner decisions</h2>
+<ul>
+<li>Confirm monthly overhead (target ≤ $875).</li>
+<li>Confirm $1.30 includes co-packer setup.</li>
+<li>Accept the ~$594 first-run floor shortfall, or negotiate route cost / trade.</li>
+<li>Decide whether Amazon at $5.00/can ($60 per 12-pack vs competitors at $1.89–2.50) fits the brand.</li>
+</ul>
+
+<h2>Scenario detail (audited)</h2>
+<p class="note">Every row was re-run by an independent auditor (seed 1). "$4.90 (no ads)" is the DTC price the optimizer holds while spending $0 on acquisition, so DTC sells nothing.</p>
+<h3>Mushroom beverage v2: staged launch on the owner&#x27;s 10k-MOQ COGS ($1.30 first run, $0.90 after), SRP $3.49, paid-only DTC</h3><p>With unpaid DTC at 0, no formulation meets the brief. The best plan within the floors (Amazon $5.00, no DTC ads, $0 launch budget) sells 51k cans with a 37% chance of profit by month 18; the bar is 70%. Contribution of $35k does not cover $38k of overhead, door and storage costs. It works if overhead is at most $875/month, Amazon demand is about 321 packs/month, or retail velocity is about 3.3 u/s/w.</p><div class="tw"><table><thead><tr><th>Scenario</th><th>COGS</th><th>Budget</th><th>Retail floor</th><th>Prices (retail / DTC / Amazon)</th><th>Cans, 18 mo</th><th>P(velocity ≥ 1.5)</th><th>P(break-even)</th></tr></thead><tbody><tr class="bad"><td>STRICT: every floor at $1.30 COGS (plan-strict). Infeasible by construction: self-distributed retail nets $0.18/can and distributor retail $0.01/can, so 0 of 600 candidates are simulated. With only the DTC/Amazon $1.30 floors the closest point is the same as the excepted $0 row</td><td>$1.30 first run / $0.90 after</td><td>$0</td><td>No ($0.18 / $0.01 at $1.30)</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>—</td><td>78%</td><td>—</td></tr><tr class="bad"><td>FIRST-RUN-EXCEPTED, $0 launch budget: floors at $0.90 (plan.8ball.yaml; closest point = plan-closest.8ball.yaml). Infeasible: 0 of 600 candidates. First-run floor shortfall $594 (mean)</td><td>$1.30 first run / $0.90 after</td><td>$0</td><td>Yes at $0.90 ($0.58 / $0.41)</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>37%</td></tr><tr class="bad"><td>First-run-excepted, $25k launch budget. Infeasible: 0 of 600</td><td>$1.30 / $0.90</td><td>$25k</td><td>Yes at $0.90</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>4%</td></tr><tr class="bad"><td>First-run-excepted, $50k launch budget. Infeasible: 0 of 600, every candidate at 0%. Shown at the $0 closest point</td><td>$1.30 / $0.90</td><td>$50k</td><td>Yes at $0.90</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>0%</td></tr><tr class="bad"><td>BASE: distributor from day one, standard terms (retailer 40%, distributor 25%, trade 20%). Infeasible: the retail floor fails even at $0.90 ($0.225/can), so 0 of 600 are simulated. With the retail floor waived the closest point is shown</td><td>$1.30 / $0.90</td><td>$0</td><td>No (-$0.18 at $1.30, $0.225 at $0.90)</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>64k</td><td>78%</td><td>23%</td></tr><tr class="warn"><td>Break point: retail velocity pinned at 3.26 u/s/w at $3.49 (now triangular 0.5 / 1.75 / 4.0)</td><td>$1.30 / $0.90</td><td>$0</td><td>Yes at $0.90</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>91k</td><td>100%</td><td>70%</td></tr><tr class="warn"><td>Break point: Amazon demand pinned at 321 12-packs/month at $2.25/can (now 50 / 150 / 500, unconfirmed)</td><td>$1.30 / $0.90</td><td>$0</td><td>Yes at $0.90</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>57k</td><td>78%</td><td>70%</td></tr><tr class="warn"><td>Break point: monthly overhead at most $875 (now $1,500, a builder assumption)</td><td>$1.30 / $0.90</td><td>$0</td><td>Yes at $0.90</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>70%</td></tr><tr class="bad"><td>Break point: distributor target doors pinned. None up to 5,000 doors (64% at 5,000)</td><td>$1.30 / $0.90</td><td>$0</td><td>Yes at $0.90</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>323k</td><td>78%</td><td>64%</td></tr><tr class="bad"><td>Co-packer setup: the model already has no separate setup fee (the $1.30 first run is read as all-in). Adding $5k back in month 1</td><td>$1.30 / $0.90 + $5k setup</td><td>$0</td><td>Yes at $0.90</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>26%</td></tr><tr class="bad"><td>Break point: paid DTC raises mean m18 profit only if CAC is at most $22.3 at $3/can (now $25 / $45 / $80). At that CAC with $5k/month ads at $5.00/can, P(break-even) is 44%</td><td>$1.30 / $0.90</td><td>$0</td><td>Yes at $0.90</td><td>$3.49 / $5.00 ($5k/mo ads) / $5.00</td><td>88k</td><td>78%</td><td>44%</td></tr></tbody></table></div><details><summary>v2/SUMMARY.md</summary><h1
+id="v2-launch-plan-on-the-owners-facts-10k-can-moq-cogs-349-srp-staged-retail-paid-only-dtc">v2
+launch plan on the owner's facts: 10k-can MOQ COGS, $3.49 SRP, staged
+retail, paid-only DTC</h1>
+<h2 id="answer">Answer</h2>
+<p><strong>With unpaid DTC orders at 0, no formulation meets the
+brief.</strong> Not strict, not first-run-excepted at any launch budget
+($0 / $25k / $50k), and not the base route. In every case the floors and
+the velocity bar can be met, but the 70% chance of profit by month 18
+cannot.</p>
+<p>The closest plan is <code>plan-closest.8ball.yaml</code> (labelled
+INFEASIBLE; no <code>plan-optimized.8ball.yaml</code> exists):</p>
+<ul>
+<li>Shelf price $3.49 (fixed).</li>
+<li>Amazon at $5.00/can, the top of the allowed range.</li>
+<li>$0/month on DTC ads, so DTC sells nothing and its $4.90 price does
+nothing.</li>
+<li>$0 launch budget.</li>
+</ul>
+<p>At that plan the chance of profit by month 18 is <strong>37%</strong>
+and the plan sells <strong>51k cans</strong> on average.</p>
+<p><strong>The binding economics:</strong> over 18 months the channels
+earn <strong>$35.4k</strong> of contribution after COGS. Costs are
+<strong>$38.0k</strong>: $27.0k overhead, about $9.6k of new-door costs
+and about $1.4k of storage (means; door and storage split derived from
+<code>final_doors</code> × $28.50).</p>
+<p>What would make it work (one lever at a time, everything else
+unchanged; 5,000 trials, seed 1):</p>
+<ul>
+<li><strong>Monthly overhead of $875 or less.</strong> It is $1,500 now,
+and that figure is my assumption, not the owner's.</li>
+<li><strong>Amazon demand of about 321 12-packs/month</strong> at
+$2.25/can (pinned). The model now uses 50 / 150 / 500, unconfirmed.</li>
+<li><strong>Retail velocity of about 3.26 u/s/w</strong> at $3.49
+(pinned). BevNET's start benchmark is 1.75.</li>
+</ul>
+<p>Three levers do not get there on their own:</p>
+<ul>
+<li><strong>More distributor doors:</strong> 64% even at 5,000
+doors.</li>
+<li><strong>Co-packer setup fee:</strong> not a lever. There is no
+separate fee in the model, because $1.30 is read as all-in. Adding a $5k
+fee back would drop P to 26.0%, so the owner should confirm that $1.30
+includes setup.</li>
+<li><strong>Paid DTC:</strong> it starts to add profit only below a CAC
+of $22.3. The research range is $25–80.</li>
+</ul>
+<h2
+id="acceptance-checks-model-output-from-8ball-run-plan8ballyaml---seed-1">Acceptance
+checks (model output from
+<code>8ball run plan.8ball.yaml --seed 1</code>)</h2>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Hand value</th>
+<th>Model output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wholesale at $3.49, retailer 35%</td>
+<td>2.2685</td>
+<td><code>wholesale_price</code> 2.2685 ✓</td>
+</tr>
+<tr>
+<td>Self-distributed net: 2.2685 × 0.83 − 0.10</td>
+<td>1.7829</td>
+<td><code>self_dist_net</code> 1.7829 ✓</td>
+</tr>
+<tr>
+<td>Self-distributed contribution at $1.30 / $0.90</td>
+<td>0.1829 (fails) / 0.5829</td>
+<td><code>self_dist_contribution_first_run</code> 0.1829 /
+<code>_later</code> 0.5829 ✓</td>
+</tr>
+<tr>
+<td>Distributor price</td>
+<td>1.7014</td>
+<td><code>distributor_price</code> 1.7014 ✓</td>
+</tr>
+<tr>
+<td>Distributor net: 1.7014 × 0.83 − 0.10</td>
+<td>1.3121</td>
+<td><code>distributor_net</code> 1.3121 ✓</td>
+</tr>
+<tr>
+<td>Distributor contribution at $1.30 / $0.90</td>
+<td>0.0121 / 0.4121</td>
+<td>0.0121 / 0.4121 ✓</td>
+</tr>
+<tr>
+<td>DTC floor price at $1.30 / $0.90</td>
+<td>≥ $3.167 / ≥ $2.755</td>
+<td><code>dtc_floor_price_*</code> 3.1668 / 2.7549 ✓</td>
+</tr>
+<tr>
+<td>Amazon floor price at $1.30 / $0.90</td>
+<td>≥ $3.470 / ≥ $2.873</td>
+<td><code>amazon_floor_price_*</code> 3.4701 / 2.8731 ✓</td>
+</tr>
+<tr>
+<td>P(velocity ≥ 1.5) at SRP = $3.49 reference</td>
+<td>1 − 1/(3.5 × 1.25) = 77.14%</td>
+<td>77.58% (sampled, 5,000 trials; the 0.44-point gap is within one
+standard error of 0.59 points) ✓</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Independent check:</strong> <code>resim_check.py</code>
+re-implements the model month by month in plain Python. Against the
+CLI's <code>trials.csv</code> (DTC at $3.50 with $5k/month ads, so the
+cohort and FIFO paths run), it matches all 5,000 trials exactly on
+profit, peak cash, first-run sell-out month, first-run floor shortfall,
+DTC cans at $1.30 and total cans (max difference 0). A deliberate change
+to $1.31 makes it fail.</p>
+<h2
+id="strict-vs-first-run-excepted-cma-es-default-600-candidates-seed-1-the-closest-points-re-run-at-5000-trials">Strict
+vs first-run-excepted (CMA-ES default, 600 candidates, seed 1; the
+closest points re-run at 5,000 trials)</h2>
+<table>
+<thead>
+<tr>
+<th>Formulation</th>
+<th>Optimizer result</th>
+<th>Closest point (max P(profit &gt; 0) meeting every floor)</th>
+<th>Cans (mean)</th>
+<th>P(profit &gt; 0)</th>
+<th>P(velocity)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Strict:</strong> every floor at $1.30</td>
+<td>0 of 600 feasible. No candidate is even simulated, because the two
+retail floors are fixed inputs that fail at $1.30 ($0.18
+self-distributed, $0.01 distributor).</td>
+<td>none</td>
+<td>–</td>
+<td>–</td>
+<td>78%</td>
+</tr>
+<tr>
+<td>Strict, DTC and Amazon floors only (information)</td>
+<td>0 of 600</td>
+<td>Amazon $5.00, DTC $4.90, $0 ads (same point as the next row)</td>
+<td>51.2k</td>
+<td>36.6%</td>
+<td>77.6%</td>
+</tr>
+<tr>
+<td><strong>Excepted, $0 budget:</strong> floors at $0.90</td>
+<td>0 of 600 (best 34.9% at 1,000 trials)</td>
+<td>Amazon $5.00, DTC $4.90, $0 ads</td>
+<td>51.2k</td>
+<td><strong>36.6%</strong></td>
+<td>77.6%</td>
+</tr>
+<tr>
+<td>Excepted, $25k budget</td>
+<td>0 of 600</td>
+<td>same point</td>
+<td>51.2k</td>
+<td>4.2%</td>
+<td>77.6%</td>
+</tr>
+<tr>
+<td>Excepted, $50k budget</td>
+<td>0 of 600; every candidate at 0%</td>
+<td>at the $0 point</td>
+<td>51.2k</td>
+<td>0.1%</td>
+<td>77.6%</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>The strict floors do not bind for DTC or Amazon at the
+closest point.</strong> Amazon at $5.00 clears $3.47, and DTC has no
+volume. Only the retail floor separates strict from excepted, and that
+floor cannot be changed because the SRP is fixed.</li>
+<li><strong>First-run floor shortfall</strong> at the closest point is
+<strong>$594 mean</strong> (P10 $161, P90 $1,148). That is what it would
+cost to lift every $1.30 can to the $0.25 floor:
+<ul>
+<li>2.4k self-distributed cans at $0.067 short each;</li>
+<li>1.8k distributor cans at $0.238 short each;</li>
+<li>5.8k Amazon cans, which clear the floor.</li>
+</ul></li>
+<li><strong>The launch budget is a pure cost,</strong> so each $25k
+comes straight off profit.</li>
+</ul>
+<h2
+id="closest-plan-end-to-end-8ball-run-plan-closest8ballyaml---seed-1">Closest
+plan, end to end
+(<code>8ball run plan-closest.8ball.yaml --seed 1</code>)</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>P10</th>
+<th>P50</th>
+<th>P90</th>
+<th>Mean</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cans over 18 months</td>
+<td>15.9k</td>
+<td>48.5k</td>
+<td>88.8k</td>
+<td>51.2k (retail 37.1k, Amazon 14.2k, DTC 0)</td>
+</tr>
+<tr>
+<td>Profit at month 18</td>
+<td>−$18.3k</td>
+<td>−$4.7k</td>
+<td>+$15.8k</td>
+<td>−$2.6k</td>
+</tr>
+<tr>
+<td>Peak cash need (incl. inventory)</td>
+<td>$12.1k</td>
+<td>$22.2k</td>
+<td>$30.8k</td>
+<td>$21.9k</td>
+</tr>
+<tr>
+<td>First-run sell-out month (cumulative sales reach 10k)</td>
+<td>6</td>
+<td>8</td>
+<td>12</td>
+<td>8.8</td>
+</tr>
+<tr>
+<td>Break-even month (19 = not by m18)</td>
+<td>9</td>
+<td>19</td>
+<td>19</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>P(profit at m18 &gt; 0) is <strong>36.6%</strong>; P(velocity ≥ 1.5)
+is <strong>77.6%</strong>.</li>
+<li><strong>DTC:</strong> spend is $0. LTV/CAC averages
+<strong>0.51</strong> (P10 0.33, P90 0.73) at $4.90, so every paid DTC
+dollar loses money.</li>
+<li><strong>Contribution per can:</strong>
+<ul>
+<li>self-distributed $0.18 at $1.30 and $0.58 at $0.90;</li>
+<li>distributor $0.01 and $0.41;</li>
+<li>DTC $1.93 and $2.33;</li>
+<li>Amazon $1.28 and $1.68.</li>
+</ul></li>
+</ul>
+<h2
+id="base-comparison-distributor-from-day-one-on-standard-terms-base8ballyaml">Base
+comparison: distributor from day one on standard terms
+(<code>base.8ball.yaml</code>)</h2>
+<ul>
+<li><strong>Terms:</strong> retailer 40%, distributor 25%, trade 20%.
+Distributor retail then nets $1.125/can, or <strong>−$0.175 at $1.30 and
+$0.225 at $0.90</strong>, which fails the floor at both COGS.</li>
+<li><strong>Optimize:</strong> 0 of 600 candidates feasible, and none is
+simulated, for the same reason as the strict case.</li>
+<li><strong>With the retail floor waived (information only):</strong>
+<ul>
+<li>closest point Amazon $5.00, $0 DTC ads;</li>
+<li><strong>64.1k cans</strong> (P10 23.7k, P90 106.9k);</li>
+<li>P(profit &gt; 0) <strong>23.1%</strong>, mean profit −$8.2k, peak
+cash P50 $24.6k;</li>
+<li>the first run sells out by month 5 (P50).</li>
+<li>Contribution is $30.9k against $39.1k of costs.</li>
+</ul></li>
+<li><strong>Base vs staged plan:</strong> the base sells about 13k more
+cans, because 50–200 distributor doors open from month 1. It makes about
+$5.5k less mean profit (−$8.2k against −$2.6k), because retail earns
+$0.225 a can instead of $0.41–0.58. The staged plan is better on every
+bar except volume.</li>
+</ul>
+<h2
+id="break-points-on-plan-closest8ballyaml-breakpointspy-grid-scan-then-bisection-5000-trials-seed-1">Break
+points on <code>plan-closest.8ball.yaml</code>
+(<code>breakpoints.py</code>: grid scan then bisection, 5,000 trials,
+seed 1)</h2>
+<table>
+<thead>
+<tr>
+<th>Lever (value now)</th>
+<th>Value that reaches 70% P(profit &gt; 0)</th>
+<th>Cans (mean)</th>
+<th>Versus evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Retail base velocity at $3.49, pinned (triangular 0.5 / 1.75 /
+4.0)</td>
+<td><strong>≥ 3.26 u/s/w</strong>: 70.2%, P(velocity) 100%</td>
+<td>91.1k</td>
+<td>Low end of Odyssey's 3–5. Nearly twice BevNET's 1.75 start.</td>
+</tr>
+<tr>
+<td>Amazon 12-packs/month at $2.25, pinned (50 / 150 / 500)</td>
+<td><strong>≥ 321</strong>: 70.3%</td>
+<td>56.8k</td>
+<td>No benchmark. The current mean is 233.</td>
+</tr>
+<tr>
+<td>Distributor target doors, pinned (300 / 500 / 800)</td>
+<td><strong>none up to 5,000</strong> (64.0% at 5,000)</td>
+<td>323k at 5,000</td>
+<td>Below-1.5 velocity trials get no expansion, so extra doors only help
+the other 78%.</td>
+</tr>
+<tr>
+<td>Monthly overhead ($1,500)</td>
+<td><strong>≤ $875/month</strong>: 70.1%</td>
+<td>51.2k</td>
+<td>$1,500 is my assumption (insurance, software, admin), not an owner
+fact.</td>
+</tr>
+<tr>
+<td>Co-packer setup</td>
+<td>Not in the model. The $1.30 first run is read as all-in.
+<strong>Adding a $5k fee back drops P to 26.0%.</strong></td>
+<td>51.2k</td>
+<td>Owner to confirm that $1.30 includes setup.</td>
+</tr>
+<tr>
+<td>CAC at $3/can, pinned ($25 / $45 / $80), with $5k/month ads at DTC
+$5.00</td>
+<td><strong>Paid DTC adds profit only at CAC ≤ $22.3.</strong> At $22.3,
+P is 43.9% and cans are 88.5k (LTV/CAC 1.11). At CAC $20, P is 57%; at
+$15, 87%.</td>
+<td>88.5k</td>
+<td>Below Cascadia's $25 low end.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="assumptions">Assumptions</h2>
+<table>
+<thead>
+<tr>
+<th>Assumption</th>
+<th>Value</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>COGS</td>
+<td>10k-can MOQ runs. The first run is $1.30/can all-in, later runs
+$0.90. Costed FIFO on cans sold; cash paid when the run is made.</td>
+<td><strong>Owner</strong></td>
+</tr>
+<tr>
+<td>Co-packer setup</td>
+<td>none; read as included in the $1.30 all-in first run</td>
+<td>owner's "all-in"; <strong>owner to confirm</strong> (G13/G14 quote
+$4,250–7,500)</td>
+</tr>
+<tr>
+<td>Production rule</td>
+<td>a new 10k run whenever stock after this month's sales would cover
+less than 1 month of demand (this month's demand stands in for next
+month's forecast; no lead time)</td>
+<td>inference, kept simple</td>
+</tr>
+<tr>
+<td>Shelf life</td>
+<td>3 years, so no write-off within 18 months</td>
+<td><strong>Owner</strong></td>
+</tr>
+<tr>
+<td>Storage</td>
+<td>$0.01 per can-month</td>
+<td>inference (about $20 per pallet-month)</td>
+</tr>
+<tr>
+<td>SRP</td>
+<td>$3.49 fixed</td>
+<td><strong>Owner</strong></td>
+</tr>
+<tr>
+<td>Retail, months 1–6</td>
+<td>self-distributed: retailer 35%, trade 15%, deductions 2%, freight
+$0.10, route cost triangular 0.15 / 0.30 / 0.50 (planned 0.30); 30 / 45
+/ 60 doors</td>
+<td><strong>Owner</strong> terms; doors from the dsd scenario brief;
+route cost G20</td>
+</tr>
+<tr>
+<td>Retail, months 7–18</td>
+<td>distributor: retailer 35%, distributor 25%, trade 15%, deductions
+2%, freight $0.10. Doors build to 300 / 500 / 800 by month 12, with no
+expansion below 1.5 u/s/w and min(1, v/3) above.</td>
+<td><strong>Owner</strong> terms; Power Brands, Cascadia, BevNET, Shopra
+(G10, G18)</td>
+</tr>
+<tr>
+<td>New-door cost</td>
+<td>$28.50 (free case + slotting)</td>
+<td>Opener</td>
+</tr>
+<tr>
+<td>Velocity at $3.49</td>
+<td>triangular 0.5 / 1.75 / 4.0 u/s/w</td>
+<td>BevNET 1.75 (G9), Odyssey 3–5 (G8)</td>
+</tr>
+<tr>
+<td>Elasticity</td>
+<td>triangular −2.6 / −1.5 / −0.8 (all channels; DTC through CAC)</td>
+<td>PMC review, Bijmolt 2005 (base model)</td>
+</tr>
+<tr>
+<td>DTC</td>
+<td><strong>paid only</strong> (unpaid orders 0): new customers = spend
+/ CAC. CAC triangular $25 / $45 / $80 at $3/can, rising with
+price^−elasticity. Repeat share 20 / 25 / 35%, retention 0.6 / 0.7 /
+0.8. Shipping $10 / $14 / $18 per 12-pack (planned $14), $4 packaging,
+card fees 2.9% + $0.30.</td>
+<td><strong>Owner</strong> (paid only); Cascadia (G21), Recharge
+(G22)</td>
+</tr>
+<tr>
+<td>Amazon</td>
+<td>referral 15%, FBA $9.30/pack, TACoS 18%. Demand 50 / 150 / 500
+12-packs/month at $2.25/can.</td>
+<td>R9. <strong>Volume assumed, no benchmark; owner has not
+confirmed</strong></td>
+</tr>
+<tr>
+<td>Launch budget</td>
+<td>$0 in the plan, tested at $25k and $50k; pure cost spread over
+months 1–6</td>
+<td><strong>Owner</strong></td>
+</tr>
+<tr>
+<td>Overhead</td>
+<td>$1,500/month (insurance, software, admin; founder unpaid)</td>
+<td><strong>inference; owner has not confirmed</strong></td>
+</tr>
+<tr>
+<td>Floors</td>
+<td>$0.25/can at planned costs. Strict: $1.30 for every channel.
+Excepted: $0.90, with the first-run gap reported as
+<code>first_run_floor_shortfall</code></td>
+<td><strong>Owner</strong></td>
+</tr>
+<tr>
+<td>Requirements</td>
+<td>P(profit at m18 &gt; 0) ≥ 70%; P(velocity ≥ 1.5) ≥ 70%</td>
+<td><strong>Owner</strong></td>
+</tr>
+</tbody>
+</table>
+<h2 id="limits">Limits</h2>
+<ul>
+<li><strong>Three unconfirmed assumptions drive the answer:</strong>
+overhead ($1,500/month), the Amazon demand range, and whether $1.30
+includes co-packer setup. Each break point sits inside or near a
+plausible range.</li>
+<li><strong>Cans in stock at month 18 count as an asset, not a
+cost:</strong> about 9.3k cans on average, at $0.90.</li>
+<li><strong>Cash timing:</strong> receivable terms (distributor net 30)
+and production lead time are ignored, so peak cash is slightly
+understated.</li>
+<li><strong>First-run cans are split across channels pro rata to each
+month's sales.</strong> That split feeds the per-channel $1.30 cans and
+the shortfall.</li>
+<li><strong>Velocity is one draw per trial,</strong> and door expansion
+is gated on that same draw (perfect foresight at month 6). There is no
+delisting inside 18 months.</li>
+<li><strong>Price caps:</strong> DTC and Amazon prices are capped at
+$5.00. Amazon sits at the cap. A probe at $8.00 (outside the bounds)
+reaches only 40.5% P(profit &gt; 0), so the cap is not what makes the
+plan infeasible. Command:
+<code>8ball run plan.8ball.yaml --seed 1 --decision amazon_price_per_can=8</code>.</li>
+<li><strong>The optimizer scores candidates at 1,000 trials</strong>
+(best 34.9%). The 5,000-trial re-run of the same point gives 36.6%.</li>
+<li><strong>Break points move one lever at a time,</strong> so
+combinations (for example overhead $1,000 plus Amazon at 250 packs) are
+not tested. The grid scans are monotone. The velocity bisection stopped
+at a 0.008 tolerance.</li>
+<li><strong>The CLI exits 1 when no candidate is feasible</strong> but
+still prints the full JSON, so <code>--apply</code> would write nothing.
+The CLI's <code>MIN(x, y)</code> on a per-period value aggregates the
+whole row (E025), so the per-period caps use <code>IF</code>.</li>
+</ul>
+<h2 id="files">Files</h2>
+<ul>
+<li><code>plan.8ball.yaml</code>: the staged plan. Its optimize block is
+the first-run-excepted formulation.</li>
+<li><code>plan-closest.8ball.yaml</code>: the closest point,
+INFEASIBLE.</li>
+<li><code>base.8ball.yaml</code>: the base comparison.</li>
+<li><code>run_all.py</code>: writes <code>work/plan-strict*.yaml</code>,
+<code>work/plan-budget25k|50k.yaml</code> and
+<code>work/base-retail-floor-waived.yaml</code>, runs every optimize and
+its re-run, and writes <code>plan-closest.8ball.yaml</code>.</li>
+<li><code>breakpoints.py</code>: the break points
+(<code>work/bp/</code>, <code>work/bp/results.json</code>).</li>
+<li><code>resim_check.py</code>: the independent re-simulation
+check.</li>
+<li><code>summarize.py</code>: prints mean and P10/P50/P90 from run
+JSON.</li>
+<li><code>scenario.json</code>: the scenario rows.</li>
+</ul>
+<h2
+id="commands-run-cli-userstylerkrebsworkspace8balltargetrelease8ball-all-seed-1">Commands
+run (CLI
+<code>/Users/tylerkrebs/workspace/8ball/target/release/8ball</code>, all
+seed 1)</h2>
+<pre><code>8ball validate plan.8ball.yaml base.8ball.yaml plan-closest.8ball.yaml      # ok (W103 on constant outputs only)
+8ball run plan.8ball.yaml --seed 1                                         # acceptance checks
+python3 run_all.py   # runs, for each of work/plan-strict, work/plan-strict-dtc-amazon-only, plan, work/plan-budget25k,
+                     # work/plan-budget50k, base, work/base-retail-floor-waived:
+                     #   8ball optimize &lt;model&gt; --seed 1 --max-candidates 600 --json &gt; work/opt-&lt;key&gt;.json
+                     #   8ball run &lt;model&gt; --seed 1 --json --decision ... (closest point) &gt; work/run-&lt;key&gt;.json
+8ball run plan-closest.8ball.yaml --seed 1 --json &gt; work/run-plan-closest.json
+8ball run work/plan-budget50k.8ball.yaml --seed 1 --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0 --json
+python3 breakpoints.py                                                     # 8ball run per copy in work/bp/
+8ball run work/bp/cac-22.2656-on.8ball.yaml --seed 1 --decision dtc_price_per_can=5.0 --decision dtc_acquisition_per_month=5000 --json
+8ball run work/bp/target_doors-5000.8ball.yaml --seed 1 --json
+8ball run plan.8ball.yaml --seed 1 --decision amazon_price_per_can=8 --json  # price-cap probe
+8ball run plan.8ball.yaml --seed 1 --decision dtc_acquisition_per_month=5000 --decision dtc_price_per_can=3.5 --out /tmp/v2out
+python3 resim_check.py /tmp/v2out/trials.csv 5000 3.5 4.5                   # OK, max abs diff 0</code></pre>
+</details><h3>Mushroom beverage v2: how much launch/trade marketing can the plan afford?</h3><p>None. Even at $0 the chance of profit by month 18 is 37% at $1,500/month overhead (3% at $3,000), against a 70% bar. The plan would need about $11k of extra cash or savings ($38k at $3,000/month). Only at about $875/month of overhead does a $0 budget pass.</p><div class="tw"><table><thead><tr><th>Scenario</th><th>COGS</th><th>Budget</th><th>Retail floor</th><th>Prices (retail / DTC / Amazon)</th><th>Cans, 18 mo</th><th>P(velocity ≥ 1.5)</th><th>P(break-even)</th></tr></thead><tbody><tr class="bad"><td>Overhead $1,500/month (plan), $0 launch budget</td><td>$1.30 first run / $0.90 after</td><td>$0</td><td>Yes at $0.90 ($0.58 / $0.41)</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>37%</td></tr><tr class="warn"><td>Overhead $1,500/month: break point. A budget of -$11.2k (a subsidy, information only) is needed to reach 70%</td><td>$1.30 first run / $0.90 after</td><td>-$11.2k</td><td>Yes at $0.90 ($0.58 / $0.41)</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>70%</td></tr><tr class="bad"><td>Overhead $3,000/month, $0 launch budget</td><td>$1.30 first run / $0.90 after</td><td>$0</td><td>Yes at $0.90 ($0.58 / $0.41)</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>3%</td></tr><tr class="warn"><td>Overhead $3,000/month: break point. A budget of -$38.2k (a subsidy, information only) is needed to reach 70%</td><td>$1.30 first run / $0.90 after</td><td>-$38.2k</td><td>Yes at $0.90 ($0.58 / $0.41)</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>70%</td></tr><tr class="warn"><td>Overhead $875/month, $0 launch budget. The largest affordable budget is $0 ($73 already fails)</td><td>$1.30 first run / $0.90 after</td><td>$0</td><td>Yes at $0.90 ($0.58 / $0.41)</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>70%</td></tr></tbody></table></div><details><summary>budget/SUMMARY.md</summary><h1 id="how-much-launchtrade-marketing-can-the-v2-plan-afford">How much
+launch/trade marketing can the v2 plan afford?</h1>
+<h2 id="answer">Answer</h2>
+<p><strong>None.</strong> At $1,500 a month of overhead, even a $0
+launch budget gives only a <strong>36.6%</strong> chance of profit by
+month 18. The bar is 70%.</p>
+<ul>
+<li><strong>At $1,500/month:</strong> the plan would need about
+<strong>$11.2k of extra cash or savings</strong> over 18 months to reach
+70%. That works like a launch budget of −$11.2k.</li>
+<li><strong>At $3,000/month:</strong> P(profit) at $0 is
+<strong>3.3%</strong>. The gap grows to about
+<strong>$38.2k</strong>.</li>
+<li><strong>At $875/month:</strong> P(profit) at $0 is
+<strong>70.1%</strong>, and the room for a budget is <strong>under
+$73</strong>.</li>
+</ul>
+<p>So, in practice, the plan can afford a launch budget only if overhead
+is at or below about $875 a month.</p>
+<table>
+<thead>
+<tr>
+<th>Overhead / month</th>
+<th>P(profit m18 &gt; 0) at $0 budget</th>
+<th>Largest launch budget with P ≥ 70%</th>
+<th>Cans (mean)</th>
+<th>P(velocity ≥ 1.5)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$1,500 (plan)</td>
+<td>36.6%</td>
+<td><strong>none</strong>: needs −$11,207 (70.06%); −$11,133 gives
+69.88%</td>
+<td>51.2k</td>
+<td>77.6%</td>
+</tr>
+<tr>
+<td>$3,000</td>
+<td>3.3%</td>
+<td><strong>none</strong>: needs −$38,233 (70.10%); −$38,160 gives
+69.92%</td>
+<td>51.2k</td>
+<td>77.6%</td>
+</tr>
+<tr>
+<td>$875</td>
+<td>70.1%</td>
+<td><strong>$0</strong> (70.14%); $73 already gives 69.96%</td>
+<td>51.2k</td>
+<td>77.6%</td>
+</tr>
+</tbody>
+</table>
+<p>All three use the same point: shelf price $3.49 (fixed), DTC $4.90
+with $0 ads (so DTC sells nothing), and Amazon $5.00. Each
+first-run-excepted floor is met.</p>
+<p><strong>Consistency check:</strong> the gaps differ by $27,026. That
+is $1,500 × 18 = $27,000 to within the final bisection bracket (about
+$74), which is what a pure cost should do.</p>
+<h2 id="method">Method</h2>
+<ol type="1">
+<li><strong>Acceptance checks</strong>
+(<code>8ball run plan.8ball.yaml --seed 1 --json &gt; work/run-plan.json</code>).
+Every hand value matches to the cent:
+<ul>
+<li>wholesale price 2.2685;</li>
+<li>self-distributed net 1.7829, with contribution 0.1829 at $1.30 and
+0.5829 at $0.90;</li>
+<li>distributor price 1.7014 and net 1.3121, with contribution 0.0121 /
+0.4121;</li>
+<li>DTC floor price 3.1668 / 2.7549;</li>
+<li>Amazon floor price 3.4701 / 2.8731;</li>
+<li>P(velocity ≥ 1.5) is 77.58% sampled, against 77.14% analytically
+(within one standard error, 0.59 points, at 5,000 trials).</li>
+</ul></li>
+<li><strong>Re-optimizing at each budget.</strong> The first version of
+<code>bisect_budget.py</code> ran
+<code>8ball optimize work/plan-oh&lt;overhead&gt;-b&lt;budget&gt;.8ball.yaml --seed 1 --max-candidates 600 --json</code>
+(CMA-ES default, 1,000 trials per candidate) at each bisection point.
+Results are in <code>work/opt-oh*-b*.json</code>. I stopped it when it
+ran over time.
+<ul>
+<li>At every budget where it found <strong>no</strong> feasible
+candidate, the max-P(profit) point was the same: Amazon $5.00, DTC
+$4.90, $0 ads. That covers overhead $1,500 at $0, −$9.4k, −$10.6k,
+−$11.2k and −$11.5k, and overhead $3,000 at $0 and −$37.5k.</li>
+<li>This is expected: the launch budget is a pure cost, so it does not
+change which prices are best.</li>
+<li>Large negative budgets became feasible at other points, but those
+subsidies are not real options.</li>
+</ul></li>
+<li><strong>Fixed-point bisection</strong>
+(<code>python3 bisect_budget.py</code>, 45 commands; log in
+<code>work/bisect.log</code>, results in
+<code>work/results.json</code>):
+<ul>
+<li>For each overhead ($1,500, $3,000, $875) the script writes
+<code>work/fixed-oh&lt;overhead&gt;-b&lt;budget&gt;.8ball.yaml</code>
+and runs:
+<code>8ball run work/fixed-oh&lt;overhead&gt;-b&lt;budget&gt;.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0</code></li>
+<li>It searches budgets from −$150k to +$150k down to a final bracket of
+about $73–74, at 5,000 trials. A negative budget stands for a cash
+subsidy (information only).</li>
+<li>With a fixed seed, each budget step moves every trial's profit by
+the same dollar amount, so P is monotone in the budget.</li>
+<li>The rows in the table come from these runs, for example
+<code>work/fixed-oh1500-b0</code>, <code>-b-11207</code>,
+<code>-b-11133</code>, <code>work/fixed-oh3000-b0</code>,
+<code>-b-38233</code>, <code>-b-38160</code>, and
+<code>work/fixed-oh875-b0</code>, <code>-b73</code>.</li>
+</ul></li>
+</ol>
+<h2 id="limits">Limits</h2>
+<ul>
+<li><strong>Optimizer versus fixed point.</strong> The optimizer scores
+at 1,000 trials and found a feasible candidate at −$11.8k (Amazon $4.90,
+P 71.8%). It found none at −$11.5k (best 69.3%). The 5,000-trial fixed
+point crosses 70% at −$11.2k, so the gap is about $11–12k either
+way.</li>
+<li><strong>$875 overhead</strong> is the break point from
+<code>../../SUMMARY.md</code>. It is not an owner figure, and neither is
+$1,500. $3,000 is the test value given.</li>
+<li><strong>Not re-tested here:</strong> all other v2 assumptions, which
+are unchanged (see <code>../../SUMMARY.md</code>).</li>
+<li><strong>Shared caveat:</strong> the Amazon demand range and whether
+the $1.30 first run includes co-packer setup drive the result as much as
+overhead does.</li>
+</ul>
+<h2 id="files">Files</h2>
+<ul>
+<li><code>plan.8ball.yaml</code>: a copy of
+<code>../../plan.8ball.yaml</code>, unedited.</li>
+<li><code>bisect_budget.py</code>: the fixed-point bisection.</li>
+<li><code>work/</code>: model copies, the optimize JSON from the stopped
+first pass, run JSON, <code>bisect.log</code> and
+<code>results.json</code>.</li>
+<li><code>scenario.json</code>: the scenario rows.</li>
+</ul>
+</details><h3>Mushroom beverage v2, DTC scenario: does paid DTC pay back at $0.90 COGS after the first run, with zero unpaid demand?</h3><p>No. LTV/CAC is only 0.23-0.52 at DTC $3.00-$5.00, so every ad dollar lowers P(break-even at m18) below the $0-ad 37%; no spend keeps it at 70%. Paid DTC adds profit only at CAC &lt;= $22.3 (at $5.00) and meets the 70% bar only at CAC &lt;= $18.0, both below the $25-80 research range.</p><div class="tw"><table><thead><tr><th>Scenario</th><th>COGS</th><th>Budget</th><th>Retail floor</th><th>Prices (retail / DTC / Amazon)</th><th>Cans, 18 mo</th><th>P(velocity ≥ 1.5)</th><th>P(break-even)</th></tr></thead><tbody><tr class="bad"><td>No DTC ads (any DTC price): v2 closest plan</td><td>$1.30 first run / $0.90 after</td><td>$0 launch, $0/mo DTC ads</td><td>Yes at $0.90 ($0.58 / $0.41)</td><td>$3.49 / no ads / $5.00</td><td>51k</td><td>78%</td><td>37%</td></tr><tr class="bad"><td>$2k/mo DTC ads at $5.00 (best price): LTV/CAC 0.52, 7k DTC cans, mean profit -$21.8k</td><td>$1.30 first run / $0.90 after</td><td>$0 launch, $2k/mo DTC ads</td><td>Yes at $0.90 ($0.58 / $0.41)</td><td>$3.49 / $5.00 / $5.00</td><td>58k</td><td>78%</td><td>10%</td></tr><tr class="bad"><td>$5k/mo DTC ads at $5.00: 17k DTC cans, mean profit -$50.5k</td><td>$1.30 first run / $0.90 after</td><td>$0 launch, $5k/mo DTC ads</td><td>Yes at $0.90 ($0.58 / $0.41)</td><td>$3.49 / $5.00 / $5.00</td><td>69k</td><td>78%</td><td>2%</td></tr><tr class="bad"><td>$10k/mo DTC ads at $5.00: 35k DTC cans, mean profit -$98.3k</td><td>$1.30 first run / $0.90 after</td><td>$0 launch, $10k/mo DTC ads</td><td>Yes at $0.90 ($0.58 / $0.41)</td><td>$3.49 / $5.00 / $5.00</td><td>86k</td><td>78%</td><td>1%</td></tr><tr class="bad"><td>$20k/mo DTC ads at $5.00: 70k DTC cans, mean profit -$194.1k</td><td>$1.30 first run / $0.90 after</td><td>$0 launch, $20k/mo DTC ads</td><td>Yes at $0.90 ($0.58 / $0.41)</td><td>$3.49 / $5.00 / $5.00</td><td>121k</td><td>78%</td><td>1%</td></tr><tr class="bad"><td>$20k/mo DTC ads at $3.00 (most volume): LTV/CAC 0.23, 157k DTC cans, mean profit -$287.2k; DTC $3.00 fails the strict $1.30 floor ($0.09/can)</td><td>$1.30 first run / $0.90 after</td><td>$0 launch, $20k/mo DTC ads</td><td>Yes at $0.90 ($0.58 / $0.41)</td><td>$3.49 / $3.00 / $5.00</td><td>209k</td><td>78%</td><td>0%</td></tr><tr class="bad"><td>CAC payback point: CAC pinned at $22.3 (below the $25-80 range), $5k/mo at $5.00. Ads just add m18 profit (LTV/CAC 1.11)</td><td>$1.30 first run / $0.90 after</td><td>$0 launch, $5k/mo DTC ads</td><td>Yes at $0.90 ($0.58 / $0.41)</td><td>$3.49 / $5.00 / $5.00</td><td>88k</td><td>78%</td><td>44%</td></tr><tr class="warn"><td>CAC that meets the 70% bar: CAC pinned at $18.0, $5k/mo at $5.00. LTV/CAC 1.37, mean profit +$19.1k; needs CAC below the research range</td><td>$1.30 first run / $0.90 after</td><td>$0 launch, $5k/mo DTC ads</td><td>Yes at $0.90 ($0.58 / $0.41)</td><td>$3.49 / $5.00 / $5.00</td><td>97k</td><td>78%</td><td>70%</td></tr></tbody></table></div><details><summary>dtc/SUMMARY.md</summary><h1
+id="does-paid-dtc-pay-back-now-that-cogs-is-090-after-the-first-run">Does
+paid DTC pay back now that COGS is $0.90 after the first run?</h1>
+<h2 id="answer">Answer</h2>
+<p><strong>No.</strong> Every paid-DTC cell loses money. A customer's
+lifetime contribution averages only <strong>0.23–0.52× what it cost to
+acquire</strong>, depending on price. Every dollar of ads lowers the
+chance of profit by month 18.</p>
+<ul>
+<li><strong>No ad spend keeps P(break-even at m18) ≥ 70%.</strong> Even
+$0 gives only 37%, and every higher spend gives less. So no spend
+maximizes volume within the bar.</li>
+<li><strong>Best DTC price is $5.00,</strong> the top of the allowed
+range. A higher price cuts conversions (CAC rises with price), but each
+can earns more, so LTV/CAC still improves.</li>
+<li><strong>Ads buy volume at a steep loss.</strong> At $5.00, $2k/month
+adds 7k DTC cans and moves mean profit from −$2.6k to −$21.8k.
+$20k/month adds 70k cans and moves it to −$194k.</li>
+<li><strong>Paid DTC adds profit only when CAC is at most $22.3</strong>
+(at $5.00; lower prices need a lower CAC). The research range is $25–80,
+mode $45. To lift P(BE) to 70% with $5k/month at $5.00, CAC must be at
+most <strong>$18.0</strong>.</li>
+</ul>
+<p>COGS was already $0.90 after the first run in the v2 plan, so this
+confirms v2's finding. Cutting COGS to $0.90 is not enough: shipping
+($14/pack), packaging and a $45 CAC (read at $3/can) are what sink
+DTC.</p>
+<h2
+id="sweep-amazon-500-srp-349-launch-budget-0-5000-trials-seed-1">Sweep
+(Amazon $5.00, SRP $3.49, launch budget $0; 5,000 trials, seed 1)</h2>
+<p>Each cell is
+<code>8ball run plan.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=&lt;p&gt; --decision dtc_acquisition_per_month=&lt;s&gt;</code>
+(run by <code>sweep.py</code>). Values are means unless marked. LTV/CAC
+is the lifetime value of one paid customer at $0.90 COGS over its CAC;
+it does not depend on spend.</p>
+<table>
+<thead>
+<tr>
+<th>DTC price</th>
+<th>Ads / month</th>
+<th>LTV/CAC (P10–P90)</th>
+<th>DTC cans</th>
+<th>Total cans</th>
+<th>P(BE m18)</th>
+<th>Profit m18 (mean)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>any</td>
+<td>$0</td>
+<td>–</td>
+<td>0</td>
+<td>51.2k</td>
+<td>36.6%</td>
+<td>−$2.6k</td>
+</tr>
+<tr>
+<td>$3.00</td>
+<td>$2k</td>
+<td>0.23 (0.17–0.32)</td>
+<td>15.7k</td>
+<td>67.0k</td>
+<td>2.9%</td>
+<td>−$31.1k</td>
+</tr>
+<tr>
+<td>$3.00</td>
+<td>$5k</td>
+<td></td>
+<td>39.3k</td>
+<td>90.6k</td>
+<td>0.0%</td>
+<td>−$73.8k</td>
+</tr>
+<tr>
+<td>$3.00</td>
+<td>$10k</td>
+<td></td>
+<td>78.6k</td>
+<td>129.9k</td>
+<td>0.0%</td>
+<td>−$144.9k</td>
+</tr>
+<tr>
+<td>$3.00</td>
+<td>$20k</td>
+<td></td>
+<td>157.3k</td>
+<td>208.5k</td>
+<td>0.0%</td>
+<td>−$287.2k</td>
+</tr>
+<tr>
+<td>$3.50</td>
+<td>$2k</td>
+<td>0.36 (0.25–0.50)</td>
+<td>12.3k</td>
+<td>63.5k</td>
+<td>4.9%</td>
+<td>−$26.8k</td>
+</tr>
+<tr>
+<td>$3.50</td>
+<td>$5k</td>
+<td></td>
+<td>30.6k</td>
+<td>81.9k</td>
+<td>0.1%</td>
+<td>−$63.0k</td>
+</tr>
+<tr>
+<td>$3.50</td>
+<td>$10k</td>
+<td></td>
+<td>61.3k</td>
+<td>112.5k</td>
+<td>0.0%</td>
+<td>−$123.5k</td>
+</tr>
+<tr>
+<td>$3.50</td>
+<td>$20k</td>
+<td></td>
+<td>122.5k</td>
+<td>173.8k</td>
+<td>0.0%</td>
+<td>−$244.3k</td>
+</tr>
+<tr>
+<td>$4.00</td>
+<td>$2k</td>
+<td>0.44 (0.30–0.61)</td>
+<td>9.9k</td>
+<td>61.1k</td>
+<td>6.8%</td>
+<td>−$24.3k</td>
+</tr>
+<tr>
+<td>$4.00</td>
+<td>$5k</td>
+<td></td>
+<td>24.7k</td>
+<td>76.0k</td>
+<td>0.6%</td>
+<td>−$56.7k</td>
+</tr>
+<tr>
+<td>$4.00</td>
+<td>$10k</td>
+<td></td>
+<td>49.5k</td>
+<td>100.7k</td>
+<td>0.1%</td>
+<td>−$110.8k</td>
+</tr>
+<tr>
+<td>$4.00</td>
+<td>$20k</td>
+<td></td>
+<td>98.9k</td>
+<td>150.2k</td>
+<td>0.0%</td>
+<td>−$219.1k</td>
+</tr>
+<tr>
+<td><strong>$5.00</strong></td>
+<td>$2k</td>
+<td><strong>0.52 (0.33–0.74)</strong></td>
+<td>7.0k</td>
+<td>58.2k</td>
+<td>10.0%</td>
+<td>−$21.8k</td>
+</tr>
+<tr>
+<td>$5.00</td>
+<td>$5k</td>
+<td></td>
+<td>17.4k</td>
+<td>68.6k</td>
+<td>2.1%</td>
+<td>−$50.5k</td>
+</tr>
+<tr>
+<td>$5.00</td>
+<td>$10k</td>
+<td></td>
+<td>34.8k</td>
+<td>86.0k</td>
+<td>0.9%</td>
+<td>−$98.3k</td>
+</tr>
+<tr>
+<td>$5.00</td>
+<td>$20k</td>
+<td></td>
+<td>69.6k</td>
+<td>120.8k</td>
+<td>0.6%</td>
+<td>−$194.1k</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>P(velocity ≥ 1.5)</strong> is 77.6% in every cell, because
+DTC does not touch retail.</li>
+<li><strong>At $5.00, each ad dollar returns about $0.47 of profit by
+month 18.</strong> $36k of ads ($2k × 18) lowers mean profit by $19.1k
+(derived from the table).</li>
+<li><strong>Floors:</strong> DTC contribution per can at $0.90 / $1.30
+COGS is:
+<ul>
+<li>$3.00: $0.49 / <strong>$0.09</strong>. This fails the strict $1.30
+floor, whose floor price is $3.167.</li>
+<li>$3.50: $0.97 / $0.57.</li>
+<li>$4.00: $1.46 / $1.06.</li>
+<li>$5.00: $2.43 / $2.03.</li>
+</ul></li>
+</ul>
+<h2
+id="cac-break-points-cac-pinned-at-the-3can-reference-copies-in-workcac-bisection-to-005">CAC
+break points (CAC pinned at the $3/can reference; copies in
+<code>work/cac/</code>; bisection to $0.05)</h2>
+<table>
+<thead>
+<tr>
+<th>DTC price</th>
+<th>Paid DTC adds m18 profit ($5k/mo ads beat $0) at CAC ≤</th>
+<th>LTV/CAC there</th>
+<th>P(BE) there</th>
+<th>Total cans</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$3.00</td>
+<td><strong>$9.9</strong></td>
+<td>1.12</td>
+<td>46.0%</td>
+<td>239.5k</td>
+</tr>
+<tr>
+<td>$3.50</td>
+<td><strong>$15.6</strong></td>
+<td>1.11</td>
+<td>42.6%</td>
+<td>144.6k</td>
+</tr>
+<tr>
+<td>$4.00</td>
+<td><strong>$19.0</strong></td>
+<td>1.11</td>
+<td>42.2%</td>
+<td>113.4k</td>
+</tr>
+<tr>
+<td>$5.00</td>
+<td><strong>$22.3</strong></td>
+<td>1.11</td>
+<td>43.7%</td>
+<td>88.4k</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Pay-back needs LTV/CAC of about 1.1, not 1.0.</strong>
+Lifetime value counts repeat orders beyond month 18 that the m18 profit
+does not.</li>
+<li><strong>CAC that meets the owner's 70% bar:</strong> with $5k/month
+at $5.00, <strong>CAC ≤ $18.0</strong> gives P(BE) 70.2%, 97.4k cans,
+mean profit +$19.1k and LTV/CAC 1.37. Command:
+<code>8ball run work/cac/cac-17.9639.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=5.0 --decision dtc_acquisition_per_month=5000</code>.</li>
+<li><strong>Even the highest of these CACs ($22.3) is below the bottom
+of the $25–80 research range.</strong></li>
+</ul>
+<h2
+id="acceptance-checks-8ball-run-plan8ballyaml---seed-1---json-all-match">Acceptance
+checks (<code>8ball run plan.8ball.yaml --seed 1 --json</code>, all
+match)</h2>
+<ul>
+<li>wholesale_price 2.2685; self_dist_net 1.7829; self-distributed
+contribution 0.1829 / 0.5829.</li>
+<li>distributor_price 1.7014; distributor_net 1.3121; distributor
+contribution 0.0121 / 0.4121.</li>
+<li>DTC floor price 3.1668 / 2.7549; Amazon floor price 3.4701 /
+2.8731.</li>
+<li>P(velocity ≥ 1.5) 77.58% (analytic 77.14%; sampling error, as in
+v2).</li>
+</ul>
+<h2 id="assumptions-and-limits">Assumptions and limits</h2>
+<ul>
+<li><strong>The model is <code>../../plan.8ball.yaml</code>, copied here
+unchanged.</strong> It already encodes all owner facts:
+<ul>
+<li>10k MOQ runs and FIFO $1.30/$0.90 COGS, with cash paid at
+production;</li>
+<li>no expiry write-off;</li>
+<li>SRP $3.49 fixed and staged retail;</li>
+<li>paid-only DTC: new customers = spend / CAC, CAC 25/45/80 rising with
+price^−elasticity, repeat cohort via PREV;</li>
+<li>launch budget $0.</li>
+</ul></li>
+<li><strong>Amazon is held at $5.00,</strong> the v2 closest plan's
+price, so the cells differ only in DTC.</li>
+<li><strong>Ad spend is flat across months 1–18.</strong> Front-loading
+or stopping ads early is not tested.</li>
+<li><strong>The CAC break points pin CAC but keep elasticity
+uncertain.</strong> The payback point is tested at $5k/month only; the
+gain is close to linear in spend.</li>
+<li><strong>Unconfirmed inputs carry over from v2:</strong> overhead
+($1,500/month), Amazon demand and DTC shipping are not confirmed by the
+owner.</li>
+</ul>
+<h2 id="files-and-commands">Files and commands</h2>
+<ul>
+<li><code>plan.8ball.yaml</code>: a copy of the v2 plan.</li>
+<li><code>sweep.py</code>: the 20-cell sweep plus the CAC bisections.
+Writes <code>work/sweep.json</code> and
+<code>work/cac/*.8ball.yaml</code>.</li>
+<li><code>scenario.json</code>: the scenario rows.</li>
+</ul>
+<pre><code>8ball validate plan.8ball.yaml                       # ok (W103 on constant outputs only)
+8ball run plan.8ball.yaml --seed 1 --json &gt; work/run-plan-default.json   # acceptance checks
+python3 sweep.py   # 20 x 8ball run plan.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 \
+                   #      --decision dtc_price_per_can={3,3.5,4,5} --decision dtc_acquisition_per_month={0,2000,5000,10000,20000}
+                   # + 8ball run work/cac/cac-&lt;c&gt;.8ball.yaml ... (spend 5000 vs 0) per bisection step</code></pre>
+</details><h3>Mushroom beverage v2 stress test: staged launch, $1.30/$0.90 FIFO COGS, SRP $3.49, paid-only DTC (closest plan, infeasible)</h3><p>The closest plan has a 37% chance of profit by month 18 (bar 70%). Elasticity -2.2 drops it to 9%, velocity 1.0 to 22%, paid DTC at CAC $80 to 0%; a slow first-run sell-out or $0.50 self-distribution cost barely matter. Kill at month 3 if fewer than 2,500 cans or under 40 Amazon packs/month at $5.00 (P(profit) 0% / 2%); on track at 3,400+ cans or 62+ packs (73% / 71%).</p><div class="tw"><table><thead><tr><th>Scenario</th><th>COGS</th><th>Budget</th><th>Retail floor</th><th>Prices (retail / DTC / Amazon)</th><th>Cans, 18 mo</th><th>P(velocity ≥ 1.5)</th><th>P(break-even)</th></tr></thead><tbody><tr class="bad"><td>Plan as is (plan-closest: Amazon $5.00, DTC ads $0). Peak cash P50 $22.2k; first 10k sold out month 8 (P50)</td><td>$1.30 first run / $0.90 after</td><td>$0</td><td>Yes at $0.90 ($0.58 / $0.41); no at $1.30</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>37%</td></tr><tr class="bad"><td>Stress: base velocity pinned at 1.0 u/s/w all months. Peak cash P50 $17.6k; first 10k sold out month 12 (P50)</td><td>$1.30 first run / $0.90 after</td><td>$0</td><td>Yes at $0.90 ($0.58 / $0.41); no at $1.30</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>18k</td><td>0%</td><td>22%</td></tr><tr class="bad"><td>Stress: CAC $80 at the plan ($0 DTC ads, so no effect). Peak cash P50 $22.2k; first 10k sold out month 8 (P50)</td><td>$1.30 first run / $0.90 after</td><td>$0</td><td>Yes at $0.90 ($0.58 / $0.41); no at $1.30</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>37%</td></tr><tr class="bad"><td>Reference: $5k/mo DTC ads at $5.00, CAC as planned. Peak cash P50 $64.2k; first 10k sold out month 6 (P50)</td><td>$1.30 first run / $0.90 after</td><td>$0</td><td>Yes at $0.90 ($0.58 / $0.41); no at $1.30</td><td>$3.49 / $5.00 ($5k/mo ads) / $5.00</td><td>69k</td><td>78%</td><td>2%</td></tr><tr class="bad"><td>Stress: CAC $80 with $5k/mo DTC ads at $5.00. Peak cash P50 $79.4k; first 10k sold out month 7 (P50)</td><td>$1.30 first run / $0.90 after</td><td>$0</td><td>Yes at $0.90 ($0.58 / $0.41); no at $1.30</td><td>$3.49 / $5.00 ($5k/mo ads) / $5.00</td><td>62k</td><td>78%</td><td>0%</td></tr><tr class="bad"><td>Stress: elasticity pinned at -2.2. Peak cash P50 $27.5k; first 10k sold out month 9 (P50)</td><td>$1.30 first run / $0.90 after</td><td>$0</td><td>Yes at $0.90 ($0.58 / $0.41); no at $1.30</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>46k</td><td>78%</td><td>9%</td></tr><tr class="bad"><td>Stress: self-distribution cost $0.50/can. Peak cash P50 $22.7k; first 10k sold out month 8 (P50)</td><td>$1.30 first run / $0.90 after</td><td>$0</td><td>Yes at $0.90 ($0.58 / $0.41); no at $1.30</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>35%</td></tr><tr class="bad"><td>Stress: slow first-run sell-out (velocity 1.0 in months 1-6, normal from month 7). Peak cash P50 $22.9k; first 10k sold out month 9 (P50)</td><td>$1.30 first run / $0.90 after</td><td>$0</td><td>Yes at $0.90 ($0.58 / $0.41); no at $1.30</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>50k</td><td>78%</td><td>35%</td></tr></tbody></table></div><details><summary>stress/STRESS.md</summary><h1
+id="stress-test-v2-staged-launch-plan-closest-point-infeasible">Stress
+test: v2 staged launch plan (closest point, infeasible)</h1>
+<p><strong>Plan tested:</strong> <code>plan.8ball.yaml</code>, a copy of
+<code>../../plan-closest.8ball.yaml</code>. No
+<code>plan-optimized</code> exists because no plan meets the brief (see
+<code>../../SUMMARY.md</code>).</p>
+<ul>
+<li>Shelf price $3.49 (fixed), Amazon $5.00/can, DTC $4.90 with $0 ads
+(so DTC sells nothing), launch budget $0.</li>
+<li>Owner facts are unchanged: $1.30 first-run COGS then $0.90, FIFO, no
+expiry write-off, the staged retail route and paid-only DTC.</li>
+</ul>
+<p><strong>Headline:</strong> the plan has a <strong>37%</strong> chance
+of profit by month 18. The bar is 70%. Under stress it falls to between
+<strong>0% and 35%</strong>. Two things drive the result: Amazon demand
+at $5.00 and price elasticity. Retail velocity matters less.
+<strong>Month 3 already shows which way the plan is going.</strong></p>
+<p>All runs use CLI
+<code>/Users/tylerkrebs/workspace/8ball/target/release/8ball</code>,
+seed 1 and 5,000 trials, unless a row says otherwise.</p>
+<h2 id="acceptance-checks-to-the-cent">Acceptance checks (to the
+cent)</h2>
+<p>Source: <code>out/run-base.json</code>, from
+<code>8ball run plan.8ball.yaml --seed 1 --json</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Hand value</th>
+<th>Model</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wholesale price</td>
+<td>2.2685</td>
+<td>2.2685</td>
+</tr>
+<tr>
+<td>Self-distributed net</td>
+<td>1.7829</td>
+<td>1.7829</td>
+</tr>
+<tr>
+<td>Self-distributed contribution at $1.30 / $0.90</td>
+<td>0.1829 / 0.5829</td>
+<td>0.1829 / 0.5829</td>
+</tr>
+<tr>
+<td>Distributor price / net</td>
+<td>1.7014 / 1.3121</td>
+<td>1.7014 / 1.3121</td>
+</tr>
+<tr>
+<td>Distributor contribution at $1.30 / $0.90</td>
+<td>0.0121 / 0.4121</td>
+<td>0.0121 / 0.4121</td>
+</tr>
+<tr>
+<td>DTC floor price at $1.30 / $0.90</td>
+<td>3.167 / 2.755</td>
+<td>3.1668 / 2.7549</td>
+</tr>
+<tr>
+<td>Amazon floor price at $1.30 / $0.90</td>
+<td>3.470 / 2.873</td>
+<td>3.4701 / 2.8731</td>
+</tr>
+<tr>
+<td>P(velocity ≥ 1.5)</td>
+<td>77.14% analytic</td>
+<td>77.58% (sampling noise, SE about 0.6 points)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="stress-cases">Stress cases</h2>
+<p>Source: <code>out/stress.json</code>, written by
+<code>python3 stress.py</code>. That script runs
+<code>8ball run work/stress-&lt;case&gt;.8ball.yaml --seed 1 --json [--decision …]</code>,
+and each run's raw output is in <code>out/run-&lt;case&gt;.json</code>.
+Peak cash and sell-out month are P50 values, with P10–P90 in brackets.
+Sell-out month 19 means the first run has not sold out by month 18.</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>P(profit m18 &gt; 0)</th>
+<th>P(velocity ≥ 1.5)</th>
+<th>Cans (mean)</th>
+<th>Peak cash need</th>
+<th>First 10k sold out</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plan as is</td>
+<td><strong>36.6%</strong></td>
+<td>77.6%</td>
+<td>51.2k</td>
+<td>$22.2k ($12.1k–$30.8k)</td>
+<td>month 8 (6–12)</td>
+</tr>
+<tr>
+<td>Base velocity 1.0 u/s/w, all months</td>
+<td><strong>22.4%</strong></td>
+<td>0%</td>
+<td>17.7k</td>
+<td>$17.6k (P90 $27.4k)</td>
+<td>month 12 (7–19)</td>
+</tr>
+<tr>
+<td>CAC $80 (plan has $0 DTC ads)</td>
+<td>36.6%</td>
+<td>77.6%</td>
+<td>51.2k</td>
+<td>$22.2k</td>
+<td>month 8 (no effect)</td>
+</tr>
+<tr>
+<td>CAC $80 with $5k/month DTC ads at $5.00</td>
+<td><strong>0.0%</strong></td>
+<td>77.6%</td>
+<td>61.6k</td>
+<td>$79.4k (P90 $95.2k)</td>
+<td>month 7 (5–9)</td>
+</tr>
+<tr>
+<td><em>Reference: $5k/month DTC ads at $5.00, CAC as planned</em></td>
+<td>2.1%</td>
+<td>77.6%</td>
+<td>68.6k</td>
+<td>$64.2k</td>
+<td>month 6 (4–8)</td>
+</tr>
+<tr>
+<td>Elasticity −2.2</td>
+<td><strong>8.7%</strong></td>
+<td>77.6%</td>
+<td>45.7k</td>
+<td>$27.5k (P90 $33.3k)</td>
+<td>month 9 (8–16)</td>
+</tr>
+<tr>
+<td>Self-distribution cost $0.50/can</td>
+<td>35.3%</td>
+<td>77.6%</td>
+<td>51.2k</td>
+<td>$22.7k (P90 $31.2k)</td>
+<td>month 8 (6–12)</td>
+</tr>
+<tr>
+<td>Slow first-run sell-out: velocity 1.0 in months 1–6, normal from
+month 7</td>
+<td>34.5%</td>
+<td>77.6%*</td>
+<td>50.0k</td>
+<td>$22.9k (P90 $31.5k)</td>
+<td>month 9 (7–12)</td>
+</tr>
+</tbody>
+</table>
+<p>*Measured on the velocity from month 7 onward, which also controls
+door expansion.</p>
+<p>What the table shows:</p>
+<ul>
+<li><strong>Elasticity is the killer stress.</strong> At −2.2, Amazon at
+$5.00 (more than twice the $2.25 reference price) loses most of its
+demand, and P falls to 8.7%. Retail is not affected, because $3.49 is
+the reference price.</li>
+<li><strong>A slow first-run sell-out costs little.</strong> It moves
+sell-out by one month and P by 2 points. Most first-run cans sell on
+Amazon.</li>
+<li><strong>Low velocity hurts volume more than profit.</strong> Cans
+drop from 51k to 18k, but P only falls to 22%. Below 1.5 u/s/w no doors
+are added, so door costs vanish too. The 70% velocity bar fails
+completely.</li>
+<li><strong>Paid DTC destroys value at any plausible CAC.</strong> At
+$80 CAC and $5k/month, P is 0% and peak cash is $79k. Keep DTC ads at
+$0.</li>
+<li><strong>Self-distribution cost barely matters</strong> (36.6% falls
+to 35.3%). Months 1–6 retail volume is small.</li>
+</ul>
+<h2 id="what-drives-the-outcome">What drives the outcome</h2>
+<p><strong>Sobol</strong> (<code>out/sobol.txt</code>, from
+<code>8ball sensitivity plan.8ball.yaml --seed 1</code>, N = 8,192).
+Values are first-order / total:</p>
+<ul>
+<li><strong>Total cans:</strong> base velocity 0.84 / 0.87, target doors
+0.06 / 0.08, Amazon packs 0.05 / 0.05.</li>
+<li><strong>Profit at month 18:</strong> Amazon packs 0.52 / 0.57,
+elasticity 0.25 / 0.30, base velocity 0.17 / 0.18, everything else ≤
+0.01.</li>
+</ul>
+<p><strong>Tornado</strong> (<code>out/tornado.txt</code>, from
+<code>8ball tornado plan.8ball.yaml</code>, P10 to P90). Profit at month
+18 is −$6.5k with every assumption at its median. The swing for each
+lever:</p>
+<ul>
+<li>Amazon packs $25.8k</li>
+<li>elasticity $17.3k</li>
+<li>base velocity $14.2k</li>
+<li>target doors $0.8k</li>
+<li>self-distribution doors $0.8k</li>
+<li>self-distribution cost $0.5k</li>
+<li>CAC, repeat and shipping $0, because DTC is off</li>
+</ul>
+<p><strong>PRIM</strong> (<code>8ball discover … --seed 1</code>, 10,000
+trials):</p>
+<ul>
+<li><strong>Loss at month 18</strong> (<code>out/prim-profit.txt</code>)
+happens in 63.2% of trials. The box <em>elasticity &lt; −1.33 and base
+velocity &lt; 2.79 and Amazon packs &lt; 238</em> covers 56% of losses
+at 99% density.</li>
+<li><strong>Velocity &lt; 1.5</strong>
+(<code>out/prim-velocity.txt</code>) happens in 22.7% of trials. The box
+<em>base velocity &lt; 1.495</em> covers 99% at 100% density. Because
+the shelf price equals the reference price, velocity is only the
+draw.</li>
+</ul>
+<p><strong>VOI</strong> (<code>out/voi.txt</code>, from
+<code>8ball voi plan.8ball.yaml --output cumulative_profit_m18 --seed 1</code>):</p>
+<ul>
+<li><strong>EVPI is only $157.</strong> Of that, $21 comes from
+elasticity and $0 from every other assumption.</li>
+<li>The model's decisions are nearly dominant whatever the facts turn
+out to be: Amazon at the $5.00 cap and DTC ads at $0. No research
+changes the prices.</li>
+<li><strong>What information is worth is the go/kill call.</strong> That
+call is not a decision variable in the model, so the leading indicators
+below carry that value.</li>
+</ul>
+<h2 id="what-must-be-true">What must be true</h2>
+<p>From the break points in <code>../../SUMMARY.md</code>, one lever at
+a time. Each one alone lifts the plan to 70%:</p>
+<ul>
+<li><strong>Amazon demand of at least 321 twelve-packs/month</strong> at
+$2.25/can. The model's range is 50 / 150 / 500, which is
+unconfirmed.</li>
+<li><strong>Overhead of at most $875/month.</strong> It is $1,500 now,
+and that figure is my assumption.</li>
+<li><strong>Retail velocity of at least 3.26 u/s/w</strong> at $3.49.
+BevNET's start benchmark is 1.75.</li>
+<li><strong>More doors do not help on their own:</strong> 64% even at
+5,000 doors.</li>
+</ul>
+<p>Also true: the $1.30 first run must really be all-in. A $5k co-packer
+setup fee drops P to 26% (SUMMARY).</p>
+<p><strong>What this plan can observe</strong>
+(<code>python3 kill.py</code> on
+<code>out/indicators/trials.csv</code>). The trials come from
+<code>8ball run work/plan-indicators.8ball.yaml --seed 1 --out out/indicators</code>.
+That model is this plan plus month-3 and month-6 outputs, with the same
+draws: P(profit) is 36.6% in
+<code>out/indicators/results.json</code>.</p>
+<ul>
+<li><strong>Amazon sells at least 62 packs/month at $5.00:</strong>
+P(profit) 71%. This happens in 46% of trials.</li>
+<li><strong>Cans sold in months 1–3 total at least 3,400:</strong>
+P(profit) 73%. This happens in 50% of trials.</li>
+<li><strong>Velocity alone is a weak signal:</strong> 3.0 u/s/w or more
+still gives only 71%.</li>
+</ul>
+<h2 id="kill-criteria-from-this-plans-trials-killpy">Kill criteria (from
+this plan's trials, <code>kill.py</code>)</h2>
+<p>Month 3 and month 6 are separate checks. Monthly sales are flat in
+months 1–6 in the model, so a straight doubling of the month-3 cut-offs
+would give &lt; 5,000 cans and &lt; 40 packs. The month-6 kills (&lt;
+6,000 cans, &lt; 50 packs) are deliberately tighter, because by month 6
+the plan must be on track for the scale run. Month 6 also tests whether
+the run-rate held.</p>
+<p><strong>Month 3.</strong> Plan P50: 3,385 cans in months 1–3 (1,176
+of them retail) and 59 Amazon packs/month
+(<code>out/indicators/results.json</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Indicator (months 1–3)</th>
+<th>Kill if</th>
+<th>P(profit) when below</th>
+<th>Go if</th>
+<th>P(profit) when at or above</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Total cans sold</td>
+<td>&lt; 2,500</td>
+<td>0% (21% of trials)</td>
+<td>≥ 3,400</td>
+<td>73%</td>
+</tr>
+<tr>
+<td>Amazon 12-packs/month at $5.00</td>
+<td>&lt; 40</td>
+<td>2% (25% of trials)</td>
+<td>≥ 62</td>
+<td>71%</td>
+</tr>
+<tr>
+<td>Retail velocity, self-distributed doors</td>
+<td>&lt; 1.5 u/s/w</td>
+<td>21% (no distributor expansion follows)</td>
+<td>≥ 3.0</td>
+<td>71%</td>
+</tr>
+<tr>
+<td>Overhead run-rate</td>
+<td>&gt; $1,500/month</td>
+<td>(assumed in the plan)</td>
+<td>≤ $875/month</td>
+<td>70% (SUMMARY break point)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Month 6.</strong> Plan P50: 6,770 cans and cash at −$10.6k
+(P10 −$15.2k). The first run is not yet sold out; the P50 sell-out is
+month 8 (<code>out/indicators/results.json</code>,
+<code>out/stress.json</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Indicator</th>
+<th>Kill if</th>
+<th>P(profit) when below</th>
+<th>Go if</th>
+<th>P(profit) when at or above</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cans sold, months 1–6</td>
+<td>&lt; 6,000</td>
+<td>0% (38% of trials)</td>
+<td>≥ 6,800</td>
+<td>73%</td>
+</tr>
+<tr>
+<td>Amazon packs/month at $5.00</td>
+<td>&lt; 50</td>
+<td>4%</td>
+<td>≥ 62</td>
+<td>71%</td>
+</tr>
+<tr>
+<td>Retail velocity before signing the distributor</td>
+<td>&lt; 1.5 u/s/w</td>
+<td>21%</td>
+<td>≥ 3.0</td>
+<td>71%</td>
+</tr>
+<tr>
+<td>Cumulative cash</td>
+<td>worse than −$15.2k (the plan's P10)</td>
+<td>(signals costs or sales off plan)</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Read it this way:</p>
+<ul>
+<li><strong>Kill:</strong> any one kill line triggers. Do not order a
+second 10k run, and do not sign the distributor expansion.</li>
+<li><strong>Go:</strong> at least one go line holds, with no kill
+line.</li>
+<li><strong>Between the two:</strong> fix overhead or Amazon before the
+second run.</li>
+</ul>
+<h2 id="top-3-cheapest-experiments">Top 3 cheapest experiments</h2>
+<ol type="1">
+<li><strong>Quote the real overhead and confirm that $1.30 is
+all-in.</strong> This costs $0 and takes about a week: insurance,
+software and accounting quotes, plus one email to the co-packer.
+<ul>
+<li>Overhead at or below $875/month alone gets the plan to 70%.</li>
+<li>A separate $5k setup fee drops it to 26%.</li>
+</ul></li>
+<li><strong>Amazon demand at $5.00 in the first 4–8 weeks.</strong> Use
+a listing with the first-run cans and TACoS held at 18%.
+<ul>
+<li>Amazon packs and elasticity explain 0.57 and 0.30 (total Sobol) of
+profit variance.</li>
+<li>Read it against <strong>≥ 62 packs/month (go)</strong> and
+<strong>&lt; 40 (kill)</strong>. This one test measures both the Amazon
+level and the price response at $5.00.</li>
+</ul></li>
+<li><strong>Weekly scan data from 10–15 self-distributed doors in months
+1–2.</strong> Read velocity at $3.49 against 1.5 (kill) and 3.0 (go).
+<ul>
+<li>It costs only route time already in the plan, about $0.30/can.</li>
+<li>It tells you whether to sign the distributor in month 7. Door costs
+($28.50/door) only follow velocity of 1.5 or more.</li>
+</ul></li>
+</ol>
+<h2 id="limits">Limits</h2>
+<ul>
+<li><strong>The plan is already below the 70% bar.</strong> These
+criteria tell you when to stop early, not how to protect a passing
+plan.</li>
+<li><strong>The thresholds are conditional odds within this model's
+ranges.</strong> They are only as good as the Amazon range (50 / 150 /
+500, unconfirmed) and the $1,500 overhead assumption.</li>
+<li><strong>Velocity and Amazon demand are one draw per trial,</strong>
+with no month-to-month noise. Real month-3 readings are noisier, so read
+the kill lines as trends, not single weeks.</li>
+<li><strong>Production lead time and receivable terms are
+ignored,</strong> so peak cash is slightly understated.</li>
+</ul>
+</details><h3>Mushroom beverage v2, terms scenario: trade terms and self-distribution cost vs the first-run ($1.30) retail floor at $3.49 SRP</h3><p>Self-distribution clears the first-run $0.25 floor once route cost is at most $0.23, trade is at most 12%, or the retailer margin is at most 32.7%. The distributor route clears it only with retailer 30%, trade 10% and distributor 20%. Terms move P(profit at m18 &gt; 0) from 15% to 63%, against a base of 37%; none reaches 70%. The distributor margin is the lever that matters; route cost moves P by 1 point or less.</p><div class="tw"><table><thead><tr><th>Scenario</th><th>COGS</th><th>Budget</th><th>Retail floor</th><th>Prices (retail / DTC / Amazon)</th><th>Cans, 18 mo</th><th>P(velocity ≥ 1.5)</th><th>P(break-even)</th></tr></thead><tbody><tr class="bad"><td>Owner terms: retailer 35%, trade 15%, route $0.30, distributor 25% (work/run-base.json; optimize 0 of 600 feasible)</td><td>$1.30 first run / $0.90 after</td><td>$0</td><td>First run: No (self $0.18 / dist $0.01)</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>37%</td></tr><tr class="bad"><td>Route cost $0.23 (work/run-selfcost-0.23.json; 0 of 600 feasible)</td><td>$1.30 / $0.90</td><td>$0</td><td>First run: self Yes $0.25 / dist No $0.01</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>37%</td></tr><tr class="bad"><td>Route cost $0.15 (work/run-selfcost-0.15.json; 0 of 600 feasible)</td><td>$1.30 / $0.90</td><td>$0</td><td>First run: self Yes $0.33 / dist No $0.01</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>37%</td></tr><tr class="bad"><td>Trade 10% (work/run-trade-10.json; 0 of 600 feasible)</td><td>$1.30 / $0.90</td><td>$0</td><td>First run: self Yes $0.30 / dist No $0.10</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>46%</td></tr><tr class="bad"><td>Retailer 30% (work/run-retailer-30.json; 0 of 600 feasible)</td><td>$1.30 / $0.90</td><td>$0</td><td>First run: self Yes $0.33 / dist No $0.12</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>49%</td></tr><tr class="bad"><td>Distributor 20% (work/run-distributor-20.json; 0 of 600 feasible)</td><td>$1.30 / $0.90</td><td>$0</td><td>First run: No (self $0.18 / dist $0.11)</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>46%</td></tr><tr class="bad"><td>Retailer 30% + trade 10% + distributor 20%, route $0.30 (work/run-both-routes-clear.json; 0 of 600 feasible; also meets every strict $1.30 floor); first-run floors met, P(profit) still &lt; 70%</td><td>$1.30 / $0.90</td><td>$0</td><td>First run: Yes (self $0.45 / dist $0.32)</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>63%</td></tr><tr class="bad"><td>Best grid terms: retailer 30%, trade 10%, route $0.15, distributor 20% (work/run-best-terms.json; 0 of 600 feasible); first-run floors met, P(profit) still &lt; 70%</td><td>$1.30 / $0.90</td><td>$0</td><td>First run: Yes (self $0.60 / dist $0.32)</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>63%</td></tr><tr class="bad"><td>Worst grid terms: retailer 40%, trade 20%, route $0.50, distributor 30% (work/grid/run-r40-t20-s0.50-d30.json; optimize: $0.90 retail floors fail, nothing simulated)</td><td>$1.30 / $0.90</td><td>$0</td><td>No, even at $0.90 (self $0.13 / dist $0.14)</td><td>$3.49 / $4.90 (no ads) / $5.00</td><td>51k</td><td>78%</td><td>15%</td></tr></tbody></table></div><details><summary>terms/SUMMARY.md</summary><h1
+id="terms-scenario-which-trade-terms-let-the-first-run-130-clear-the-025-retail-floor-at-349">Terms
+scenario: which trade terms let the first run ($1.30) clear the $0.25
+retail floor at $3.49?</h1>
+<h2 id="answer">Answer</h2>
+<ul>
+<li><strong>Self-distribution (months 1–6) is easy to fix.</strong> At
+the owner's terms (retailer 35%, trade 15%), the first run clears the
+floor once route cost is <strong>$0.23/can or less</strong>. Two other
+single changes also work at a $0.30 route cost: <strong>trade at
+10%</strong>, or <strong>retailer margin at 30%</strong>.</li>
+<li><strong>The distributor route (months 7–18) is hard to fix.</strong>
+The first run clears the floor there in only one grid cell:
+<strong>retailer 30% + trade 10% + distributor 20%</strong>. No
+single-term change in the grid gets there. On its own, the distributor
+margin would have to fall to 12.4% (formula below).</li>
+<li><strong>Terms move P(profit at m18 &gt; 0) from 15% to 63%. The base
+is 37%. No cell in the grid reaches 70%.</strong>
+<ul>
+<li>The best cell is retailer 30%, trade 10%, route cost $0.15,
+distributor 20%: <strong>63.4%</strong>.</li>
+<li>The worst cell is 40% / 20% / $0.50 / 30%:
+<strong>15.0%</strong>.</li>
+</ul></li>
+<li><strong>The distributor margin is the lever that matters.</strong>
+Each 5 points of distributor margin moves P(profit &gt; 0) by about 5–10
+points (9.5 and 8.6 points around the owner's terms). Route cost barely
+matters, because self-distribution covers only months 1–6 and 30–60
+doors: going from $0.15 to $0.50 moves P by 1 point or less. (The grid
+changes only the most likely value of the route-cost range, so mean
+route cost spans only about $0.27–0.38. This understates the route-cost
+effect, but the conclusion stands.) Cutting route cost to $0.23 fixes
+the first-run floor, but P(profit &gt; 0) only goes from 36.6% to
+36.8%.</li>
+<li><strong>Terms do not change volume or velocity.</strong> The SRP is
+fixed at $3.49, so in every cell cans are 51.2k and P(velocity ≥ 1.5) is
+77.6%.</li>
+</ul>
+<h2
+id="closed-form-planned-values-deductions-2-freight-010-floor-025">Closed
+form (planned values; deductions 2%, freight $0.10, floor $0.25)</h2>
+<p>Let r = retailer margin, t = trade spend, s = self-distribution cost
+per can, d = distributor margin.</p>
+<ul>
+<li><strong>Self-distributed retail meets the first-run floor
+iff</strong>
+<code>3.49·(1−r)·(1−t−0.02) − 0.10 − s − 1.30 ≥ 0.25</code>, which is
+<code>s ≤ 3.49·(1−r)·(0.98−t) − 1.65</code>.</li>
+<li><strong>Distributor retail meets the first-run floor iff</strong>
+<code>3.49·(1−r)·(1−d)·(1−t−0.02) − 0.10 − 1.30 ≥ 0.25</code>, which is
+<code>(1−r)·(1−d)·(0.98−t) ≥ 0.47278</code>.</li>
+<li>At later-run COGS ($0.90), replace 1.30 with 0.90 (the threshold
+becomes 1.25).</li>
+</ul>
+<p>The CLI's <code>self_dist_contribution_first_run</code> and
+<code>distributor_contribution_first_run</code> equal these formulas in
+all 108 grid cells (<code>terms.py</code> asserts a difference below
+1e-9). Base check: $0.1829 and $0.0121, matching the hand values.</p>
+<p><strong>Highest self-distribution cost that still clears the
+first-run floor</strong> (<code>work/results.json</code> →
+<code>closed_form.*.max_self_cost_first</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Retailer \ trade</th>
+<th>10%</th>
+<th>15%</th>
+<th>20%</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>30%</td>
+<td>$0.4998</td>
+<td>$0.3777</td>
+<td>$0.2555</td>
+</tr>
+<tr>
+<td>35%</td>
+<td>$0.3463</td>
+<td><strong>$0.2329</strong> (owner terms)</td>
+<td>$0.1194</td>
+</tr>
+<tr>
+<td>40%</td>
+<td>$0.1927</td>
+<td>$0.0880</td>
+<td>never (−$0.0167)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>$0.50 route cost fails in every cell.</strong> At 30% / 10%
+it misses by $0.0002 ($0.2498).</li>
+<li><strong>Single-lever thresholds</strong> (formula, everything else
+at the owner's terms):</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Lever</th>
+<th>Threshold to clear the first-run floor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Self-distributed</td>
+<td>route cost</td>
+<td>≤ $0.2329</td>
+</tr>
+<tr>
+<td>Self-distributed</td>
+<td>trade</td>
+<td>≤ 12.0%</td>
+</tr>
+<tr>
+<td>Self-distributed</td>
+<td>retailer</td>
+<td>≤ 32.7%</td>
+</tr>
+<tr>
+<td>Distributor</td>
+<td>distributor margin</td>
+<td>≤ 12.4%</td>
+</tr>
+<tr>
+<td>Distributor</td>
+<td>trade</td>
+<td>≤ 1.0%</td>
+</tr>
+<tr>
+<td>Distributor</td>
+<td>retailer</td>
+<td>≤ 24.1%</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Distributor first-run contribution in the grid</strong>
+(<code>closed_form.*.distributor_first</code>): it clears $0.25 only at
+r30 / t10 / d20 ($0.3199). The next best cells fail: r30 / t15 / d20 at
+$0.2222, r30 / t10 / d25 at $0.2124, and r35 / t10 / d20 at
+$0.1970.</li>
+</ul>
+<h2 id="grid-pprofit-at-m18--0-at-the-v2-closest-point">Grid: P(profit
+at m18 &gt; 0) at the v2 closest point</h2>
+<p>The closest point is Amazon $5.00, DTC $4.90, $0/month DTC ads, $0
+budget; 5,000 trials, seed 1. Source:
+<code>work/grid/run-&lt;cell&gt;.json</code>, collected in
+<code>work/results.json</code> → <code>grid</code>.</p>
+<p>Route cost has its likely value ($0.30) in this table. At other route
+costs, P changes by 1 point or less; see <code>results.json</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Retailer / trade</th>
+<th>d 20%</th>
+<th>d 25%</th>
+<th>d 30%</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>30% / 10%</td>
+<td>63.2%</td>
+<td>56.6%</td>
+<td>47.7%</td>
+</tr>
+<tr>
+<td>30% / 15%</td>
+<td>56.6%</td>
+<td>48.6%</td>
+<td>38.0%</td>
+</tr>
+<tr>
+<td>30% / 20%</td>
+<td>48.0%</td>
+<td>38.3%</td>
+<td>29.6%</td>
+</tr>
+<tr>
+<td>35% / 10%</td>
+<td>54.6%</td>
+<td>46.0%</td>
+<td>35.8%</td>
+</tr>
+<tr>
+<td>35% / 15%</td>
+<td>46.1%</td>
+<td><strong>36.6%</strong> (owner terms)</td>
+<td>28.0%</td>
+</tr>
+<tr>
+<td>35% / 20%</td>
+<td>36.2%</td>
+<td>28.1%</td>
+<td>21.4%</td>
+</tr>
+<tr>
+<td>40% / 10%</td>
+<td>42.8%</td>
+<td>33.6%</td>
+<td>25.4%</td>
+</tr>
+<tr>
+<td>40% / 15%</td>
+<td>33.7%</td>
+<td>26.0%</td>
+<td>19.8%</td>
+</tr>
+<tr>
+<td>40% / 20%</td>
+<td>25.7%</td>
+<td>19.9%</td>
+<td>15.2%</td>
+</tr>
+</tbody>
+</table>
+<p><strong>First-run floor shortfall</strong> (mean $ to lift every
+$1.30 retail or Amazon can to the floor): $594 at the owner's terms, $0
+at r30 / t10 / d20, and up to $2,157 at r40 / t20 / s0.50 / d30.</p>
+<h2 id="optimize-first-run-excepted-0-budget">Optimize,
+first-run-excepted, $0 budget</h2>
+<p>Command per cell:
+<code>8ball optimize work/grid/&lt;cell&gt;.8ball.yaml --seed 1 --max-candidates 600 --json &gt; work/opt-&lt;name&gt;.json</code>.
+The CMA-ES default ran once per cell. The best point was then re-run
+with <code>8ball run … --seed 1 --json --decision …</code> into
+<code>work/run-&lt;name&gt;.json</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Cell (r / t / s / d)</th>
+<th>Feasible of 600</th>
+<th>Meets floors</th>
+<th>Closest point</th>
+<th>Optimizer P (1k trials)</th>
+<th>P(profit &gt; 0), 5k trials</th>
+<th>Mean profit</th>
+<th>First-run floor met? (self / distributor)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>35 / 15 / 0.30 / 25 (owner)</td>
+<td>0</td>
+<td>506</td>
+<td>Amazon $5.00, DTC $4.90, $0 ads</td>
+<td>34.9%</td>
+<td>36.6%</td>
+<td>−$2,625</td>
+<td>No $0.18 / No $0.01</td>
+</tr>
+<tr>
+<td>35 / 15 / <strong>0.23</strong> / 25</td>
+<td>0</td>
+<td>507</td>
+<td>same</td>
+<td>34.9%</td>
+<td>36.8%</td>
+<td>−$2,567</td>
+<td>Yes $0.25 / No $0.01</td>
+</tr>
+<tr>
+<td>35 / 15 / <strong>0.15</strong> / 25</td>
+<td>0</td>
+<td>507</td>
+<td>same</td>
+<td>35.0%</td>
+<td>37.0%</td>
+<td>−$2,502</td>
+<td>Yes $0.33 / No $0.01</td>
+</tr>
+<tr>
+<td>35 / <strong>10</strong> / 0.30 / 25</td>
+<td>0</td>
+<td>505</td>
+<td>same</td>
+<td>43.9%</td>
+<td>46.0%</td>
+<td>+$599</td>
+<td>Yes $0.30 / No $0.10</td>
+</tr>
+<tr>
+<td><strong>30</strong> / 15 / 0.30 / 25</td>
+<td>0</td>
+<td>506</td>
+<td>same</td>
+<td>46.6%</td>
+<td>48.6%</td>
+<td>+$1,492</td>
+<td>Yes $0.33 / No $0.12</td>
+</tr>
+<tr>
+<td>35 / 15 / 0.30 / <strong>20</strong></td>
+<td>0</td>
+<td>505</td>
+<td>same</td>
+<td>44.0%</td>
+<td>46.1%</td>
+<td>+$635</td>
+<td>No $0.18 / No $0.11</td>
+</tr>
+<tr>
+<td><strong>30 / 10</strong> / 0.30 / <strong>20</strong></td>
+<td>0</td>
+<td>566</td>
+<td>same</td>
+<td>61.6%</td>
+<td>63.2%</td>
+<td>+$8,686</td>
+<td>Yes $0.45 / Yes $0.32</td>
+</tr>
+<tr>
+<td><strong>30 / 10 / 0.15 / 20</strong> (best)</td>
+<td>0</td>
+<td>560</td>
+<td>same</td>
+<td>61.8%</td>
+<td>63.4%</td>
+<td>+$8,809</td>
+<td>Yes $0.60 / Yes $0.32</td>
+</tr>
+<tr>
+<td>40 / 20 / 0.50 / 30 (worst)</td>
+<td>0</td>
+<td>0</td>
+<td>none: the $0.90 retail floors fail ($0.13 / $0.14), so nothing is
+simulated</td>
+<td>–</td>
+<td>15.0% (grid run)</td>
+<td>−$12,708</td>
+<td>No / No</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>The optimizer lands on the same point in every
+cell,</strong> because the terms change margins, not demand.</li>
+<li><strong>In the two cells where both retail routes clear the
+first-run floor,</strong> the closest point also meets every strict
+($1.30) floor: Amazon $5.00 is above $3.47, and DTC has no volume.
+Strict and excepted give the same answer there, and it is still
+63%.</li>
+<li><strong>All other optimize cells meet the excepted $0.90
+floors.</strong> In the full grid, those floors fail in these cells:
+<ul>
+<li>self-distributed, at r40 / t15–20 / s0.50 ($0.13–0.24);</li>
+<li>distributor, at r35 / t20 / d30, r40 / t15 / d30 and r40 / t20 /
+d25–30 ($0.14–0.24).</li>
+</ul></li>
+</ul>
+<h2 id="assumptions-specific-to-this-scenario">Assumptions specific to
+this scenario</h2>
+<ul>
+<li><strong>Route cost:</strong> each grid value sets both
+<code>self_dist_cost_planned</code> and the triangular mode; min $0.15
+and max $0.50 are kept. At $0.15 the mode sits at the minimum, and at
+$0.50 at the maximum.</li>
+<li><strong>Everything else is <code>plan.8ball.yaml</code>,
+unchanged:</strong> a copy of <code>../../plan.8ball.yaml</code> with $0
+budget and $1,500/month overhead.</li>
+<li><strong>Which cans are first-run cans:</strong> at the owner's
+terms, the first run sells out around month 8 (P50;
+<code>work/run-base.json</code>). Its 10k cans split as about 2.4k
+self-distributed, 1.8k distributor and 5.8k Amazon (means). So the
+distributor first-run floor does bind, but on about 1.8k cans.</li>
+</ul>
+<h2 id="limits">Limits</h2>
+<ul>
+<li><strong>The grid runs at one decision point</strong> (the v2 closest
+point), not re-optimized per cell. The 9 optimize runs show that the
+point does not move.</li>
+<li><strong>The optimizer scores at 1,000 trials;</strong> the
+5,000-trial re-runs are about 2 points higher.</li>
+<li><strong>Combinations of terms with the other v2 levers are not
+tested:</strong> overhead, Amazon demand and velocity. With the best
+terms, P is 63.4%, so a smaller overhead or Amazon change than in the v2
+break points should close the gap.</li>
+</ul>
+<h2 id="files">Files</h2>
+<ul>
+<li><code>plan.8ball.yaml</code>: a copy of the v2 plan.</li>
+<li><code>terms.py</code>: the closed form, the sed copies into
+<code>work/grid/</code>, the grid runs, and the optimize runs.</li>
+<li><code>work/results.json</code>: all numbers.</li>
+<li><code>work/terms.log</code>: every command run.</li>
+</ul>
+<h2
+id="commands-run-cli-userstylerkrebsworkspace8balltargetrelease8ball-seed-1">Commands
+run (CLI
+<code>/Users/tylerkrebs/workspace/8ball/target/release/8ball</code>,
+seed 1)</h2>
+<pre><code>8ball run plan.8ball.yaml --seed 1 --json &gt; work/run-plan-initial.json      # acceptance checks: 2.2685, 1.7829, 0.1829/0.5829, 1.7014, 1.3121, 0.0121/0.4121, 3.1668/2.7549, 3.4701/2.8731, P(vel) 77.58%
+python3 terms.py &gt; work/terms.log   # for each of 108 cells: sed copy, then
+                                    #   8ball run work/grid/&lt;cell&gt;.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+                                    # for each of 9 main cells (once each):
+                                    #   8ball optimize work/grid/&lt;cell&gt;.8ball.yaml --seed 1 --max-candidates 600 --json
+                                    #   8ball run work/grid/&lt;cell&gt;.8ball.yaml --seed 1 --json --decision &lt;best point&gt;</code></pre>
+</details><details><summary>Audit: core and DTC (v2/AUDIT.md)</summary><h1
+id="audit-v2-mushroom-beverage-models-and-scenarios-core-dtc-budget-terms-stress">AUDIT:
+v2 mushroom-beverage models and scenarios (core, dtc, budget, terms,
+stress)</h1>
+<p>The audit covered every v2 model, every summary, every
+<code>scenario.json</code> and the 4 scenario folders.</p>
+<ul>
+<li>Only this file was written. Re-runs went to
+<code>/tmp/audit</code>.</li>
+<li>CLI:
+<code>/Users/tylerkrebs/workspace/8ball/target/release/8ball</code>,
+seed 1. No Bayesian optimization was used.</li>
+<li><code>git diff --cached</code> is empty. The <code>v2/</code> folder
+is untracked.</li>
+</ul>
+<p><strong>Another process edited files during this audit:</strong></p>
+<ul>
+<li>At 16:32 it wrote <code>budget/</code>, <code>terms/</code> and
+<code>stress/</code> <code>SUMMARY.md</code> / <code>STRESS.md</code> /
+<code>scenario.json</code>.</li>
+<li>At 16:53 it re-edited <code>budget/SUMMARY.md</code>,
+<code>terms/SUMMARY.md</code>, <code>terms/scenario.json</code> and
+<code>stress/STRESS.md</code>, and added
+<code>scenarios/AUDIT-supplement.md</code> (not mine).</li>
+</ul>
+<p>I re-checked the 16:53 versions:</p>
+<ul>
+<li>The numbers are unchanged.</li>
+<li>Fixes 3 and 4 below are already applied: terms rows at 63% are now
+<code>bad</code>, and STRESS now explains the month-6 kill thresholds as
+deliberately tighter.</li>
+</ul>
+<h2 id="bottom-line">Bottom line</h2>
+<p><strong>The numbers are right.</strong> Every acceptance check,
+optimize count, run statistic, break point, sweep cell, bisection point,
+stress case, Sobol table, tornado table, VOI table and kill-criteria
+table that I re-ran matches the reports exactly.</p>
+<p>My own month-by-month re-simulation, written from the owner facts and
+not copied from <code>resim_check.py</code>, matches the CLI on all
+5,000 trials:</p>
+<ul>
+<li>profit, peak cash and cans differ by at most 7e-11.</li>
+</ul>
+<p><strong>The model encodes the owner facts.</strong> That covers:</p>
+<ul>
+<li>FIFO costing of the first run;</li>
+<li>10k runs paid for when they are made;</li>
+<li>no write-off;</li>
+<li>the fixed SRP;</li>
+<li>the switch to the distributor in month 7;</li>
+<li>paid-only DTC;</li>
+<li>the launch budget as a pure cost.</li>
+</ul>
+<p><strong>The conclusion holds:</strong> no formulation reaches
+P(profit at m18 &gt; 0) ≥ 70%.</p>
+<p>Fixes needed are minor:</p>
+<ul>
+<li>status labels;</li>
+<li>a few rounding errors in the DTC summary;</li>
+<li>one inconsistent sentence in STRESS.md (since fixed by another
+process);</li>
+<li>one confusing line in the core SUMMARY.</li>
+</ul>
+<p>None of them changes a conclusion.</p>
+<h2
+id="1-acceptance-checks-re-run-8ball-run-plan8ballyaml---seed-1---json">1.
+Acceptance checks (re-run:
+<code>8ball run plan.8ball.yaml --seed 1 --json</code>)</h2>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Hand</th>
+<th>CLI</th>
+<th>OK</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>wholesale_price</td>
+<td>2.2685</td>
+<td>2.2685</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>self_dist_net / contribution at $1.30 / $0.90</td>
+<td>1.7829 / 0.1829 / 0.5829</td>
+<td>1.7829 / 0.1829 / 0.5829</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>distributor_price / net / contribution at $1.30 / $0.90</td>
+<td>1.7014 / 1.3121 / 0.0121 / 0.4121</td>
+<td>same</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>DTC floor price at $1.30 / $0.90</td>
+<td>3.167 / 2.755</td>
+<td>3.1668 / 2.7549</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Amazon floor price at $1.30 / $0.90</td>
+<td>3.470 / 2.873</td>
+<td>3.4701 / 2.8731</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>P(velocity ≥ 1.5)</td>
+<td>1 − 1/(3.5·1.25) = 0.7714</td>
+<td>0.7758</td>
+<td>✓</td>
+</tr>
+</tbody>
+</table>
+<p>For the velocity check, the standard error is √(0.7714·0.2286/5000) =
+0.0059. The gap of 0.0044 is 0.74 SE.</p>
+<p>Every scenario's <code>plan.8ball.yaml</code> is byte-identical to
+<code>v2/plan.8ball.yaml</code> (budget, dtc, terms). The exception is
+stress, which is byte-identical to
+<code>v2/plan-closest.8ball.yaml</code>. So the acceptance checks hold
+in every folder.</p>
+<h2
+id="2-owner-fact-conformance-checked-in-yaml-and-by-re-simulation">2.
+Owner-fact conformance (checked in YAML and by re-simulation)</h2>
+<table>
+<thead>
+<tr>
+<th>Owner fact</th>
+<th>How it is encoded</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FIFO: the first 10k cans sold cost $1.30, later cans $0.90</td>
+<td><code>first_run_units_sold = IF(cum&lt;10k,cum,10k) − IF(prev&lt;10k,prev,10k)</code>.
+This is the owner's MIN formula, written with IF because a per-period
+MIN aggregates the row (E025). The trace (DTC $3.50, $5k ads) shows m3:
+cum 10,347.7 and first 3,299.9.</td>
+<td>✓ exact</td>
+</tr>
+<tr>
+<td>10k runs, ordered when stock would fall below about 1 month of
+demand</td>
+<td><code>runs = ROUNDUP((2·sold − available)/10k)</code> when
+<code>available &lt; 2·sold</code>. An independent while-loop version
+gives identical results.</td>
+<td>✓, documented. Uses this month's demand as the forecast, with no
+lead time.</td>
+</tr>
+<tr>
+<td>Cash leaves at production</td>
+<td><code>monthly_cash = profit + cogs_expense − production_cost</code>.
+Month 1 cash is −13.9k in the trace (13,000 for the first run).</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>No expiry write-off; storage kept</td>
+<td>No write-off term in any of the 300 YAMLs (grep).
+<code>storage_cost = $0.01 × inventory_end</code>.</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>SRP fixed at $3.49</td>
+<td><code>retail_srp: 3.49</code> is an input in all 300 YAMLs and never
+a decision.</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Staged retail, switch in month 7</td>
+<td><code>self_dist_units = IF(PERIOD()&lt;7, retail_units, 0)</code>.
+Self-distribution net minus triangular route cost; distributor net from
+month 7. Door gating and ramp are copied verbatim from
+<code>ideal/ideal-plan.8ball.yaml</code> (lines 161–164).</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Unpaid DTC = 0</td>
+<td>The only DTC source is
+<code>dtc_acquisition_per_month / effective_cac</code>. There is no
+unpaid or organic term in any YAML. With $0 ads, DTC cans are exactly
+0.</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>CAC triangular 25/45/80 at $3.00; elasticity on conversion; repeat
+cohort via PREV</td>
+<td><code>effective_cac = cac·(p/3)^(−e)</code>. Repeat customers =
+PREV·retention + PREV(new)·share.</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>DTC ads not double-counted with the launch budget</td>
+<td>The launch budget appears only in <code>fixed_costs</code>; ad spend
+only as <code>− dtc_acquisition_per_month</code>.
+<code>fixed_and_launch_costs</code> adds each once, and
+<code>contribution_m18 = profit + costs</code> holds.</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Launch budget a pure cost at $0 / $25k / $50k</td>
+<td>Spread over months 1–6. The $25k and $50k copies differ from the
+plan by that one line only. Re-run: 36.6% / 4.2% / 0.08%, cans
+unchanged.</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>$0.25 floor in every channel</td>
+<td>Strict copy: all 4 floors at <code>first_run_cogs</code>. Plan:
+excepted, all 4 at <code>later_run_cogs</code>, with the first-run gap
+reported as <code>first_run_floor_shortfall</code>.</td>
+<td>✓ Strict is infeasible by construction; see the decision needed
+below.</td>
+</tr>
+<tr>
+<td>P(profit m18 &gt; 0) ≥ 0.70; P(velocity ≥ 1.5) ≥ 0.70</td>
+<td>Both are <code>requirements</code> (prob_above, ge 0.70).</td>
+<td>✓</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-per-file-verdicts">3. Per-file verdicts</h2>
+<h3 id="core-v2">Core: <code>v2/</code></h3>
+<p><strong><code>plan.8ball.yaml</code>: sound.</strong></p>
+<ul>
+<li>Validates (W103 only).</li>
+<li>Fully reproduced by two independent re-simulations.</li>
+<li>Caveats, all documented: no production lead time; ending inventory
+(mean 9.3k cans) is carried at cost; velocity is one draw per trial, and
+door gating uses it with perfect foresight.</li>
+<li><strong>Undocumented caveat:</strong> the Amazon demand curve
+extrapolates a constant elasticity from the $2.25 reference to $5.00,
+which is 2.2× the reference. The closest plan's profit rests on this;
+see the synthesis.</li>
+</ul>
+<p><strong><code>plan-closest.8ball.yaml</code>: sound.</strong></p>
+<ul>
+<li>Identical to the plan except the header and the initial values
+(Amazon $5.00, DTC $4.90).</li>
+<li>Correctly labelled INFEASIBLE.</li>
+<li>Re-run, all exact:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Output</th>
+<th>Re-run</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cans</td>
+<td>51,236 (P10 15,854 / P50 48,507 / P90 88,768)</td>
+</tr>
+<tr>
+<td>Profit</td>
+<td>−$2,625 (P10 −$18,291 / P50 −$4,743 / P90 +$15,848)</td>
+</tr>
+<tr>
+<td>P(profit &gt; 0)</td>
+<td>36.62%</td>
+</tr>
+<tr>
+<td>P(velocity)</td>
+<td>77.58%</td>
+</tr>
+<tr>
+<td>Peak cash</td>
+<td>P50 $22,211</td>
+</tr>
+<tr>
+<td>First-run sell-out</td>
+<td>P10 / P50 / P90 = 6 / 8 / 12</td>
+</tr>
+<tr>
+<td>Shortfall</td>
+<td>mean $594</td>
+</tr>
+<tr>
+<td>LTV/CAC</td>
+<td>0.512</td>
+</tr>
+<tr>
+<td>Contribution</td>
+<td>$35,391</td>
+</tr>
+<tr>
+<td>Costs</td>
+<td>$38,015 = $27,000 overhead + 336.3 doors × $28.50 = $9,584 + $1,431
+storage</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>base.8ball.yaml</code>: sound.</strong></p>
+<ul>
+<li>The distributor net of $1.125 (−$0.175 / $0.225) fails the floor, so
+optimize simulates 0 of 600 candidates.</li>
+<li>The retail-floor-waived copy removes exactly one constraint line.
+Re-run: 23.12%, 64,077 cans (P10 23,723 / P90 106,900), −$8,174, peak
+cash P50 $24,628, sell-out P50 5, contribution / costs $30,947 /
+$39,121. All exact.</li>
+</ul>
+<p><strong><code>SUMMARY.md</code>: sound, with caveats.</strong></p>
+<ul>
+<li>Every number reproduces, including:
+<ul>
+<li>optimize: strict 0 simulated; strict DTC/Amazon-only 465 simulated
+with best 34.9%; excepted $0 506 simulated with best 34.9%; $25k best
+4.0%; $50k best 0.0%;</li>
+<li>all six break points: velocity 3.2578 → 70.18%; Amazon 321.09 →
+70.30%; overhead $875 → 70.14%; 5,000 doors → 63.98%; setup $5k →
+25.96%; CAC $22.27 → 43.88%, with $20 → 57.5% and $15 → 87.3%;</li>
+<li>the Amazon $8 probe at 40.48%.</li>
+</ul></li>
+<li><strong>Fix:</strong> under "Three levers do not get there on their
+own", the item "Dropping the co-packer setup fee: it is already out of
+the model" is not a lever. Move it to the assumptions, and state the
+$5k-setup downside (26%) as a risk.</li>
+</ul>
+<p><strong><code>scenario.json</code> (core): sound, with
+caveats.</strong></p>
+<ul>
+<li>All 11 rows match.</li>
+<li>Statuses are consistent: <code>bad</code> means below 70%;
+<code>warn</code> means it reaches 70% only through a lever outside the
+evidence.</li>
+<li><strong>Caveat:</strong> the strict row shows 51k cans and 37%,
+although strict simulates nothing. The text says this, but those columns
+should be "–" to avoid misreading.</li>
+</ul>
+<p><strong>Scripts: sound.</strong></p>
+<ul>
+<li><code>run_all.py</code>: the 5 optimize JSONs re-generated
+byte-identical (strict, strict DTC/Amazon-only, excepted $0 / $25k /
+$50k), as did base and base-waived.</li>
+<li><code>breakpoints.py</code> and <code>resim_check.py</code>: re-run
+OK, maximum difference 0.</li>
+<li><code>summarize.py</code>: trivial.</li>
+</ul>
+<h3 id="scenariosdtc"><code>scenarios/dtc/</code></h3>
+<p><strong><code>SUMMARY.md</code>: caveats (rounding errors
+only).</strong></p>
+<ul>
+<li>All 20 sweep cells reproduce on cans, P(profit) and profit.</li>
+<li>CAC break points reproduce: $9.94, $15.62, $18.95, $22.29 with P
+46.0 / 42.6 / 42.2 / 43.7%. The 70% point ($17.96) gives 70.16%, 97,375
+cans, +$19,077 and LTV/CAC 1.371.</li>
+<li><strong>Errors</strong> (CLI values from
+<code>work/sweep.json</code> and the re-run):</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Price</th>
+<th>Reported LTV/CAC</th>
+<th>CLI</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$3.00</td>
+<td>0.24 (0.17–0.32)</td>
+<td>0.2347 (0.165–0.316), so 0.23 (0.16–0.32)</td>
+</tr>
+<tr>
+<td>$3.50</td>
+<td>0.37 (0.25–0.50)</td>
+<td>0.3647 (0.254–0.495), so 0.36 (0.25–0.49)</td>
+</tr>
+</tbody>
+</table>
+<p>The headline "0.24–0.52" in both SUMMARY and
+<code>scenario.json</code> should read 0.23–0.52. No conclusion
+changes.</p>
+<p><strong><code>scenario.json</code> (dtc): caveats.</strong></p>
+<ul>
+<li>The row "CAC payback point $22.3 … 44%" has status
+<code>warn</code>. The core file gives the same 44% point
+<code>bad</code>, and it fails the 70% bar. Set it to
+<code>bad</code>.</li>
+</ul>
+<p><strong><code>sweep.py</code> / <code>plan.8ball.yaml</code>:
+sound.</strong> The plan is identical to <code>v2/plan</code>.</p>
+<h3 id="scenariosbudget"><code>scenarios/budget/</code></h3>
+<p><strong><code>SUMMARY.md</code>: sound, with caveats.</strong></p>
+<ul>
+<li>All bisection points re-run exactly:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Overhead</th>
+<th>Budget</th>
+<th>P(profit)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$1,500</td>
+<td>$0</td>
+<td>36.62%</td>
+</tr>
+<tr>
+<td>$1,500</td>
+<td>−$11,207</td>
+<td>70.06%</td>
+</tr>
+<tr>
+<td>$1,500</td>
+<td>−$11,133</td>
+<td>69.88%</td>
+</tr>
+<tr>
+<td>$3,000</td>
+<td>$0</td>
+<td>3.26%</td>
+</tr>
+<tr>
+<td>$3,000</td>
+<td>−$38,233</td>
+<td>70.10%</td>
+</tr>
+<tr>
+<td>$3,000</td>
+<td>−$38,160</td>
+<td>69.92%</td>
+</tr>
+<tr>
+<td>$875</td>
+<td>$0</td>
+<td>70.14%</td>
+</tr>
+<tr>
+<td>$875</td>
+<td>$73</td>
+<td>69.96%</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The $27,026 gap difference checks against 1,500 × 18 = $27,000.</li>
+<li>The optimizer claim checks: <code>opt-oh1500-b-11800</code> has 50
+feasible candidates, best Amazon $4.90 at 71.84%; <code>-b-11500</code>
+has 0 feasible, best 69.3%.</li>
+<li><strong>Caveat:</strong> a "negative launch budget" is a subsidy
+that sizes the gap. The text labels it as information only, so that is
+fine. It does not answer the owner's $25k / $50k question; the core file
+does (4.2% / 0.1%).</li>
+</ul>
+<p><strong><code>scenario.json</code> (budget): sound.</strong> The
+subsidy break-point rows are <code>warn</code> at 70%, consistent with
+the core convention.</p>
+<p><strong><code>bisect_budget.py</code>: sound.</strong> One cosmetic
+issue: <code>work/</code> also holds <code>plan-oh*-b*.yaml</code> and
+<code>opt-*.json</code> from the stopped first pass, as the summary
+explains.</p>
+<h3 id="scenariosterms"><code>scenarios/terms/</code></h3>
+<p><strong><code>SUMMARY.md</code>: sound.</strong></p>
+<ul>
+<li>The closed-form thresholds check by hand:
+<ul>
+<li>self-distribution route cost ≤ $0.2329, trade ≤ 12.0%, retailer ≤
+32.7%;</li>
+<li>distributor margin ≤ 12.4%, trade ≤ 1.0%, retailer ≤ 24.1%;</li>
+<li>(1−r)(1−d)(0.98−t) ≥ 0.47278.</li>
+</ul></li>
+<li>Grid cells re-run exactly:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Cell</th>
+<th>P(profit)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>r30-t10-s0.15-d20</td>
+<td>63.40%</td>
+</tr>
+<tr>
+<td>r30-t10-s0.30-d20</td>
+<td>63.20%</td>
+</tr>
+<tr>
+<td>r35-t10-d25</td>
+<td>46.02%</td>
+</tr>
+<tr>
+<td>r30-t15-d25</td>
+<td>48.56%</td>
+</tr>
+<tr>
+<td>r35-t15-d20</td>
+<td>46.06%</td>
+</tr>
+<tr>
+<td>r30-t10-d30</td>
+<td>47.70%</td>
+</tr>
+<tr>
+<td>r35-t15-s0.23</td>
+<td>36.76%</td>
+</tr>
+<tr>
+<td>r40-t20-s0.30-d30</td>
+<td>15.22%</td>
+</tr>
+<tr>
+<td>r40-t20-s0.50-d30</td>
+<td>15.02%</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The optimize best values match: best-terms 61.8%, both-routes-clear
+61.6%, owner terms 34.9%, worst-terms 0 simulated.</li>
+<li><strong>Caveat:</strong> it varies terms the owner fixed. It is a
+what-if and is labelled that way.</li>
+</ul>
+<p><strong><code>scenario.json</code> (terms): sound</strong> (16:53
+version).</p>
+<ul>
+<li>The 63% rows were <code>warn</code> when first audited. They are now
+<code>bad</code>, consistent with the core convention.</li>
+</ul>
+<p><strong><code>terms.py</code>: sound.</strong> The asserts reproduce
+the hand values.</p>
+<h3 id="scenariosstress"><code>scenarios/stress/</code></h3>
+<p><strong><code>STRESS.md</code>: sound, with one
+inconsistency.</strong></p>
+<ul>
+<li>All 8 stress cases re-run exactly: 36.6 / 22.4 / 36.6 / 2.1 / 0.0 /
+8.7 / 35.3 / 34.5%, with the stated cans, peak cash and sell-out
+months.</li>
+<li><code>8ball sensitivity</code> and <code>8ball tornado</code> output
+is byte-identical. VOI is identical: EVPI $156.69.</li>
+<li>The indicator trials are byte-identical, and <code>kill.py</code>
+reproduces every kill/go line: cans m1–3 &lt; 2,500 → 0% (21% of
+trials); ≥ 3,400 → 73%; Amazon &lt; 40 packs → 2%; ≥ 62 → 71%; P50
+values 3,385 / 1,176 / 59 / 6,770 / −$10,575.</li>
+<li><strong>Resolved in the 16:53 version.</strong> The text used to say
+"the month-6 thresholds are twice the month-3 ones", but the kill lines
+are &lt; 2,500 (m3) and &lt; 6,000 (m6). It now says the month-6 kills
+are deliberately tighter than a doubling (&lt; 5,000).</li>
+<li><strong>Caveat:</strong> the kill odds come from draws that are
+constant per trial, so the indicators carry perfect foresight. STRESS
+notes this; field readings will be noisier.</li>
+<li>PRIM was not re-run.</li>
+</ul>
+<p><strong><code>scenario.json</code> (stress): sound.</strong> All rows
+are <code>bad</code> (&lt; 70%).</p>
+<p><strong><code>stress.py</code> / <code>kill.py</code> /
+<code>summ.py</code>: sound.</strong> The plan is identical to
+<code>plan-closest</code>.</p>
+<h2 id="4-decision-the-owner-must-make-not-a-modelling-error">4.
+Decision the owner must make (not a modelling error)</h2>
+<p><strong>The strict reading of "$0.25 floor in every channel" is
+infeasible whatever the plan does.</strong> At SRP $3.49 and the owner's
+terms, retail earns $0.18 (self-distributed) and $0.01 (distributor) a
+can on first-run cans. Every month-1 retail can is necessarily a
+first-run can.</p>
+<p>The reports use the <strong>first-run-excepted</strong> reading and
+report a $594 mean shortfall. That reading is the builders', not the
+owner's. The owner must accept it, or accept better terms (see terms:
+r30 / t10 / d20 clears both routes), or the brief has no solution by
+construction.</p>
+<h2 id="5-cross-scenario-synthesis">5. Cross-scenario synthesis</h2>
+<p><strong>Feasibility.</strong> All 5 workstreams agree:</p>
+<ul>
+<li>0 feasible candidates in every optimize at the owner's facts;</li>
+<li>P(profit m18 &gt; 0) peaks at <strong>36.6%</strong>
+(plan-closest);</li>
+<li>P(velocity) is 77.6% and passes;</li>
+<li>the excepted floors pass.</li>
+</ul>
+<p>Levers that do not help:</p>
+<ul>
+<li>Paid DTC: LTV/CAC 0.23–0.52.</li>
+<li>A launch budget: a pure cost, 36.6% → 4.2% → 0.1%.</li>
+<li>More doors: 64% even at 5,000.</li>
+<li>Lower route cost: under 1 point.</li>
+</ul>
+<p><strong>Recommended plan.</strong> No plan meets the brief; this is
+the best available. It is <code>plan-closest</code>, run as a gated
+pilot, not as a committed 18-month launch:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SRP</td>
+<td>$3.49</td>
+</tr>
+<tr>
+<td>Retail</td>
+<td>Staged: self-distribute months 1–6, distributor from month 7 only if
+velocity ≥ 1.5</td>
+</tr>
+<tr>
+<td>Amazon</td>
+<td>$5.00/can</td>
+</tr>
+<tr>
+<td>DTC ads</td>
+<td>$0 (DTC price irrelevant; any value ≥ $3.17 clears the strict
+floor)</td>
+</tr>
+<tr>
+<td>Launch budget</td>
+<td>$0</td>
+</tr>
+</tbody>
+</table>
+<p>Expected results:</p>
+<ul>
+<li>51.2k cans mean (P10 15.9k, P90 88.8k);</li>
+<li>mean profit −$2.6k;</li>
+<li>P(profit) 36.6%;</li>
+<li>peak cash P50 $22.2k (P90 $30.8k);</li>
+<li>first run sold out by month 8 (P50).</li>
+</ul>
+<p>Gate it on the kill/go lines from STRESS:</p>
+<ul>
+<li><strong>Kill:</strong> m1–3 cans &lt; 2,500, or Amazon &lt; 40
+packs/month.</li>
+<li><strong>Go:</strong> ≥ 3,400 cans, or ≥ 62 packs/month.</li>
+<li>Before ordering a second run, close the gap with a combination of
+levers.</li>
+</ul>
+<p>My audit runs below are temporary copies of plan-closest in
+<code>/tmp/audit</code>, not in any report:</p>
+<table>
+<thead>
+<tr>
+<th>Lever change</th>
+<th>P(profit)</th>
+<th>Mean profit</th>
+<th>Peak cash P50</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Overhead $1,000 alone</td>
+<td>63.1%</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Terms r30 / t10 / d20 alone</td>
+<td>63.2%</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Amazon pinned at 250 packs alone</td>
+<td>44.1%</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Overhead $1,000 + Amazon 250 packs</strong></td>
+<td><strong>80.1%</strong></td>
+<td>+$8.3k</td>
+<td>$14.0k</td>
+</tr>
+<tr>
+<td><strong>Overhead $1,200 + terms r30 / t10 / d20</strong></td>
+<td><strong>75.6%</strong></td>
+<td>+$14.1k</td>
+<td>$15.2k</td>
+</tr>
+</tbody>
+</table>
+<p>The Amazon pin removes that uncertainty, so treat the 80.1% as
+optimistic. The terms combination is the more robust path: it changes
+contracts, not demand assumptions.</p>
+<p><strong>Single biggest risk: Amazon demand at $5.00.</strong> It is
+the plan's profit engine and the least-evidenced input:</p>
+<ul>
+<li>The volume range (50 / 150 / 500 packs at $2.25) has no
+benchmark.</li>
+<li>It is extrapolated to 2.2× the reference price through a constant
+elasticity.</li>
+<li>Together, Amazon packs and elasticity explain 0.57 and 0.30 (total
+Sobol) of profit variance.</li>
+<li>At elasticity −2.2, P falls to 8.7%; below 40 packs/month, P is
+2%.</li>
+</ul>
+<p>The cheapest test is a 4–8 week Amazon listing at $5.00 with the
+first-run cans, read against 62 (go) and 40 (kill) packs/month.
+Alongside it, get a $0 confirmation of overhead and that $1.30 is all-in
+(a $5k setup fee takes P to 26%).</p>
+<h2 id="6-fix-list">6. Fix list</h2>
+<ol type="1">
+<li><code>scenarios/dtc/SUMMARY.md</code> and
+<code>scenario.json</code>: LTV/CAC 0.24 → 0.23, 0.37 → 0.36, P10 0.17 →
+0.16, P90 0.50 → 0.49, headline "0.23–0.52".</li>
+<li><code>scenarios/dtc/scenario.json</code>: the CAC $22.3 row should
+be <code>warn</code> → <code>bad</code>.</li>
+<li><del><code>scenarios/terms/scenario.json</code>: the 63% rows
+<code>warn</code> → <code>bad</code></del>. Already applied
+(16:53).</li>
+<li><del><code>scenarios/stress/STRESS.md</code>: the "twice"
+sentence</del>. Already applied (16:53).</li>
+<li><code>v2/SUMMARY.md</code>: move "co-packer setup already out" from
+the levers list to the assumptions or risks.</li>
+<li><code>v2/scenario.json</code>: the strict row's cans and P columns
+should be "–", since that formulation simulates nothing.</li>
+<li>Owner decision (§4): accept the first-run-excepted floor reading, or
+renegotiate terms.</li>
+</ol>
+<h2 id="commands-run-all-seed-1-outputs-in-tmpaudit">Commands run (all
+seed 1; outputs in <code>/tmp/audit</code>)</h2>
+<pre><code>8ball run plan.8ball.yaml --seed 1 --json                                # acceptance
+8ball run plan.8ball.yaml --seed 1 --decision dtc_acquisition_per_month=5000 --decision dtc_price_per_can=3.5 --out /tmp/audit/out
+python3 resim_check.py /tmp/audit/out/trials.csv 5000 3.5 4.5            # OK, diff 0
+python3 /tmp/audit/mine.py /tmp/audit/out/trials.csv                     # independent re-sim, max diff 7e-11
+8ball run plan-closest.8ball.yaml --seed 1 --json
+8ball optimize {plan, work/plan-strict, work/plan-strict-dtc-amazon-only, work/plan-budget25k, work/plan-budget50k, base, work/base-retail-floor-waived}.8ball.yaml --seed 1 --max-candidates 600 --json   # byte-identical to saved
+8ball run work/{base-retail-floor-waived,plan-budget25k,plan-budget50k}.8ball.yaml --seed 1 --json --decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0
+8ball run plan.8ball.yaml --seed 1 --decision amazon_price_per_can=8 --json
+8ball run work/bp/{base_velocity-3.25781,amazon_base_packs-321.094,monthly_overhead-875,target_doors-5000,copacker-setup-5k}.8ball.yaml --seed 1 --json
+8ball run work/bp/cac-{20,15,22.2656}-on.8ball.yaml --seed 1 --json --decision dtc_price_per_can=5.0 --decision dtc_acquisition_per_month=5000
+scenarios/dtc: 20 sweep cells + 8 CAC-pinned bisection endpoints (8ball run ... --decision ...)
+scenarios/budget: 8 fixed-oh*-b* runs; opt JSON inspection
+scenarios/terms: 10 grid cells; opt JSON inspection
+scenarios/stress: stress-{velocity-1.0,elasticity-2.2,slow-start}; 8ball sensitivity / tornado / voi (byte-identical); plan-indicators --out + kill.py
+combinations (temp copies of plan-closest in /tmp/audit): overhead 1000 ± Amazon 250 pinned; terms 30/10/20 ± overhead 1200
+8ball validate plan.8ball.yaml plan-closest.8ball.yaml base.8ball.yaml   # ok, W103 only</code></pre>
+</details><details><summary>Audit: terms, budget, stress (AUDIT-supplement.md)</summary><h1 id="audit-v2-scenarios-terms-budget-and-stress">Audit: v2 scenarios
+terms, budget and stress</h1>
+<p><strong>Scope.</strong> I checked <code>terms/</code>,
+<code>budget/</code> and <code>stress/</code> (SUMMARY.md / STRESS.md
+and scenario.json) against <code>../plan-closest.8ball.yaml</code> and
+<code>../SUMMARY.md</code>.</p>
+<ul>
+<li><strong>Method:</strong> CLI
+<code>/Users/tylerkrebs/workspace/8ball/target/release/8ball</code>,
+<code>run</code> only, seed 1, 5,000 trials. No
+<code>optimize</code>.</li>
+<li><strong>Model copies:</strong> I rebuilt each scenario's model copy
+from <code>../plan.8ball.yaml</code> or
+<code>../plan-closest.8ball.yaml</code> by exact string substitution in
+<code>/tmp/audit</code>. I did not reuse the scenarios'
+<code>work/</code> files.</li>
+<li><strong>Decisions</strong> (where the model has no initial): Amazon
+$5.00, DTC $4.90, $0 ads.</li>
+<li><strong>Copy checks:</strong>
+<ul>
+<li><code>terms/plan.8ball.yaml</code> and
+<code>budget/plan.8ball.yaml</code> are byte-identical to
+<code>../plan.8ball.yaml</code>.</li>
+<li><code>stress/plan.8ball.yaml</code> is byte-identical to
+<code>../plan-closest.8ball.yaml</code>.</li>
+<li>Each <code>work/</code> copy I diffed changes only the intended
+lines.</li>
+</ul></li>
+</ul>
+<h2 id="verdicts">Verdicts</h2>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Verdict</th>
+<th>Numbers reproduced</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>terms</td>
+<td><strong>sound, minor caveats</strong></td>
+<td>all</td>
+</tr>
+<tr>
+<td>budget</td>
+<td><strong>sound</strong></td>
+<td>all</td>
+</tr>
+<tr>
+<td>stress</td>
+<td><strong>caveats</strong> (wording and framing in the kill
+section)</td>
+<td>all <code>run</code> numbers</td>
+</tr>
+</tbody>
+</table>
+<h2 id="terms">terms</h2>
+<p><strong>Re-runs.</strong> Each grid cell below has its route-cost
+mode set to s. Every value matches <code>SUMMARY.md</code> and
+<code>scenario.json</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Cell (r / t / s / d)</th>
+<th>P(profit &gt; 0)</th>
+<th>Mean profit</th>
+<th>Self / distributor first-run contribution</th>
+<th>Shortfall</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>30 / 10 / 0.15 / 20 (best)</td>
+<td><strong>63.40%</strong></td>
+<td>+$8,809</td>
+<td>0.5998 / 0.3199</td>
+<td>$0</td>
+</tr>
+<tr>
+<td>35 / 15 / 0.30 / 25 (owner)</td>
+<td><strong>36.62%</strong></td>
+<td>−$2,625</td>
+<td>0.1829 / 0.0121</td>
+<td>$594</td>
+</tr>
+<tr>
+<td>40 / 20 / 0.50 / 30 (worst)</td>
+<td><strong>15.02%</strong></td>
+<td>−$12,708</td>
+<td>at $0.90: 0.1333 / 0.1433</td>
+<td>$2,157</td>
+</tr>
+<tr>
+<td>30 / 10 / 0.30 / 20</td>
+<td>63.20%</td>
+<td>+$8,686</td>
+<td>0.4498 / 0.3199</td>
+<td></td>
+</tr>
+<tr>
+<td>35 / 15 / 0.23 / 25</td>
+<td>36.76%</td>
+<td>−$2,567</td>
+<td>0.2529 / 0.0121</td>
+<td></td>
+</tr>
+<tr>
+<td>35 / 10 / 0.30 / 25</td>
+<td>46.02%</td>
+<td>+$599</td>
+<td>0.2963 / 0.0972</td>
+<td></td>
+</tr>
+<tr>
+<td>30 / 15 / 0.30 / 25</td>
+<td>48.56%</td>
+<td>+$1,492</td>
+<td>0.3277 / 0.1208</td>
+<td></td>
+</tr>
+<tr>
+<td>35 / 15 / 0.30 / 20</td>
+<td>46.06%</td>
+<td>+$635</td>
+<td>0.1829 / 0.1063</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>In every cell, cans are 51,236 and P(velocity) is 77.58%.</p>
+<p><strong>Closed form.</strong> Recomputed by hand, everything is
+correct:</p>
+<ul>
+<li>The self-distribution condition
+<code>s ≤ 3.49(1−r)(0.98−t) − 1.65</code>. All 9 cells of the
+max-route-cost table match to 4 decimals, from 0.4998 down to
+−0.0167.</li>
+<li>The distributor condition
+<code>(1−r)(1−d)(0.98−t) ≥ 0.47278</code>.</li>
+<li>The single-lever thresholds: route cost 0.2329, trade 12.04%,
+retailer 32.68%, distributor 12.37%, distributor-route trade 1.02%,
+distributor-route retailer 24.05%.</li>
+<li>Distributor first-run contribution: only r30 / t10 / d20 clears, at
+0.3199. The next cells are 0.2222, 0.2124 and 0.1970.</li>
+<li>The lists of cells that fail the $0.90 floor (self-distributed and
+distributor) are exact.</li>
+</ul>
+<p><strong>scenario.json.</strong> It parses, and all 9 rows carry the 8
+build_review KEYS plus <code>status</code>, all strings. Number formats
+are consistent: <code>NN%</code> and <code>NNk</code>.</p>
+<p><strong>Discrepancies.</strong> None in the numbers. Two caveats:</p>
+<ol type="1">
+<li><strong>Status of the two 63% rows</strong> ("both routes clear" and
+"best terms"). They are <code>warn</code> but fail the 70% bar. In
+<code>../scenario.json</code>, the 64% "doors" row that fails the bar is
+<code>bad</code>, and <code>warn</code> is used only for rows that reach
+70% under a hypothetical.
+<ul>
+<li><strong>Fix:</strong> set both to <code>"status": "bad"</code>.</li>
+<li>Alternatively, keep <code>warn</code> and append "; first-run floors
+met, P(profit) still &lt; 70%" to each row's <code>scenario</code> text,
+so the colour is explained.</li>
+</ul></li>
+<li><strong>Route-cost sensitivity is understated a little.</strong> The
+grid sets only the triangular mode (min 0.15, max 0.50). So the sampled
+mean route cost is $0.267 at s = 0.15 and $0.383 at s = 0.50: a $0.117
+spread, not $0.35. The conclusion still holds, because self-distributed
+volume is only ~2.4k cans.
+<ul>
+<li><strong>Fix:</strong> after "route cost barely matters … 1 point or
+less", add "(the grid moves the triangular mode only; mean sampled route
+cost spans $0.27–0.38)".</li>
+</ul></li>
+</ol>
+<p><strong>Not verified:</strong> the optimize columns (feasible / meets
+floors / optimizer P at 1k trials). Optimize was out of scope.</p>
+<h2 id="budget">budget</h2>
+<p><strong>Re-runs.</strong> Plan copy with only
+<code>launch_budget</code> and <code>monthly_overhead</code> changed.
+Every value matches <code>SUMMARY.md</code> and
+<code>scenario.json</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Overhead / budget</th>
+<th>P(profit &gt; 0)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$1,500 / $0</td>
+<td>36.62%</td>
+</tr>
+<tr>
+<td>$1,500 / −$11,207</td>
+<td><strong>70.06%</strong></td>
+</tr>
+<tr>
+<td>$1,500 / −$11,133</td>
+<td>69.88%</td>
+</tr>
+<tr>
+<td>$3,000 / $0</td>
+<td>3.26%</td>
+</tr>
+<tr>
+<td>$3,000 / −$38,233</td>
+<td><strong>70.10%</strong></td>
+</tr>
+<tr>
+<td>$3,000 / −$38,160</td>
+<td>69.92%</td>
+</tr>
+<tr>
+<td>$875 / $0</td>
+<td><strong>70.14%</strong></td>
+</tr>
+<tr>
+<td>$875 / $73</td>
+<td>69.96%</td>
+</tr>
+</tbody>
+</table>
+<p>The extra probes I ran give $878: 70.00%, $879: 69.96% and $880:
+69.92%.</p>
+<p><strong>Closed form.</strong> Budget and overhead are pure costs, so
+the profit threshold must be consistent across rows:</p>
+<ul>
+<li>38,233 − 11,207 = 27,026 ≈ 1,500 × 18 = 27,000 ✓</li>
+<li>$875 saves 625 × 18 = $11,250. Against a threshold in (11,177,
+11,207], that leaves room in [$43, $73). This is consistent with "$0
+passes, $73 fails" ✓</li>
+</ul>
+<p><strong>scenario.json.</strong> It parses, and all 5 rows carry the
+full keys as strings. The <code>warn</code> status on the 70%
+break-point rows follows the <code>../scenario.json</code>
+convention.</p>
+<p><strong>Discrepancies:</strong> none material. Two wording nits:</p>
+<ol type="1">
+<li>"to within the $100 bisection step": the final brackets are $73–74
+wide.
+<ul>
+<li><strong>Fix:</strong> "to within the final $74 bisection
+bracket".</li>
+</ul></li>
+<li>The exact overhead break is <strong>about $878</strong> (70.00%).
+"$875" is a conservative round, the same as in
+<code>../SUMMARY.md</code>. No fix needed. All three break rows sit
+within one Monte Carlo SE of 70% (about 0.65 points, or about $10/month
+of overhead).</li>
+</ol>
+<p><strong>Not verified:</strong> the optimize statements in Method §2
+and in Limits, such as "−$11.8k feasible, Amazon $4.90, 71.8%". Optimize
+was out of scope.</p>
+<h2 id="stress">stress</h2>
+<p><strong>Table re-runs.</strong> Model rebuilt from
+<code>plan-closest</code>, with the assumption pinned as an input. Every
+row matches STRESS.md and scenario.json, including the P10–P90
+brackets:</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>P(profit)</th>
+<th>P(vel)</th>
+<th>Cans</th>
+<th>Peak cash P50 (P10–P90)</th>
+<th>Sell-out P50 (P10–P90)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plan as is</td>
+<td>36.62%</td>
+<td>77.58%</td>
+<td>51,236</td>
+<td>$22,211 ($12,057–30,764)</td>
+<td>8 (6–12)</td>
+</tr>
+<tr>
+<td>Velocity 1.0</td>
+<td>22.44%</td>
+<td>0%</td>
+<td>17,668</td>
+<td>$17,637 (P90 $27,445)</td>
+<td>12 (7–19)</td>
+</tr>
+<tr>
+<td>CAC $80, no ads</td>
+<td>36.62%</td>
+<td>77.58%</td>
+<td>51,236</td>
+<td>$22,211</td>
+<td>8</td>
+</tr>
+<tr>
+<td>CAC $80 + $5k/mo DTC at $5.00</td>
+<td>0.00%</td>
+<td>77.58%</td>
+<td>61,597</td>
+<td>$79,419 (P90 $95,177)</td>
+<td>7 (5–9)</td>
+</tr>
+<tr>
+<td>$5k/mo DTC at $5.00 (reference)</td>
+<td>2.08%</td>
+<td>77.58%</td>
+<td>68,634</td>
+<td>$64,216</td>
+<td>6 (4–8)</td>
+</tr>
+<tr>
+<td>Elasticity −2.2</td>
+<td>8.66%</td>
+<td>77.58%</td>
+<td>45,692</td>
+<td>$27,511 (P90 $33,284)</td>
+<td>9 (8–16)</td>
+</tr>
+<tr>
+<td>Route cost $0.50</td>
+<td>35.30%</td>
+<td>77.58%</td>
+<td>51,236</td>
+<td>$22,664 (P90 $31,194)</td>
+<td>8</td>
+</tr>
+<tr>
+<td>Slow start (velocity 1.0 in months 1–6)</td>
+<td>34.54%</td>
+<td>77.58%</td>
+<td>49,958</td>
+<td>$22,899 (P90 $31,505)</td>
+<td>9 (7–12)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Break points re-run on plan-closest.</strong> These confirm
+the "What must be true" list:</p>
+<ul>
+<li>base velocity pinned at 3.26: <strong>70.32%</strong>;</li>
+<li>Amazon packs pinned at 321: <strong>70.28%</strong>;</li>
+<li>overhead $875: <strong>70.14%</strong>.</li>
+</ul>
+<p><strong>Kill criteria.</strong> I re-ran
+<code>work/plan-indicators.8ball.yaml --seed 1 --out</code> and
+recomputed every threshold independently from
+<code>trials.csv</code>:</p>
+<ul>
+<li>The base is 36.62%, so the kill criteria do come from this
+plan.</li>
+<li>Month 3:
+<ul>
+<li>cans &lt; 2,500: 0.0% (21% of trials);</li>
+<li>cans ≥ 3,400: 72.9%;</li>
+<li>Amazon packs &lt; 40: 1.5% (25% of trials);</li>
+<li>Amazon packs ≥ 62: 70.5%;</li>
+<li>velocity &lt; 1.5: 21.3%;</li>
+<li>velocity ≥ 3.0: 70.7%.</li>
+</ul></li>
+<li>Month 6:
+<ul>
+<li>cans &lt; 6,000: 0.1% (38% of trials);</li>
+<li>cans ≥ 6,800: 72.9%;</li>
+<li>Amazon packs &lt; 50: 3.8%.</li>
+</ul></li>
+<li>Plan P50s: m3 cans 3,385, of which 1,176 retail; 59 packs/month; m6
+cans 6,770; m6 cash −$10,575, with P10 −$15,221.</li>
+</ul>
+<p>All match STRESS.md.</p>
+<p><strong>scenario.json.</strong> It parses, and all 8 rows carry the
+full keys as strings. All are <code>bad</code>, consistent with every
+case being below 70%. Rounding is correct: 34.54% → "35%", 8.66% → "9%",
+17.7k → "18k".</p>
+<p><strong>Discrepancies:</strong></p>
+<ol type="1">
+<li><strong>"the month-6 thresholds are twice the month-3 ones" is false
+for the kill lines.</strong> It holds only for the cans go line (3,400 →
+6,800).
+<ul>
+<li>Months 1–6 sales are flat, so <code>cans_m6 = 2 × cans_m3</code>
+exactly. The m6 kill of &lt; 6,000 is the same as &lt; 3,000 per
+quarter, not &lt; 2,500.</li>
+<li>Amazon packs/month is constant in the model, yet the kill line is
+&lt; 40 at m3 and &lt; 50 at m6.</li>
+<li><strong>Fix (pick one):</strong>
+<ul>
+<li>Change the m6 kill lines to <strong>&lt; 5,000 cans</strong> and
+<strong>&lt; 40 packs</strong>. Re-read the "below" odds from
+<code>kill.py</code>, which already prints 5,000.</li>
+<li>Or replace the sentence with: "Month-6 kill lines are deliberately
+tighter than 2× month 3 (&lt; 6,000 cans ≈ &lt; 3,000/quarter, P(profit)
+0.1%; Amazon &lt; 50, 3.8%); the go line is exactly 2× (6,800)."</li>
+</ul></li>
+</ul></li>
+<li><strong>The go lines are not tied to the break points they stand in
+for.</strong> The break points are stated as pinned values at the
+reference price, but the kill table uses conditional thresholds observed
+at $5.00, with no bridge between them. A reader could see 62 and 321 as
+conflicting.
+<ul>
+<li>321 packs/month at $2.25 equals about 89 packs/month at $5.00 at the
+median elasticity draw (97 at −1.5). In these trials, ≥ 97 packs at
+$5.00 gives P(profit) 100%, and ≥ 62 gives 70.5%, because observing high
+demand at $5.00 also selects favourable elasticity.</li>
+<li>Likewise, velocity ≥ 3.0 observed gives 70.7%, against the pinned
+break point of 3.26 (70.3%).</li>
+<li><strong>Fix:</strong> after the "What this plan can observe"
+bullets, add: "Bridge to the break points: Amazon 321 packs/month at
+$2.25 ≈ 90–97 packs/month at $5.00; seeing ≥ 62 at $5.00 already implies
+71% because it also rules out steep elasticity. Velocity ≥ 3.0 observed
+(71%) is the observable form of the 3.26 pinned break point. Overhead ≤
+$875 is the break point itself."</li>
+</ul></li>
+<li><strong>Not verified:</strong> Sobol, tornado, PRIM and VOI
+(<code>sensitivity</code>, <code>tornado</code>, <code>discover</code>
+and <code>voi</code> are not <code>run</code> calls).</li>
+</ol>
+<h2 id="cross-check-with-summarymd">Cross-check with
+<code>../SUMMARY.md</code></h2>
+<p>There are no conflicts:</p>
+<ul>
+<li>Base 36.6%, 51.2k cans, P(velocity) 77.6%, shortfall $594, peak cash
+P50 $22.2k and sell-out 8 (6–12) all reproduce.</li>
+<li>The break points 3.26 / 321 / $875 reproduce, at 70.3 / 70.3 /
+70.1%.</li>
+<li>The acceptance values 0.1829 / 0.5829 / 0.0121 / 0.4121 reproduce in
+every scenario.</li>
+</ul>
+<h2 id="commands-all-seed-1">Commands (all seed 1)</h2>
+<pre><code>8ball run /tmp/audit/&lt;copy&gt;.8ball.yaml --seed 1 --json [--decision amazon_price_per_can=5.0 --decision dtc_price_per_can=4.9 --decision dtc_acquisition_per_month=0]
+    # 8 terms cells, 10 budget points, 8 stress cases, 3 break points, overhead 877–880
+8ball run stress/work/plan-indicators.8ball.yaml --seed 1 --out /tmp/audit/ind   # kill thresholds recomputed from trials.csv</code></pre>
+</details>
+
+<h2>Sources</h2>
+<p class="note">Scenario runs and audits behind the numbers above. P(break-even) close to 70% is sensitive to simulation noise.</p>
+<ul><li><a href="../../v2/SUMMARY.md">v2/SUMMARY.md</a></li><li><a href="../../v2/scenario.json">v2/scenario.json</a></li><li><a href="../../v2/AUDIT.md">v2/AUDIT.md</a></li><li><a href="../../v2/scenarios/AUDIT-supplement.md">v2/scenarios/AUDIT-supplement.md</a></li><li><a href="../../v2/scenarios/budget/SUMMARY.md">v2/scenarios/budget/SUMMARY.md</a></li><li><a href="../../v2/scenarios/budget/scenario.json">v2/scenarios/budget/scenario.json</a></li><li><a href="../../v2/scenarios/dtc/SUMMARY.md">v2/scenarios/dtc/SUMMARY.md</a></li><li><a href="../../v2/scenarios/dtc/scenario.json">v2/scenarios/dtc/scenario.json</a></li><li><a href="../../v2/scenarios/stress/STRESS.md">v2/scenarios/stress/STRESS.md</a></li><li><a href="../../v2/scenarios/stress/scenario.json">v2/scenarios/stress/scenario.json</a></li><li><a href="../../v2/scenarios/terms/SUMMARY.md">v2/scenarios/terms/SUMMARY.md</a></li><li><a href="../../v2/scenarios/terms/scenario.json">v2/scenarios/terms/scenario.json</a></li></ul>
+
+<p class="note">Best plan: <a href="../../v2/plan-closest.8ball.yaml">v2/plan-closest.8ball.yaml</a> · Slide deck: <a href="pricing-deck.html">pricing-deck.html</a> ·
+Previous version: <a href="../../v1/review.html">v1/review.html</a> · Rebuild this page: <code>python3 build_review.py</code></p>
+</main></body></html>

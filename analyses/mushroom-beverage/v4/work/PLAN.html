@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.14" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>The operating plan to follow (v4)</title>
+  <style>
+
+span.smallcaps{font-variant: small-caps;}
+em, em em em, em em em em em {
+font-style: italic;
+}
+em em, em em em em {
+font-style: normal;
+}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+@media print {
+html {
+color-scheme: light only;
+}
+html, body, pre, code {
+background-color: transparent;
+}
+body, a, a:visited, blockquote {
+color: black;
+}
+pre, code {
+padding: 0;
+}
+p, h2, h3 {
+orphans: 3;
+widows: 3;
+}
+h2, h3, h4 {
+page-break-after: avoid;
+}
+} </style>
+  <style type="text/css">@page { size: Letter; margin: 0.6in 0.6in; }
+body { font: 10.5pt/1.45 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #222; max-width: none; }
+h1 { font-size: 20pt; border-bottom: 2px solid #b8860b; padding-bottom: 4px; }
+h2 { font-size: 14pt; color: #5a3e1b; margin-top: 18pt; break-after: avoid; }
+h3 { font-size: 12pt; break-after: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 8pt 0; font-size: 9.5pt; }
+tr { break-inside: avoid; }
+th, td { border: 1px solid #ccc; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+th { background: #f3ead8; }
+tr:nth-child(even) td { background: #faf7f0; }
+code { font-size: 9pt; background: #f4f4f4; padding: 0 2px; }
+li { margin: 2pt 0; }
+</style>
+</head>
+<body>
+<h1 id="the-operating-plan-to-follow-v4">The operating plan to follow
+(v4)</h1>
+<p><strong>In one line:</strong> sell the ~35,000 cans already paid for
+through stores you deliver to yourself and through Amazon. Cut trade
+spend to 10%. Do not order batch 4 until a written quote shows landed
+COGS of <strong>$1.30/can or less</strong>. Add a distributor only once
+COGS is <strong>$1.15 or less</strong>. If demand stays anywhere near
+what batch 2 actually sold, this plan clears every per-can floor. It
+also has a 94–98% chance of being cash-positive at month 18.</p>
+<p>Model: <code>operating.8ball.yaml</code>. The plan itself:
+<code>recommended.8ball.yaml</code>. The search: <code>plan.py</code>
+(10,800 grid points → <code>results.json</code>). The plan and its
+sensitivities: <code>recommended.py</code> →
+<code>recommended.json</code>. All runs use <code>8ball run</code>, seed
+1, 5,000 trials. Validation: with no stock and the v2 launch setup,
+<code>operating.8ball.yaml</code> reproduces the v2 actual-COGS central
+case exactly (asserted).</p>
+<h2 id="what-success-means-here">What “success” means here</h2>
+<p>The owner’s tests, applied going forward from today:</p>
+<ol type="1">
+<li><strong>Every active channel earns at least $0.25/can</strong> at
+the landed COGS of new batches.</li>
+<li><strong>P(retail velocity ≥ 1.5 u/s/w) ≥ 70%</strong>, so stores
+keep the product.</li>
+<li><strong>P(cash at month 18 ≥ 0) ≥ 70%.</strong> The 35,057 cans on
+hand are already paid for (sunk). The only cash still owed on them is
+the $5,051 batch-3 co-packer balance, which the model pays in month
+1.</li>
+<li>Objective: as many cans sold as possible.</li>
+</ol>
+<p>The owner’s original test was accounting break-even (profit ≥ 0) by
+month 18 with 70% odds. <strong>No plan in the search meets it</strong>
+except the most optimistic combination. The reason: the stock on hand
+must be expensed at its actual $1.91/can, about $21k more than the same
+cans would cost at $1.30. The table reports accounting profit next to
+cash.</p>
+<h2 id="the-plan">The plan</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Lever</th>
+<th>Setting</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Shelf price</td>
+<td><strong>Hold $3.49</strong></td>
+<td>Higher prices lower velocity. At $3.79, P(velocity ≥ 1.5) falls to
+66%; at $3.99, to 59%. Both fail test 2.</td>
+</tr>
+<tr>
+<td>Trade spend</td>
+<td><strong>10% (from 15%)</strong></td>
+<td>Self-distributed stores then net $1.90/can (from $1.78). That raises
+the COGS ceiling from $1.23 to $1.34. Without it, the plan fails at
+$1.30 (table below).</td>
+</tr>
+<tr>
+<td>Batch 4</td>
+<td><strong>Order only at landed COGS ≤ $1.30</strong> (hard ceiling
+$1.34)</td>
+<td>Above $1.34, self-distributed cans miss the $0.25 floor. The cost
+path is below.</td>
+</tr>
+<tr>
+<td>Retail growth</td>
+<td><strong>Self-deliver: +200 regional doors by month 12</strong>,
+added only while velocity ≥ 1.5</td>
+<td>Each step from 0 → 100 → 200 doors adds volume and cash. The model
+has no limit on founder delivery capacity (see risks).</td>
+</tr>
+<tr>
+<td>Distributor</td>
+<td><strong>None until landed COGS ≤ $1.15</strong> (Gate B)</td>
+<td>At $3.49, a distributor at 25% nets the brand $1.40/can. That clears
+the floor only at COGS ≤ $1.15.</td>
+</tr>
+<tr>
+<td>Amazon</td>
+<td><strong>$4.50/can</strong> ($54 per 12-pack)</td>
+<td>Earns $0.94/can at $1.30. $5.00 is safer if demand is weak; $4.00
+sells more but loses on cash.</td>
+</tr>
+<tr>
+<td>Paid DTC</td>
+<td><strong>Off</strong></td>
+<td>v2 found LTV/CAC of 0.23–0.52; it never pays back.</td>
+</tr>
+<tr>
+<td>Coffee SKU</td>
+<td><strong>Wait until Gate A is passed</strong></td>
+<td>It would tie up another ~$37k run at today’s costs.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-gates">The gates</h3>
+<ul>
+<li><strong>Gate A: before the batch-4 PO</strong> (around month 7–9 at
+the current pace). Two conditions:
+<ol type="1">
+<li>A signed quote shows landed COGS ≤ $1.30, covering co-packer, cans,
+juice, extracts and inbound freight.</li>
+<li>Trailing 3-month sales are <strong>≥ 3,000 cans/month</strong>.</li>
+</ol>
+If the pace is below that, demand is tracking the research-only
+scenario. In that case, move Amazon to $5.00 and delay batch 4 until the
+stock runs low.</li>
+<li><strong>Gate B: distributor.</strong> Landed COGS ≤ $1.15, or a
+distributor margin of 20% or less, plus velocity ≥ 1.5 at the 90-day
+store review.</li>
+<li><strong>Stop rule.</strong> If no quote reaches $1.34 or less, do
+not make batch 4 at $3.49. Sell through the stock and stop. The only
+levers left are a higher shelf price, which fails the velocity test, or
+retailer margin below 35%.</li>
+</ul>
+<h2 id="results-recommended-plan-18-months-from-today">Results
+(recommended plan, 18 months from today)</h2>
+<p>Demand scenarios (<code>demand_scale</code> multiplies every
+channel):</p>
+<ul>
+<li><strong>research</strong> = the v2 assumptions, about 1,500
+cans/month at launch.</li>
+<li><strong>observed pace</strong> = ×2.8, which matches the ~21,000
+batch-2 cans actually sold in about 5 months (~4,200/month).</li>
+<li><strong>mid</strong> = ×2.</li>
+</ul>
+<table style="width:99%;">
+<colgroup>
+<col style="width: 11%" />
+<col style="width: 11%" />
+<col style="width: 11%" />
+<col style="width: 11%" />
+<col style="width: 11%" />
+<col style="width: 11%" />
+<col style="width: 11%" />
+<col style="width: 11%" />
+<col style="width: 11%" />
+</colgroup>
+<thead>
+<tr>
+<th>Demand</th>
+<th>Plan meets success?</th>
+<th>P(cash ≥ 0)</th>
+<th>Cash at m18 P10 / P50</th>
+<th>P(accounting profit ≥ 0)</th>
+<th>Cans (mean)</th>
+<th>Peak new cash P50 / P90</th>
+<th>Batch 4 month (P50)</th>
+<th>New runs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>research</td>
+<td><strong>No</strong> (66.8%)</td>
+<td>66.8%</td>
+<td>−$11.4k / +$6.6k</td>
+<td>0%</td>
+<td>40,006</td>
+<td>$6.0k / $14.5k</td>
+<td>16</td>
+<td>1</td>
+</tr>
+<tr>
+<td>mid</td>
+<td>Yes</td>
+<td>93.8%</td>
+<td>+$3.0k / +$24.4k</td>
+<td>24.0%</td>
+<td>80,013</td>
+<td>$1.8k / $6.0k</td>
+<td>9</td>
+<td>2</td>
+</tr>
+<tr>
+<td>observed pace</td>
+<td>Yes</td>
+<td>97.9%</td>
+<td>+$11.8k / +$38.5k</td>
+<td>55.3%</td>
+<td>112,018</td>
+<td>$0 / $3.2k</td>
+<td>7</td>
+<td>3</td>
+</tr>
+</tbody>
+</table>
+<p>Per can at $1.30 COGS:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Channel</th>
+<th>Contribution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Self-distributed</td>
+<td>+$0.30</td>
+</tr>
+<tr>
+<td>Amazon at $4.50</td>
+<td>+$0.94</td>
+</tr>
+<tr>
+<td>Distributor</td>
+<td>+$0.10 (below the floor, which is why there is no distributor)</td>
+</tr>
+</tbody>
+</table>
+<p>Velocity P = 77.6% in every case. The stock sells through by month 8
+at the observed pace, or month 17 under research demand.</p>
+<h3 id="sensitivities-pcash-0-research-mid-observed-pace">Sensitivities
+(P(cash ≥ 0): research / mid / observed pace)</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Change from the plan</th>
+<th>Result</th>
+<th>Meets success?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Trade spend stays 15%</td>
+<td>60.4 / 88.1 / 94.8%</td>
+<td><strong>No in any scenario</strong>: self-distributed cans earn
+$0.18</td>
+</tr>
+<tr>
+<td>COGS $1.20</td>
+<td>71.4 / 97.3 / 99.4%</td>
+<td>Yes in all three</td>
+</tr>
+<tr>
+<td>COGS $1.35</td>
+<td>63.9 / 90.8 / 96.1%</td>
+<td><strong>No</strong>: self-distributed cans earn $0.246</td>
+</tr>
+<tr>
+<td>COGS $1.50</td>
+<td>55.2 / 76.1 / 84.5%</td>
+<td><strong>No</strong>: floors fail</td>
+</tr>
+<tr>
+<td>Amazon $5.00</td>
+<td>71.1 / 95.5 / 99.2%</td>
+<td>Yes in all three, with 6% fewer cans</td>
+</tr>
+<tr>
+<td>Amazon $4.00</td>
+<td>57.0 / 87.3 / 95.5%</td>
+<td>Yes in mid and observed pace</td>
+</tr>
+<tr>
+<td>+100 doors (not 200)</td>
+<td>68.3 / 93.2 / 97.7%</td>
+<td>Mid and observed pace; 20% fewer cans</td>
+</tr>
+<tr>
+<td>Gate B: COGS $1.10 + distributor from month 13</td>
+<td>56.5 / 95.0 / 99.3%</td>
+<td>Mid and observed pace; 401 doors; 94k / 132k cans; accounting P 33 /
+68%</td>
+</tr>
+</tbody>
+</table>
+<p>From the full search (<code>results.json</code>), the highest COGS
+that still meets success:</p>
+<ul>
+<li><strong>$1.20</strong> at the owner’s terms.</li>
+<li><strong>$1.40</strong> with retailer margin 30% and trade 10%. That
+retailer margin is below the 35–45% research range, so it is not
+recommended.</li>
+</ul>
+<p>With the velocity test removed, a $3.99 shelf price allows COGS up to
+$1.40 (research demand) or $1.50 (mid and observed pace) at the owner’s
+terms.</p>
+<h2 id="how-to-get-to-1.30-cost-path-from-the-batch-2-actuals">How to
+get to $1.30: cost path from the batch-2 actuals</h2>
+<table style="width:99%;">
+<colgroup>
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+</colgroup>
+<thead>
+<tr>
+<th>Line</th>
+<th>Batch 2 actual</th>
+<th>Fix the obvious waste</th>
+<th>Target</th>
+<th>How</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Co-packer (tolling, lids, trays, pasteurization, testing)</td>
+<td>$0.637</td>
+<td>$0.601</td>
+<td>$0.55</td>
+<td>Enforce the contract’s <strong>≤7% process loss</strong>: batch 2
+lost 12.3%, 28,057 of 32,000 cans. Then rebid tolling or move up a
+tier.</td>
+<td>Delta Bev Exh. A note C; tier 3 $0.42 vs $0.47; Atlas $0.44, Good
+Liquid $0.38 (research G13–14)</td>
+</tr>
+<tr>
+<td>Printed cans</td>
+<td>$0.427</td>
+<td>$0.354</td>
+<td>$0.33</td>
+<td>Order planned cans + 3%, not +17% (37,444 bought). Quote larger
+lots.</td>
+<td>Canworks $0.32; CanSource $0.33</td>
+</tr>
+<tr>
+<td>Blueberry concentrate</td>
+<td>$0.260</td>
+<td>$0.245</td>
+<td>$0.15</td>
+<td>Bid other suppliers, or cut the inclusion rate. Kalon flagged it as
+expensive.</td>
+<td>$73/gal, 100–110 gal/batch</td>
+</tr>
+<tr>
+<td>Extracts, yerba mate, flavor, other</td>
+<td>~$0.58 (est.)</td>
+<td>$0.55</td>
+<td>$0.25</td>
+<td>Bulk extract at forecast volume; organic caffeine in place of yerba
+mate (Kalon’s suggestion)</td>
+<td>Lion’s mane 8:1 at $0.02–0.30/can (research G16)</td>
+</tr>
+<tr>
+<td><strong>Landed COGS</strong></td>
+<td><strong>~$1.91</strong></td>
+<td><strong>~$1.75</strong></td>
+<td><strong>~$1.28</strong></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Inbound freight is not in these numbers because it is unknown; it
+must fit inside the $1.30. The extract line is the biggest uncertainty,
+because its current cost is unknown. <strong>Get the real invoices
+first.</strong></p>
+<h2 id="kpis-to-track-monthly">KPIs to track monthly</h2>
+<ol type="1">
+<li>Velocity at each door (target ≥ 1.5 u/s/w; cut doors below it at the
+90-day review).</li>
+<li>Cans sold per month (Gate A ≥ 3,000).</li>
+<li>Stock left (the batch-4 PO is due about 1 month before stock runs
+out).</li>
+<li>Landed COGS quote.</li>
+<li>Cumulative cash.</li>
+<li>Amazon units at $4.50.</li>
+</ol>
+<h2 id="risks-and-simplifications">Risks and simplifications</h2>
+<ul>
+<li><strong>Demand calibration.</strong> The 2.8× is a guess: the
+observed ~4,200 cans/month may include sell-in, samples, or the winery.
+The research scenario (1×) fails the cash test. Knowing where the
+batch-2 cans sold would settle this.</li>
+<li><strong>Delivery capacity.</strong> 245 doors served by the founder
+at $0.15–0.50/can is not tested; the model has no capacity cap.</li>
+<li><strong>Uniform demand scaling.</strong> <code>demand_scale</code>
+scales stores and Amazon together.</li>
+<li><strong>Stock timing.</strong> Batch 3 is assumed on hand in month
+1, at batch-2 yield.</li>
+<li><strong>Cash excludes leftover stock.</strong> Cash at month 18 does
+not count stock on hand at its value, so a late batch reads
+conservatively.</li>
+<li><strong>Fixed costs.</strong> Overhead stays $1,500/month. There is
+no founder pay, no launch budget, and no demos.</li>
+</ul>
+</body>
+</html>

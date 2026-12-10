@@ -1,0 +1,558 @@
+{
+ "unpaid_dtc": [
+  476.5625,
+  [
+   {
+    "x": 0,
+    "feasible": false,
+    "how": "max-profit",
+    "info": {
+     "decisions": {
+      "amazon_price_per_can": 5.0,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 3.7,
+      "production_run_size": 50000.0,
+      "retail_srp": 3.5900000000000003
+     },
+     "p_breakeven": 0.0,
+     "p_velocity": 0.7402,
+     "mean_units": 48102.228240389304,
+     "mean_profit": -85269.58645439455
+    }
+   },
+   {
+    "x": 2000,
+    "feasible": true,
+    "how": "volume-opt",
+    "info": {
+     "id": 601,
+     "decisions": {
+      "amazon_price_per_can": 2.8,
+      "dtc_acquisition_per_month": 1500.0,
+      "dtc_price_per_can": 3.0,
+      "production_run_size": 250000.0,
+      "retail_srp": 2.99
+     },
+     "objectives": [
+      534765.2546784417
+     ],
+     "requirements": [
+      0.7114,
+      0.9002
+     ],
+     "violations": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "feasible": true,
+     "trials": 5000,
+     "refined": true
+    }
+   },
+   {
+    "x": 1000.0,
+    "feasible": true,
+    "how": "volume-opt",
+    "info": {
+     "id": 601,
+     "decisions": {
+      "amazon_price_per_can": 3.0,
+      "dtc_acquisition_per_month": 2000.0,
+      "dtc_price_per_can": 3.6,
+      "production_run_size": 100000.0,
+      "retail_srp": 3.1900000000000004
+     },
+     "objectives": [
+      251599.33212020755
+     ],
+     "requirements": [
+      0.7256,
+      0.8588
+     ],
+     "violations": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "feasible": true,
+     "trials": 5000,
+     "refined": true
+    }
+   },
+   {
+    "x": 500.0,
+    "feasible": true,
+    "how": "volume-opt",
+    "info": {
+     "id": 601,
+     "decisions": {
+      "amazon_price_per_can": 3.8,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 4.7,
+      "production_run_size": 50000.0,
+      "retail_srp": 3.49
+     },
+     "objectives": [
+      111383.82293826203
+     ],
+     "requirements": [
+      0.7062,
+      0.7758
+     ],
+     "violations": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "feasible": true,
+     "trials": 5000,
+     "refined": true
+    }
+   },
+   {
+    "x": 250.0,
+    "feasible": false,
+    "how": "max-profit",
+    "info": {
+     "decisions": {
+      "amazon_price_per_can": 5.0,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 5.0,
+      "production_run_size": 50000.0,
+      "retail_srp": 3.49
+     },
+     "p_breakeven": 0.1,
+     "p_velocity": 0.7758,
+     "mean_units": 75144.76397258253,
+     "mean_profit": -32671.885716727298
+    }
+   },
+   {
+    "x": 375.0,
+    "feasible": false,
+    "how": "max-profit",
+    "info": {
+     "decisions": {
+      "amazon_price_per_can": 5.0,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 5.0,
+      "production_run_size": 50000.0,
+      "retail_srp": 3.5900000000000003
+     },
+     "p_breakeven": 0.4406,
+     "p_velocity": 0.7402,
+     "mean_units": 83964.84565151198,
+     "mean_profit": -4313.002667679021
+    }
+   },
+   {
+    "x": 437.5,
+    "feasible": false,
+    "how": "max-profit",
+    "info": {
+     "decisions": {
+      "amazon_price_per_can": 5.0,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 5.0,
+      "production_run_size": 50000.0,
+      "retail_srp": 3.5900000000000003
+     },
+     "p_breakeven": 0.6184,
+     "p_velocity": 0.7402,
+     "mean_units": 89989.76537658073,
+     "mean_profit": 9914.691826736895
+    }
+   },
+   {
+    "x": 468.75,
+    "feasible": false,
+    "how": "max-profit",
+    "info": {
+     "decisions": {
+      "amazon_price_per_can": 4.0,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 5.0,
+      "production_run_size": 50000.0,
+      "retail_srp": 3.49
+     },
+     "p_breakeven": 0.6702,
+     "p_velocity": 0.7758,
+     "mean_units": 101895.71669445906,
+     "mean_profit": 12416.049014567358
+    }
+   },
+   {
+    "x": 484.375,
+    "feasible": true,
+    "how": "volume-opt",
+    "info": {
+     "id": 601,
+     "decisions": {
+      "amazon_price_per_can": 4.3,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 4.800000000000001,
+      "production_run_size": 50000.0,
+      "retail_srp": 3.49
+     },
+     "objectives": [
+      104264.54737960016
+     ],
+     "requirements": [
+      0.7056,
+      0.7758
+     ],
+     "violations": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "feasible": true,
+     "trials": 5000,
+     "refined": true
+    }
+   },
+   {
+    "x": 476.5625,
+    "feasible": true,
+    "how": "volume-opt",
+    "info": {
+     "id": 601,
+     "decisions": {
+      "amazon_price_per_can": 4.5,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 5.0,
+      "production_run_size": 50000.0,
+      "retail_srp": 3.49
+     },
+     "objectives": [
+      99335.17193814524
+     ],
+     "requirements": [
+      0.7086,
+      0.7758
+     ],
+     "violations": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "feasible": true,
+     "trials": 5000,
+     "refined": true
+    }
+   }
+  ]
+ ],
+ "velocity": [
+  4.9453125,
+  [
+   {
+    "x": 1.0,
+    "feasible": false,
+    "how": "max-profit",
+    "info": {
+     "decisions": {
+      "amazon_price_per_can": 5.0,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 3.7,
+      "production_run_size": 50000.0,
+      "retail_srp": 3.5900000000000003
+     },
+     "p_breakeven": 0.0,
+     "p_velocity": 0.7402,
+     "mean_units": 48102.228240389304,
+     "mean_profit": -85269.58645439455
+    }
+   },
+   {
+    "x": 6.0,
+    "feasible": true,
+    "how": "volume-opt",
+    "info": {
+     "id": 601,
+     "decisions": {
+      "amazon_price_per_can": 5.0,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 3.6,
+      "production_run_size": 100000.0,
+      "retail_srp": 3.79
+     },
+     "objectives": [
+      273677.63272939506
+     ],
+     "requirements": [
+      0.7296,
+      1.0
+     ],
+     "violations": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "feasible": true,
+     "trials": 5000,
+     "refined": true
+    }
+   },
+   {
+    "x": 3.5,
+    "feasible": false,
+    "how": "max-profit",
+    "info": {
+     "decisions": {
+      "amazon_price_per_can": 5.0,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 4.7,
+      "production_run_size": 50000.0,
+      "retail_srp": 4.99
+     },
+     "p_breakeven": 0.4334,
+     "p_velocity": 0.9808,
+     "mean_units": 109082.04202139602,
+     "mean_profit": -7014.937667302089
+    }
+   },
+   {
+    "x": 4.75,
+    "feasible": false,
+    "how": "max-profit",
+    "info": {
+     "decisions": {
+      "amazon_price_per_can": 5.0,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 4.800000000000001,
+      "production_run_size": 50000.0,
+      "retail_srp": 4.99
+     },
+     "p_breakeven": 0.6764,
+     "p_velocity": 0.9982,
+     "mean_units": 145660.0980870545,
+     "mean_profit": 24935.90766901086
+    }
+   },
+   {
+    "x": 5.375,
+    "feasible": true,
+    "how": "volume-opt",
+    "info": {
+     "id": 601,
+     "decisions": {
+      "amazon_price_per_can": 4.3,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 5.0,
+      "production_run_size": 100000.0,
+      "retail_srp": 4.19
+     },
+     "objectives": [
+      215562.56193180295
+     ],
+     "requirements": [
+      0.7264,
+      1.0
+     ],
+     "violations": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "feasible": true,
+     "trials": 5000,
+     "refined": true
+    }
+   },
+   {
+    "x": 5.0625,
+    "feasible": true,
+    "how": "volume-opt",
+    "info": {
+     "id": 601,
+     "decisions": {
+      "amazon_price_per_can": 4.800000000000001,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 5.0,
+      "production_run_size": 50000.0,
+      "retail_srp": 4.99
+     },
+     "objectives": [
+      155481.9428073153
+     ],
+     "requirements": [
+      0.7126,
+      0.9996
+     ],
+     "violations": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "feasible": true,
+     "trials": 5000,
+     "refined": true
+    }
+   },
+   {
+    "x": 4.90625,
+    "feasible": false,
+    "how": "max-profit",
+    "info": {
+     "decisions": {
+      "amazon_price_per_can": 5.0,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 4.800000000000001,
+      "production_run_size": 50000.0,
+      "retail_srp": 4.99
+     },
+     "p_breakeven": 0.6992,
+     "p_velocity": 0.9994,
+     "mean_units": 150127.7438264788,
+     "mean_profit": 28731.032468788962
+    }
+   },
+   {
+    "x": 4.984375,
+    "feasible": true,
+    "how": "max-profit",
+    "info": {
+     "decisions": {
+      "amazon_price_per_can": 5.0,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 5.0,
+      "production_run_size": 50000.0,
+      "retail_srp": 4.99
+     },
+     "p_breakeven": 0.7072,
+     "p_velocity": 0.9994,
+     "mean_units": 152349.5837919534,
+     "mean_profit": 30631.288298279636
+    }
+   },
+   {
+    "x": 4.9453125,
+    "feasible": true,
+    "how": "max-profit",
+    "info": {
+     "decisions": {
+      "amazon_price_per_can": 5.0,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 4.800000000000001,
+      "production_run_size": 50000.0,
+      "retail_srp": 4.99
+     },
+     "p_breakeven": 0.7026,
+     "p_velocity": 0.9994,
+     "mean_units": 151239.0218573785,
+     "mean_profit": 29682.651027160926
+    }
+   }
+  ]
+ ],
+ "cogs": [
+  null,
+  [
+   {
+    "x": 1.0,
+    "feasible": false,
+    "how": "max-profit",
+    "info": {
+     "decisions": {
+      "amazon_price_per_can": 5.0,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 3.7,
+      "production_run_size": 50000.0,
+      "retail_srp": 3.5900000000000003
+     },
+     "p_breakeven": 0.0,
+     "p_velocity": 0.7402,
+     "mean_units": 48102.228240389304,
+     "mean_profit": -85269.58645439455
+    }
+   },
+   {
+    "x": 0.2,
+    "feasible": false,
+    "how": "max-profit",
+    "info": {
+     "decisions": {
+      "amazon_price_per_can": 5.0,
+      "dtc_acquisition_per_month": 0.0,
+      "dtc_price_per_can": 2.6,
+      "production_run_size": 25000.0,
+      "retail_srp": 2.99
+     },
+     "p_breakeven": 0.17,
+     "p_velocity": 0.9002,
+     "mean_units": 70077.91707088047,
+     "mean_profit": -25283.808152773698
+    }
+   }
+  ]
+ ],
+ "sellable12": {
+  "feasible": false,
+  "how": "max-profit",
+  "info": {
+   "decisions": {
+    "amazon_price_per_can": 4.9,
+    "dtc_acquisition_per_month": 0.0,
+    "dtc_price_per_can": 3.9000000000000004,
+    "production_run_size": 100000.0,
+    "retail_srp": 3.5900000000000003
+   },
+   "p_breakeven": 0.0,
+   "p_velocity": 0.7402,
+   "mean_units": 48545.962052157905,
+   "mean_profit": -67368.85008290538
+  }
+ },
+ "budget0_overhead0": {
+  "feasible": false,
+  "how": "max-profit",
+  "info": {
+   "decisions": {
+    "amazon_price_per_can": 5.0,
+    "dtc_acquisition_per_month": 0.0,
+    "dtc_price_per_can": 3.7,
+    "production_run_size": 50000.0,
+    "retail_srp": 3.5900000000000003
+   },
+   "p_breakeven": 0.3714,
+   "p_velocity": 0.7402,
+   "mean_units": 48102.228240389304,
+   "mean_profit": -8269.586454394366
+  }
+ },
+ "plan": {
+  "feasible": false,
+  "how": "max-profit",
+  "info": {
+   "decisions": {
+    "amazon_price_per_can": 5.0,
+    "dtc_acquisition_per_month": 0.0,
+    "dtc_price_per_can": 3.7,
+    "production_run_size": 50000.0,
+    "retail_srp": 3.5900000000000003
+   },
+   "p_breakeven": 0.0,
+   "p_velocity": 0.7402,
+   "mean_units": 48102.228240389304,
+   "mean_profit": -85269.58645439455
+  }
+ }
+}

@@ -1,0 +1,149 @@
+{
+  "title": "Distributor trade-term negotiation: what it takes to meet the brief",
+  "headline": "At $1.50 COGS no term concession works; at $1.20 COGS with a $100k budget it takes at least two concessions at the low end of research ranges, and the result is only just feasible.",
+  "rows": [
+    {
+      "scenario": "Current terms (dist 25%, retail 40%, trade 20%, freight $0.10)",
+      "cogs": "$1.50",
+      "budget": "$100k / $250k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "—",
+      "p_breakeven": "—",
+      "status": "bad"
+    },
+    {
+      "scenario": "Any single concession (best: retailer 30%, floor SRP $4.52)",
+      "cogs": "$1.50",
+      "budget": "$100k / $250k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "—",
+      "p_breakeven": "—",
+      "status": "bad"
+    },
+    {
+      "scenario": "All four concessions (dist 15%, retail 30%, trade 10%, freight $0.05); closest miss at $3.69 / $5.00 / $5.00",
+      "cogs": "$1.50",
+      "budget": "$100k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "116k",
+      "p_velocity": "70%",
+      "p_breakeven": "67%",
+      "status": "bad"
+    },
+    {
+      "scenario": "All four concessions; closest miss at $3.69 / $5.00 / $5.00",
+      "cogs": "$1.50",
+      "budget": "$250k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "116k",
+      "p_velocity": "70%",
+      "p_breakeven": "2%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Current terms",
+      "cogs": "$1.20",
+      "budget": "$100k / $250k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "—",
+      "p_breakeven": "—",
+      "status": "bad"
+    },
+    {
+      "scenario": "Any single concession (best: retailer 30%, floor SRP $3.79)",
+      "cogs": "$1.20",
+      "budget": "$100k / $250k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "—",
+      "p_breakeven": "—",
+      "status": "bad"
+    },
+    {
+      "scenario": "Distributor 15% + retailer 30%",
+      "cogs": "$1.20",
+      "budget": "$100k",
+      "retail_floor": "Yes",
+      "prices": "$3.59 / $3.80 / $4.50",
+      "cans": "145k",
+      "p_velocity": "74%",
+      "p_breakeven": "70%",
+      "status": "warn"
+    },
+    {
+      "scenario": "Retailer 30% + trade 10%",
+      "cogs": "$1.20",
+      "budget": "$100k",
+      "retail_floor": "Yes",
+      "prices": "$3.49 / $4.00 / $4.50",
+      "cans": "143k",
+      "p_velocity": "78%",
+      "p_breakeven": "70%",
+      "status": "warn"
+    },
+    {
+      "scenario": "Distributor 15% + trade 10%",
+      "cogs": "$1.20",
+      "budget": "$100k",
+      "retail_floor": "Yes",
+      "prices": "$3.49 / $4.10 / $4.90",
+      "cans": "138k",
+      "p_velocity": "78%",
+      "p_breakeven": "70%",
+      "status": "warn"
+    },
+    {
+      "scenario": "Distributor 20% + retailer 30%",
+      "cogs": "$1.20",
+      "budget": "$100k",
+      "retail_floor": "Yes",
+      "prices": "$3.59 / $4.20 / $4.90",
+      "cans": "133k",
+      "p_velocity": "74%",
+      "p_breakeven": "70%",
+      "status": "warn"
+    },
+    {
+      "scenario": "Retailer 30% + trade 15%",
+      "cogs": "$1.20",
+      "budget": "$100k",
+      "retail_floor": "Yes",
+      "prices": "$3.59 / $4.20 / $4.90",
+      "cans": "133k",
+      "p_velocity": "74%",
+      "p_breakeven": "70%",
+      "status": "warn"
+    },
+    {
+      "scenario": "All four concessions",
+      "cogs": "$1.20",
+      "budget": "$100k",
+      "retail_floor": "Yes",
+      "prices": "$2.99 / $3.70 / $4.30",
+      "cans": "170k",
+      "p_velocity": "90%",
+      "p_breakeven": "71%",
+      "status": "good"
+    },
+    {
+      "scenario": "All four concessions; closest miss at $3.69 / $5.00 / $5.00",
+      "cogs": "$1.20",
+      "budget": "$250k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "116k",
+      "p_velocity": "70%",
+      "p_breakeven": "10%",
+      "status": "bad"
+    }
+  ]
+}

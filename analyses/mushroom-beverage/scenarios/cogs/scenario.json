@@ -1,0 +1,61 @@
+{
+  "title": "COGS × launch budget feasibility frontier (distributor model)",
+  "headline": "Negotiate co-packer COGS to $0.90 or below and keep launch spend at or under $100k; at $0.94+ COGS or a $250k budget no prices meet the brief.",
+  "rows": [
+    {
+      "scenario": "$0 budget, highest feasible COGS",
+      "cogs": "$0.90",
+      "budget": "$0",
+      "retail_floor": "Yes",
+      "prices": "$3.59 / $2.50 / $2.90",
+      "cans": "230k",
+      "p_velocity": "74%",
+      "p_breakeven": "100%",
+      "status": "warn"
+    },
+    {
+      "scenario": "$50k budget, highest feasible COGS",
+      "cogs": "$0.90",
+      "budget": "$50k",
+      "retail_floor": "Yes",
+      "prices": "$3.59 / $2.50 / $2.90",
+      "cans": "230k",
+      "p_velocity": "74%",
+      "p_breakeven": "87%",
+      "status": "good"
+    },
+    {
+      "scenario": "$100k budget, highest feasible COGS",
+      "cogs": "$0.90",
+      "budget": "$100k",
+      "retail_floor": "Yes",
+      "prices": "$3.59 / $3.20 / $3.60",
+      "cans": "175k",
+      "p_velocity": "74%",
+      "p_breakeven": "71%",
+      "status": "warn"
+    },
+    {
+      "scenario": "$0–100k budget, first infeasible COGS",
+      "cogs": "$0.94",
+      "budget": "$0–100k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "69% max",
+      "p_breakeven": "82–100% max",
+      "status": "bad"
+    },
+    {
+      "scenario": "$250k budget, no feasible COGS (lowest tested)",
+      "cogs": "$0.80",
+      "budget": "$250k",
+      "retail_floor": "Yes",
+      "prices": "Infeasible",
+      "cans": "—",
+      "p_velocity": "83% max",
+      "p_breakeven": "16% max",
+      "status": "bad"
+    }
+  ]
+}

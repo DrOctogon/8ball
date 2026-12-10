@@ -1,0 +1,92 @@
+{
+ "batch2_yield": 0.87678125,
+ "copack_per_can": 0.6373126136080123,
+ "cans_per_can": 0.4270620522507752,
+ "cans_per_can_used_only": 0.32,
+ "juice_per_can": 0.2601846241579641,
+ "documented_per_can": 1.3245592900167518,
+ "other_ingr_per_can_central": 0.5838115265352675,
+ "other_ingr_per_can_high": 0.8439961506932316,
+ "cogs_central": 1.9083708165520192,
+ "cogs_high": 2.168555440709983,
+ "batch_cash_documented": 37163.16,
+ "batch_cash_central": 53543.16,
+ "batch3_documented_full_yield": 1.2263784375,
+ "batch3_central_full_yield": 1.7382534375
+}
+
+owner_facts: run 10000, cogs None
+  m18_amazon5    P= 36.6%  profit p10/50/90   -18,291    -4,743    15,848  cans mean  51,236  cash p50/p90  22,211  30,764
+  m24_amazon5    P= 53.9%  profit p10/50/90   -19,765     1,892    32,143  cans mean  77,183  cash p50/p90  22,690  31,711
+  m36_amazon5    P= 66.6%  profit p10/50/90   -23,252    14,701    65,870  cans mean 129,075  cash p50/p90  23,453  33,576
+  m18_amazon350  P= 15.9%  profit p10/50/90   -21,146   -11,118     3,049  cans mean  61,678  cash p50/p90  26,975  33,083
+  m24_amazon350  P= 33.8%  profit p10/50/90   -24,054    -7,258    16,144  cans mean  91,104  cash p50/p90  27,907  34,350
+  m36_amazon350  P= 50.9%  profit p10/50/90   -31,142       530    44,090  cans mean 149,958  cash p50/p90  28,759  39,141
+  contribution/can: self-dist 0.583 distributor 0.412 dtc 2.333 amazon@5 1.675
+
+documented_only: run 28057, cogs 1.3245592900167518
+  m18_amazon5    P=  3.5%  profit p10/50/90   -35,109   -23,734    -7,935  cans mean  51,236  cash p50/p90  60,831  74,573
+  m24_amazon5    P=  4.4%  profit p10/50/90   -42,675   -28,785    -8,472  cans mean  77,183  cash p50/p90  64,755  82,041
+  m36_amazon5    P=  5.6%  profit p10/50/90   -57,891   -38,958    -9,264  cans mean 129,075  cash p50/p90  73,768  96,470
+  m18_amazon350  P=  0.0%  profit p10/50/90   -41,834   -34,770   -24,951  cans mean  61,678  cash p50/p90  71,229  83,189
+  m24_amazon350  P=  0.0%  profit p10/50/90   -51,140   -43,085   -33,052  cans mean  91,104  cash p50/p90  79,757  92,377
+  m36_amazon350  P=  0.0%  profit p10/50/90   -69,778   -59,743   -47,800  cans mean 149,958  cash p50/p90  96,165 110,437
+  contribution/can: self-dist 0.158 distributor -0.012 dtc 1.908 amazon@5 1.250
+
+batch3_full_yield: run 32000, cogs 1.7382534375
+  m18_amazon5    P=  0.0%  profit p10/50/90   -67,117   -44,313   -22,131  cans mean  51,236  cash p50/p90  95,297 123,303
+  m24_amazon5    P=  0.0%  profit p10/50/90   -92,347   -59,040   -28,496  cans mean  77,183  cash p50/p90 109,040 148,213
+  m36_amazon5    P=  0.0%  profit p10/50/90  -142,660   -88,340   -41,729  cans mean 129,075  cash p50/p90 138,782 199,068
+  m18_amazon350  P=  0.0%  profit p10/50/90   -81,666   -59,855   -36,786  cans mean  61,678  cash p50/p90 107,031 140,108
+  m24_amazon350  P=  0.0%  profit p10/50/90  -112,021   -79,787   -48,409  cans mean  91,104  cash p50/p90 128,890 168,968
+  m36_amazon350  P=  0.0%  profit p10/50/90  -172,752  -119,666   -72,499  cans mean 149,958  cash p50/p90 170,409 229,643
+  contribution/can: self-dist -0.255 distributor -0.426 dtc 1.495 amazon@5 0.837
+
+central: run 28057, cogs 1.9083708165520192
+  m18_amazon5    P=  0.0%  profit p10/50/90   -80,979   -51,929   -24,853  cans mean  51,236  cash p50/p90  98,871 136,381
+  m24_amazon5    P=  0.0%  profit p10/50/90  -114,084   -70,387   -32,121  cans mean  77,183  cash p50/p90 119,296 168,343
+  m36_amazon5    P=  0.0%  profit p10/50/90  -180,156  -107,319   -47,935  cans mean 129,075  cash p50/p90 154,791 234,496
+  m18_amazon350  P=  0.0%  profit p10/50/90   -98,130   -69,305   -40,374  cans mean  61,678  cash p50/p90 120,235 152,083
+  m24_amazon350  P=  0.0%  profit p10/50/90  -136,965   -93,787   -53,839  cans mean  91,104  cash p50/p90 143,789 192,087
+  m36_amazon350  P=  0.0%  profit p10/50/90  -215,013  -142,903   -79,835  cans mean 149,958  cash p50/p90 191,743 269,702
+  contribution/can: self-dist -0.426 distributor -0.596 dtc 1.324 amazon@5 0.667
+
+high: run 28057, cogs 2.168555440709983
+  m18_amazon5    P=  0.0%  profit p10/50/90  -103,592   -64,117   -29,525  cans mean  51,236  cash p50/p90 114,545 166,009
+  m24_amazon5    P=  0.0%  profit p10/50/90  -149,261   -88,765   -38,412  cans mean  77,183  cash p50/p90 142,665 208,798
+  m36_amazon5    P=  0.0%  profit p10/50/90  -240,281  -138,469   -57,097  cans mean 129,075  cash p50/p90 190,561 300,296
+  m18_amazon350  P=  0.0%  profit p10/50/90  -124,097   -84,639   -46,751  cans mean  61,678  cash p50/p90 142,136 181,363
+  m24_amazon350  P=  0.0%  profit p10/50/90  -176,260  -116,470   -62,495  cans mean  91,104  cash p50/p90 172,990 236,091
+  m36_amazon350  P=  0.0%  profit p10/50/90  -280,731  -179,729   -92,841  cans mean 149,958  cash p50/p90 235,545 342,706
+  contribution/can: self-dist -0.686 distributor -0.856 dtc 1.064 amazon@5 0.406
+
+starting stock (Amazon $5): P(profit) | P(cash >= 0) | profit p50 | cash p50 | peak cash p50/p90 | runs p50
+  documented_only/none                   m18:   3.5% |   0.1% |   -23,734 |   -46,762 |  60,831  74,573 | 2
+  documented_only/none                   m24:   4.4% |   0.6% |   -28,785 |   -50,894 |  64,755  82,041 | 3
+  documented_only/none                   m36:   5.6% |   1.1% |   -38,958 |   -61,995 |  73,768  96,470 | 5
+  documented_only/batch2_7k              m18:   3.6% |   1.5% |   -22,907 |   -38,932 |  50,668  64,616 | 2
+  documented_only/batch2_7k              m24:   4.5% |   1.6% |   -28,203 |   -42,244 |  55,398  71,897 | 3
+  documented_only/batch2_7k              m36:   5.5% |   2.4% |   -38,563 |   -52,007 |  64,050  86,246 | 5
+  documented_only/batch2_7k_plus_batch3  m18:   3.3% |  42.7% |   -24,558 |    -3,217 |  14,979  28,936 | 1
+  documented_only/batch2_7k_plus_batch3  m24:   4.1% |  36.7% |   -29,802 |    -6,634 |  19,679  36,314 | 2
+  documented_only/batch2_7k_plus_batch3  m36:   5.4% |  24.5% |   -39,970 |   -16,418 |  28,341  50,666 | 4
+  central/none                           m18:   0.0% |   0.0% |   -51,929 |   -85,604 |  98,871 136,381 | 2
+  central/none                           m24:   0.0% |   0.0% |   -70,387 |  -105,427 | 119,296 168,343 | 3
+  central/none                           m36:   0.0% |   0.0% |  -107,319 |  -142,952 | 154,791 234,496 | 5
+  central/batch2_7k                      m18:   0.0% |   0.0% |   -51,087 |   -73,595 |  86,769 121,089 | 2
+  central/batch2_7k                      m24:   0.0% |   0.0% |   -69,625 |   -91,245 | 104,993 155,692 | 3
+  central/batch2_7k                      m36:   0.0% |   0.0% |  -106,642 |  -129,408 | 142,012 221,163 | 5
+  central/batch2_7k_plus_batch3          m18:   0.0% |  21.4% |   -52,575 |   -21,422 |  34,679  68,500 | 1
+  central/batch2_7k_plus_batch3          m24:   0.0% |  13.6% |   -70,974 |   -39,282 |  52,499 103,330 | 2
+  central/batch2_7k_plus_batch3          m36:   0.0% |   7.0% |  -108,034 |   -77,175 |  89,644 168,781 | 4
+
+sweep (28,057-can runs, Amazon $5):
+  $0.90: m18  42.0%  m24  56.5%  m36  66.9%
+  $1.00: m18  27.5%  m24  39.9%  m36  53.6%
+  $1.10: m18  15.7%  m24  23.5%  m36  33.5%
+  $1.20: m18   8.5%  m24  11.5%  m36  16.1%
+  $1.30: m18   4.3%  m24   5.3%  m36   6.7%
+  $1.40: m18   2.0%  m24   2.4%  m36   2.8%
+  $1.60: m18   0.4%  m24   0.4%  m36   0.4%
+  $1.80: m18   0.0%  m24   0.0%  m36   0.0%
+  $2.00: m18   0.0%  m24   0.0%  m36   0.0%

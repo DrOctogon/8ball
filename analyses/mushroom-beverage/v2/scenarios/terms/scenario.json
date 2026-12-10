@@ -1,0 +1,105 @@
+{
+  "title": "Mushroom beverage v2, terms scenario: trade terms and self-distribution cost vs the first-run ($1.30) retail floor at $3.49 SRP",
+  "headline": "Self-distribution clears the first-run $0.25 floor once route cost is at most $0.23, trade is at most 12%, or the retailer margin is at most 32.7%. The distributor route clears it only with retailer 30%, trade 10% and distributor 20%. Terms move P(profit at m18 > 0) from 15% to 63%, against a base of 37%; none reaches 70%. The distributor margin is the lever that matters; route cost moves P by 1 point or less.",
+  "rows": [
+    {
+      "scenario": "Owner terms: retailer 35%, trade 15%, route $0.30, distributor 25% (work/run-base.json; optimize 0 of 600 feasible)",
+      "cogs": "$1.30 first run / $0.90 after",
+      "budget": "$0",
+      "retail_floor": "First run: No (self $0.18 / dist $0.01)",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "37%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Route cost $0.23 (work/run-selfcost-0.23.json; 0 of 600 feasible)",
+      "cogs": "$1.30 / $0.90",
+      "budget": "$0",
+      "retail_floor": "First run: self Yes $0.25 / dist No $0.01",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "37%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Route cost $0.15 (work/run-selfcost-0.15.json; 0 of 600 feasible)",
+      "cogs": "$1.30 / $0.90",
+      "budget": "$0",
+      "retail_floor": "First run: self Yes $0.33 / dist No $0.01",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "37%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Trade 10% (work/run-trade-10.json; 0 of 600 feasible)",
+      "cogs": "$1.30 / $0.90",
+      "budget": "$0",
+      "retail_floor": "First run: self Yes $0.30 / dist No $0.10",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "46%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Retailer 30% (work/run-retailer-30.json; 0 of 600 feasible)",
+      "cogs": "$1.30 / $0.90",
+      "budget": "$0",
+      "retail_floor": "First run: self Yes $0.33 / dist No $0.12",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "49%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Distributor 20% (work/run-distributor-20.json; 0 of 600 feasible)",
+      "cogs": "$1.30 / $0.90",
+      "budget": "$0",
+      "retail_floor": "First run: No (self $0.18 / dist $0.11)",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "46%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Retailer 30% + trade 10% + distributor 20%, route $0.30 (work/run-both-routes-clear.json; 0 of 600 feasible; also meets every strict $1.30 floor); first-run floors met, P(profit) still < 70%",
+      "cogs": "$1.30 / $0.90",
+      "budget": "$0",
+      "retail_floor": "First run: Yes (self $0.45 / dist $0.32)",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "63%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Best grid terms: retailer 30%, trade 10%, route $0.15, distributor 20% (work/run-best-terms.json; 0 of 600 feasible); first-run floors met, P(profit) still < 70%",
+      "cogs": "$1.30 / $0.90",
+      "budget": "$0",
+      "retail_floor": "First run: Yes (self $0.60 / dist $0.32)",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "63%",
+      "status": "bad"
+    },
+    {
+      "scenario": "Worst grid terms: retailer 40%, trade 20%, route $0.50, distributor 30% (work/grid/run-r40-t20-s0.50-d30.json; optimize: $0.90 retail floors fail, nothing simulated)",
+      "cogs": "$1.30 / $0.90",
+      "budget": "$0",
+      "retail_floor": "No, even at $0.90 (self $0.13 / dist $0.14)",
+      "prices": "$3.49 / $4.90 (no ads) / $5.00",
+      "cans": "51k",
+      "p_velocity": "78%",
+      "p_breakeven": "15%",
+      "status": "bad"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+story_id: e43s05
+title: winery-club-acquisition-mix
+spec: e43s05-acquisition-mix.md
+status: done
+bcps: 1
+risk: P3
+tasks:
+  - id: 1
+    description: "Write the template, its hand check and seed-7 results"
+    verify: "8ball validate --strict; 8ball run --seed 7; independent recomputation"
+    risk: P3
+    status: done
+  - id: 2
+    description: "Register, test and document it"
+    verify: "cargo test -p eightball-templates -p eightball-cli"
+    risk: P3
+    status: done

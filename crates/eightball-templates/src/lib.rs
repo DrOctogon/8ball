@@ -170,6 +170,10 @@ pub const TEMPLATES: &[Template] = &[
         "winery-club-acquisition-mix",
         "Wine: club sign-up budget across tasting room, events, ads and referrals"
     ),
+    t!(
+        "winery-club-loyalty-points",
+        "Wine: club loyalty points, four designs against no programme (scenarios, VOI)"
+    ),
     // End of wine club.
     t!(
         "beverage-retail-launch",

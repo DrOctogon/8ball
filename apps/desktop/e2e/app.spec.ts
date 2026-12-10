@@ -1275,7 +1275,7 @@ test("template gallery searches, filters by category and opens a template", asyn
   // Wine: the winery and wine club templates and a link to the winery tutorial.
   await expect(gallery.getByRole("link", { name: "Tutorial" })).toHaveCount(0);
   await gallery.getByRole("group", { name: "Category" }).getByRole("button", { name: "Wine", exact: true }).click();
-  await expect(cards).toHaveCount(10);
+  await expect(cards).toHaveCount(11);
   await expect(gallery.locator('.template-card[data-template="winery-frost-yield-risk"]')).toContainText("Wine");
   await expect(gallery.getByRole("link", { name: "Tutorial" })).toHaveAttribute("href", /docs\/guide\/tutorial-winery\.md$/);
   expect(serious(await new AxeBuilder({ page }).include(".gallery-dialog").analyze())).toEqual([]);

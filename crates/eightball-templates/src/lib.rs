@@ -149,6 +149,28 @@ pub const TEMPLATES: &[Template] = &[
         "winery-packaging-cost-lock",
         "Wine: lock the glass bottle price or buy at market (BLS PPI)"
     ),
+    // Wine club retention and growth (e43).
+    t!(
+        "winery-club-growth-ltv",
+        "Wine: club growth, member lifetime value and payback (monthly)"
+    ),
+    t!(
+        "winery-club-design",
+        "Wine: club design, discount, shipments and skips (Pareto front)"
+    ),
+    t!(
+        "winery-club-retention-spend",
+        "Wine: club retention spend on onboarding, events and outreach (VOI)"
+    ),
+    t!(
+        "winery-club-tiers",
+        "Wine: club tiers and offering downgrades instead of cancellations"
+    ),
+    t!(
+        "winery-club-acquisition-mix",
+        "Wine: club sign-up budget across tasting room, events, ads and referrals"
+    ),
+    // End of wine club.
     t!(
         "beverage-retail-launch",
         "Beverage: functional drink retail launch (region first or national, decision tree)"

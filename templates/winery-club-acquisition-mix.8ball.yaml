@@ -1,0 +1,132 @@
+# Wine club acquisition mix: the US winery of winery-club-growth-ltv has up to $12,000 a month to
+# sign up club members. Where should it go: the tasting room (staff commission, waived tasting
+# fee, welcome gift), events (winemaker dinners, festivals), online ads or member referrals
+# (a credit for the referring member)? Each source has its own cost per member, a limit on how
+# many members it can bring a month, and its own member quality (churn).
+#
+# Mechanics (monthly, 60 months). Each source signs up budget / cost per member a month, at most
+# its capacity, and the winery pays its cost per member signed: tasting room $100 (at most
+# visitors × join rate, 75 a month at a 3% join rate), events $150 (30), referrals $80 (20), ads
+# an uncertain cost (100). Members from each source leave at that source's yearly churn (one rate
+# for all tenures, monthly 1 − (1 − churn)^(1/12)): tasting room 25%, events uncertain, referrals
+# 18%, ads uncertain; today's 3,000 members at 18%. Margin $168.82 a case, one case a member a
+# year spread evenly over the months; contribution less sign-up spend and the fixed club cost.
+# NPV at 10% a year (illustrative). The budgets are caps in steps; their sum must stay within
+# $12,000.
+#
+# Hand check (assumptions at their modes: join rate 3%, events churn 30%, ads $250 a member and
+# 45% churn). A member signed in month 1 brings over 60 months, discounted, $378.85 (tasting
+# room), $338.17 (events), $444.29 (referrals) and $240.90 (ads) of margin: less its cost $278.85,
+# $188.17, $364.29 and −$9.10. Ads do not pay within five years; per dollar, referrals (5.6 ×
+# their cost), the tasting room (3.8 ×) and events (2.3 ×) fill in that order. Best mix at the
+# modes: tasting room $7,500, events $1,500, referrals $1,600, no ads
+# ($10,600 a month; events at $3,000 would break the $12,000 cap): NPV $1,914,696, 4,578 members.
+#
+# Results (seed 7; a plain run spends nothing: NPV ≈ $1.07M and the club shrinks to ≈ 1,112
+# members). `8ball optimize MODEL` searches the 144 budget combinations and picks the same mix:
+# tasting room $7,500, events $1,500, referrals $1,600, no ads: NPV ≈ $1.886M (P5 ≈ $1.78M),
+# ≈ 4,463 members at year 5, sign-up spend ≈ $10,270 a month (less than $10,600 when the tasting
+# room's capacity is below 75). Fill the tasting room and the referral programme first, add
+# events with what is left, and leave online ads until a test shows members from ads cost less
+# or stay longer.
+#
+# Where the numbers come from: every number is an illustrative assumption, not from a survey or a
+# vendor benchmark: costs per member, capacities and churn by source, the budget cap, and the club
+# economics of winery-club-growth-ltv.
+schema: 8ball/v0
+name: Wine club acquisition mix
+description: Where a 20,000-case US winery should spend its monthly club sign-up budget — tasting room, events, online ads or member referrals, each with its own cost per member, capacity and churn; the mix that maximizes 5-year NPV.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4305
+
+timeline: { periods: 60, start: 1 }   # months
+
+inputs:
+  starting_members: 3000
+  starting_churn: 0.18            # a year, current members (past their first year)
+  visitors_per_month: 2500
+  shelf_price_per_bottle: 30
+  club_discount: 0.15
+  cases_per_member: 1             # four shipments of three bottles a year
+  shipping_subsidy: 25            # per case
+  compliance_per_case: 8
+  card_fee_rate: 0.03
+  production_cost: 95             # per case
+  club_fixed: 60000               # a year
+  # Cost per member and sign-ups a month at most, by source.
+  tasting_cost: 100               # staff commission, waived tasting fee, welcome gift
+  events_cost: 150                # winemaker dinners and festivals, per member signed
+  events_capacity: 30
+  referral_cost: 80               # credit to the referring member and a gift
+  referral_capacity: 20
+  ads_capacity: 100
+  # Yearly churn of the members each source brings.
+  tasting_churn: 0.25
+  referral_churn: 0.18
+  discount_rate: 0.10             # annual
+
+assumptions:
+  join_rate:
+    label: Share of tasting-room visitors who join (sets the tasting room's capacity)
+    dist: { type: triangular, min: 0.02, mode: 0.03, max: 0.045 }
+  events_churn:
+    label: Share of members signed at events who leave each year
+    dist: { type: triangular, min: 0.22, mode: 0.30, max: 0.42 }
+  ads_cost:
+    label: Online ad spend per member signed
+    dist: { type: triangular, min: 150, mode: 250, max: 400 }
+  ads_churn:
+    label: Share of members signed through online ads who leave each year
+    dist: { type: triangular, min: 0.35, mode: 0.45, max: 0.60 }
+
+decisions:
+  tasting_budget: { type: discrete, values: [0, 2500, 5000, 7500] }
+  events_budget: { type: discrete, values: [0, 1500, 3000, 4500] }
+  referral_budget: { type: discrete, values: [0, 800, 1600] }
+  ads_budget: { type: discrete, values: [0, 5000, 10000] }
+
+formulas:
+  case_price: 12 * shelf_price_per_bottle
+  margin_per_case: case_price * (1 - club_discount) * (1 - card_fee_rate) - shipping_subsidy - compliance_per_case - production_cost
+  monthly_rate: (1 + discount_rate) ^ (1 / 12) - 1
+  # Sign-ups a month: what the budget buys, up to the source's capacity; spend is paid per member.
+  tasting_joins: MIN(tasting_budget / tasting_cost, visitors_per_month * join_rate)
+  events_joins: MIN(events_budget / events_cost, events_capacity)
+  referral_joins: MIN(referral_budget / referral_cost, referral_capacity)
+  ads_joins: MIN(ads_budget / ads_cost, ads_capacity)
+  acquisition_spend: tasting_joins * tasting_cost + events_joins * events_cost + referral_joins * referral_cost + ads_joins * ads_cost
+  # Members from each source, each with its own yearly churn.
+  current_members: PREV(current_members, starting_members) * (1 - starting_churn) ^ (1 / 12)
+  tasting_members: PREV(tasting_members, 0) * (1 - tasting_churn) ^ (1 / 12) + tasting_joins
+  events_members: PREV(events_members, 0) * (1 - events_churn) ^ (1 / 12) + events_joins
+  referral_members: PREV(referral_members, 0) * (1 - referral_churn) ^ (1 / 12) + referral_joins
+  ads_members: PREV(ads_members, 0) * (1 - ads_churn) ^ (1 / 12) + ads_joins
+  members: current_members + tasting_members + events_members + referral_members + ads_members
+  contribution: members * cases_per_member * margin_per_case / 12 - acquisition_spend - club_fixed / 12
+  npv: NPV(monthly_rate, contribution)
+
+outputs:
+  npv:
+    label: 5-year NPV of club contribution after sign-up spend (10% a year)
+    format: currency
+    risk: { confidence: 0.95 }
+  members:
+    label: Club members at the end of the month
+  acquisition_spend:
+    label: Sign-up spend a month
+    format: currency
+
+optimize:
+  objectives:
+    - maximize: { output: npv, stat: mean }
+  constraints:
+    - "tasting_budget + events_budget + referral_budget + ads_budget <= 12000"   # a month, all sources
+
+meta:
+  created_by: human
+  tags: [template, winery, wine, club, dtc, acquisition, budget, timeline, optimization]

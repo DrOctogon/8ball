@@ -1,0 +1,141 @@
+# Wine club tiers and downgrades: the US winery of winery-club-growth-ltv runs three club tiers of
+# four shipments a year: 3 bottles (1 case a year, 15% off), 6 bottles (2 cases, 20% off) and 12
+# bottles (4 cases, 25% off). Some members who would cancel a 6- or 12-bottle membership would
+# stay on a smaller tier if offered one. Is offering downgrades worth it, given that some members
+# who would have stayed downgrade too, and how does the tier mix change?
+#
+# Mechanics (monthly, 60 months). 3,000 members today and all new members split 60% / 30% / 10%
+# over the tiers. Each tier loses members at its own yearly churn (one rate for all tenures,
+# converted to a monthly rate 1 − (1 − churn)^(1/12); the first-year split is in
+# winery-club-growth-ltv). With downgrades offered, the downgrade share of a 6- or 12-bottle
+# tier's leavers moves to the next smaller tier instead, and members who would have stayed move
+# down at the casual-downgrade rate (monthly from yearly the same way). Margin a case = 360 ×
+# (1 − tier discount) × 0.97 − 25 − 8 − 95: $168.82, $151.36 and $133.90; a member earns cases a
+# year × margin, spread evenly over the months. Contribution less $100 per new member and the
+# fixed club cost; NPV at 10% a year (illustrative).
+#
+# Hand check (assumptions at their modes: join rate 3%; churn 25%, 28%, 33%; downgrade share 30%;
+# casual downgrades 3%). With downgrades: NPV $2,350,826, 3,268 members at year 5, mix 66.6% /
+# 26.6% / 6.8%. Without: $2,233,980, 2,960 members, 63.4% / 28.6% / 8.0%. Value of offering
+# downgrades: $116,846.
+#
+# Results (seed 7; a plain run offers downgrades). `8ball decision-table MODEL --vars
+# offer_downgrades --output npv`: NPV ≈ $2.37M with downgrades and ≈ $2.24M without, a value of
+# ≈ $121,000 over 5 years with the same random numbers; members at year 5 ≈ 3,349 against ≈ 3,021.
+# The 5th percentile rises too (≈ $2.02M against ≈ $1.91M). Tier mix at year 5 with downgrades
+# ≈ 66.7% / 26.6% / 6.7% (without ≈ 63.0% / 28.9% / 8.1%; today 60% / 30% / 10%): the club drifts
+# towards the small tier either way, a little faster with downgrades, but keeps more members. Offer
+# downgrades.
+#
+# Where the numbers come from: every number is an illustrative assumption, not from a survey or a
+# vendor benchmark: tier sizes, discounts and mix, churn by tier, the downgrade and
+# casual-downgrade shares, and the join rate and costs of winery-club-growth-ltv.
+schema: 8ball/v0
+name: Wine club tiers and downgrades
+description: Three-, six- and twelve-bottle club tiers at a 20,000-case US winery — should members who would cancel be offered a smaller tier instead? 5-year NPV with and without downgrades, and the tier mix.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4304
+
+timeline: { periods: 60, start: 1 }   # months
+
+inputs:
+  starting_members: 3000
+  visitors_per_month: 2500
+  shelf_price_per_bottle: 30
+  # Tiers: bottles a shipment, four shipments a year.
+  cases_3: 1
+  cases_6: 2
+  cases_12: 4
+  discount_3: 0.15
+  discount_6: 0.20
+  discount_12: 0.25
+  mix_3: 0.6                      # share of new and current members in each tier
+  mix_6: 0.3
+  mix_12: 0.1
+  shipping_subsidy: 25            # per case
+  compliance_per_case: 8
+  card_fee_rate: 0.03
+  production_cost: 95             # per case
+  acquisition_cost: 100           # per new member
+  club_fixed: 60000               # a year
+  discount_rate: 0.10             # annual
+
+assumptions:
+  join_rate:
+    label: Share of tasting-room visitors who join the club
+    dist: { type: triangular, min: 0.02, mode: 0.03, max: 0.045 }
+  churn_3:
+    label: Share of 3-bottle members who leave each year
+    dist: { type: triangular, min: 0.18, mode: 0.25, max: 0.35 }
+  churn_6:
+    label: Share of 6-bottle members who leave each year
+    dist: { type: triangular, min: 0.20, mode: 0.28, max: 0.38 }
+  churn_12:
+    label: Share of 12-bottle members who leave each year
+    dist: { type: triangular, min: 0.24, mode: 0.33, max: 0.45 }
+  downgrade_share:
+    label: Share of 6- and 12-bottle members about to cancel who take the next smaller tier instead
+    dist: { type: triangular, min: 0.15, mode: 0.30, max: 0.50 }
+  casual_downgrade:
+    label: Share of 6- and 12-bottle members a year who would have stayed but downgrade because they can
+    dist: { type: triangular, min: 0, mode: 0.03, max: 0.08 }
+
+decisions:
+  offer_downgrades: { type: discrete, values: [1, 0] }
+
+formulas:
+  case_price: 12 * shelf_price_per_bottle
+  margin_3: case_price * (1 - discount_3) * (1 - card_fee_rate) - shipping_subsidy - compliance_per_case - production_cost
+  margin_6: case_price * (1 - discount_6) * (1 - card_fee_rate) - shipping_subsidy - compliance_per_case - production_cost
+  margin_12: case_price * (1 - discount_12) * (1 - card_fee_rate) - shipping_subsidy - compliance_per_case - production_cost
+  monthly_rate: (1 + discount_rate) ^ (1 / 12) - 1
+  # Monthly rates from the yearly ones.
+  leave_3: 1 - (1 - churn_3) ^ (1 / 12)
+  leave_6: 1 - (1 - churn_6) ^ (1 / 12)
+  leave_12: 1 - (1 - churn_12) ^ (1 / 12)
+  casual: offer_downgrades * (1 - (1 - casual_downgrade) ^ (1 / 12))
+  saved: offer_downgrades * downgrade_share
+  joins: visitors_per_month * join_rate
+  # Last month's members less leavers and downgrades, plus sign-ups and downgrades from the tier above.
+  members_12: PREV(members_12, starting_members * mix_12) * (1 - leave_12 - casual) + joins * mix_12
+  members_6: PREV(members_6, starting_members * mix_6) * (1 - leave_6 - casual) + joins * mix_6 + PREV(members_12, starting_members * mix_12) * (leave_12 * saved + casual)
+  members_3: PREV(members_3, starting_members * mix_3) * (1 - leave_3) + joins * mix_3 + PREV(members_6, starting_members * mix_6) * (leave_6 * saved + casual)
+  members: members_3 + members_6 + members_12
+  share_12: members_12 / members
+  share_6: members_6 / members
+  share_3: members_3 / members
+  cases: members_3 * cases_3 + members_6 * cases_6 + members_12 * cases_12
+  contribution: (members_3 * cases_3 * margin_3 + members_6 * cases_6 * margin_6 + members_12 * cases_12 * margin_12) / 12 - joins * acquisition_cost - club_fixed / 12
+  npv: NPV(monthly_rate, contribution)
+
+outputs:
+  npv:
+    label: 5-year NPV of club contribution (10% a year)
+    format: currency
+    risk: { confidence: 0.95 }
+  members:
+    label: Club members at the end of the month
+  cases:
+    label: Club cases a year at the month's membership
+  share_3:
+    label: Share of members in the 3-bottle tier
+    format: percent
+  share_6:
+    label: Share of members in the 6-bottle tier
+    format: percent
+  share_12:
+    label: Share of members in the 12-bottle tier
+    format: percent
+
+optimize:
+  objectives:
+    - maximize: { output: npv, stat: mean }
+
+meta:
+  created_by: human
+  tags: [template, winery, wine, club, dtc, churn, tiers, timeline, optimization]

@@ -1,0 +1,128 @@
+# Wine club design: for the US winery of winery-club-growth-ltv (3,000 club members, tasting-room
+# sign-ups), which member discount (10-25%), how many three-bottle shipments a year (2, 4 or 6)
+# and whether members may skip or customise a shipment? A deeper discount earns less a case but
+# signs up and keeps more members; more shipments sell more wine per member but put off more of
+# them; skipping keeps members but ships less. Two goals: 5-year NPV and members at year 5.
+#
+# Mechanics (monthly, 60 months, the pools of winery-club-growth-ltv with the year's margin spread
+# evenly over the months). Against today's design (15%, four shipments, no skip), each 5 points of
+# extra discount raises sign-ups by 15% and multiplies churn by (1 − discount effect); two
+# shipments multiply sign-ups by 1.25 and churn by 0.85, six by 0.75 and 1.5; allowing skips
+# raises sign-ups by 10%, multiplies churn by (1 − skip effect), ships (1 − skip share) of the
+# shipments and costs $5 a member a year. The churn factor applies to first-year and tenured churn
+# and to today's members. Margin a case = 360 × (1 − discount) × 0.97 − 25 − 8 − 95: $186.28,
+# $168.82, $151.36 and $133.90 at 10%, 15%, 20% and 25%. NPV at 10% a year (illustrative).
+#
+# Hand check (assumptions at their modes; discount effect 8%, skip effect 20%, skip share 10%).
+# Today's design: NPV $1,565,444, 3,335 members after 5 years. 10% discount, six shipments, skips:
+# churn factor (1 + 0.08) × 1.5 × 0.8 = 1.296, sign-ups 75 × 0.85 × 0.75 × 1.1 = 52.59 a month,
+# 6 × 3 / 12 × 0.9 = 1.35 cases a member a year: NPV $1,923,332, 2,014 members. 15%, four
+# shipments, skips: churn factor 0.8, 82.5 sign-ups, 0.9 cases: NPV $1,522,145, 4,232 members.
+#
+# Results (seed 7; a plain run uses the first values: 10% discount, two shipments, skips allowed,
+# NPV ≈ $0.53M). Today's design: NPV ≈ $1.55M, 3,355 members. `8ball optimize MODEL` searches all
+# 24 designs and prints the Pareto front of mean NPV against mean members at year 5: 13 designs,
+# from 10%, six shipments and skips (NPV ≈ $1.82M, 1,948 members: the club shrinks, each member
+# buys more) to 25%, two shipments and skips (≈ $0.22M, 7,338 members). On the way: 10%, four
+# shipments, skips ≈ $1.53M and 3,577 members; 15%, four shipments, skips ≈ $1.46M and 4,228.
+# Going from the NPV end to 15%/four/skips gives up ≈ $357,000 of NPV for ≈ 2,279 more members,
+# about $157 a member. Risk: `8ball decision-table MODEL --vars club_discount,shipments_per_year
+# --output npv --stat percentile --p 0.05` (skips allowed) puts the best 5th percentile at 10%
+# and six shipments (≈ $1.44M) too, but six shipments spread wider: mean − P5 ≈ $377,000 against
+# ≈ $258,000 for 10% and four. Skips are allowed in 10 of the 13 designs on the front.
+#
+# Where the numbers come from: every number is an illustrative assumption, not from a survey or a
+# vendor benchmark: the sign-up and churn effects of discount, shipments and skips, the skip share
+# and its cost, and the base join rate, churn and costs of winery-club-growth-ltv.
+schema: 8ball/v0
+name: Wine club design
+description: Member discount, shipments a year and skip/customise for a 20,000-case US winery's wine club — margin against sign-ups and churn, 5-year NPV against members at year 5 (Pareto front) and a 5th-percentile risk view.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4302
+
+timeline: { periods: 60, start: 1 }   # months
+
+inputs:
+  starting_members: 3000
+  visitors_per_month: 2500
+  shelf_price_per_bottle: 30
+  bottles_per_shipment: 3
+  shipping_subsidy: 25            # per case
+  compliance_per_case: 8
+  card_fee_rate: 0.03
+  production_cost: 95             # per case
+  acquisition_cost: 100           # per new member
+  club_fixed: 60000               # a year
+  customisation_cost: 5           # a year per member when skip/customise is allowed (software, staff)
+  join_lift_per_step: 0.15        # more sign-ups per 5 points of extra discount
+  skip_join_lift: 0.10            # more sign-ups when members may skip or customise
+  discount_rate: 0.10             # annual
+
+assumptions:
+  join_rate:
+    label: Share of tasting-room visitors who join (15% discount, four shipments, no skip)
+    dist: { type: triangular, min: 0.02, mode: 0.03, max: 0.045 }
+  first_year_churn:
+    label: Share of new members who leave within their first 12 months (same design)
+    dist: { type: triangular, min: 0.30, mode: 0.40, max: 0.55 }
+  tenured_churn:
+    label: Share of members past their first year who leave each year (same design)
+    dist: { type: triangular, min: 0.12, mode: 0.18, max: 0.26 }
+  discount_churn_effect:
+    label: Churn cut by each 5 points of extra discount
+    dist: { type: triangular, min: 0.02, mode: 0.08, max: 0.14 }
+  skip_churn_effect:
+    label: Churn cut by allowing members to skip or customise a shipment
+    dist: { type: triangular, min: 0.05, mode: 0.20, max: 0.30 }
+  skip_share:
+    label: Share of shipments skipped when skipping is allowed
+    dist: { type: triangular, min: 0.05, mode: 0.10, max: 0.20 }
+
+decisions:
+  club_discount: { type: discrete, values: [0.1, 0.15, 0.2, 0.25] }
+  shipments_per_year: { type: discrete, values: [2, 4, 6] }
+  skip_allowed: { type: discrete, values: [1, 0] }
+
+formulas:
+  case_price: 12 * shelf_price_per_bottle
+  margin_per_case: case_price * (1 - club_discount) * (1 - card_fee_rate) - shipping_subsidy - compliance_per_case - production_cost
+  monthly_rate: (1 + discount_rate) ^ (1 / 12) - 1
+  discount_steps: (club_discount - 0.15) / 0.05
+  # Two shipments a year draw more sign-ups and fewer cancellations; six, fewer and more.
+  shipment_join_factor: CHOOSE(shipments_per_year / 2, 1.25, 1, 0.75)
+  shipment_churn_factor: CHOOSE(shipments_per_year / 2, 0.85, 1, 1.5)
+  churn_factor: (1 - discount_churn_effect * discount_steps) * shipment_churn_factor * (1 - skip_allowed * skip_churn_effect)
+  joins: visitors_per_month * join_rate * (1 + join_lift_per_step * discount_steps) * shipment_join_factor * (1 + skip_allowed * skip_join_lift)
+  stay_new: (1 - first_year_churn * churn_factor) ^ (1 / 12)
+  stay_tenured: (1 - tenured_churn * churn_factor) ^ (1 / 12)
+  # First-year and tenured members as in winery-club-growth-ltv (exact: joins are constant).
+  graduates: IF(PERIOD() > 12, joins * stay_new ^ 12, 0)
+  new_members: PREV(new_members, 0) * stay_new + joins - graduates
+  tenured_members: PREV(tenured_members, starting_members) * stay_tenured + graduates
+  members: new_members + tenured_members
+  cases_per_member: shipments_per_year * bottles_per_shipment / 12 * (1 - skip_allowed * skip_share)
+  # The year's margin per member is spread evenly over the months.
+  contribution: members * (cases_per_member * margin_per_case - skip_allowed * customisation_cost) / 12 - joins * acquisition_cost - club_fixed / 12
+  npv: NPV(monthly_rate, contribution)
+
+outputs:
+  npv:
+    label: 5-year NPV of club contribution (10% a year)
+    format: currency
+    risk: { confidence: 0.95 }
+  members:
+    label: Club members at the end of the month
+
+optimize:
+  objectives:
+    - maximize: { output: npv, stat: mean }
+    - maximize: { output: members, stat: mean }
+
+meta:
+  created_by: human
+  tags: [template, winery, wine, club, dtc, churn, timeline, optimization, pareto]

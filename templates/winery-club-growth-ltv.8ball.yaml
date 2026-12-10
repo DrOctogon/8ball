@@ -1,0 +1,134 @@
+# Wine club growth and member value: the US winery of winery-club-vs-three-tier (20,000 cases a
+# year, $30 shelf price, a tasting room and a club of 3,000 members) signs up tasting-room
+# visitors. How big will the club be in five years, what is the club worth over those years, what
+# is one new member worth and how many months does it take to earn back what it cost to sign up?
+#
+# Mechanics (monthly, 60 months). New members = visitors × join rate, the same every month. Churn
+# is higher in a member's first 12 months than after. Tenure is tracked with two pools: first-year
+# members and tenured members (today's 3,000 start as tenured). Each month first-year members
+# survive with stay_new = (1 − first-year churn)^(1/12) and tenured members with stay_tenured =
+# (1 − tenured churn)^(1/12); a cohort moves to the tenured pool when it has had 12 months of
+# first-year churn: graduates = joins × stay_new^12 from month 13 (exact because joins are the
+# same every month; if you make them vary, track the last 12 months of joins instead). Shipments go
+# out in February, May, August and November, a quarter of a case (three bottles) per member. Card
+# declines send 4% of every shipment a month late and summer heat holds 25% of the August shipment
+# to September (both charged and shipped the next month, none lost). Each case earns the club price
+# (shelf price less 15%) less card fees (3%), shipping subsidy, compliance and production cost:
+# 360 × 0.85 × 0.97 − 25 − 8 − 95 = $168.82. Monthly contribution = cases shipped × $168.82 −
+# new members × $100 acquisition cost − club fixed cost / 12. NPV at 10% a year (an illustrative
+# rate; change it). One new member's value: the chance of still being a member k months after
+# joining (stay_new^k for k ≤ 12, then stay_new^12 × stay_tenured^(k − 12)) times one case a
+# year spread evenly at $168.82 / 12 a month, discounted over 60 months, less the $100 to sign up;
+# payback months counts the months before that margin (undiscounted) adds up to $100. Federal
+# excise (about $0.25 a case for this winery after CBMA credits, see winery-club-vs-three-tier)
+# is left out.
+#
+# Hand check (assumptions at their modes: join rate 3%, first-year churn 40%, tenured churn 18%).
+# 75 new members a month; stay_new = 0.6^(1/12) = 0.95832, stay_tenured = 0.82^(1/12) = 0.98360.
+# In the long run the club settles at 75 × 0.4 / (1 − 0.95832) + 75 × 0.6 / (1 − 0.98360) ≈ 720
+# first-year + 2,744 tenured ≈ 3,464 members; after 60 months it has 3,335. NPV $1,563,781; one
+# member is worth $246.39 and pays back in 8 months; 16,197 cases ship in five years. In year 1
+# 558.7 cases ship in August and 228.2 in September; the delays cost $1,742 of NPV.
+#
+# Results (seed 7). NPV ≈ $1.55M (P5 ≈ $1.32M, P95 ≈ $1.79M); members after 5 years ≈ 3,355
+# (90% between about 2,590 and 4,200); a new member is worth ≈ $236 after its acquisition cost
+# (P5 ≈ $193) and pays back in about 8 months; ≈ 16,260 cases ship in 5 years. Tenured churn
+# carries about 55% of the NPV's variance, the join rate 33% and first-year churn 13%: keeping
+# members past their first year matters most for the value; sign-ups matter most for the size.
+#
+# Where the numbers come from: every number is an illustrative assumption, not taken from a survey
+# or a vendor benchmark: the starting club, tasting-room visitors, join rate, first-year and
+# tenured churn, acquisition cost, fixed club cost, card-decline and heat-hold shares, shipment
+# months and the discount rate. The club price, discount, shipping subsidy, compliance, card fee
+# and production cost are winery-club-vs-three-tier's (also illustrative). One compliance cost per
+# case stands in for state shipping rules.
+schema: 8ball/v0
+name: Wine club growth and member value
+description: Five-year monthly wine club model for a 20,000-case US winery — tasting-room sign-ups, higher churn in a member's first year, member lifetime value, payback and club size, with card declines and summer heat holds delaying shipments.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4301
+
+timeline: { periods: 60, start: 1 }   # months, January of year 1 to December of year 5
+
+inputs:
+  starting_members: 3000          # club members today, all past their first year
+  visitors_per_month: 2500        # tasting-room visitors (30,000 a year)
+  shelf_price_per_bottle: 30
+  club_discount: 0.15
+  cases_per_member: 1             # four shipments of three bottles a year
+  shipping_subsidy: 25            # per case, shipping not charged to members
+  compliance_per_case: 8          # state shipping licences, reports, state excise
+  card_fee_rate: 0.03
+  production_cost: 95             # per case: grapes, winemaking, packaging
+  acquisition_cost: 100           # per new member: staff commission, waived tasting fee, welcome gift
+  club_fixed: 60000               # a year: club manager, software, events
+  card_decline_rate: 0.04         # share of every shipment charged and sent a month late
+  heat_hold_share: 0.25           # share of the August shipment held to September
+  discount_rate: 0.10             # annual
+
+assumptions:
+  join_rate:
+    label: Share of tasting-room visitors who join the club
+    dist: { type: triangular, min: 0.02, mode: 0.03, max: 0.045 }
+  first_year_churn:
+    label: Share of new members who leave within their first 12 months
+    dist: { type: triangular, min: 0.30, mode: 0.40, max: 0.55 }
+  tenured_churn:
+    label: Share of members past their first year who leave each year
+    dist: { type: triangular, min: 0.12, mode: 0.18, max: 0.26 }
+
+formulas:
+  case_price: 12 * shelf_price_per_bottle
+  margin_per_case: case_price * (1 - club_discount) * (1 - card_fee_rate) - shipping_subsidy - compliance_per_case - production_cost
+  monthly_rate: (1 + discount_rate) ^ (1 / 12) - 1
+  # Monthly survival in and after the first year of tenure.
+  stay_new: (1 - first_year_churn) ^ (1 / 12)
+  stay_tenured: (1 - tenured_churn) ^ (1 / 12)
+  joins: visitors_per_month * join_rate
+  # Members who joined 12 months ago and stayed: joins are the same every month, so last
+  # year's cohort is this month's joins × stay_new^12.
+  graduates: IF(PERIOD() > 12, joins * stay_new ^ 12, 0)
+  new_members: PREV(new_members, 0) * stay_new + joins - graduates
+  tenured_members: PREV(tenured_members, starting_members) * stay_tenured + graduates
+  members: new_members + tenured_members
+  # Shipments in February, May, August and November.
+  month_of_year: MOD(PERIOD() - 1, 12) + 1
+  shipment_cases: IF(MOD(month_of_year, 3) = 2, members * cases_per_member / 4, 0)
+  deferred_cases: shipment_cases * (card_decline_rate + IF(month_of_year = 8, heat_hold_share, 0))
+  cases_shipped: shipment_cases - deferred_cases + PREV(deferred_cases, 0)
+  contribution: cases_shipped * margin_per_case - joins * acquisition_cost - club_fixed / 12
+  total_cases: SUM(cases_shipped)
+  npv: NPV(monthly_rate, contribution)
+  # One new member: chance of still being a member k = PERIOD() - 1 months after joining,
+  # with the yearly margin spread evenly over the months.
+  member_survival: IF(PERIOD() <= 13, stay_new ^ (PERIOD() - 1), stay_new ^ 12 * stay_tenured ^ (PERIOD() - 13))
+  member_margin: member_survival * cases_per_member * margin_per_case / 12
+  member_ltv: NPV(monthly_rate, member_margin) - acquisition_cost
+  member_cumulative_margin: PREV(member_cumulative_margin, 0) + member_margin
+  unpaid_month: IF(member_cumulative_margin < acquisition_cost, 1, 0)
+  payback_months: SUM(unpaid_month)
+
+outputs:
+  npv:
+    label: 5-year NPV of club contribution (10% a year)
+    format: currency
+    risk: { confidence: 0.95 }
+  members:
+    label: Club members at the end of the month
+  member_ltv:
+    label: 5-year value of one new member after its acquisition cost (NPV)
+    format: currency
+    certainty: { min: 0 }
+  payback_months:
+    label: Months until a new member's margin repays its acquisition cost
+  total_cases:
+    label: Club cases shipped over the 5 years
+
+meta:
+  created_by: human
+  tags: [template, winery, wine, club, dtc, churn, ltv, timeline]

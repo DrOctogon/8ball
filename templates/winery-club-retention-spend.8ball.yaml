@@ -1,0 +1,126 @@
+# Wine club retention spend: the US winery of winery-club-growth-ltv (3,000 club members,
+# tasting-room sign-ups) can spend on onboarding new members (a welcome call, a tasting, a guide
+# to the wines), on member events and on personal outreach by the club manager. Each lowers churn,
+# with diminishing returns and an uncertain maximum effect. How much should it spend per member on
+# each, and which effect is worth measuring first (for example with an A/B test on new members)?
+#
+# Mechanics (monthly, 60 months, the pools of winery-club-growth-ltv with the year's margin spread
+# evenly over the months, $168.82 a case). Each programme cuts churn by max effect × (1 −
+# e^(−spend / scale)): 63% of its maximum at its scale, 86% at twice the scale. Onboarding
+# (once per new member, scale $30) cuts first-year churn; events (a year per member,
+# scale $20) cut first-year and tenured churn; outreach (a year per member, scale $5) cuts tenured
+# churn. Cuts multiply: first-year churn × (1 − onboarding cut) × (1 − events cut), tenured churn
+# × (1 − events cut) × (1 − outreach cut). Onboarding is paid on every new member, events and
+# outreach on every member. NPV at 10% a year (illustrative).
+#
+# Hand check (assumptions at their modes: maximum cuts 30%, 20% and 20%). Without spend NPV is
+# $1,565,444 (today's design in winery-club-design). Over the 125 spend combinations the best is
+# outreach $2.50 a member a year and nothing else: tenured churn 18% × (1 − 0.20 × (1 − e^(−0.5)))
+# = 16.58%, NPV $1,585,534.
+#
+# Results (seed 7; a plain run spends nothing: NPV ≈ $1.55M). `8ball optimize MODEL` picks
+# outreach $2.50 a member a year, no onboarding and no events: NPV ≈ $1.575M, about $21,000 more,
+# for ≈ $41,700 of outreach over 5 years and ≈ 3,500 members at year 5 instead of ≈ 3,355. $5
+# gives about the same; at $10 the spend outweighs the members kept. Onboarding and events do not
+# pay within five years at these effects. `8ball voi MODEL --output npv`: knowing every assumption
+# before choosing (EVPI) is worth ≈ $11,900; knowing outreach's maximum effect alone ≈ $7,600 (64%
+# of EVPI), onboarding's ≈ $2,400 and events' ≈ $1,200. Measure the outreach effect first, and
+# do not spend more than about $7,600 on finding out.
+#
+# Where the numbers come from: every number is an illustrative assumption, not from a study or a
+# vendor benchmark: the maximum effects, their scales and the spend levels, and the join rate,
+# churn and costs of winery-club-growth-ltv.
+schema: 8ball/v0
+name: Wine club retention spend
+description: How much a 20,000-case US winery should spend per club member on onboarding, member events and personal outreach — each cuts churn with diminishing returns and an uncertain maximum effect; optimal spend and the value of measuring each effect first.
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+  seed: 4303
+
+timeline: { periods: 60, start: 1 }   # months
+
+inputs:
+  starting_members: 3000
+  visitors_per_month: 2500
+  shelf_price_per_bottle: 30
+  club_discount: 0.15
+  cases_per_member: 1             # four shipments of three bottles a year
+  shipping_subsidy: 25            # per case
+  compliance_per_case: 8
+  card_fee_rate: 0.03
+  production_cost: 95             # per case
+  acquisition_cost: 100           # per new member
+  club_fixed: 60000               # a year
+  onboarding_scale: 30            # spend per new member that gives 63% of onboarding's maximum effect
+  events_scale: 20                # yearly spend per member that gives 63% of the events' maximum effect
+  outreach_scale: 5               # yearly spend per member that gives 63% of outreach's maximum effect
+  discount_rate: 0.10             # annual
+
+assumptions:
+  join_rate:
+    label: Share of tasting-room visitors who join the club
+    dist: { type: triangular, min: 0.02, mode: 0.03, max: 0.045 }
+  first_year_churn:
+    label: Share of new members who leave within their first 12 months, no retention spend
+    dist: { type: triangular, min: 0.30, mode: 0.40, max: 0.55 }
+  tenured_churn:
+    label: Share of members past their first year who leave each year, no retention spend
+    dist: { type: triangular, min: 0.12, mode: 0.18, max: 0.26 }
+  onboarding_max:
+    label: Largest cut in first-year churn from onboarding (welcome call, tasting, guide)
+    dist: { type: triangular, min: 0.05, mode: 0.30, max: 0.50 }
+  events_max:
+    label: Largest cut in churn of all members from member events
+    dist: { type: triangular, min: 0, mode: 0.20, max: 0.40 }
+  outreach_max:
+    label: Largest cut in churn of tenured members from personal outreach
+    dist: { type: triangular, min: 0, mode: 0.20, max: 0.40 }
+
+decisions:
+  onboarding_spend: { type: discrete, values: [0, 20, 40, 60, 80] }   # once per new member
+  events_spend: { type: discrete, values: [0, 10, 20, 30, 40] }        # a year per member
+  outreach_spend: { type: discrete, values: [0, 2.5, 5, 7.5, 10] }       # a year per member
+
+formulas:
+  case_price: 12 * shelf_price_per_bottle
+  margin_per_case: case_price * (1 - club_discount) * (1 - card_fee_rate) - shipping_subsidy - compliance_per_case - production_cost
+  monthly_rate: (1 + discount_rate) ^ (1 / 12) - 1
+  # Diminishing returns: each programme's cut approaches its maximum as spend grows.
+  onboarding_cut: onboarding_max * (1 - EXP(-onboarding_spend / onboarding_scale))
+  events_cut: events_max * (1 - EXP(-events_spend / events_scale))
+  outreach_cut: outreach_max * (1 - EXP(-outreach_spend / outreach_scale))
+  stay_new: (1 - first_year_churn * (1 - onboarding_cut) * (1 - events_cut)) ^ (1 / 12)
+  stay_tenured: (1 - tenured_churn * (1 - events_cut) * (1 - outreach_cut)) ^ (1 / 12)
+  joins: visitors_per_month * join_rate
+  # First-year and tenured members as in winery-club-growth-ltv (exact: joins are constant).
+  graduates: IF(PERIOD() > 12, joins * stay_new ^ 12, 0)
+  new_members: PREV(new_members, 0) * stay_new + joins - graduates
+  tenured_members: PREV(tenured_members, starting_members) * stay_tenured + graduates
+  members: new_members + tenured_members
+  retention_cost: joins * onboarding_spend + members * (events_spend + outreach_spend) / 12
+  contribution: members * cases_per_member * margin_per_case / 12 - joins * acquisition_cost - retention_cost - club_fixed / 12
+  npv: NPV(monthly_rate, contribution)
+  retention_spend_total: SUM(retention_cost)
+
+outputs:
+  npv:
+    label: 5-year NPV of club contribution after retention spend (10% a year)
+    format: currency
+    risk: { confidence: 0.95 }
+  members:
+    label: Club members at the end of the month
+  retention_spend_total:
+    label: Retention spend over the 5 years
+    format: currency
+
+optimize:
+  objectives:
+    - maximize: { output: npv, stat: mean }
+
+meta:
+  created_by: human
+  tags: [template, winery, wine, club, dtc, churn, retention, timeline, optimization, voi]

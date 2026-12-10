@@ -28,13 +28,14 @@
 # members do not: each of the next 12 months, joins × stay_new^12 of them become tenured and
 # gain V_t − V_n, so at month 60 the value is tenured × V_t + first-year × V_n + joins ×
 # stay_new^12 × A × (V_t − V_n), A = Σ_(n=1..12) (1 + r)^−n = 11.40, exact because joins are
-# constant. Margin is spread evenly over the months here (shortcut: the shipment months and delays
-# change the terminal value by 0.1% at the modes). One new member's lifetime value: the chance
-# of still being a member k months after joining (stay_new^k for k ≤ 12, then stay_new^12 ×
-# stay_tenured^(k − 12)) times g, discounted (first month counted at full weight), plus V_t for
-# the members left at month 60, less the $100 to sign up; payback months counts the months before
-# that margin (undiscounted) adds up to $100. Federal excise (about $0.25 a case for this winery
-# after CBMA credits, see winery-club-vs-three-tier) is left out.
+# constant. Margin is spread evenly over the months here (shortcut: with the shipment months and
+# delays the terminal value at the modes is 0.1% lower, $1,911 at month 60). One new member's
+# lifetime value: the chance of still being a member k months after joining (stay_new^k for
+# k ≤ 12, then stay_new^12 × stay_tenured^(k − 12)) times g, discounted (first month counted at
+# full weight), plus V_t for the members left at month 60, less the $100 to sign up; payback
+# months counts the months before that margin (undiscounted) adds up to $100. Federal excise
+# (about $0.25 a case for this winery after CBMA credits, see winery-club-vs-three-tier) is left
+# out.
 #
 # Hand check (assumptions at their modes: join rate 3%, first-year churn 40%, tenured churn 18%).
 # 75 new members a month; stay_new = 0.6^(1/12) = 0.95832, stay_tenured = 0.82^(1/12) = 0.98360.
@@ -44,7 +45,8 @@
 # and 228.2 in September; the delays cost $1,742 of NPV. Terminal value at month 60: 2,615.4 ×
 # $567.68 + 719.8 × $271.54 + 45 × 11.40 × ($567.68 − $271.54) ≈ $1,832,102 (unrounded), today
 # / 1.1^5 = $1,137,591; club value $2,701,372. One member: $128.80 of discounted margin in its
-# first year and $314.81 after, lifetime value $343.60 after its $100; it pays back in 8 months.
+# first year and $314.81 after, lifetime value $343.60 after its $100. Its margin adds up to $97.43
+# in 8 months and $107.44 in 9: payback months 8, the $100 is repaid in the 9th month.
 #
 # Results (seed 7). NPV ≈ $1.55M (P5 ≈ $1.32M, P95 ≈ $1.79M); terminal value ≈ $1.13M; club
 # value ≈ $2.69M (P5 ≈ $2.06M, P95 ≈ $3.41M); members after 5 years ≈ 3,355 (90% between about
@@ -124,7 +126,7 @@ formulas:
   npv: NPV(monthly_rate, contribution)
   # Members left at month 60 keep buying: value at a month's end of one member's later margin,
   # g × s / (1 + r − s) = Σ g × (s / (1 + r))^k, with the year's margin spread evenly.
-  # shortcut: even spread instead of the shipment months, 0.1% off at the modes; model the months if it matters.
+  # shortcut: even spread instead of the shipment months, 0.1% too high at the modes; model the months if it matters.
   monthly_margin: cases_per_member * margin_per_case / 12
   tenured_value: monthly_margin * stay_tenured / (1 + monthly_rate - stay_tenured)
   first_year_value: monthly_margin * stay_new / (1 + monthly_rate - stay_new)

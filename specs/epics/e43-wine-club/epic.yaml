@@ -8,7 +8,7 @@ depends_on: [e40, e42]
 # check of the headline numbers. Existing templates stay bit-identical.
 stories:
   - id: e43s01
-    title: winery-club-growth-ltv — 60-month club: tasting-room visitors × join rate, higher churn in the first 12 months of tenure (first-year and tenured pools via PREV), member lifetime value, payback months, club size; card declines and summer heat holds ship a month late
+    title: "winery-club-growth-ltv — 60-month club: tasting-room visitors × join rate, higher churn in the first 12 months of tenure (first-year and tenured pools via PREV), member lifetime value, payback months, club size; card declines and summer heat holds ship a month late"
     bcps: 1
     delta: ADDED
     status: done
@@ -81,5 +81,6 @@ handoff: |
   and at the means (fixed-assumption copies) and five seed-7 trials per scenario from trials.csv
   to $0.00001, and confirmed the even-spread anniversary shortcut costs $5,781 of club value at
   the modes. Open: the month-60 points liability is not discounted for its wait of up to 3 months
-  (club value $28-$94 low at the modes); breakage with and without expiry are sampled
-  independently, so in about 1% of trials expiry lowers breakage.
+  (club value $28-$94 low at the modes). Fixed: breakage with expiry = breakage +
+  expiry_extra_breakage × (1 − breakage), so expiry never lowers breakage (40% at the modes, as
+  before; sampled independently, expiry had lowered it in 49 of 5,000 seed-7 trials).

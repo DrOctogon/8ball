@@ -167,13 +167,14 @@ fn re_res_templates_match_the_fred_snapshots() {
 fn re_res_small_multifamily_value_add_holds() {
     let run = clean_run("re-res-small-multifamily-value-add");
     let npv = mean(&run, "npv_hold_minus_sell");
-    assert!((40e3..100e3).contains(&npv), "NPV hold - sell {npv}");
+    assert!((52e3..62e3).contains(&npv), "NPV hold - sell {npv}");
     let p = certainty(&run, "npv_hold_minus_sell");
-    assert!((0.7..0.9).contains(&p), "P(hold better) {p}");
+    assert!((0.74..0.80).contains(&p), "P(hold better) {p}");
     let hold = mean(&run, "irr_hold");
     let sell = mean(&run, "irr_sell");
+    // Sales priced on forward NOI: sell ≈ 9.7%, hold ≈ 11.6%.
     assert!(
-        (0.09..0.13).contains(&hold) && (0.03..0.09).contains(&sell),
+        (0.11..0.12).contains(&hold) && (0.093..0.102).contains(&sell),
         "{hold} {sell}"
     );
 }

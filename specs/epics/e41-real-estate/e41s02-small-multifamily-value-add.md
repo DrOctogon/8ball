@@ -15,3 +15,8 @@
 
 ## Verification
 - `8ball validate --strict`, `8ball run --seed 7` (no warnings, headline in the stated range), template tests.
+- Sales (year-2 sell or refinance appraisal, year-10 exit) are priced on forward NOI, year t+1's
+  NOI over the cap rate; the year-10 exit uses year-11 NOI without extending the timeline. Seed 7:
+  IRR sell ≈ 9.7%, hold ≈ 11.6%, NPV of holding ≈ +$57,000 (positive in 77% of trials); an
+  independent Python recomputation from the per-trial draws matches 8ball's values, IRRs and NPV
+  in all 5,000 trials.

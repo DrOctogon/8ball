@@ -14,21 +14,27 @@
 # Mechanics. Year 0: pay the equity (price and closing costs less the bridge loan). Year 1:
 # the renovation is paid from equity (budget per unit times an overrun drawn per trial) and
 # half the unit-months are offline. From year 2 every unit rents at the old rent plus a rent
-# uplift drawn per trial, growing by a rent growth drawn per trial; vacancy is drawn each year;
-# operating costs are a share of collected rent. The value at the end of year 2 is year-2 NOI
-# over a market cap rate drawn per trial. Sell: sale at that value less selling costs, repay
-# the bridge loan. Hold: refinance with a 30-year loan sized at 75% of that value or at a 1.25 debt service
-# coverage (NOI / payment), whichever is smaller (the cash-out pays off the bridge loan
-# and returns the rest), pay the new mortgage, sell in year 10 at year-10 NOI over the cap rate
-# plus an exit-cap drift drawn per trial. Outputs: both IRRs, and the NPV of holding minus
-# selling at the investor's 10% discount rate (positive = hold).
+# uplift drawn per trial, growing by a rent growth drawn per trial; vacancy is drawn each year
+# for the next year; operating costs are a share of collected rent. A sale is priced on the
+# forward NOI, the buyer's first year: the value at the end of year t is year t+1's NOI over
+# the cap rate. Year t+1's NOI is the model's own (the vacancy drawn in year t applies to year
+# t+1), so the timeline stays at year 10 and the year-10 exit uses year-11 NOI, built from the
+# same rent and that year's vacancy draw. The value at the end of year 2 is year-3 NOI over a
+# market cap rate drawn per trial. Sell: sale at that value less selling costs, repay the
+# bridge loan. Hold: refinance with a 30-year loan sized at 75% of that value or at a 1.25 debt
+# service coverage (year-2 NOI / payment), whichever is smaller (the cash-out pays off the
+# bridge loan and returns the rest), pay the new mortgage, sell in year 10 at year-11 NOI over
+# the cap rate plus an exit-cap drift drawn per trial. Outputs: both IRRs, and the NPV of
+# holding minus selling at the investor's 10% discount rate (positive = hold).
 #
 # Results (`8ball run MODEL --seed 7`): stabilised NOI ≈ $84,700 (8 × 12 × $1,600 × (1 − 8.1%
-# mean vacancy) × 0.60); the refinance is limited by the 1.25 coverage, not by 75% of value
-# (loan ≈ $866,000 against ≈ $977,000 at 75%). Sell at year 2: IRR ≈ 6.1% (P5 ≈ −11%, P95 ≈
-# 24%), a 29% chance of losing money. Refinance and hold: IRR ≈ 11.1% (P5 ≈ 6.3%, P95 ≈
-# 15.5%). NPV of holding minus selling at 10% ≈ +$68,000, positive in 80% of trials: under
-# these assumptions the renovation's value is earned by holding, not by a quick sale.
+# mean vacancy) × 0.60); year-3 NOI ≈ $86,950 (× 1.0267, the mean rent growth) and the year-2
+# value ≈ $1,343,000 ($86,950 × 15.45, the mean of 1 / cap rate). The refinance is limited by
+# the 1.25 coverage, not by 75% of value (loan ≈ $866,000 against ≈ $1,007,000 at 75%). Sell at
+# year 2: IRR ≈ 9.7% (P5 ≈ −7.6%, P95 ≈ 27%), a 19% chance of losing money. Refinance and
+# hold: IRR ≈ 11.6% (P5 ≈ 6.6%, P95 ≈ 16.0%). NPV of holding minus selling at 10% ≈ +$57,000,
+# positive in 77% of trials: under these assumptions the renovation's value is earned by
+# holding, not by a quick sale.
 #
 # Data (fetched 2026-12-08 from FRED, https://fred.stlouisfed.org/; snapshots in data/):
 # - RRVRUSQ156N, Rental Vacancy Rate in the United States (U.S. Census Bureau, quarterly,
@@ -106,7 +112,7 @@ assumptions:
     label: Rent growth per year from year 3 (one draw per trial)
     dist: { type: triangular, min: 0.0, mode: 0.03, max: 0.05 }
   vacancy:
-    label: Vacancy and credit loss in the year
+    label: Vacancy and credit loss in the next year (drawn each year)
     dist: { type: triangular, min: 0.056, mode: 0.076, max: 0.111 }
     per_period: true
   cap_rate:
@@ -120,10 +126,13 @@ formulas:
   year: PERIOD() - 1
   bridge_loan: price * bridge_ltv
   renovation_cost: units_count * renovation_per_unit * (1 + renovation_overrun)
-  rent: IF(year < 2, current_rent, (current_rent + rent_uplift) * (1 + rent_growth) ^ (year - 2))
-  collected_rent: IF(year = 0, 0, units_count * 12 * rent * (1 - vacancy) * IF(year = 1, 1 - downtime_share, 1))
-  noi: collected_rent * (1 - operating_cost_ratio)
-  value: noi / IF(year = hold_years, cap_rate + exit_cap_drift, cap_rate)
+  # Sales are priced on the forward (next year's) NOI. The vacancy drawn in a year applies to
+  # the next year, so next year's NOI is known now and this year's NOI is last year's forward
+  # NOI; year 10's forward NOI is year 11's, the buyer's first year.
+  next_rent: IF(year < 1, current_rent, (current_rent + rent_uplift) * (1 + rent_growth) ^ (year - 1))
+  forward_noi: units_count * 12 * next_rent * (1 - vacancy) * IF(year = 0, 1 - downtime_share, 1) * (1 - operating_cost_ratio)
+  noi: PREV(forward_noi, 0)
+  value: forward_noi / IF(year = hold_years, cap_rate + exit_cap_drift, cap_rate)
   # The lender sizes the loan by loan-to-value and by debt service coverage, whichever is
   # smaller; set at the refinance (year 2) and carried forward.
   ltv_loan: refi_ltv * value

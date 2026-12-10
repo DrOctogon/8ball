@@ -2,7 +2,8 @@
 # sign-ups), which member discount (10-25%), how many three-bottle shipments a year (2, 4 or 6)
 # and whether members may skip or customise a shipment? A deeper discount earns less a case but
 # signs up and keeps more members; more shipments sell more wine per member but put off more of
-# them; skipping keeps members but ships less. Two goals: 5-year NPV and members at year 5.
+# them; skipping keeps members but ships less. Two goals: club value (5-year NPV plus the value
+# of the members left at year 5) and members at year 5.
 #
 # Mechanics (monthly, 60 months, the pools of winery-club-growth-ltv with the year's margin spread
 # evenly over the months). Against today's design (15%, four shipments, no skip), each 5 points of
@@ -11,32 +12,43 @@
 # raises sign-ups by 10%, multiplies churn by (1 − skip effect), ships (1 − skip share) of the
 # shipments and costs $5 a member a year. The churn factor applies to first-year and tenured churn
 # and to today's members. Margin a case = 360 × (1 − discount) × 0.97 − 25 − 8 − 95: $186.28,
-# $168.82, $151.36 and $133.90 at 10%, 15%, 20% and 25%. NPV at 10% a year (illustrative).
+# $168.82, $151.36 and $133.90 at 10%, 15%, 20% and 25%. NPV at 10% a year (illustrative),
+# monthly r = 1.1^(1/12) − 1. Terminal value as in winery-club-growth-ltv: with g the member's
+# monthly margin (cases × margin a case less the skip cost, / 12) and s a monthly stay rate, a
+# member's margin after month 60 is worth g × s / (1 + r − s) at month 60 (V_t tenured, V_n
+# first-year); value at month 60 = tenured × V_t + first-year × V_n + joins × stay_new^12 × A ×
+# (V_t − V_n), A = Σ_(n=1..12) (1 + r)^−n, discounted to today. Without it a five-year NPV
+# rewards designs that shrink the club.
 #
 # Hand check (assumptions at their modes; discount effect 8%, skip effect 20%, skip share 10%).
-# Today's design: NPV $1,565,444, 3,335 members after 5 years. 10% discount, six shipments, skips:
-# churn factor (1 + 0.08) × 1.5 × 0.8 = 1.296, sign-ups 75 × 0.85 × 0.75 × 1.1 = 52.59 a month,
-# 6 × 3 / 12 × 0.9 = 1.35 cases a member a year: NPV $1,923,332, 2,014 members. 15%, four
-# shipments, skips: churn factor 0.8, 82.5 sign-ups, 0.9 cases: NPV $1,522,145, 4,232 members.
+# Today's design: NPV $1,565,444, club value $2,703,035, 3,335 members after 5 years. 10%
+# discount, six shipments, skips: churn factor (1 + 0.08) × 1.5 × 0.8 = 1.296, sign-ups 75 × 0.85
+# × 0.75 × 1.1 = 52.59 a month, 6 × 3 / 12 × 0.9 = 1.35 cases a member a year: NPV $1,923,332
+# but club value $2,723,092, 2,014 members. 15%, four shipments, skips: churn factor 0.8, 82.5
+# sign-ups, 0.9 cases: NPV $1,522,145, club value $3,011,546, 4,232 members. 20%, four shipments,
+# skips: churn factor 0.92 × 0.8 = 0.736, 75 × 1.15 × 1.1 = 94.88 sign-ups: NPV $1,418,513, club
+# value $3,054,694 (the best), 4,915 members.
 #
 # Results (seed 7; a plain run uses the first values: 10% discount, two shipments, skips allowed,
-# NPV ≈ $0.53M). Today's design: NPV ≈ $1.55M, 3,355 members. `8ball optimize MODEL` searches all
-# 24 designs and prints the Pareto front of mean NPV against mean members at year 5: 13 designs,
-# from 10%, six shipments and skips (NPV ≈ $1.82M, 1,948 members: the club shrinks, each member
-# buys more) to 25%, two shipments and skips (≈ $0.22M, 7,338 members). On the way: 10%, four
-# shipments, skips ≈ $1.53M and 3,577 members; 15%, four shipments, skips ≈ $1.46M and 4,228.
-# Going from the NPV end to 15%/four/skips gives up ≈ $357,000 of NPV for ≈ 2,279 more members,
-# about $157 a member. Risk: `8ball decision-table MODEL --vars club_discount,shipments_per_year
-# --output npv --stat percentile --p 0.05` (skips allowed) puts the best 5th percentile at 10%
-# and six shipments (≈ $1.44M) too, but six shipments spread wider: mean − P5 ≈ $377,000 against
-# ≈ $258,000 for 10% and four. Skips are allowed in 10 of the 13 designs on the front.
+# club value ≈ $1.42M). Today's design: NPV ≈ $1.55M, club value ≈ $2.69M, 3,355 members.
+# `8ball optimize MODEL` searches all 24 designs and prints the Pareto front of mean club value
+# against mean members at year 5: 5 designs, from 20%, four shipments and skips (club value ≈
+# $2.94M, 4,935 members) through 25%, four shipments and skips (≈ $2.94M, 5,701 members) to 25%,
+# two shipments and skips (≈ $1.38M, 7,338 members). 25% instead of 20% gives up ≈ $5,500 of club
+# value for ≈ 766 more members; two shipments give up more than $1.4M. On 5-year NPV alone 10%
+# and six shipments would win (≈ $1.82M) with 1,948 members, but its club value is only ≈ $2.56M:
+# it sells the club down. Today's design is not on the front: 20%, four shipments and skips beats
+# it on both. Risk: `8ball decision-table MODEL --vars club_discount,shipments_per_year --output
+# club_value --stat percentile --p 0.05` (skips allowed) puts the best 5th percentile at 20% and
+# four shipments too (≈ $2.19M, against ≈ $2.15M at 25%). Allow skips: both four-shipment designs
+# on the front have them.
 #
 # Where the numbers come from: every number is an illustrative assumption, not from a survey or a
 # vendor benchmark: the sign-up and churn effects of discount, shipments and skips, the skip share
 # and its cost, and the base join rate, churn and costs of winery-club-growth-ltv.
 schema: 8ball/v0
 name: Wine club design
-description: Member discount, shipments a year and skip/customise for a 20,000-case US winery's wine club — margin against sign-ups and churn, 5-year NPV against members at year 5 (Pareto front) and a 5th-percentile risk view.
+description: Member discount, shipments a year and skip/customise for a 20,000-case US winery's wine club — margin against sign-ups and churn, club value (5-year NPV plus the members left at year 5) against members at year 5 (Pareto front) and a 5th-percentile risk view.
 units:
   currency: USD
 
@@ -107,12 +119,28 @@ formulas:
   members: new_members + tenured_members
   cases_per_member: shipments_per_year * bottles_per_shipment / 12 * (1 - skip_allowed * skip_share)
   # The year's margin per member is spread evenly over the months.
-  contribution: members * (cases_per_member * margin_per_case - skip_allowed * customisation_cost) / 12 - joins * acquisition_cost - club_fixed / 12
+  monthly_margin: (cases_per_member * margin_per_case - skip_allowed * customisation_cost) / 12
+  contribution: members * monthly_margin - joins * acquisition_cost - club_fixed / 12
   npv: NPV(monthly_rate, contribution)
+  # Members left at month 60 keep buying, as in winery-club-growth-ltv: g × s / (1 + r − s) a
+  # member, first-year members valued as first-year plus the 12 graduating cohorts' gain.
+  tenured_value: monthly_margin * stay_tenured / (1 + monthly_rate - stay_tenured)
+  first_year_value: monthly_margin * stay_new / (1 + monthly_rate - stay_new)
+  annuity_12: (1 - (1 + monthly_rate) ^ (-12)) / monthly_rate
+  terminal_flow: IF(PERIOD() = 60, tenured_members * tenured_value + new_members * first_year_value + graduates * annuity_12 * (tenured_value - first_year_value), 0)
+  terminal_value: NPV(monthly_rate, terminal_flow)
+  club_value: npv + terminal_value
 
 outputs:
   npv:
     label: 5-year NPV of club contribution (10% a year)
+    format: currency
+    risk: { confidence: 0.95 }
+  terminal_value:
+    label: Value today of the margin from members still in the club after year 5
+    format: currency
+  club_value:
+    label: Club value, 5-year NPV plus the members left at year 5
     format: currency
     risk: { confidence: 0.95 }
   members:
@@ -120,7 +148,7 @@ outputs:
 
 optimize:
   objectives:
-    - maximize: { output: npv, stat: mean }
+    - maximize: { output: club_value, stat: mean }
     - maximize: { output: members, stat: mean }
 
 meta:

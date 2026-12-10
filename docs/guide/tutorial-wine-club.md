@@ -2,9 +2,10 @@
 
 A winery's club is worth what its members buy over the years, so two numbers drive it: how many
 people join and how long they stay. In this tutorial you build a five-year model of a club from
-scratch, then use the five wine club templates to choose a club design, retention spend, tiers
-and a sign-up budget, look at the trade-off between club value and club size, check the bad
-case and find out which effect is worth measuring before you spend on it.
+scratch, value the members still in the club after five years, then use the five wine club
+templates to choose a club design, retention spend, tiers and a sign-up budget, look at the
+trade-off between club value and club size, check the bad case and find out which effect is
+worth measuring before you spend on it.
 
 Each step shows the desktop app first and then the same step on the command line. The command
 blocks are run by the documentation tests, so their output is the output you will see. Plan for
@@ -37,7 +38,25 @@ rate that is higher in their first 12 months than later. The model keeps two poo
 
 Each month the club earns its members × $168.82 / 12, less $100 for every new member (staff
 commission, the waived tasting fee and a welcome gift) and a fixed $5,000 (club manager,
-software). The model discounts the 60 months at 10% a year (an illustrative rate).
+software). The model discounts the 60 months at 10% a year (an illustrative rate): a monthly
+rate r = 1.1^(1/12) − 1 = 0.797%, month t divided by (1 + r)^t.
+
+**Why the members left at year 5 count.** The club does not close after 60 months. A five-year
+NPV counts the $100 paid for every new member but none of what the members still in the club at
+month 60 will buy later, so on its own it favours a club that shrinks: sign up fewer, sell
+more to those who stay, and stop counting before the loss shows. The model therefore also
+computes a **terminal value**: what the month-60 members will still earn (no new sign-ups, no
+fixed cost), valued today. A member who earns g = $168.82 / 12 a month and stays each month
+with chance s brings, from the next month on, g × s / (1 + r) + g × s² / (1 + r)² + … =
+**g × s / (1 + r − s)**: $567.68 for a member past the first year (s = 0.82^(1/12)), $271.54 if
+a member kept the first-year churn for ever. The first-year members do not keep it: in each of
+the next 12 months, 45 of them (75 × 0.6) finish their first year and gain the difference,
+$296.14 each, valued at month 60 with A = 1 / (1 + r) + … + 1 / (1 + r)¹² = 11.40. At the most
+likely values the 2,615 tenured and 720 first-year members of month 60 are worth 2,615.4 ×
+$567.68 + 719.8 × $271.54 + 45 × 11.40 × $296.14 ≈ $1,832,100 at month 60 ($1,832,102 unrounded), $1,137,591 today
+(÷ 1.1⁵). The **club value** is the 5-year NPV plus the terminal value; it is what the rest of
+this tutorial compares, with the 5-year NPV shown next to it. The terminal value assumes today's
+churn and margin carry on, so it is as uncertain as the tenured churn behind it.
 
 **Desktop.** On the welcome screen press **New blank model**, open the **YAML** tab and replace the
 text with the model below; then **File → Save as…** `club-growth.8ball.yaml`.
@@ -72,11 +91,23 @@ formulas:
   new_members: PREV(new_members, 0) * stay_new + joins - graduates
   tenured_members: PREV(tenured_members, starting_members) * stay_tenured + graduates
   members: new_members + tenured_members
-  contribution: members * margin_per_case / 12 - joins * acquisition_cost - club_fixed / 12
-  npv: NPV((1 + 0.10) ^ (1 / 12) - 1, contribution)
+  monthly_rate: (1 + 0.10) ^ (1 / 12) - 1
+  monthly_margin: margin_per_case / 12
+  contribution: members * monthly_margin - joins * acquisition_cost - club_fixed / 12
+  npv: NPV(monthly_rate, contribution)
+  # What the members left at month 60 will still earn, valued at month 60.
+  tenured_value: monthly_margin * stay_tenured / (1 + monthly_rate - stay_tenured)
+  first_year_value: monthly_margin * stay_new / (1 + monthly_rate - stay_new)
+  annuity_12: (1 - (1 + monthly_rate) ^ (-12)) / monthly_rate
+  terminal_flow: IF(PERIOD() = 60, tenured_members * tenured_value + new_members * first_year_value + graduates * annuity_12 * (tenured_value - first_year_value), 0)
+  terminal_value: NPV(monthly_rate, terminal_flow)
+  club_value: npv + terminal_value
 outputs:
   npv:
     label: 5-year NPV of club contribution (10% a year)
+    format: currency
+  club_value:
+    label: Club value, 5-year NPV plus the members left at year 5
     format: currency
   members:
     label: Club members at the end of the month
@@ -88,28 +119,32 @@ outputs:
 ```
 
 **Run it.** Desktop: open **Run settings ▾**, enter **Seed** `7` and press **▶ Run**; open
-**Results → Distribution** for `npv` and `members`.
+**Results → Distribution** for `npv`, `club_value` and `members`.
 
 ```sh run
 8ball run --seed 7 club-growth.8ball.yaml
 # => 1,549,540.21
+# => 2,674,464.36
 # => 3,339.53
 ```
 
-**What it means.** Over five years the club is worth about **$1.55M** today (P5 about $1.33M);
-it ends with about **3,340 members** (90% between about 2,620 and 4,150), a little more than
-today's 3,000. The sensitivity list says where that comes from: tenured churn carries about 56%
-of the NPV's variance and the join rate about a third. Members who stay past their first year are the
-value; sign-ups are the size. At the most likely values (3% join rate, 40% and 18% churn) the
-model gives $1,565,444 and 3,335 members; in the long run the club would settle near
-75 × 0.4 / (1 − 0.95832) + 75 × 0.6 / (1 − 0.98360) ≈ 720 + 2,744 ≈ 3,464 members.
+**What it means.** The five years' contribution is worth about **$1.55M** today (P5 about
+$1.33M); with the members still in the club after year 5 the club is worth about **$2.67M** (P5
+about $2.07M). It ends with about **3,340 members** (90% between about 2,620 and 4,150), a
+little more than today's 3,000. The sensitivity list says where that comes from: tenured churn
+carries about 56% of the NPV's variance and 69% of the club value's, the join rate about a third
+and a quarter. Members who stay past their first year are the value; sign-ups are the size. At
+the most likely values (3% join rate, 40% and 18% churn) the model gives an NPV of $1,565,444, a
+club value of $2,703,035 and 3,335 members (720 first-year, 2,615 tenured); in the long run the
+club would settle near 75 × 0.4 / (1 − 0.95832) + 75 × 0.6 / (1 − 0.98360) ≈ 720 + 2,744 ≈
+3,464 members.
 
 ## 2. Compare with the growth template
 
 `winery-club-growth-ltv` is the same model with real shipment months (February, May, August,
 November) and two timing effects: card declines send 4% of each shipment a month late and summer
 heat holds keep 25% of the August shipment until September. It also prices one new member: its
-5-year value after the $100 to sign it up, and the months until it pays that back.
+lifetime value after the $100 to sign it up, and the months until it pays that back.
 
 **Desktop.** Press **Templates**, choose the **Wine** category and open **Wine: club growth,
 member lifetime value and payback (monthly)**; press **▶ Run**.
@@ -117,14 +152,16 @@ member lifetime value and payback (monthly)**; press **▶ Run**.
 ```sh run
 8ball run --seed 7 templates/winery-club-growth-ltv.8ball.yaml
 # => 1,552,346.95
-# => 236.36
+# => 2,686,028.34
+# => 328.51
 ```
 
-The NPV (about $1.55M) and the club size (about 3,355 members) are close to your model's; at
-the most likely values the delays cost $1,742 of NPV, because the wine still ships, a month late. A new member is worth
-about **$236** over five years after its acquisition cost, and repays that cost in about **8
-months**. Since first-year churn carries most of that value's variance, the first year is where
-to work on keeping members.
+The NPV (about $1.55M), the club value (about $2.69M) and the club size (about 3,355 members)
+are close to your model's; at the most likely values the delays cost $1,742 of NPV, because
+the wine still ships, a month late. A new member is worth about **$329** over its lifetime after
+its acquisition cost (P5 about $255), and repays that cost in about **8 months**. Tenured churn
+carries 56% of that value's variance and first-year churn 44%: a new member is worth most if it
+gets through its first year and then stays.
 
 ## 3. Find the best club design
 
@@ -135,6 +172,7 @@ wine per member but put off more of them; skipping keeps members but ships less.
 header lists the effect sizes.
 
 A decision table simulates every combination of two decisions with the same random numbers.
+Start with the five-year NPV alone.
 
 **Desktop.** Open **Wine: club design, discount, shipments and skips (Pareto front)**; then
 **Decisions → Decision table · 2D**: **Decision** `club_discount`, **Across**
@@ -145,9 +183,9 @@ A decision table simulates every combination of two decisions with the same rand
 # => best: {"club_discount":0.1,"shipments_per_year":6.0} → 1818708.4052
 ```
 
-(`skip_allowed` stays at its first value, skips allowed.) For five-year NPV alone, the best
-design is a 10% discount with six shipments: about **$1.82M**, against about $1.55M for today's
-design (15%, four shipments, no skips). Now ask what it does to the club:
+(`skip_allowed` stays at its first value, skips allowed.) On five-year NPV alone the best design
+is a 10% discount with six shipments: about **$1.82M**, against about $1.55M for today's design
+(15%, four shipments, no skips). Now ask what it does to the club:
 
 ```sh run
 8ball decision-table templates/winery-club-design.8ball.yaml --vars club_discount,shipments_per_year --output members --seed 7
@@ -155,14 +193,25 @@ design (15%, four shipments, no skips). Now ask what it does to the club:
 ```
 
 That design shrinks the club from 3,000 to about **1,950** members: it sells more wine to fewer
-people. Step 6 weighs value against size.
+people, and the five-year NPV stops counting before the smaller club costs anything. Choose
+**Output** `club_value` instead and run the table again:
+
+```sh run
+8ball decision-table templates/winery-club-design.8ball.yaml --vars club_discount,shipments_per_year --output club_value --seed 7
+# => 0.1        1424505.1209        2795910.3033        2564998.0527
+# => best: {"club_discount":0.2,"shipments_per_year":4.0} → 2940519.5369
+```
+
+With the members left at year 5 counted, 10% with six shipments is worth about $2.56M, less than
+any four-shipment design. The best is a **20% discount with four shipments** (and skips): about
+**$2.94M**, with about 4,935 members at year 5. Step 7 weighs value against size.
 
 ## 4. Retention spend
 
 `winery-club-retention-spend` adds three ways to keep members: onboarding new members (a welcome
 call and tasting, $0-80 once per member; cuts first-year churn), member events ($0-40 a member a
-year; cuts all churn) and personal outreach by the club manager ($0-10 a member a year; cuts
-tenured churn). Each has diminishing returns: the cut is its maximum effect × (1 − e^(−spend /
+year; cuts all churn) and personal outreach by the club manager ($0-10 a year for each member
+past the first year; cuts tenured churn). Each has diminishing returns: the cut is its maximum effect × (1 − e^(−spend /
 scale)), and the maximum effect is uncertain.
 
 **Desktop.** Open **Wine: club retention spend on onboarding, events and outreach (VOI)**; then
@@ -170,14 +219,18 @@ scale)), and the maximum effect is uncertain.
 
 ```sh run
 8ball optimize --seed 7 templates/winery-club-retention-spend.8ball.yaml
-# => events_spend=0, onboarding_spend=0, outreach_spend=2.5  |  max mean(npv) 1575130.174008
+# => events_spend=10, onboarding_spend=20, outreach_spend=7.5  |  max mean(club_value) 2998600.503685
 ```
 
-The best of the 125 combinations is light outreach: **$2.50 a member a year**, no onboarding and
-no events. NPV rises from about $1.554M to about **$1.575M** (about $21,000 more) and the club
-ends with about 3,500 members instead of 3,355. $5 gives about the same, and at $10 the
-outreach costs more than the members it keeps; onboarding and events do not pay back within five
-years at these effects. Step 9 asks whether to measure the effects before deciding.
+The optimizer maximizes club value. The best of the 125 combinations spends **$20 on onboarding
+each new member, $10 a member a year on events and $7.50 a year on outreach to each member past
+the first year** (outreach is paid only on them, the members whose churn it cuts). The club value
+rises from about $2.69M to about **$3.00M** (about $311,000 more) for about $387,000 of spend
+over five years, and the club ends with about 4,080 members instead of 3,355. The five-year NPV
+alone falls, by about $56,000 (to about $1.50M): the spend comes now, the members it keeps pay
+mostly after year 5. Judged on five-year NPV alone you would spend only $5 a year on outreach
+and nothing else. Without the events the club value is about $14,000 lower, and the events'
+effect is the most uncertain of the three; step 9 asks whether to measure it before deciding.
 
 ## 5. Tiers: offer a downgrade instead of a cancellation
 
@@ -187,18 +240,18 @@ one tier down instead, but some members who would have stayed downgrade too.
 
 **Desktop.** Open **Wine: club tiers and offering downgrades instead of cancellations**; then
 **Decisions → Decision table · 2D**: **Decision** `offer_downgrades`, **Across** none,
-**Output** `npv`, **Seed** `7`; **Run table**.
+**Output** `club_value`, **Seed** `7`; **Run table**.
 
 ```sh run
-8ball decision-table templates/winery-club-tiers.8ball.yaml --vars offer_downgrades --output npv --seed 7
-# => 1        2365439.8733
-# => 0        2244249.4272
+8ball decision-table templates/winery-club-tiers.8ball.yaml --vars offer_downgrades --output club_value --seed 7
+# => 1        3561972.2527
+# => 0        3294260.4822
 ```
 
-Offering downgrades is worth about **$121,000** over five years (2,365,440 − 2,244,249) and
-leaves about 3,349 members at year 5 instead of 3,021. The tier mix moves a little towards the
-small tier (about 66.7% / 26.6% / 6.7% at year 5 with downgrades, 63.0% / 28.9% / 8.1%
-without; 60% / 30% / 10% today). Offer the downgrade.
+Offering downgrades is worth about **$268,000** of club value (3,561,972 − 3,294,260), about
+$121,000 of it within the five years, and leaves about 3,349 members at year 5 instead of
+3,021. The tier mix moves a little towards the small tier (about 66.7% / 26.6% / 6.7% at year 5
+with downgrades, 63.0% / 28.9% / 8.1% without; 60% / 30% / 10% today). Offer the downgrade.
 
 ## 6. Acquisition mix
 
@@ -213,105 +266,114 @@ then **Decisions → Optimize** and press **▶ Optimize**; **Apply to model** s
 
 ```sh run
 8ball optimize --seed 7 templates/winery-club-acquisition-mix.8ball.yaml
-# => ads_budget=0, events_budget=1500, referral_budget=1600, tasting_budget=7500  |  max mean(npv) 1886186.535742
+# => ads_budget=0, events_budget=1500, referral_budget=1600, tasting_budget=7500  |  max mean(club_value) 3232025.286182
 ```
 
 Fill the tasting room ($7,500) and the referral programme ($1,600), add $1,500 of events and
-spend nothing on ads: NPV about **$1.89M** with about 4,460 members at year 5. A member from ads
-brings about $241 of margin over five years at the most likely values, less than the $250 it
-costs; a referred member brings about $444 for $80.
+spend nothing on ads: club value about **$3.23M** (five-year NPV about $1.89M) with about 4,460
+members at year 5. At the most likely values a member from ads brings about $249 of margin over
+its whole membership, discounted, a little less than the $250 it costs; a referred member brings
+about $577 for $80.
 
 ## 7. The trade-off: club value against club size
 
-Step 3 showed that the design with the best NPV shrinks the club. `winery-club-design` has two
-objectives, mean NPV and mean members at year 5, so `optimize` prints the **Pareto front**: the
-designs that no other design beats on both.
+Club value already counts the members left at year 5, but you may still want a bigger club
+than the one worth most (more members to sell a new wine to, a fuller tasting room).
+`winery-club-design` has two objectives, mean club value and mean members at year 5, so
+`optimize` prints the **Pareto front**: the designs that no other design beats on both.
 
 **Desktop.** With **Wine: club design, discount, shipments and skips (Pareto front)** open, go to
 **Decisions → Optimize** and press **▶ Optimize**. The chart shows every design; the highlighted
-ones form the **Pareto front (13)**. Click a dot to inspect it.
+ones form the **Pareto front (5)**. Click a dot to inspect it.
 
 ```sh run
 8ball optimize --seed 7 templates/winery-club-design.8ball.yaml
-# => Pareto front (13 solutions):
-# => club_discount=0.1, shipments_per_year=6, skip_allowed=1  |  max mean(npv) 1818708.405200, max mean(members) 1948.499004
-# => club_discount=0.1, shipments_per_year=4, skip_allowed=1  |  max mean(npv) 1528071.112715, max mean(members) 3577.087617
-# => club_discount=0.15, shipments_per_year=4, skip_allowed=1  |  max mean(npv) 1461491.050867, max mean(members) 4227.757706
+# => Pareto front (5 solutions):
+# => club_discount=0.2, shipments_per_year=4, skip_allowed=1  |  max mean(club_value) 2940519.536929, max mean(members) 4934.825810
+# => club_discount=0.25, shipments_per_year=4, skip_allowed=1  |  max mean(club_value) 2935030.717755, max mean(members) 5701.392417
 ```
 
 Read the front from the value end to the size end:
 
-| Design | Mean NPV | Members at year 5 |
-|---|---|---|
-| 10%, six shipments, skips | $1.82M | 1,948 |
-| 10%, four shipments, skips | $1.53M | 3,577 |
-| 15%, four shipments, skips | $1.46M | 4,228 |
-| 25%, two shipments, skips | $0.22M | 7,338 |
+| Design | Mean club value | Mean 5-year NPV | Members at year 5 |
+|---|---|---|---|
+| 20%, four shipments, skips | $2.94M | $1.36M | 4,935 |
+| 25%, four shipments, skips | $2.94M | $1.23M | 5,701 |
+| 25%, two shipments, no skips | $1.45M | $0.40M | 6,124 |
+| 20%, two shipments, skips | $1.44M | $0.35M | 6,387 |
+| 25%, two shipments, skips | $1.38M | $0.22M | 7,338 |
 
-Going from the first design to 15% with four shipments and skips gives up about $357,000 of NPV
-for about 2,279 more members at year 5, about **$157 a member**. A five-year NPV gives no credit
-for the members still in the club at year 5; if you expect each of them to earn more than about
-$157 (in today's money) after year 5, the bigger club is the better choice. Today's design (15%,
-four shipments, no skips: $1.55M and 3,355 members) is not on the front: 25% with six shipments
-and skips ($1.61M and 3,435 members) beats it on both.
+Going from 20% to 25% with four shipments and skips gives up only about $5,500 of club value for
+about 766 more members at year 5: almost free. Two shipments a year add members but cost
+about half of the club's value. Today's design (15%, four shipments, no skips: $2.69M and 3,355
+members) is not on the front: 20% with four shipments and skips beats it on both. The design that
+was best on five-year NPV alone (10%, six shipments, skips: $2.56M and 1,948 members) is far
+from it.
 
 ## 8. The bad case: the 5th percentile
 
-The mean is what you get on average; the 5th percentile (P5) is what you get in a bad year out
-of twenty. Compare designs on it with the same decision table.
+The mean is what you get on average; the 5th percentile (P5) is what you get in one bad case
+out of twenty. Compare designs on it with the same decision table.
 
 **Desktop.** In **Decisions → Decision table · 2D** on the design template, choose **Statistic**
 `percentile` and **p** `0.05`; **Run table**.
 
 ```sh run
-8ball decision-table templates/winery-club-design.8ball.yaml --vars club_discount,shipments_per_year --output npv --stat percentile --p 0.05 --seed 7
-# => 0.1         403830.9912        1269896.8017        1441588.9904
-# => best: {"club_discount":0.1,"shipments_per_year":6.0} → 1441588.9904
+8ball decision-table templates/winery-club-design.8ball.yaml --vars club_discount,shipments_per_year --output club_value --stat percentile --p 0.05 --seed 7
+# => 0.25         949895.9169        2145519.4820        1967705.2382
+# => best: {"club_discount":0.2,"shipments_per_year":4.0} → 2190981.0393
 ```
 
-The order does not change: 10% with six shipments has the best P5 too (about $1.44M). But it is
-the riskier of the two value designs: its P5 is about $377,000 below its mean, against about
-$258,000 for 10% with four shipments. Six shipments lean more on members liking that much wine.
+The order does not change: 20% with four shipments has the best P5 too (about $2.19M), and 25%
+is close (about $2.15M). In a bad case 25% loses a little more: its P5 is about $790,000 below
+its mean, against about $750,000 at 20%.
 
 ## 9. Which effect to measure first: value of information
 
 The retention effects in step 4 are guesses. Before spending on them, you could measure one, for
-example by giving half of next season's new members the outreach and comparing churn (an A/B
+example by inviting half of the members to the events for a season and comparing churn (an A/B
 test). Value of information says which measurement is worth most: EVPI is what knowing every
-assumption before deciding would add to the expected NPV, EVPPI what knowing one assumption would
-add.
+assumption before deciding would add to the expected club value, EVPPI what knowing one
+assumption would add.
 
 **Desktop.** With **Wine: club retention spend on onboarding, events and outreach (VOI)** open, go
-to **Decisions → Value of information**, choose **Output** `npv` and press **Compute value of
-information**.
+to **Decisions → Value of information**, choose **Output** `club_value` and press **Compute value
+of information**.
 
 ```sh run
-8ball voi templates/winery-club-retention-spend.8ball.yaml --output npv --seed 7
-# => EVPI (perfect information on everything): 11927.736797
-# => outreach_max                   7637.079789       64%
+8ball voi templates/winery-club-retention-spend.8ball.yaml --output club_value --seed 7
+# => EVPI (perfect information on everything): 60528.941188
+# => events_max                    37107.232932       61%
 ```
 
-Knowing everything would be worth about **$11,900**; knowing outreach's maximum effect alone
-about **$7,600** (64% of it), onboarding's about $2,400 and events' about $1,200. Measure the
-outreach effect first, and spend less than about $7,600 on the test.
+Knowing everything would be worth about **$60,500**; knowing the events' maximum effect alone
+about **$37,100** (61% of it), outreach's about $13,500 and onboarding's about $8,000. Measure the
+events effect first, and spend less than about $37,000 on the test.
 
 ## What to do
 
 For this illustrative club:
 
-1. **Count first-year and tenured members separately.** Tenured churn carries most of the
-   club's value; first-year churn most of a new member's value.
-2. **Choose the design on the value-size front, not on NPV alone.** The design with the best
-   five-year NPV (10%, six shipments) shrinks the club by about a third; 15% with four shipments and
-   skips costs about $157 of NPV per extra member kept at year 5. Allow skips.
-3. **Spend a little on outreach** ($2.50 a member a year), and test its effect on new members
-   before spending more; do not pay more than about $7,600 for that test.
-4. **Offer downgrades** instead of letting 6- and 12-bottle members cancel: about $121,000 over
-   five years.
-5. **Fill the tasting room and referrals first, then events; no online ads** until a test shows
+1. **Value the club, not just five years of it.** A five-year NPV ignores the members still in
+   the club at year 5 and so favours shrinking it; add their terminal value and compare club
+   value, with the five-year NPV next to it.
+2. **Count first-year and tenured members separately.** Tenured churn carries most of the
+   club's value; a new member is worth most if it gets through its first year.
+3. **Move to a 20% discount, four shipments a year and skips allowed**: about $2.94M of club
+   value against $2.69M today, and about 4,935 members at year 5. 25% gives about 766 more members
+   for about $5,500 less. Do not cut to 10% with six shipments: it earns most within five years
+   but leaves about 1,950 members, against 3,000 today.
+4. **Spend on keeping members**: about $20 of onboarding per new member, $10 a member a year on
+   events and $7.50 a year of outreach to members past their first year. Test the events'
+   effect first; do not pay more than about $37,000 for that test.
+5. **Offer downgrades** instead of letting 6- and 12-bottle members cancel: about $268,000 of
+   club value.
+6. **Fill the tasting room and referrals first, then events; no online ads** until a test shows
    ad members cost less or stay longer.
 
-Replace the illustrative numbers with your own club's data (sign-ups, cancellations by tenure,
-costs) before acting on any of these. The other winery templates are listed in
+Each template changes one thing against today's club, so the gains above are not simply added
+up: a new design changes what retention spend is worth, and the other way round. Replace the
+illustrative numbers with your own club's data (sign-ups, cancellations by tenure, costs) before
+acting on any of these. The other winery templates are listed in
 [Build a model](build-a-model.md#winery-templates); the frost-protection tutorial is
 [Tutorial: winery](tutorial-winery.md).

@@ -14,7 +14,7 @@ stories:
     status: done
     depends_on: []
   - id: e43s02
-    title: winery-club-design — discount × shipments a year × skip/customise; margin against sign-ups, churn and cases per member; Pareto front of NPV vs members at year 5; P5 risk view
+    title: winery-club-design — discount × shipments a year × skip/customise; margin against sign-ups, churn and cases per member; Pareto front of club value vs members at year 5; P5 risk view
     bcps: 1
     delta: ADDED
     status: done
@@ -46,7 +46,7 @@ stories:
 acceptance:
   - Each template passes `8ball validate --strict` and runs with `--seed 7` with no warnings; its header states the question, mechanics, a hand check, the seed-7 results and where the numbers come from.
   - Each template is in the registry (CLI, MCP, desktop gallery under Wine, Python), covered by crates/eightball-cli/tests/wine_club_templates.rs, and listed in docs/guide/build-a-model.md.
-  - Decision metric 5-year NPV of club contribution (discount rate an illustrative input) plus members at year 5.
+  - Decision metric club value, the 5-year NPV of club contribution (discount rate an illustrative input) plus the terminal value of the members left at year 5 (review decision: without it the objective rewards shrinking the club), plus members at year 5.
   - Every number is either cited to a primary public source the author opened or labelled an illustrative assumption; one compliance cost per case; no alcohol marketing or health claims.
   - The tutorial's CLI steps run in CI and its desktop steps use the app's real labels.
   - Existing templates bit-identical (`8ball run --seed 7 --json` without run id and timing).

@@ -8,7 +8,6 @@ User-visible changes per release, in plain language. The full list, with develop
 - **Value-add real estate template.** `re-res-small-multifamily-value-add` now prices its sales on the next year's net operating income, the usual convention. Its results changed (selling in year 2 now returns 9.7% instead of 6.1%; holding still comes out ahead).
 - **Decision tables check the statistic.** A percentile needs a fraction such as 0.05 for the 5th percentile; `--p 5` used to give the largest value without warning and now stops with an error. A missing threshold for a probability is also an error.
 
-
 ## 7.0.0-rc.2
 
 - **Decision analysis templates.** Five worked examples of decision methods for a winery and a beverage brand: whether a market test is worth its cost (decision tree and value of information), a grape contract against the spot market (risk attitude), a kombucha pilot with expand-or-stop decisions (staged decisions), choosing capital projects under a budget (portfolio) and sensitivity and scenarios for a rosé launch. In the desktop gallery under Decision analysis, with an [overview](guide/decision-analysis.md) and a 15-20 minute step-by-step tutorial for each: [decision trees](guide/tutorial-da-decision-trees.md), [risk attitude](guide/tutorial-da-risk-attitude.md), [staged decisions](guide/tutorial-da-staged-decisions.md), [portfolio](guide/tutorial-da-portfolio.md) and [sensitivity and scenarios](guide/tutorial-da-scenarios.md).

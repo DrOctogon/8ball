@@ -1,0 +1,68 @@
+epic_id: e43
+slug: wine-club
+title: Wine club retention and growth — five monthly 5-year models of a US winery's wine club and a step-by-step tutorial
+status: implemented (2026-12-10)  # every headline recomputed independently; see handoff
+scope_ref: specs/product/SCOPE_LATEST.yaml#e43
+depends_on: [e40, e42]
+# Every behavioural number is an illustrative assumption, labelled so in each header, with a hand
+# check of the headline numbers. Existing templates stay bit-identical.
+stories:
+  - id: e43s01
+    title: winery-club-growth-ltv — 60-month club: tasting-room visitors × join rate, higher churn in the first 12 months of tenure (first-year and tenured pools via PREV), member lifetime value, payback months, club size; card declines and summer heat holds ship a month late
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: []
+  - id: e43s02
+    title: winery-club-design — discount × shipments a year × skip/customise; margin against sign-ups, churn and cases per member; Pareto front of NPV vs members at year 5; P5 risk view
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: []
+  - id: e43s03
+    title: winery-club-retention-spend — onboarding, events and outreach spend per member, each cutting churn with diminishing returns and an uncertain maximum effect; optimal spend; value of information
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: []
+  - id: e43s04
+    title: winery-club-tiers — 3/6/12-bottle tiers; a share of would-be cancellations downgrade a tier instead (uncertain), plus casual downgrades; value of offering downgrades and the tier mix
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: []
+  - id: e43s05
+    title: winery-club-acquisition-mix — tasting room, events, online ads and referrals with cost per member, capacity and churn by source; optimal monthly budget mix under a cap
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: []
+  - id: e43s06
+    title: Wine club tutorial — docs/guide/tutorial-wine-club.md (desktop first, CI-checked CLI steps), Wine gallery count, links from the winery tutorial and the guide
+    bcps: 1
+    delta: ADDED
+    status: done
+    depends_on: [e43s01, e43s02, e43s03, e43s04, e43s05]
+acceptance:
+  - Each template passes `8ball validate --strict` and runs with `--seed 7` with no warnings; its header states the question, mechanics, a hand check, the seed-7 results and where the numbers come from.
+  - Each template is in the registry (CLI, MCP, desktop gallery under Wine, Python), covered by crates/eightball-cli/tests/wine_club_templates.rs, and listed in docs/guide/build-a-model.md.
+  - Decision metric 5-year NPV of club contribution (discount rate an illustrative input) plus members at year 5.
+  - Every number is either cited to a primary public source the author opened or labelled an illustrative assumption; one compliance cost per case; no alcohol marketing or health claims.
+  - The tutorial's CLI steps run in CI and its desktop steps use the app's real labels.
+  - Existing templates bit-identical (`8ball run --seed 7 --json` without run id and timing).
+
+design: |
+  Same winery and club economics as winery-club-vs-three-tier. Monthly 60-period timelines. Tenure
+  (winery-club-growth-ltv, -design, -retention-spend): a first-year pool and a tenured pool; a
+  cohort graduates after 12 months of first-year churn, graduates = joins × stay_new^12, exact
+  because joins are constant per month (checked against a cohort-by-cohort recomputation). Tiers
+  and acquisition sources use one churn rate per tier or source. Registration as e40: TEMPLATES
+  in crates/eightball-templates/src/lib.rs, gallery categoryOf (winery-* → Wine), Python
+  parametrization, docs/guide/build-a-model.md table. No engine change.
+
+handoff: |
+  On feat/e43-wine-club (local, not pushed). Hand checks at the modes and the first 200-300 seed-7
+  trials of every template were recomputed in an independent Python script (cohort-by-cohort
+  membership, closed forms for the source pools) and matched 8ball to 1e-9 relative. No
+  behavioural benchmark was cited: no vendor report was opened, so every behavioural number is
+  labelled illustrative. No excise in these templates (stated in the growth header).

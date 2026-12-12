@@ -1,21 +1,48 @@
+<div align="center">
+
+<img src="apps/desktop/src-tauri/icons/128x128@2x.png" alt="8ball logo" width="128" height="128">
+
 # 8ball
 
-Open-source, local-first software for **Monte Carlo simulation**, **time-series forecasting**, and **optimization under uncertainty**. 8ball provides a Tauri desktop app, one CLI, a Python package, and an MCP server for AI agents.
+**Monte Carlo simulation, time-series forecasting, and optimization under uncertainty, running locally.**
 
-> **Release status: draft v7.** `7.0.0-rc.3` is published as a [testing prerelease](https://github.com/DrOctogon/8ball/releases/tag/v7.0.0-rc.3) with unsigned installers; features and file formats may still change. Earlier drafts: v7 [`7.0.0-rc.2`](https://github.com/DrOctogon/8ball/releases/tag/v7.0.0-rc.2), [`7.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v7.0.0-rc.1), v6 [`6.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v6.0.0-rc.1), v5 [`5.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v5.0.0-rc.1), v4 [`4.0.0-rc.2`](https://github.com/DrOctogon/8ball/releases/tag/v4.0.0-rc.2), [`4.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v4.0.0-rc.1), v3 [`3.0.0-rc.3`](https://github.com/DrOctogon/8ball/releases/tag/v3.0.0-rc.3), [`3.0.0-rc.2`](https://github.com/DrOctogon/8ball/releases/tag/v3.0.0-rc.2), [`3.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v3.0.0-rc.1), v2 [`2.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v2.0.0-rc.1), v1 [`1.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1).
+Desktop app · CLI · Python · R · Excel · MCP server for AI agents
 
-- MIT licensed
-- Models are readable `.8ball.yaml` files
-- Simulation and classical forecasting run fully offline
-- Chronos-Bolt Tiny runs locally through ONNX after an explicit ~35 MB model download
-- Local LLMs are the default; cloud AI is opt-in and uses your credentials
-- No telemetry
+[![CI](https://github.com/DrOctogon/8ball/actions/workflows/ci.yml/badge.svg)](https://github.com/DrOctogon/8ball/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/DrOctogon/8ball?include_prereleases&label=release&color=8a2be2)](https://github.com/DrOctogon/8ball/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Rust 1.89+](https://img.shields.io/badge/rust-1.89%2B-orange?logo=rust)](https://www.rust-lang.org)
+[![Tauri 2](https://img.shields.io/badge/desktop-Tauri%202-24c8db?logo=tauri)](https://tauri.app)
+[![MCP](https://img.shields.io/badge/MCP-server-black)](#-ai-agents-mcp)
+[![No telemetry](https://img.shields.io/badge/telemetry-none-success)](SECURITY.md)
 
-## Install
+[**Install**](#-install) · [**Quick start**](#-quick-start) · [**CLI**](#-command-line) · [**Forecasting**](#-forecasting) · [**AI**](#-ai-assistant) · [**Integrations**](#-integrations) · [**Docs**](#-documentation)
 
-Download the CLI, desktop installers or Python wheels from the [7.0.0-rc.3 prerelease](https://github.com/DrOctogon/8ball/releases/tag/v7.0.0-rc.3) (unsigned; your OS may warn), or build from source. Public data sources (statistics agencies, central banks, FX, holidays, weather, energy) are listed in [docs/data-sources.md](docs/data-sources.md). See [INSTALL.md](INSTALL.md) for CLI/desktop builds, Python, MCP and optional model setup.
+</div>
 
-## First model
+---
+
+> [!WARNING]
+> **Draft v7 release candidate.** [`7.0.0-rc.3`](https://github.com/DrOctogon/8ball/releases/tag/v7.0.0-rc.3) is a testing prerelease with **unsigned** installers. Features and file formats may still change.
+
+## ✨ Why 8ball
+
+| | |
+|---|---|
+| 🎲 **Monte Carlo** | Latin hypercube sampling, correlated assumptions, tornado and Sobol sensitivity, 2-D uncertainty, PRIM scenario discovery, value of information, bootstrap |
+| 📈 **Forecasting** | Classical methods, ARIMA/SARIMA, regression and events, backtests, panel and hierarchical forecasts with MinT reconciliation, plus optional local **Chronos** foundation models |
+| 🎯 **Optimization** | Constrained and multi-objective optimization, plus decision tables over a grid of choices |
+| 📄 **Plain-text models** | Readable, diffable `.8ball.yaml` files with a published JSON Schema |
+| 🤖 **AI-native** | Local LLMs by default (Ollama, LM Studio, llama.cpp) and an MCP server for Claude and other agents |
+| 🔒 **Private by default** | Runs fully offline, sends no telemetry, keeps keys in the OS keychain, and can encrypt files with age |
+
+## 📦 Install
+
+Download the CLI, the desktop installers or the Python wheels from the [**7.0.0-rc.3 prerelease**](https://github.com/DrOctogon/8ball/releases/tag/v7.0.0-rc.3), or build from source. Unsigned builds may trigger an OS warning.
+
+See [INSTALL.md](INSTALL.md) for CLI and desktop builds, Python, MCP and optional model setup. Public data sources (statistics agencies, central banks, FX, holidays, weather, energy) are listed in [docs/data-sources.md](docs/data-sources.md).
+
+## 🚀 Quick start
 
 Save this as `launch.8ball.yaml`:
 
@@ -45,7 +72,10 @@ Then validate, run, and create a report:
 
 Example models and datasets are in [`templates/`](templates/), including [beauty & cosmetics decision models](docs/guide/build-a-model.md#beauty--cosmetics-templates), [nail-industry templates](docs/guide/build-a-model.md#nail-industry-templates), [winery templates](docs/guide/build-a-model.md#winery-templates) (step by step: [winery tutorial](docs/guide/tutorial-winery.md), [wine club tutorial](docs/guide/tutorial-wine-club.md)), [functional beverage templates](docs/guide/build-a-model.md#functional-beverage-templates) (step by step: [beverage tutorial](docs/guide/tutorial-beverage.md)), [real estate templates](docs/guide/build-a-model.md#real-estate-templates) (residential and [commercial](docs/guide/build-a-model.md#commercial-real-estate-templates); step by step: [real estate tutorials](docs/guide/tutorial-real-estate.md)) and [decision analysis templates](docs/guide/build-a-model.md#decision-analysis-templates) (overview: [decision analysis](docs/guide/decision-analysis.md)).
 
-## Command line
+## 🧰 Command line
+
+<details>
+<summary><b>All commands</b></summary>
 
 ```text
 8ball validate MODEL                    validate schema, formulas, and lint rules
@@ -76,7 +106,9 @@ Example models and datasets are in [`templates/`](templates/), including [beauty
 
 Run `8ball help` or `8ball <command> --help` for all options.
 
-## Forecasting and Chronos
+</details>
+
+## 📈 Forecasting
 
 Classical methods, ARIMA/SARIMA, regression, events, validation, and intervals require no network. Chronos-Bolt is opt-in:
 
@@ -96,7 +128,7 @@ Chronos-2 Small (~114 MB, Apache-2.0, our own ONNX export of `autogluon/chronos-
 
 The downloader pins the upstream revision, verifies SHA-256, and stores the ONNX file in the user cache. TimesFM and Granite TTM are deferred beyond v2 (license gate, ADR-0014); see [ADR-0010](specs/adr/0010-chronos-first-tsfm-scope.md).
 
-## AI assistant
+## 🧠 AI assistant
 
 Start Ollama in a separate terminal (`ollama serve`), then:
 
@@ -108,7 +140,7 @@ ollama pull qwen2.5:3b
 
 The assistant validates generated models and asks the model to repair errors before writing a file. A 3B-or-larger instruct model is recommended; 0.5B and 1.5B models did not reliably repair YAML in release testing. Ollama, LM Studio, llama.cpp, OpenAI-compatible endpoints, OpenAI, and Anthropic are supported. Cloud providers are never selected implicitly.
 
-## AI agents (MCP)
+## 🤖 AI agents (MCP)
 
 `8ball mcp` exposes model authoring, validation, simulation, sensitivity, optimization, forecasting, fitting, connectors, PRIM, value of information, bootstrap, Excel model import and reports over stdio.
 
@@ -124,7 +156,9 @@ Claude Desktop / Claude Code:
 
 Or run `claude mcp add 8ball -- 8ball mcp`.
 
-## Python
+## 🔌 Integrations
+
+### 🐍 Python
 
 ```python
 from eightball import Model
@@ -133,6 +167,9 @@ model = Model.load("launch.8ball.yaml")
 result = model.run(seed=1)
 print(result["profit"].summary)
 ```
+
+<details>
+<summary><b>Panels, backtests and hierarchy reconciliation</b></summary>
 
 The Python package also exposes forecasting, optimization, connectors, PRIM, VOI, and bootstrap. Optional pandas conversion is available with the `pandas` extra.
 
@@ -150,7 +187,7 @@ for series in panel["series"]:
 
 The equivalent MCP call is `forecast_data` with the same arguments (`file` instead of the first Python argument). Panel results omit full histories and simulated paths; each series has its own date labels and forecast or error. Panel regressors and events are not supported yet.
 
-### Expanding-window backtests
+#### Expanding-window backtests
 
 ```sh
 8ball forecast stores.csv --id store --time month --value sales \
@@ -161,7 +198,7 @@ Python: `forecast("stores.csv", id="store", horizon=3, backtest_length=12, strid
 
 This mode is mutually exclusive with holdout, and currently rejects regressors, events, Chronos and the explicit `ensemble` method (learned ensembles are built from these folds). The older `--validation rolling:N` remains fixed-parameter one-step validation; it is not the new refitting mode. Panel calendar/numeric grids must be regular; resample gaps first. Undefined percentage metrics (such as WAPE for all-zero actuals) cannot select a winner—use RMSE or MAD instead.
 
-### Hierarchy reconciliation
+#### Hierarchy reconciliation
 
 ```sh
 8ball --json reconcile templates/reconcile-shops.json
@@ -191,7 +228,9 @@ Optional `paths[scenario][period]` must represent **aligned joint scenarios** ac
 
 With a base forecast for every node (leaves and parents), set `method` to `top_down`, `middle_out` (with `level`), `ols`, `wls_struct`, `wls_var` or `mint_shrink` (the last two need in-sample `residuals`); see the [forecast guide](docs/guide/forecast.md#other-reconciliation-methods). Grouped totals (a leaf under several aggregates) use `aggregates` instead of edges. `8ball forecast-hierarchy` (MCP `forecast_hierarchy`, Python `forecast_hierarchy()`) builds every level from leaf data, simulates joint paths that share historical dates across series, and reconciles them; a model forecast can use one node through `hierarchy:`. The desktop **Forecasting → Many series (panel)** view does both.
 
-## R
+</details>
+
+### 📊 R
 
 The `eightball` R package in [integrations/r/eightball](integrations/r/eightball) drives the `8ball` CLI's JSON output and returns lists and data frames. It finds the binary through `options(eightball.bin)`, `EIGHTBALL_BIN` or the `PATH`:
 
@@ -204,15 +243,18 @@ eb_forecast("templates/data/store-sales.csv", horizon = 6, id = "store")
 
 `eb_report`, `eb_optimize`, `eb_validate` and `eb_template` cover reports, optimization, validation and the example models.
 
-## Excel
+### 📗 Excel
 
 A task-pane add-in in [integrations/excel](integrations/excel) runs a model on workbook cells and writes the statistics back. `8ball serve` provides the engine on `https://localhost:4888` (loopback only, per-session token) and serves the task pane; see its README for the certificate, sideloading on Mac and Windows, and security notes.
 
-## LAN sharing
+### 🌐 LAN sharing
 
 `8ball share MODEL` shares a saved model read-only with colleagues on the same network (URL plus a 6-digit pairing code; plain HTTP); `8ball follow URL --code CODE` or the desktop's **File → Open shared model…** follows it. See [LAN model sharing](docs/guide/share-and-report.md#lan-model-sharing) for hand-over and security limits.
 
-## Monitoring metrics
+### 📡 Monitoring metrics (Prometheus / VictoriaMetrics)
+
+<details>
+<summary><b>Fetch and forecast metrics</b></summary>
 
 8ball can read Prometheus-compatible range queries, including VictoriaMetrics endpoints. It does not embed or start a database:
 
@@ -226,7 +268,9 @@ The CSV contains `id,timestamp,value`. IDs preserve every metric label as canoni
 
 Endpoint prefixes (for example VictoriaMetrics `/select/0/prometheus`) are supported. Optional `--bearer-token-env METRICS_TOKEN` reads a credential from the environment/keychain; never put tokens in the URL. Authenticated requests require HTTPS, except literal loopback IPs (such as `127.0.0.1`), which connect directly without inherited proxies. The client rejects redirects and partial-result warnings, and bounds compressed/decoded response size (8 MiB), series (1,000), samples (100,000), and duration (30 s). Requests occur only when explicitly invoked.
 
-## Credentials and privacy
+</details>
+
+## 🔐 Credentials and privacy
 
 `8ball credentials set openai` stores supported cloud and market-data keys in the native OS credential store. Environment variables override keychain entries for CI and headless systems. Secret values are never shown by `credentials status`.
 
@@ -234,7 +278,7 @@ Endpoint prefixes (for example VictoriaMetrics `/select/0/prometheus`) are suppo
 
 Models, datasets and simulation results are processed locally by default. AI content goes to the configured endpoint: loopback stays on the device, but LAN/cloud or custom URLs may leave it. Connectors make only explicit requests. See [SECURITY.md](SECURITY.md) for reporting status and the trust boundary.
 
-## Compatibility and limitations
+## ⚠️ Compatibility and limitations
 
 The detailed, evidence-labelled comparison is in [`specs/product/parity-matrix.md`](specs/product/parity-matrix.md). Important release-candidate limits:
 
@@ -244,7 +288,7 @@ The detailed, evidence-labelled comparison is in [`specs/product/parity-matrix.m
 - Chronos-Bolt is the only v1 TSFM. Its weights require a one-time explicit download.
 - Release-candidate desktop installers are unsigned unless a release explicitly says otherwise.
 
-## Build and test
+## 🛠️ Build and test
 
 Requires Rust 1.89+, Node 22, and platform dependencies required by Tauri 2.
 
@@ -258,7 +302,7 @@ cd apps/desktop && npm ci && npm run build && npx playwright test
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development details.
 
-## Project documentation
+## 📚 Documentation
 
 - [`INSTALL.md`](INSTALL.md) — release downloads and source installation
 - [`docs/guide/`](docs/guide/README.md) — the user guide by task: build, data, forecast, decide, analyse, share, Excel, agents
@@ -275,6 +319,15 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development details.
 
 Vendor reference PDFs, if present under `docs/reference/`, are not covered by the project license.
 
-## License
+<details>
+<summary>Earlier prereleases</summary>
 
-[MIT](LICENSE)
+v7 [`7.0.0-rc.2`](https://github.com/DrOctogon/8ball/releases/tag/v7.0.0-rc.2), [`7.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v7.0.0-rc.1) · v6 [`6.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v6.0.0-rc.1) · v5 [`5.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v5.0.0-rc.1) · v4 [`4.0.0-rc.2`](https://github.com/DrOctogon/8ball/releases/tag/v4.0.0-rc.2), [`4.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v4.0.0-rc.1) · v3 [`3.0.0-rc.3`](https://github.com/DrOctogon/8ball/releases/tag/v3.0.0-rc.3), [`3.0.0-rc.2`](https://github.com/DrOctogon/8ball/releases/tag/v3.0.0-rc.2), [`3.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v3.0.0-rc.1) · v2 [`2.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v2.0.0-rc.1) · v1 [`1.0.0-rc.1`](https://github.com/DrOctogon/8ball/releases/tag/v1.0.0-rc.1)
+
+</details>
+
+## 📝 License
+
+[MIT](LICENSE). Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+<div align="center"><sub>Made for people who would rather know the odds.</sub></div>

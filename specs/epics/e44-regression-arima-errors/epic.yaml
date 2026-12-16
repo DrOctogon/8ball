@@ -29,7 +29,7 @@ stories:
     title: "Template and docs — a template with a real driver (price or ad spend) comparing regression, ARIMA and regression with ARIMA errors in backtest; docs/guide/forecast.md section on when to use it"
     bcps: 1
     delta: ADDED
-    status: todo
+    status: done (desktop gallery category with v9 e50)
     depends_on: [e44s03]
 acceptance:
   - Coefficients, log-likelihood, forecasts and forecast standard errors match statsmodels SARIMAX with exog on at least 5 oracle cases (oracles/gen_arima_xreg.py).
@@ -118,3 +118,22 @@ handoff: |
   order can overfit short or periodic series (e.g. seasonal period 14 detected on noise) into a
   non-invertible MA root, where the Hessian gives NaN standard errors (serialised as null in
   JSON); not changed here.
+
+  e44s04 (2026-12-13): template promo-price-demand (templates/promo-price-demand.8ball.yaml,
+  registered in eightball-templates TEMPLATES and DATA) with synthetic data/promo-price-demand.csv
+  from scripts/gen_promo_price_demand.py (random.Random(4404), 72 months; true price effect -180,
+  AR(1) phi 0.75). Forecast: regression_arima with fixed AR(1) errors and rolling_windows 24/3;
+  the planned price (list 24.00) is applied by hand as a coefficient x change-in-total-price shift
+  (exact for this model), the coefficient sampled from its estimate and standard error; a test
+  checks the copied numbers against `8ball forecast`. Backtest RMSE (horizon 6; regression cannot
+  enter rolling windows, so both validations): holdout:12 auto orders regression 294.1, ARIMA 321.2,
+  regression_arima 322.8; holdout:12 AR(1) 294.1 / 473.7 / 293.3; rolling 24/3 auto ARIMA 262.7 vs
+  regression_arima 241.2; rolling AR(1) 406.6 vs 220.7. regression_arima does NOT beat plain
+  regression on the point forecast (loses with the automatic order, which over-fits to
+  ARMA(5,0,1)(2,0,0)12; ties with AR(1)); it beats ARIMA throughout. Its gain is the six-month
+  total's spread (sd 740 vs 475 under regression; AR(1) theory 706-730), reported in the header and
+  docs/guide/forecast.md worked example (CI-checked sh run steps). Data not tuned: design fixed
+  before the first run. Tests: crates/eightball-cli/tests/promo_price_demand_template.rs,
+  eightball-templates registration test; all existing template tests unchanged. Desktop gallery:
+  apps/desktop TemplateGallery.tsx categoryOf has no entry for promo-price-demand (add
+  "Forecasting & data" with v9 e50; apps/desktop untouched here).

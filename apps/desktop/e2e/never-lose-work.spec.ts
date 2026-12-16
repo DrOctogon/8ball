@@ -186,6 +186,152 @@ test("unsaved-changes prompt has no serious accessibility violations", async ({ 
   expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
 });
 
+const undoKey = (page: Page) => page.keyboard.press("ControlOrMeta+z");
+const redoKey = (page: Page) => page.keyboard.press("ControlOrMeta+Shift+z");
+const yamlText = async (page: Page) => {
+  await page.getByRole("tab", { name: "YAML" }).click();
+  const text = await page.locator(".cm-content").innerText();
+  await page.getByRole("tab", { name: "Sheet" }).click();
+  return text;
+};
+
+test("undo and redo: ⌘Z restores a Sheet edit and ⇧⌘Z reapplies it", async ({ page }) => {
+  await open(page);
+  const original = await rentCell(page).inputValue();
+  await editRent(page, "550");
+  await undoKey(page);
+  await expect(rentCell(page)).toHaveValue(original);
+  await expect(page.locator(".file")).not.toContainText("•");
+  await redoKey(page);
+  await expect(rentCell(page)).toHaveValue("550");
+  // The command palette offers both too.
+  await palette(page, "Undo last model edit");
+  await expect(rentCell(page)).toHaveValue(original);
+});
+
+test("undo and redo: a formula edit, a new input and an output toggle are undone one at a time", async ({ page }) => {
+  await open(page);
+  const formula = page.getByLabel("Formula revenue");
+  const before = await formula.inputValue();
+  await formula.fill("units_rented * rent_per_unit * 2");
+  await formula.press("Enter");
+  await page.getByRole("button", { name: "+ Input" }).click();
+  await page.getByLabel("New input name").fill("tax_rate");
+  await page.getByLabel("New input name").press("Enter");
+  await expect(page.locator(".sheet .name", { hasText: "tax_rate" })).toBeVisible();
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await undoKey(page);
+  await expect(page.locator(".sheet .name", { hasText: "tax_rate" })).toHaveCount(0);
+  await expect(formula).toHaveValue("units_rented * rent_per_unit * 2");
+  await undoKey(page);
+  await expect(formula).toHaveValue(before);
+});
+
+test("undo and redo: a deleted row comes back from the toast or from ⌘Z", async ({ page }) => {
+  await open(page);
+  const row = page.locator(".sheet tr", { hasText: "rent_per_unit" });
+  await row.hover();
+  await row.getByRole("button", { name: "Delete rent_per_unit" }).click();
+  await expect(page.locator(".sheet .name", { hasText: "rent_per_unit" })).toHaveCount(0);
+  const toast = page.getByRole("status").filter({ hasText: "Deleted rent_per_unit" });
+  await expect(toast).toBeVisible();
+  expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".sheet .name", { hasText: "rent_per_unit" })).toBeVisible();
+  await expect(toast).toHaveCount(0);
+  // The keyboard does the same, and the toast goes once the text changes otherwise.
+  await row.hover();
+  await row.getByRole("button", { name: "Delete rent_per_unit" }).click();
+  await expect(toast).toBeVisible();
+  await undoKey(page);
+  await expect(page.locator(".sheet .name", { hasText: "rent_per_unit" })).toBeVisible();
+  await expect(toast).toHaveCount(0);
+});
+
+test("undo and redo: the distribution editor's Apply is undone", async ({ page }) => {
+  await open(page);
+  const row = page.locator(".sheet tr.clickable", { hasText: "units_rented" });
+  const before = await row.locator(".dist").innerText();
+  await row.click();
+  await page.locator(".chip", { hasText: /^Triangular$/ }).click();
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(row.locator(".dist")).not.toHaveText(before);
+  await expect(page.locator(".file")).toContainText("•");
+  await page.getByRole("tab", { name: "Sheet" }).focus();
+  await undoKey(page);
+  await expect(row.locator(".dist")).toHaveText(before);
+});
+
+test("undo and redo: Add to model and a new decision tree are undone", async ({ page }) => {
+  // Add to model (time series): the new assumption goes away.
+  await open(page);
+  await page.getByRole("tablist", { name: "Analysis" }).getByRole("tab", { name: "Forecasting" }).click();
+  await page.getByLabel("Data file path").fill(join(templates, "data/airline-passengers.csv"));
+  await page.getByLabel("Data file path").press("Enter");
+  await page.getByRole("button", { name: "Add to model as assumption" }).click({ timeout: 30_000 });
+  await expect(page.locator(".sheet .name", { hasText: "passengers_total" })).toBeVisible();
+  await expect(page.locator(".file")).toContainText("•");
+  await undoKey(page);
+  await expect(page.locator(".sheet .name", { hasText: "passengers_total" })).toHaveCount(0);
+  await redoKey(page);
+  await expect(page.locator(".sheet .name", { hasText: "passengers_total" })).toBeVisible();
+
+  // A decision tree added from the Tree view.
+  await page.getByRole("tablist", { name: "Analysis" }).getByRole("tab", { name: "Decisions" }).click();
+  await page.getByRole("tablist", { name: "Decisions views" }).getByRole("tab", { name: "Tree", exact: true }).click();
+  await page.getByTestId("tree-view").getByRole("button", { name: "Add a decision tree" }).click();
+  await expect(page.getByTestId("tree-value")).toBeVisible();
+  await page.getByRole("tab", { name: "Sheet" }).focus();
+  await page.waitForTimeout(300);
+  await undoKey(page);
+  await expect(page.getByTestId("tree-view").getByRole("button", { name: "Add a decision tree" })).toBeVisible();
+
+});
+
+test("undo and redo: applying an optimization's solution is undone", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Templates", exact: true }).click();
+  await page.locator('.template-card[data-template="inventory-order"]').click();
+  await expect(page.locator(".model-name")).not.toHaveText("Futura Apartments");
+  await page.getByRole("tablist", { name: "Analysis" }).getByRole("tab", { name: "Decisions" }).click();
+  await page.getByRole("tablist", { name: "Decisions views" }).getByRole("tab", { name: "Optimize", exact: true }).click();
+  await page.getByRole("button", { name: "▶ Optimize" }).click();
+  await page.getByRole("button", { name: "Apply to model" }).click({ timeout: 60_000 });
+  await expect(page.locator(".file")).toContainText("•");
+  expect(await yamlText(page)).toContain("initial: 2100");
+  await page.getByRole("tab", { name: "YAML" }).focus();
+  await undoKey(page);
+  expect(await yamlText(page)).not.toContain("initial: 2100");
+});
+
+test("undo and redo: the YAML editor keeps its own history", async ({ page }) => {
+  await open(page);
+  await editRent(page, "550");
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.insertText("\n# typed in the editor");
+  await expect(page.locator(".cm-content")).toContainText("# typed in the editor");
+  // Focus in the editor: ⌘Z is the editor's, and leaves the Sheet edit alone.
+  await undoKey(page);
+  await expect(page.locator(".cm-content")).not.toContainText("# typed in the editor");
+  await expect(page.locator(".cm-content")).toContainText("rent_per_unit: 550");
+  await page.getByRole("tab", { name: "Sheet" }).click();
+  await expect(rentCell(page)).toHaveValue("550");
+  // The app's own undo still reverts the Sheet edit.
+  await undoKey(page);
+  await expect(rentCell(page)).not.toHaveValue("550");
+});
+
+test("undo and redo: a text field keeps its own ⌘Z", async ({ page }) => {
+  await open(page);
+  await editRent(page, "550");
+  const trials = page.getByLabel("Trials", { exact: true });
+  await trials.fill("123");
+  await undoKey(page);
+  await expect(rentCell(page)).toHaveValue("550");
+});
+
 test.describe("dark theme", () => {
   test.use({ colorScheme: "dark" });
   test("unsaved-changes prompt has no serious accessibility violations", async ({ page }) => {

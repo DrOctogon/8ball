@@ -7,7 +7,8 @@ type Props = {
   model: Model;
   /** Latest run means per node, for the value column. */
   means: Record<string, number>;
-  onChange: (m: Model) => void;
+  /** `note` describes a destructive edit so the app can offer Undo. */
+  onChange: (m: Model, note?: string) => void;
   onEditAssumption: (name: string) => void;
   selectedOutput: string | null;
   onSelectOutput: (name: string) => void;
@@ -35,10 +36,10 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
   const [newName, setNewName] = useState("");
   const outputs = model.outputs ?? {};
 
-  const update = (f: (m: Model) => void) => {
+  const update = (f: (m: Model) => void, note?: string) => {
     const m = clone(model);
     f(m);
-    onChange(m);
+    onChange(m, note);
   };
 
   const toggleOutput = (name: string) =>
@@ -53,7 +54,7 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
       const sec = m[section] as Record<string, unknown>;
       delete sec[name];
       if (m.outputs) delete m.outputs[name];
-    });
+    }, `Deleted ${name}`);
 
   const add = () => {
     const name = newName.trim();
@@ -145,7 +146,7 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
                 )}
               </td>
               <Value name={name} />
-              <td><button className="del" onClick={() => remove("inputs", name)} title="Delete">×</button></td>
+              <td><button className="del" onClick={() => remove("inputs", name)} title="Delete" aria-label={`Delete ${name}`}>×</button></td>
             </tr>
           ))}
           <AddRow section="inputs" label="Input" />
@@ -172,7 +173,7 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
                 {(a.per_period || a.process) && <span className="tag">per period</span>}
               </td>
               <Value name={name} />
-              <td><button className="del" onClick={(e) => { e.stopPropagation(); remove("assumptions", name); }} title="Delete">×</button></td>
+              <td><button className="del" onClick={(e) => { e.stopPropagation(); remove("assumptions", name); }} title="Delete" aria-label={`Delete ${name}`}>×</button></td>
             </tr>
           ))}
           <AddRow section="assumptions" label="Assumption" />
@@ -195,7 +196,7 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
                 />
               </td>
               <Value name={name} />
-              <td><button className="del" onClick={(e) => { e.stopPropagation(); remove("formulas", name); }} title="Delete">×</button></td>
+              <td><button className="del" onClick={(e) => { e.stopPropagation(); remove("formulas", name); }} title="Delete" aria-label={`Delete ${name}`}>×</button></td>
             </tr>
           ))}
           <AddRow section="formulas" label="Formula" />

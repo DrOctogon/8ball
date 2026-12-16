@@ -393,3 +393,6 @@ pre.example { text-align: left; display: inline-block; background: var(--panel);
 .scenarios-view .scenario-assumptions td button + button { margin-left: 4px; }
 .diff-with { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 6px 0; }
 .diff-with .model-diff { align-self: stretch; text-align: left; }
+
+/* e46 */
+.toast { position: fixed; left: 16px; bottom: 16px; z-index: 40; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); }

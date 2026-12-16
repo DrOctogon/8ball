@@ -89,6 +89,15 @@ function describeLocation(path: string): string {
   return `${SECTION_NAMES[section]}${name ? ` ${name}` : ""}${rest.length ? ` (${rest.join(".")})` : ""}`;
 }
 
+/** Where ⌘Z means "undo my typing": the YAML editor, text areas, text inputs (a Sheet cell only while it holds an unsaved entry). */
+function ownsUndo(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el?.closest) return false;
+  if (el.closest(".cm-editor") || el instanceof HTMLTextAreaElement) return true;
+  if (el instanceof HTMLInputElement && !["checkbox", "radio", "button"].includes(el.type)) return !el.classList.contains("cell") || el.value !== el.defaultValue;
+  return false;
+}
+
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
   useEffect(() => {
@@ -152,6 +161,10 @@ export default function App() {
   textRef.current = text;
   const model = optimistic?.model ?? validation?.model ?? lastGoodModel;
   const dirty = text !== savedText;
+  // Model-level undo: snapshots of the text before each app edit (Sheet, editors, Add to model).
+  // YAML typing is not recorded here: the YAML editor keeps its own history.
+  const history = useRef<{ past: string[]; future: string[] }>({ past: [], future: [] });
+  const [toast, setToast] = useState<{ message: string; text: string } | null>(null);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   /** Run `proceed` now, or after the user decides what to do with unsaved changes. */
@@ -287,6 +300,8 @@ export default function App() {
   }, []);
 
   const loadText = (t: string, p: string | null) => {
+    history.current = { past: [], future: [] };
+    setToast(null);
     setFollowing(null);
     setText(t);
     setSavedText(t);
@@ -418,17 +433,52 @@ export default function App() {
     }
   };
 
-  const editText = (t: string) => {
+  /** Typing in the YAML editor (not recorded for model-level undo). */
+  const editYaml = (t: string) => {
     if (!following) setText(t);
   };
 
-  const editModel = async (m: Model) => {
+  /** An edit made by the app: becomes the text and can be undone. `note` also offers Undo in a toast. */
+  const commit = (t: string, note?: string) => {
+    if (t === textRef.current) return;
+    history.current.past.push(textRef.current);
+    if (history.current.past.length > 200) history.current.past.shift();
+    history.current.future = [];
+    textRef.current = t;
+    setText(t);
+    setToast(note ? { message: note, text: t } : null);
+  };
+  const editText = (t: string) => {
+    if (!following) commit(t);
+  };
+
+  const stepHistory = (from: "past" | "future") => {
+    if (following) return;
+    const h = history.current;
+    const t = h[from].pop();
+    if (t === undefined) return;
+    h[from === "past" ? "future" : "past"].push(textRef.current);
+    textRef.current = t;
+    setOptimistic(null);
+    setText(t);
+    setToast(null);
+  };
+
+  // A toast offers Undo for a few seconds, and goes when the text changes by other means.
+  useEffect(() => {
+    if (!toast) return;
+    if (toast.text !== text) return setToast(null);
+    const t = setTimeout(() => setToast(null), 10_000);
+    return () => clearTimeout(t);
+  }, [toast, text]);
+
+  const editModel = async (m: Model, note?: string) => {
     if (following) return;
     setOptimistic({ model: m, text: null });
     try {
       const y = await api.toYaml(m);
       setOptimistic((o) => (o && o.model === m ? { model: m, text: y } : o));
-      setText(y);
+      commit(y, note);
     } catch (e) {
       setOptimistic((o) => (o && o.model === m ? null : o));
       setError(errorText(e));
@@ -450,6 +500,11 @@ export default function App() {
     } else if (mod && e.key.toLowerCase() === "k") {
       e.preventDefault();
       setPalette((v) => !v);
+    } else if ((mod && e.key.toLowerCase() === "z" && !e.altKey) || (e.ctrlKey && e.key.toLowerCase() === "y")) {
+      // Text fields, the YAML editor and open dialogs keep their own undo.
+      if (ownsUndo(e.target) || document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      stepHistory(e.key.toLowerCase() === "z" && !e.shiftKey ? "past" : "future");
     } else if (e.key === "Escape" && running) {
       stop();
     }
@@ -520,6 +575,8 @@ export default function App() {
   const commands: Command[] = [
     { id: "run", label: "Run simulation", hint: "⌘↵", action: run },
     { id: "stop", label: "Stop simulation", hint: "Esc", action: stop },
+    { id: "undo", label: "Undo last model edit", hint: "⌘Z", action: () => stepHistory("past") },
+    { id: "redo", label: "Redo model edit", hint: "⇧⌘Z", action: () => stepHistory("future") },
     { id: "open", label: "Open model…", hint: "⌘O", action: openFile },
     { id: "import-excel", label: "Import Excel…", action: importExcel },
     { id: "save", label: "Save", hint: "⌘S", action: () => saveOrCopy() },
@@ -675,7 +732,7 @@ export default function App() {
           </nav>
           <div className="pane-body">
             {view === "code" ? (
-              <CodeEditor key={following ? "read-only" : "editable"} readOnly={!!following} value={text} onChange={editText} parseError={validation?.parse_error ?? null} diagnostics={validation?.diagnostics ?? []} jump={jump} />
+              <CodeEditor key={following ? "read-only" : "editable"} readOnly={!!following} value={text} onChange={editYaml} parseError={validation?.parse_error ?? null} diagnostics={validation?.diagnostics ?? []} jump={jump} />
             ) : model ? (
               <>
                 {!validation?.model && <div className="banner warn">The YAML has a syntax error; showing the last valid model. Fix it in the YAML tab.</div>}
@@ -880,6 +937,12 @@ export default function App() {
         />
       )}
       {assistant && <AssistantPanel text={text} path={path} model={model} onUse={editText} onChange={editModel} onClose={() => setAssistant(false)} />}
+      {toast && (
+        <div className="toast" role="status">
+          <span>{toast.message}</span>
+          <button className="small" onClick={() => stepHistory("past")}>Undo</button>
+        </div>
+      )}
       {replaceAsk && (
         <UnsavedPrompt
           name={path ? path.split(/[\\/]/).pop()! : model?.name ?? "Untitled model"}

@@ -47,3 +47,23 @@ handoff: |
   timeout is still 30 s (the quality audit's "shorten or show"; not in the story). (5) Sheet delete buttons now
   have names ("Delete rent_per_unit") but are still hover-only (e51). (6) Light-theme `--muted` on a hovered Sheet
   row is 4.47:1 (existing; e47/e51); the source-panel test moves the pointer away before axe.
+review_fixes: |
+  Review fixes (specs: e46-review.md, OK with notes). Merged specs/v9-ui-ux (e47 phase 1): ErrorBanner now renders
+  through e47's Banner primitive; conflicts kept e47's formatter/labels/ChartFrame and our ErrorBanner. M1: an
+  encrypted (.age) Open asks about unsaved changes before the passphrase is requested (the passphrase is process-wide
+  and would seal the open model on Save); plaintext files still read first. M2: a YAML typing burst is one app-undo
+  step (snapshot on the first keystroke after an app edit/undo/load), typing clears redo, and snapshots equal to the
+  text on screen are skipped, so the editor's own undo and the app's compose. M3: Rust `RunEvent::ExitRequested`
+  with no code and a live window now prevents the exit and calls window.close(), so the JS guard runs; needs a manual
+  macOS check with ⌘Q (not verifiable here). m1: Retry reruns the failed preview/refresh/save; this also exposed that
+  refresh errors carry a "data.<name>: " prefix, so request/API-key mapping is no longer anchored. m2: InputCell is
+  keyed per value. m3/m5: the error screen guards close while the model is unsaved (Close anyway), alerts on its
+  message only (textarea outside) and focuses its heading. m4: guard and the close handler await pending model edits
+  and compare text with the saved text. m6: toast and partial banner live in always-mounted role=status regions.
+  m7: OS error numbers 5, 19, 32 no longer pick a cause. m8: a text file without a schema line shows the notice with
+  "Open anyway". m9: the Following banner uses explainError. m10: undo stack capped at 200 entries and 20M characters
+  (history.ts, unit-tested). t1/t2: debug-only native hooks: close via an emitted e2e-close-window event running
+  Rust window.close(), Open answers from open-path.txt; native tests for Open-with-prompt, .age before passphrase,
+  Open anyway and close (Cancel, Don't save, no swallowed catch). t3: the undo test now toggles an output.
+  Evidence: 101/101 Playwright, tsc, 12 unit tests, cargo check and clippy -D warnings clean. Still unrun: the native
+  lane (macOS has no driver) and the ⌘Q path.

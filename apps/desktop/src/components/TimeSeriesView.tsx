@@ -677,6 +677,13 @@ export function DataSourcesPanel({ model, path, onChange }: { model: Model; path
     }
   };
 
+  // Retry on the error banner reruns the operation that failed (preview, refresh of the added entry, save).
+  const [retry, setRetry] = useState<(() => void) | undefined>();
+  const fail = (e: unknown, again: () => void) => {
+    setError(errorText(e));
+    setRetry(() => again);
+  };
+
   const runPreview = async () => {
     setBusy(true);
     setError(null);
@@ -685,7 +692,7 @@ export function DataSourcesPanel({ model, path, onChange }: { model: Model; path
       setPreview(await api.fetchPreview(parsedRequest()));
     } catch (e) {
       setPreview(null);
-      setError(errorText(e));
+      fail(e, runPreview);
     } finally {
       setBusy(false);
     }
@@ -707,13 +714,17 @@ export function DataSourcesPanel({ model, path, onChange }: { model: Model; path
     // Refresh writes `date,<value>`, or `id,timestamp,value` for long (Prometheus) results.
     dataSec[entry] = { source: snapshot.trim(), time: preview.long ? "timestamp" : "date", value: preview.long ? "value" : entry, fetch: fetchReq };
     onChange(m);
+    await refreshAdded(m, entry, path);
+  };
+
+  const refreshAdded = async (m: Model, entry: string, modelPath: string) => {
     setBusy(true);
     setError(null);
     try {
-      const r = await api.refreshData(JSON.stringify(m), path, [entry]);
+      const r = await api.refreshData(JSON.stringify(m), modelPath, [entry]);
       setNote(r.refreshed.map((e) => `Added data entry ${e.name}: ${e.values} values → ${snapshot.trim()}, fetched ${e.meta.fetched_at} — ${e.meta.attribution}`).join("\n"));
     } catch (e) {
-      setError(errorText(e));
+      fail(e, () => void refreshAdded(m, entry, modelPath));
     } finally {
       setBusy(false);
     }
@@ -730,7 +741,7 @@ export function DataSourcesPanel({ model, path, onChange }: { model: Model; path
       const r = await api.fetchSave(request, out);
       setNote(`Saved ${r.values} values${r.series ? ` (${r.series} series)` : ""} → ${r.written}`);
     } catch (e) {
-      setError(errorText(e));
+      fail(e, saveCsv);
     } finally {
       setBusy(false);
     }
@@ -821,7 +832,7 @@ export function DataSourcesPanel({ model, path, onChange }: { model: Model; path
         </div>
       )}
       {note && <Banner role="status"><pre>{note}</pre></Banner>}
-      {error && <ErrorBanner error={error} onRetry={runPreview} />}
+      {error && <ErrorBanner error={error} onRetry={retry ?? runPreview} />}
     </div>
   );
 }

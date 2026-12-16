@@ -140,6 +140,17 @@ pub struct RegressionResult {
     pub inputs: Vec<InputForecast>,
 }
 
+/// A fitted regression with ARIMA errors (`Method::RegressionArima`).
+#[derive(Debug, Clone, Serialize)]
+pub struct RegressionArimaResult {
+    /// The model of the errors; its `loglik` and `aicc` are the full model's.
+    pub arima: arima::Arima,
+    /// One per regressor term; `t` is the z statistic and `p` its two-sided normal p-value, as
+    /// statsmodels reports them.
+    pub coefficients: Vec<regression::Coefficient>,
+    pub inputs: Vec<InputForecast>,
+}
+
 impl Default for Options {
     fn default() -> Self {
         Options {
@@ -199,6 +210,9 @@ pub struct Forecast {
     /// Regression details when regressors were given.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub regression: Option<RegressionResult>,
+    /// Regression with ARIMA errors details when that method was requested with regressors.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub regression_arima: Option<RegressionArimaResult>,
     /// Estimated event effects (when events were given).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub events: Vec<events::EventEffect>,
@@ -310,7 +324,17 @@ fn validate(
             let train = &y[..n - size];
             // Refit on the training part; ARIMA keeps the selected orders (no search).
             let order = order.or_else(|| spec.params.arima.as_ref().map(|a| a.order));
-            let tspec = methods::fit_with(method, train, m, order, arima::Search::Exact);
+            let tspec = match &spec.params.reg_arima {
+                // Same order; one-step predictions use the observed regressor values (ex post).
+                Some(r) => Spec {
+                    params: Params {
+                        reg_arima: r.refit(train).map(Box::new),
+                        ..Params::default()
+                    },
+                    ..spec.clone()
+                },
+                None => methods::fit_with(method, train, m, order, arima::Search::Exact),
+            };
             let pred: Vec<f64> = (n - size..n)
                 .map(|t| methods::run(&tspec, &y[..t], 1).1[0])
                 .collect();
@@ -547,6 +571,25 @@ fn forecast_core_with_validation(
     };
     let demand = intermittent::classify(&y);
     let nonnegative = y.iter().all(|&v| v >= 0.0);
+    // Regressors are forecast once, with their own best methods, for both regression methods.
+    let want_reg = opts
+        .methods
+        .as_ref()
+        .is_none_or(|l| l.contains(&Method::Regression));
+    let want_reg_arima = opts
+        .methods
+        .as_ref()
+        .is_some_and(|l| l.contains(&Method::RegressionArima));
+    let inputs = if !opts.regressors.is_empty() && (want_reg || want_reg_arima) {
+        prepare_inputs(y.len(), opts)?
+    } else {
+        vec![]
+    };
+    let reg_arima = if !inputs.is_empty() && want_reg_arima {
+        Some(regression_arima_fit(&y, m, opts, arima_order, &inputs)?)
+    } else {
+        None
+    };
     let mut ranking: Vec<MethodResult> = candidates
         .into_iter()
         .filter(|meth| y.len() >= meth.min_obs(m) && (!meth.is_seasonal() || period.is_some()))
@@ -563,7 +606,11 @@ fn forecast_core_with_validation(
             )
         })
         .filter_map(|meth| {
-            let spec = methods::fit_with(meth, &y, m, arima_order, opts.arima_search);
+            let spec = if meth == Method::RegressionArima {
+                reg_arima.as_ref()?.0.clone()
+            } else {
+                methods::fit_with(meth, &y, m, arima_order, opts.arima_search)
+            };
             // A failed ARIMA or GARCH fit must not masquerade as a successful forecast.
             if (meth == Method::Arima && spec.params.arima.is_none())
                 || (meth == Method::Garch && spec.params.garch.is_none())
@@ -598,12 +645,8 @@ fn forecast_core_with_validation(
     // Regression: fit on the regressors, forecast each regressor with its own best method.
     let mut reg_out: Option<RegOutcome> = None;
     let reg_scale = mase_scale;
-    let want_reg = opts
-        .methods
-        .as_ref()
-        .is_none_or(|l| l.contains(&Method::Regression));
     if !opts.regressors.is_empty() && want_reg {
-        let mut r = regression_candidate(&y, m, opts)?;
+        let mut r = regression_candidate(&y, m, opts, &inputs)?;
         r.result.fit = scaled(r.result.fit, reg_scale);
         r.result.validation = validation_scores.map_or_else(
             || scaled(r.result.validation, reg_scale),
@@ -708,7 +751,10 @@ fn forecast_core_with_validation(
             .filter(|candidate| {
                 !matches!(
                     candidate.method,
-                    Method::ChronosBolt | Method::Regression | Method::Ensemble
+                    Method::ChronosBolt
+                        | Method::Regression
+                        | Method::Ensemble
+                        | Method::RegressionArima
                 )
             })
             .min_by(|a, b| a.score.total_cmp(&b.score))
@@ -1093,6 +1139,7 @@ fn forecast_core_with_validation(
         upper,
         interval,
         regression,
+        regression_arima: reg_arima.map(|(_, detail)| detail),
         events: vec![],
         notes: std::mem::take(&mut notes),
         demand,
@@ -1206,9 +1253,129 @@ fn reg_predict(
         .collect()
 }
 
-fn regression_candidate(y: &[f64], m: usize, opts: &Options) -> Result<RegOutcome, ForecastError> {
+fn input_forecasts(inputs: &[PreparedInput]) -> Vec<InputForecast> {
+    inputs
+        .iter()
+        .map(|p| InputForecast {
+            name: p.reg.name.clone(),
+            lag: p.reg.lag,
+            method: p.label.clone(),
+            forecast: p.forecast.clone(),
+        })
+        .collect()
+}
+
+/// Regression with ARIMA errors on the lagged regressors (rows before the largest lag dropped):
+/// the fixed ARIMA order if given, else the automatic search with regressors. The spec carries
+/// the regressor columns over the horizon (history, then each regressor's forecast and paths).
+fn regression_arima_fit(
+    y: &[f64],
+    m: usize,
+    opts: &Options,
+    order: Option<arima::Order>,
+    inputs: &[PreparedInput],
+) -> Result<(Spec, RegressionArimaResult), ForecastError> {
+    let (n, h) = (y.len(), opts.horizon);
+    let start = inputs.iter().map(|p| p.reg.lag).max().unwrap_or(0);
+    // Value of a regressor's lag-shifted column at row t, from history then `future`.
+    let shifted = |p: &PreparedInput, future: &[f64], t: usize| {
+        t.checked_sub(p.reg.lag).map_or(f64::NAN, |s| {
+            p.reg
+                .values
+                .get(s)
+                .or_else(|| future.get(s - n))
+                .copied()
+                .unwrap_or(f64::NAN)
+        })
+    };
+    let x: Vec<Vec<f64>> = inputs
+        .iter()
+        .map(|p| (0..n + h).map(|t| shifted(p, &p.forecast, t)).collect())
+        .collect();
+    let x_paths: Vec<Vec<Vec<f64>>> = (0..inputs.iter().map(|p| p.paths.len()).max().unwrap_or(0))
+        .map(|i| {
+            inputs
+                .iter()
+                .map(|p| {
+                    let path = &p.paths[i % p.paths.len().max(1)];
+                    (n..n + h).map(|t| shifted(p, path, t)).collect()
+                })
+                .collect()
+        })
+        .collect();
+    let unfit = || {
+        ForecastError::Regressor(
+            "regression with ARIMA errors".into(),
+            "cannot be fitted (too few rows, or collinear regressors after differencing)".into(),
+        )
+    };
+    let (ys, xs) = (
+        y.get(start..).ok_or_else(unfit)?,
+        x.iter().map(|c| c[start..n].to_vec()).collect::<Vec<_>>(),
+    );
+    let model = match order {
+        Some(o) => arima::fit_xreg(o, ys, &xs),
+        None => arima::auto_xreg(ys, &xs, m, opts.arima_search),
+    }
+    .ok_or_else(unfit)?;
+    let fit = arima::XregFit {
+        model,
+        start,
+        n,
+        x,
+        x_paths,
+    };
+    // Guard: every forecast row needs each regressor's value (given or forecast).
+    if let Err(e) = fit.forecast(y, h) {
+        return Err(ForecastError::Regressor(
+            inputs[e.regressor].reg.name.clone(),
+            format!("no value for forecast period {}", e.period + 1),
+        ));
+    }
+    let normal = statrs::distribution::Normal::standard();
+    let coefficients = fit
+        .model
+        .beta
+        .iter()
+        .zip(&fit.model.beta_se)
+        .enumerate()
+        .map(|(i, (&value, &std_error))| {
+            use statrs::distribution::ContinuousCDF;
+            let z = value / std_error;
+            regression::Coefficient {
+                term: inputs[i].reg.term(),
+                regressor: Some(i),
+                value,
+                std_error,
+                t: z,
+                p: 2.0 * normal.sf(z.abs()),
+                vif: None,
+            }
+        })
+        .collect();
+    let detail = RegressionArimaResult {
+        arima: fit.model.arima.clone(),
+        coefficients,
+        inputs: input_forecasts(inputs),
+    };
+    let spec = Spec {
+        method: Method::RegressionArima,
+        params: Params {
+            reg_arima: Some(Box::new(fit)),
+            ..Params::default()
+        },
+        period: m,
+    };
+    Ok((spec, detail))
+}
+
+fn regression_candidate(
+    y: &[f64],
+    m: usize,
+    opts: &Options,
+    inputs: &[PreparedInput],
+) -> Result<RegOutcome, ForecastError> {
     let n = y.len();
-    let inputs = prepare_inputs(n, opts)?;
     let regs: Vec<regression::Regressor> = inputs.iter().map(|p| p.reg.clone()).collect();
     let fit = regression::fit(y, &regs, &opts.regression).ok_or_else(|| {
         ForecastError::Regressor(
@@ -1320,15 +1487,7 @@ fn regression_candidate(y: &[f64], m: usize, opts: &Options) -> Result<RegOutcom
             score: score(&val, opts.measure),
         },
         detail: RegressionResult {
-            inputs: inputs
-                .iter()
-                .map(|p| InputForecast {
-                    name: p.reg.name.clone(),
-                    lag: p.reg.lag,
-                    method: p.label.clone(),
-                    forecast: p.forecast.clone(),
-                })
-                .collect(),
+            inputs: input_forecasts(inputs),
             fit,
         },
         fitted,

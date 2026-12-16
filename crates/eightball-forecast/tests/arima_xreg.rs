@@ -201,3 +201,62 @@ fn simulated_paths_agree_with_analytic_intervals() {
         );
     }
 }
+
+/// Differencing and the level model agree with R forecast::auto.arima(y, xreg = x) on the
+/// fixture series (R 4.6.2, forecast 9.1.0; frequency 12 for the seasonal one):
+/// level ~ price: ARIMA(1,0,0) errors with intercept, xreg −12.2709, AICc 583.09 — KPSS on the
+/// OLS residuals is 0.27 < 0.463, so a random-walk error over 120 points is not differenced;
+/// demand ~ price + promo: d = 0; air_event ~ dummy: ARIMA(2,1,1)(0,1,0)12, d = D = 1.
+#[test]
+fn automatic_order_differences_the_regression_residuals() {
+    let f = fixture();
+    let h = f["horizon"].as_u64().unwrap() as usize;
+    let pick = |series: &str, regs: &[&str], m: usize| {
+        let y = floats(&f["series"][series]);
+        let n = y.len();
+        let x: Vec<Vec<f64>> = regs
+            .iter()
+            .map(|r| floats(&f["regressors"][r])[..n].to_vec())
+            .collect();
+        assert_eq!(floats(&f["regressors"][regs[0]]).len(), n + h);
+        let exact = arima::auto_xreg(&y, &x, m, arima::Search::Exact).unwrap();
+        let fast = arima::auto_xreg(&y, &x, m, arima::Search::Fast).unwrap();
+        assert_eq!(exact.beta.len(), regs.len());
+        let o = exact.arima.order;
+        assert_eq!((fast.arima.order.d, fast.arima.order.sd), (o.d, o.sd));
+        exact
+    };
+    let level = pick("level", &["price"], 1);
+    let o = level.arima.order;
+    assert_eq!(
+        (o.p, o.d, o.q, o.constant),
+        (1, 0, 0, true),
+        "{}",
+        o.label()
+    );
+    assert!((level.beta[0] + 12.2709).abs() < 0.01, "{:?}", level.beta);
+    assert!(
+        (level.arima.aicc - 583.09).abs() < 0.05,
+        "{}",
+        level.arima.aicc
+    );
+
+    let demand = pick("demand", &["price", "promo"], 1);
+    assert_eq!(demand.arima.order.d, 0, "{}", demand.arima.order.label());
+    assert!((demand.beta[0] + 21.2).abs() < 3.0 * 3.73);
+    assert!((demand.beta[1] - 39.1).abs() < 3.0 * 1.62);
+
+    let air = pick("air_event", &["air_dummy"], 12);
+    let o = air.arima.order;
+    assert_eq!((o.d, o.sd, o.m), (1, 1, 12), "{}", o.label());
+
+    // Without regressors it is the plain automatic search.
+    let y = floats(&f["series"]["demand"]);
+    let plain = arima::auto_with(&y, 1, arima::Search::Exact).unwrap();
+    assert_eq!(
+        arima::auto_xreg(&y, &[], 1, arima::Search::Exact)
+            .unwrap()
+            .arima,
+        plain
+    );
+}

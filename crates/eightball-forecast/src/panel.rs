@@ -76,6 +76,16 @@ pub fn forecast_panel(inputs: &[PanelInput], opts: &Options) -> Result<Panel, St
     if !opts.regressors.is_empty() || !opts.events.is_empty() {
         return Err("regressors and events are not supported for panel forecasts yet".into());
     }
+    if opts
+        .methods
+        .as_ref()
+        .is_some_and(|ms| ms.contains(&Method::RegressionArima))
+    {
+        return Err(
+            "regression with ARIMA errors needs regressors, which panel forecasts do not support yet"
+                .into(),
+        );
+    }
     let entries: Vec<PanelEntry> = inputs
         .par_iter()
         .map(|inp| {

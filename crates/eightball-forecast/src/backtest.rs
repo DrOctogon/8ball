@@ -102,7 +102,13 @@ pub(crate) fn run(
             "backtest_length must leave at least 4 training periods",
         ));
     }
-    if !opts.regressors.is_empty() || !opts.events.is_empty() {
+    // Regressors only for an explicit method list with regression with ARIMA errors (the
+    // default list would add plain regression).
+    let reg_arima = opts
+        .methods
+        .as_ref()
+        .is_some_and(|ms| ms.contains(&Method::RegressionArima));
+    if (!opts.regressors.is_empty() && !reg_arima) || !opts.events.is_empty() {
         return Err(invalid(
             "rolling windows do not support regressors or events",
         ));
@@ -129,13 +135,19 @@ pub(crate) fn run(
             ));
         }
         let horizon = opts.horizon.min(values.len() - origin);
-        let local = Options {
+        let mut local = Options {
             horizon,
             validation: Validation::InSample,
             measure: ErrorMeasure::Rmse,
             paths: 0,
             ..opts.clone()
         };
+        // As holdout: regressors end at the origin and are forecast over the window.
+        for regressor in &mut local.regressors {
+            if regressor.values.len() == values.len() {
+                regressor.values.truncate(origin);
+            }
+        }
         let fit = crate::forecast_core(training, &local)
             .map_err(|e| invalid(&format!("cannot fit rolling origin {origin}: {e}")))?;
         let scale = crate::naive_scale(&fit.history, fit.period.unwrap_or(1));

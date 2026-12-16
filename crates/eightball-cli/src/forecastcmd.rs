@@ -53,7 +53,8 @@ pub struct Args {
     /// Clip outliers beyond this many robust standard deviations (e.g. 3).
     #[arg(long)]
     screen: Option<f64>,
-    /// Fixed ARIMA orders "p,d,q" or "p,d,q,P,D,Q" (implies --methods arima).
+    /// Fixed ARIMA orders "p,d,q" or "p,d,q,P,D,Q" (implies --methods arima; with --methods
+    /// regression_arima, the order of its errors).
     #[arg(long)]
     arima: Option<String>,
     /// Include a mean/drift term in the fixed ARIMA model.
@@ -64,7 +65,7 @@ pub struct Args {
     /// on a sample).
     #[arg(long, value_enum, default_value = "exact", conflicts_with = "arima")]
     arima_search: ArimaSearchArg,
-    /// Regressor column for multiple linear regression, optionally lagged: NAME or NAME:LAG
+    /// Regressor column for multiple linear regression or `--methods regression_arima`, optionally lagged: NAME or NAME:LAG
     /// (repeatable).
     #[arg(long = "regressor", value_name = "NAME[:LAG]")]
     regressors: Vec<String>,

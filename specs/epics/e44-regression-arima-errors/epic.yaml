@@ -23,7 +23,7 @@ stories:
     title: "Surfaces — model format (forecasts.*.method and arima order), CLI forecast output with coefficients, MCP, Python, R, desktop Forecast method list and coefficient table, HTML report; specs/parity.yaml"
     bcps: 2
     delta: ADDED
-    status: todo
+    status: done (non-desktop); desktop with v9 e50
     depends_on: [e44s02]
   - id: e44s04
     title: "Template and docs — a template with a real driver (price or ad spend) comparing regression, ARIMA and regression with ARIMA errors in backtest; docs/guide/forecast.md section on when to use it"
@@ -92,3 +92,29 @@ handoff: |
   Known, unchanged: the CSS-scored stepwise search can prefer a larger ARMA order than R's exact
   search (e.g. (2,0,1) vs R's (1,0,0), AICc 211.7 vs 208.0, same with no regressors), and
   bootstrapped ARIMA error paths need not average to the point forecast.
+
+  e44s03 (2026-12-12, non-desktop): ForecastMethod::RegressionArima (serde regression_arima) in
+  eightball-model, mapped to Method::RegressionArima in eightball-sim; validation E012 without
+  regressors, and `rolling_windows` now accepts regressors only when `methods` lists
+  regression_arima (events and multiple_linear_regression stay rejected, as in the engine); a
+  fixed `arima:` order is honoured with an explicit method list (with `methods: auto` it still
+  implies plain arima). Schema regenerated; docs/reference/model/forecasts.md updated. CLI:
+  `8ball forecast --methods regression_arima --regressor NAME[:LAG] [--arima p,d,q
+  --arima-constant]` prints an `errors:` line (error-model label, coefficients, sigma2,
+  log-likelihood, AICc) and a coefficient table (term, coefficient, std err, z, p) plus how each
+  regressor was forecast; `--json` carries forecast.regression_arima. MCP forecast_data: methods
+  and regressors descriptions, result key `regression_arima` only when present (no arima-order
+  argument exists on MCP, panel mode rejects it). Python: docstring and test only (methods and
+  regressors already pass through). R: eb_forecast already passes flags through; Rd, README and a
+  testthat test (coefficients at attr(x, "raw")$forecast$regression_arima). The HTML/PDF/xlsx
+  reports show a forecast table with the method label only (no regression fit or coefficients
+  for regression either), so they pick up the label "Regression with ARIMA(p,d,q) errors" and
+  needed no change. specs/parity.yaml: capability forecast_regression_arima, desktop gap
+  "desktop UI in v9 e50" (apps/desktop untouched: Forecast method list and coefficient table are
+  coordinated with e50 on another branch). docs/guide/forecast.md has the section (CI-checked
+  csv and sh run example); e44s04 can extend it with the template comparison. Tests: cli.rs
+  (human and --json, missing regressors), mcp.rs, model.rs (validation, schema), sim align.rs
+  (model forecast with fixed order), python test_api.py, R test-eightball.R. Known: the automatic
+  order can overfit short or periodic series (e.g. seasonal period 14 detected on noise) into a
+  non-invertible MA root, where the Hessian gives NaN standard errors (serialised as null in
+  JSON); not changed here.

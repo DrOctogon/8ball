@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, errorText, type Model } from "../api";
-import { fmt, pct } from "../format";
+import { currencyOf, fmt, pct } from "../format";
 import { Help } from "./Help";
 
 type Props = { text: string; path: string | null; model: Model | null; errors: number; seed?: number };
@@ -52,7 +52,7 @@ export function VoiView({ text, path, model, errors, seed }: Props) {
   }
   if (!out) return <div className="empty">Add an output to the model to compute the value of information.</div>;
   const format = model?.outputs?.[out]?.format;
-  const f = (v: number) => fmt(v, { format });
+  const f = (v: number) => fmt(v, { format, currency: currencyOf(model) });
 
   return (
     <div className="output-view" data-testid="voi-view">

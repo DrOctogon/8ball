@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, errorText, type Model } from "../api";
-import { fmt } from "../format";
+import { currencyOf, displayName, fmt, formatterFor } from "../format";
 
 type Props = { text: string; path: string | null; model: Model | null; errors: number };
 
@@ -149,15 +149,16 @@ function DecisionTablePanel({ text, path, model, errors }: Props) {
         <button className="primary" onClick={run} disabled={busy || errors > 0 || !out}>{busy ? "Simulating…" : "Run table"}</button>
       </div>
       {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
-      {table && <TableResult table={table} minimize={minimize} label={label} />}
+      {table && <TableResult table={table} minimize={minimize} label={label} format={model?.outputs?.[table.output]?.format} currency={currencyOf(model)} />}
     </section>
   );
 }
 
-function TableResult({ table, minimize, label }: { table: DecisionTable; minimize: boolean; label: (name: string, v: number) => string }) {
+function TableResult({ table, minimize, label, format, currency }: { table: DecisionTable; minimize: boolean; label: (name: string, v: number) => string; format?: string; currency?: string }) {
   const [rowVar, colVar] = table.variables;
   const finite = table.cells.flat().filter((x): x is number => x != null && Number.isFinite(x));
   const lo = Math.min(...finite), hi = Math.max(...finite);
+  const fo = formatterFor([...finite, table.best_value], { format, currency });
   // Greener is better; text keeps the theme colour, so contrast stays readable.
   const shade = (x: number | null) => {
     if (x == null || !Number.isFinite(x) || hi === lo) return undefined;
@@ -170,7 +171,7 @@ function TableResult({ table, minimize, label }: { table: DecisionTable; minimiz
   return (
     <>
       <div className="lead-line">
-        Best: {Object.entries(table.best).map(([k, v]) => `${k} = ${label(k, v)}`).join(", ")} → <b data-testid="decision-best">{fmt(table.best_value)}</b>
+        Best: {Object.entries(table.best).map(([k, v]) => `${k} = ${label(k, v)}`).join(", ")} → <b data-testid="decision-best">{fo.value(table.best_value)}</b>
         <span className="muted" style={{ fontWeight: 400 }}> · {statText} of {table.output} · {table.trials.toLocaleString()} trials per cell</span>
       </div>
       <table className="sobol decision-table" aria-label="Decision table">
@@ -187,7 +188,7 @@ function TableResult({ table, minimize, label }: { table: DecisionTable; minimiz
               {table.cells[i].map((x, j) => (
                 <td key={j} className={`num ${isBest(i, j) ? "best" : ""}`} style={{ background: shade(x) }} title={isBest(i, j) ? "best cell" : undefined}>
                   {isBest(i, j) && <span className="best-mark">★ <span className="sr-only">best </span></span>}
-                  {fmt(x)}
+                  {fo.value(x)}
                 </td>
               ))}
             </tr>
@@ -259,17 +260,18 @@ function TwoDPanel({ text, path, model, errors }: Props) {
               <tr><th scope="col">Output</th><th scope="col">Inner statistic</th><th scope="col" className="num">P5</th><th scope="col" className="num">P50</th><th scope="col" className="num">P95</th></tr>
             </thead>
             <tbody>
-              {res.outputs.flatMap((o) =>
-                ([["mean", "mean"], ["inner_p05", "P5"], ["inner_p95", "P95"]] as const).map(([k, name], i) => (
+              {res.outputs.flatMap((o) => {
+                const fo = formatterFor((["mean", "inner_p05", "inner_p95"] as const).flatMap((k) => [o[k].p05, o[k].p50, o[k].p95]), { format: model?.outputs?.[o.output]?.format, currency: currencyOf(model) });
+                return ([["mean", "mean"], ["inner_p05", "P5"], ["inner_p95", "P95"]] as const).map(([k, name], i) => (
                   <tr key={o.output + k} data-row={`${o.output}:${k}`}>
-                    <td>{i === 0 ? o.output : ""}</td>
+                    <td>{i === 0 ? displayName(model, o.output).primary : ""}</td>
                     <td>{name}</td>
-                    <td className="num">{fmt(o[k].p05)}</td>
-                    <td className="num">{fmt(o[k].p50)}</td>
-                    <td className="num">{fmt(o[k].p95)}</td>
+                    <td className="num">{fo.value(o[k].p05)}</td>
+                    <td className="num">{fo.value(o[k].p50)}</td>
+                    <td className="num">{fo.value(o[k].p95)}</td>
                   </tr>
-                )),
-              )}
+                ));
+              })}
             </tbody>
           </table>
           {res.notes.map((n) => <p key={n} className="hint">{n}</p>)}

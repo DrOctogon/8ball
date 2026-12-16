@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, isTauri, type Change, type Comparison, type Explanation, type HistoryEntry, type HistoryView, type Model, type ModelDiff } from "../api";
-import { fmt } from "../format";
+import { currencyOf, fmt } from "../format";
 import { CompareView } from "./CompareView";
 import { Modal } from "./Modal";
 
@@ -23,8 +23,8 @@ function ago(ms: number): string {
   return new Date(ms).toLocaleDateString();
 }
 
-const signed = (v: number | null | undefined, format?: string) =>
-  v == null ? "—" : `${v > 0 ? "+" : ""}${fmt(v, { format, digits: format === "currency" && Math.abs(v) < 1000 ? 2 : undefined })}`;
+const signed = (v: number | null | undefined, format?: string, currency?: string) =>
+  v == null ? "—" : `${v > 0 ? "+" : ""}${fmt(v, { format, currency, digits: format === "currency" && Math.abs(v) < 1000 ? 2 : undefined })}`;
 
 const SYMBOL = { added: "+", removed: "−", changed: "~" } as const;
 
@@ -143,6 +143,7 @@ export function HistoryPanel({ path, text, model, selected, version, onLoadText 
   const outputs = Object.keys(model?.outputs ?? {});
   const out = selected && outputs.includes(selected) ? selected : outputs[0];
   const format = out ? model?.outputs?.[out]?.format : undefined;
+  const currency = currencyOf(model);
 
   const explain = () => {
     if (!picked) return;
@@ -223,7 +224,7 @@ export function HistoryPanel({ path, text, model, selected, version, onLoadText 
               <span className={`kind ${e.run ? "run" : "snap"}`}>{e.run ? "run" : "save"}</span>
               <span className="msg">{e.message}</span>
               <span className="muted">{ago(e.time_ms)}</span>
-              <span className="num">{s ? `mean ${fmt(s.mean, { format })}` : ""}</span>
+              <span className="num">{s ? `mean ${fmt(s.mean, { format, currency })}` : ""}</span>
               <code className="muted">{e.id.slice(0, 7)}</code>
             </li>
           );
@@ -253,7 +254,7 @@ export function HistoryPanel({ path, text, model, selected, version, onLoadText 
           {oe && (
             <>
               <p className="lead-line">
-                {out}: mean {signed(oe.total.delta_mean, format)}, P5 {signed(oe.total.delta_p5, format)}, P95 {signed(oe.total.delta_p95, format)}
+                {out}: mean {signed(oe.total.delta_mean, format, currency)}, P5 {signed(oe.total.delta_p5, format, currency)}, P95 {signed(oe.total.delta_p95, format, currency)}
                 <span className="muted"> · same seed, {explanation!.trials.toLocaleString()} trials</span>
               </p>
               <table className="sobol">
@@ -264,15 +265,15 @@ export function HistoryPanel({ path, text, model, selected, version, onLoadText 
                   {oe.contributions.filter((c) => c.note || (c.delta_mean ?? 0) !== 0 || (c.delta_p95 ?? 0) !== 0).map((c) => (
                     <tr key={c.change}>
                       <td><code>{c.change}</code></td>
-                      <td className="num">{c.note ? "" : signed(c.delta_mean, format)}</td>
-                      <td className="num">{c.note ? "" : signed(c.delta_p95, format)}</td>
+                      <td className="num">{c.note ? "" : signed(c.delta_mean, format, currency)}</td>
+                      <td className="num">{c.note ? "" : signed(c.delta_p95, format, currency)}</td>
                       <td className="muted">{c.note ?? c.detail}</td>
                     </tr>
                   ))}
                   {oe.interaction_mean != null && Math.abs(oe.interaction_mean) > 1e-9 && (
                     <tr>
                       <td><i>changes acting together</i></td>
-                      <td className="num">{signed(oe.interaction_mean, format)}</td>
+                      <td className="num">{signed(oe.interaction_mean, format, currency)}</td>
                       <td />
                       <td className="muted">interactions and edits that only work together</td>
                     </tr>

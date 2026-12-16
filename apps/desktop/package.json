@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
+    "test:unit": "node --experimental-strip-types --test src/format.test.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {

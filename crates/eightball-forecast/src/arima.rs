@@ -1562,12 +1562,14 @@ fn simulate(model: &Arima, y: &[f64], h: usize, n_paths: usize, shocks: Shocks) 
     let fl = filter(&ssm, &w, model.mean);
     let r = ssm.r;
     let sigma = model.sigma2.max(0.0).sqrt();
-    let resid: Vec<f64> =
+    let mut resid: Vec<f64> =
         fl.v.iter()
             .zip(&fl.f)
             .map(|(v, f)| v / f.sqrt())
             .skip(k.min(fl.v.len() / 4))
             .collect();
+    let mean = resid.iter().sum::<f64>() / resid.len().max(1) as f64;
+    resid.iter_mut().for_each(|r| *r -= mean);
     // State uncertainty beyond the next shock: P₁ − R Rᵀ (≥ 0), Cholesky with clamped pivots.
     let mut s: Vec<f64> = (0..r * r)
         .map(|i| fl.p[i] - ssm.rv[i / r] * ssm.rv[i % r])
@@ -1608,7 +1610,8 @@ fn simulate(model: &Arima, y: &[f64], h: usize, n_paths: usize, shocks: Shocks) 
             normal(idx, 1) * sigma
         } else {
             let u = stream.uniform(idx, 0);
-            // Standardized innovations already have standard deviation σ.
+            // Standardized innovations already have standard deviation σ (centring, as R's
+            // simulate.Arima(bootstrap = TRUE) does, keeps path means on the forecast).
             resid[((u * resid.len() as f64) as usize).min(resid.len() - 1)]
         }
     };

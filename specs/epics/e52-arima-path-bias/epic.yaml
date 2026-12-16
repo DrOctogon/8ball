@@ -1,0 +1,33 @@
+epic_id: e52
+slug: arima-path-bias
+title: Simulated forecast paths centred on the forecast
+status: in progress (2026-12-16)
+depends_on: [e44]
+# Found in the e44s02 review: arima::simulate bootstraps standardized innovations whose sample
+# mean is not zero, so path means drift from the point forecast (ARIMA(2,1,2)(1,0,1)12 errors:
+# path mean − forecast +0.17 at lead 1, +0.77 at lead 6). Reference: R forecast's
+# simulate.Arima / simulate.ets / simulate.nnetar with bootstrap = TRUE sample from
+# residuals − mean(residuals) (centred, not rescaled).
+stories:
+  - id: e52s01
+    title: "ARIMA — confirm the cause with a failing test (over many seeds the path mean at every lead equals the point forecast within the Monte Carlo standard error, on integrated cases) and centre the bootstrapped innovations; point forecasts and analytic intervals unchanged; simulated_paths_agree_with_analytic_intervals still passes"
+    bcps: 1
+    delta: MODIFIED
+    status: in progress
+    depends_on: []
+  - id: e52s02
+    title: "Other path generators — check methods::paths/paths_with (ETS and the other smoothing methods), intermittent, regression, regression_arima, garch, Chronos, ensemble and conformal path code for the same non-centred bootstrap; centre where it applies, with a test"
+    bcps: 1
+    delta: MODIFIED
+    status: todo
+    depends_on: [e52s01]
+  - id: e52s03
+    title: "Record — decision in specs/state.yaml (existing results change), CHANGELOG Unreleased Fixed entry with the size of the change on an affected template, templates whose seed-7 numbers change updated (logic unchanged)"
+    bcps: 1
+    delta: MODIFIED
+    status: todo
+    depends_on: [e52s02]
+acceptance:
+  - On integrated ARIMA cases the mean of simulated paths at each lead is within 4 Monte Carlo standard errors of the point forecast.
+  - Point forecasts and analytic forecast standard errors are bit-identical; path standard deviations still agree with the analytic standard errors.
+  - Every changed template is listed with before → after headline numbers in the handoff.

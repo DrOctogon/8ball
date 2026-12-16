@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, errorText, type Model } from "../api";
+import { Banner } from "./ui";
 import { ErrorBanner } from "./ErrorBanner";
 
 /** `prepare_data` result (crates/eightball-mcp `prepare_data`). */
@@ -328,7 +329,7 @@ export function PrepareView({ model, text, path, onChange }: { model: Model | nu
       </section>
 
       {error && <ErrorBanner error={error} />}
-      {note && <div className="banner" role="status">{note}</div>}
+      {note && <Banner role="status">{note}</Banner>}
       {res && (
         <section className="panel">
           <h3>Preview <span className="muted">first {res.rows.length} of {res.total_rows} rows</span></h3>

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { api, errorText, type Model } from "../api";
-import { fmt, pct } from "../format";
+import { currencyOf, displayName, fmt, formatterFor, pct } from "../format";
 import { Help } from "./Help";
+
 import { ErrorBanner } from "./ErrorBanner";
 
 type Props = { text: string; path: string | null; model: Model | null; errors: number; seed?: number };
@@ -53,7 +54,11 @@ export function VoiView({ text, path, model, errors, seed }: Props) {
   }
   if (!out) return <div className="empty">Add an output to the model to compute the value of information.</div>;
   const format = model?.outputs?.[out]?.format;
-  const f = (v: number) => fmt(v, { format });
+  const currency = currencyOf(model);
+  const fv = formatterFor(res ? [res.evpi, ...res.evppi.map((e) => e.value)] : [], { format, currency }).value; // EVPI and EVPPI share a scale
+  const fe = formatterFor(res?.alternatives.map((a) => a.expected) ?? [], { format, currency }).value;
+  const f = fv;
+  const nameOf = (id: string) => displayName(model, id).primary;
 
   return (
     <div className="output-view" data-testid="voi-view">
@@ -61,7 +66,7 @@ export function VoiView({ text, path, model, errors, seed }: Props) {
         <label className="field inline compact">
           <span>Output</span>
           <select value={out} onChange={(e) => setOutput(e.target.value)} aria-label="Output to decide on">
-            {outputs.map((o) => <option key={o} value={o}>{o}</option>)}
+            {outputs.map((o) => <option key={o} value={o}>{nameOf(o)}</option>)}
           </select>
         </label>
         <label className="field inline compact">
@@ -88,7 +93,7 @@ export function VoiView({ text, path, model, errors, seed }: Props) {
             Expected value of perfect information: <span data-testid="voi-evpi">{f(res.evpi)}</span>
             <span className="muted"> {res.trials} trials · {res.alternatives.length} alternatives</span>
           </h3>
-          <p>Knowing every assumption before deciding would improve the expected {res.output} by {f(res.evpi)}: never pay more than that for research.</p>
+          <p>Knowing every assumption before deciding would improve the expected {nameOf(res.output)} by {f(res.evpi)}: never pay more than that for research.</p>
           <table className="sobol" aria-label="Value of information per assumption">
             <thead>
               <tr>
@@ -100,7 +105,7 @@ export function VoiView({ text, path, model, errors, seed }: Props) {
             <tbody>
               {res.evppi.map((e) => (
                 <tr key={e.assumption}>
-                  <td>{e.assumption}</td>
+                  <td>{nameOf(e.assumption)}</td>
                   <td className="num">{f(e.value)}</td>
                   <td className="num">{pct(e.share_of_evpi)}</td>
                 </tr>
@@ -111,14 +116,14 @@ export function VoiView({ text, path, model, errors, seed }: Props) {
             <thead>
               <tr>
                 <th scope="col">Alternative</th>
-                <th scope="col" className="num">Expected {res.output}</th>
+                <th scope="col" className="num">Expected {nameOf(res.output)}</th>
               </tr>
             </thead>
             <tbody>
               {res.alternatives.map((a, i) => (
                 <tr key={i} className={i === res.best ? "best" : ""}>
-                  <td>{Object.entries(a.decisions).map(([k, v]) => `${k} = ${fmt(v)}`).join(", ")}{i === res.best && <b> (best without more information)</b>}</td>
-                  <td className="num">{f(a.expected)}</td>
+                  <td>{Object.entries(a.decisions).map(([k, v]) => `${nameOf(k)} = ${fmt(v)}`).join(", ")}{i === res.best && <b> (best without more information)</b>}</td>
+                  <td className="num">{fe(a.expected)}</td>
                 </tr>
               ))}
             </tbody>

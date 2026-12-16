@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import * as echarts from "echarts/core";
 import { BarChart, CustomChart, LineChart, ScatterChart } from "echarts/charts";
-import { BrushComponent, GridComponent, LegendComponent, MarkAreaComponent, MarkLineComponent, ToolboxComponent, TooltipComponent } from "echarts/components";
+import { BrushComponent, GridComponent, LegendComponent, MarkAreaComponent, MarkLineComponent, TitleComponent, ToolboxComponent, TooltipComponent } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 
-echarts.use([BarChart, LineChart, CustomChart, ScatterChart, LegendComponent, GridComponent, TooltipComponent, BrushComponent, ToolboxComponent, MarkLineComponent, MarkAreaComponent, CanvasRenderer]);
+echarts.use([BarChart, LineChart, CustomChart, ScatterChart, LegendComponent, GridComponent, TooltipComponent, BrushComponent, ToolboxComponent, MarkLineComponent, MarkAreaComponent, TitleComponent, CanvasRenderer]);
 
 type Props = {
   option: echarts.EChartsCoreOption;
@@ -63,5 +63,11 @@ export function themeColors() {
     faint: v("--faint"),
     warn: v("--warn"),
     bad: v("--bad"),
+    // Chart semantics (e47s01): neutral low/high input, outcome direction, single series.
+    low: v("--chart-low"),
+    high: v("--chart-high"),
+    neg: v("--chart-neg"),
+    pos: v("--chart-pos"),
+    series: v("--chart-series"),
   };
 }

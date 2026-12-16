@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText, type Model } from "../api";
-import { fmt } from "../format";
+import { fmt, formatterFor } from "../format";
+
 import { ErrorBanner } from "./ErrorBanner";
 
 type Props = { text: string; path: string | null; model: Model | null; errors: number; onChange: (m: Model) => void };
@@ -152,6 +153,8 @@ export function TreeView({ text, path, model, errors, onChange }: Props) {
       }
     });
 
+  // EVPI values share one scale. Break-even probabilities stay per value: a break-even of 0.382 must not round to 0.38.
+  const fe = formatterFor([res?.evpi.overall, ...(res?.evpi.nodes.map((e) => e.evpi) ?? [])]);
   return (
     <div className="output-view tree-view" data-testid="tree-view">
       <section className="panel">
@@ -312,8 +315,8 @@ export function TreeView({ text, path, model, errors, onChange }: Props) {
           <table className="sobol" aria-label="EVPI">
             <thead><tr><th scope="col">Chance node</th><th scope="col" className="num">EVPI</th></tr></thead>
             <tbody>
-              {res.evpi.overall != null && <tr><td>every chance node (taken as independent)</td><td className="num" data-testid="evpi-overall">{fmt(res.evpi.overall)}</td></tr>}
-              {res.evpi.nodes.map((e) => <tr key={e.node}><td>{e.node}</td><td className="num">{fmt(e.evpi)}</td></tr>)}
+              {res.evpi.overall != null && <tr><td>every chance node (taken as independent)</td><td className="num" data-testid="evpi-overall">{fe.value(res.evpi.overall)}</td></tr>}
+              {res.evpi.nodes.map((e) => <tr key={e.node}><td>{e.node}</td><td className="num">{fe.value(e.evpi)}</td></tr>)}
             </tbody>
           </table>
           {res.warnings?.map((w) => <p key={w} className="hint">{w}</p>)}

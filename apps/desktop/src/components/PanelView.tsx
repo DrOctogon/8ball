@@ -3,6 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, isTauri } from "../api";
 import { fmt, pct } from "../format";
 import { Help } from "./Help";
+import { Stat } from "./ui";
 import { ErrorBanner } from "./ErrorBanner";
 
 type Coverage = { level: number; model: number | null; model_n: number; conformal: number | null; conformal_n: number };
@@ -174,11 +175,11 @@ export function PanelView() {
           <section className="panel" data-testid="panel-summary">
             <h3>Summary</h3>
             <dl className="stats-grid">
-              <div className="stat"><dt>Series</dt><dd>{res.summary.series}</dd></div>
-              <div className="stat"><dt>Failed</dt><dd>{res.summary.failed}</dd></div>
-              <div className="stat"><dt>Data findings</dt><dd>{res.summary.flagged}</dd></div>
-              <div className="stat"><dt>Pooled WAPE</dt><dd>{fmt(res.summary.wape, { digits: 2 })}%</dd></div>
-              <div className="stat"><dt>Pooled sMAPE</dt><dd>{fmt(res.summary.smape, { digits: 2 })}%</dd></div>
+              <Stat k="Series" v={<>{res.summary.series}</>} />
+              <Stat k="Failed" v={<>{res.summary.failed}</>} />
+              <Stat k="Data findings" v={<>{res.summary.flagged}</>} />
+              <Stat k="Pooled WAPE" v={<>{fmt(res.summary.wape, { digits: 2 })}%</>} />
+              <Stat k="Pooled sMAPE" v={<>{fmt(res.summary.smape, { digits: 2 })}%</>} />
             </dl>
             <p className="muted">Wins: {res.summary.wins.map(([m, n]) => `${m} ${n}`).join(" · ")}</p>
             {res.summary.coverage && res.summary.coverage.length > 0 && (

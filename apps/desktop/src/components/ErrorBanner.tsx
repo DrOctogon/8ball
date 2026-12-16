@@ -1,9 +1,10 @@
 import { explainError, type Explained } from "../errors";
+import { Banner } from "./ui";
 
 /// An error in plain language: cause, next step and (optionally) Retry, with the raw text under Details.
 export function ErrorBanner({ error, explained = explainError(error ?? ""), onRetry, onDismiss }: { error?: string; explained?: Explained; onRetry?: () => void; onDismiss?: () => void }) {
   return (
-    <div className="banner bad error-banner" role="alert">
+    <Banner tone="bad" className="error-banner">
       <p className="error-main">{explained.message}</p>
       {explained.next && <p className="error-next">{explained.next}</p>}
       {((onRetry && explained.retry) || onDismiss) && (
@@ -18,6 +19,6 @@ export function ErrorBanner({ error, explained = explainError(error ?? ""), onRe
           <pre>{explained.details}</pre>
         </details>
       )}
-    </div>
+    </Banner>
   );
 }

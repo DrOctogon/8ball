@@ -10,7 +10,7 @@ Download from the release page:
 - Windows: `.msi` or setup `.exe` (the MSI reports version 6.99.3, because MSI versions cannot carry `-rc.3`; it upgrades over the earlier drafts (6.99.2, 6.99.1, 5.99.1, 4.99.1, 3.99.x, 2.99.x, 1.99.1, 0.99.1))
 - Linux: `.AppImage`, `.deb` or `.rpm`
 
-Release-candidate artifacts are unsigned unless the release says otherwise. On macOS, Control-click the app and choose **Open** if Gatekeeper blocks it. On Windows, use **More info → Run anyway** only after verifying that the artifact came from the project's release page.
+Release-candidate artifacts are unsigned unless the release says otherwise. On macOS, open the app once, then choose **Open Anyway** in System Settings → Privacy & Security. If macOS says the app "is damaged" (7.0.0-rc.3 and earlier, which were not sealed), run `xattr -dr com.apple.quarantine /Applications/8ball.app` after verifying the download came from the project's release page. On Windows, use **More info → Run anyway** only after verifying that the artifact came from the project's release page.
 
 ## CLI archive
 

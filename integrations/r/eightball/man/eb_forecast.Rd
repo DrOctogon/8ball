@@ -14,7 +14,10 @@ eb_forecast(data, horizon = 12, id = NULL, ...)
   \item{id}{Long-format data: column that identifies each series (one row per series and period).}
   \item{...}{Other \code{8ball forecast} options by name, e.g. \code{value = "sales"},
     \code{time = "month"}, \code{methods = "holt_winters_additive,arima"}, \code{measure = "wape"},
-    \code{validation = "holdout:12"}, \code{all = TRUE}, \code{regressor = c("price", "promo:1")}.}
+    \code{validation = "holdout:12"}, \code{all = TRUE}, \code{regressor = c("price", "promo:1")}. With \code{methods = "regression_arima"} and
+    \code{regressor} the regression has seasonal ARIMA errors (a fixed order with
+    \code{arima = "1,0,0"}); its coefficients, standard errors, z and p are in
+    \code{attr(x, "raw")$forecast$regression_arima}.}
 }
 \value{
 A data frame with one row per series and period: \code{series} (column name or id),

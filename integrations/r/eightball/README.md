@@ -75,6 +75,7 @@ eb_forecast(c(112, 118, 132, 129, 121, 135, 148, 148), horizon = 3)
 `model` is a `.8ball.yaml` path or YAML text (written to a temporary file). `data` is a data
 file path, a data frame or a numeric vector (written to a temporary CSV). Other CLI options pass through `...` by name:
 `eb_forecast(f, value = "sales", methods = "arima,holt_winters_additive", validation = "holdout:12")`.
+Regression with ARIMA errors: `eb_forecast(d, value = "sales", regressor = "price", methods = "regression_arima")`; the coefficient table is in `attr(f, "raw")$forecast$regression_arima`.
 
 ## Check
 

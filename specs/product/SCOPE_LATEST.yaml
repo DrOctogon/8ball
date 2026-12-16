@@ -1,83 +1,95 @@
-feature_name: v7 — nail-industry templates, mixed-type cells, array formulas and a lean importer
-status: draft (2026-12-08); e39 approved by user request, e36-e38 awaiting approval
-target: v7 (after draft 6.0.0-rc.1; unsigned prereleases only, D22)
-updated: "2026-12-08"
-slicing_note: Every story is vertical and checked against a reference (LibreOffice, hand-solved cases, or published data).
-source: user request (nail-industry templates); v6 results — Ofgem import 29.8% (mixed text/number cells ~176k, array formulas + WORKDAY.INTL ~144k), Supplementary workbook ~4 GB peak (spike 'After e34s05' memory holders)
+feature_name: v8 — forecasts that use drivers, and measuring the impact of one-time changes
+status: approved (2026-12-10; user "approved, continue")
+target: v8 (after draft 7.0.0-rc.3; unsigned prereleases only, D22)
+updated: "2026-12-10"
+slicing_note: Every story is vertical (model format, engine, CLI, MCP, Python, R, desktop, report) and checked against a reference (statsmodels or hand-solved cases).
+source: >
+  Review of common forecasting model families (2026-12-10) against what 8ball already ships. Already covered: ETS/Holt-Winters,
+  seasonal ARIMA (matches statsmodels SARIMAX without regressors), multiple regression with events, Chronos foundation models
+  with covariates, driver-based models, named scenarios, tornado/Sobol sensitivity, panel forecasting with MinT reconciliation.
+  Two gaps remain. ARIMA cannot use known drivers. Regression ignores autocorrelated errors. And no tool answers whether a
+  one-time change worked.
 
 core_value: >
-  Give nail-industry teams ready-made decision models, and import the remaining large spreadsheet
-  patterns exactly, in ordinary memory.
+  Let analysts forecast from the drivers they control (price, ad spend, promotions) with honest intervals, and measure
+  whether a one-time change actually moved the numbers.
+
+summary: |
+  Today a user with a driver (price, marketing spend, a macro index) must pick between regression, which uses the driver but
+  treats each period's error as independent and so understates uncertainty, and ARIMA, which models the error structure but
+  cannot see the driver. Regression with ARIMA errors (SARIMAX with known regressors) closes that gap: the driver explains
+  the level, ARIMA explains what is left, and the intervals reflect both. It joins the existing method list, backtests,
+  ensembles and panel forecasts like any other method.
+
+  The second gap is impact measurement. e24 estimates the lift of recurring promotions from periods with and without them.
+  It cannot answer "did the price change in March work?" or "what did the new store layout do?", where there is one change
+  and no untreated periods afterwards. Event impact analysis forecasts what would have happened without the change from
+  the history before it, compares the actual results with that counterfactual, and reports the effect per period and in
+  total with intervals and a plain statement of whether the effect is distinguishable from noise.
+
+  Both reuse the forecasting methods, calibrated intervals and reporting 8ball already has. No new model family is added
+  beyond what these two questions require.
 
 in_scope:
-  - id: e39
-    item: Nail-industry templates (cosmetics) — decision models for nail polish and gel brands and nail salons, in the style of the beauty-* templates, each with a business question in its header, realistic ranges with sourced or clearly labelled synthetic data, and the same registration, gallery and test coverage as other templates
-    wsjf: 3.2
-    candidates:
-      - nail-gel-polish-launch (new gel line - demand uncertainty, UV/LED kit attach rate, retailer listing fees, go/no-go decision tree)
-      - nail-salon-unit-economics (chairs, technician utilisation and commission, service mix manicure/pedicure/gel/acrylic/nail art, rent, product cost per service, break-even)
-      - nail-press-on-dtc-subscription (press-on nails DTC - CAC, churn, subscription cohort value, returns/sizing fit risk)
-      - nail-shade-seasonality-inventory (polish shade assortment by season, trend shades vs core, markdown risk, forecast from weekly sales)
-      - nail-salon-expansion-scenarios (second location / franchise - named scenarios with common random numbers, ramp-up, staffing risk)
-      - nail-reformulation-compliance (reformulating gel polish to remove a restricted ingredient, e.g. the EU ban on TPO in nail products - reformulation cost, timeline, delisting risk; regulatory facts cited to the primary source)
-    success: Each template validates --strict, runs, appears in the desktop gallery and template lists, is covered by the template tests, and states its data sources; all existing templates bit-identical.
-  - id: e40
-    item: Winery and functional-beverage templates and tutorials (US market and regulation; TTB federal excise and three-tier distribution, currency and tax rates as editable inputs) — winery half for a small-to-mid winery (5,000-50,000 cases a year, estate vineyard plus contracted grapes) and a functional-beverage half, each with a step-by-step tutorial (desktop first, CI-checked CLI steps)
-    wsjf: 3.0
-    candidates:
-      - winery-frost-yield-risk (spring frost nights from NASA POWER daily minimum temperature, does frost protection pay)
-      - winery-barrel-aging-cash (inventory and cash tied up over three vintages, release timing)
-      - winery-club-vs-three-tier (wine club against three-tier distribution margins, channel mix)
-      - winery-vineyard-buy-vs-contract (buy a vineyard or contract grapes over 10 years, scenarios)
-      - winery-packaging-cost-lock (glass bottle cost from the BLS PPI, lock a supply contract)
-    success: Each template validates --strict, runs, appears in the desktop gallery (Wine, Beverages) and template lists, is covered by the template tests, and cites only numbers read from the primary source (others illustrative); the tutorials pass the doc-example checker; all existing templates bit-identical.
-  - id: e40
-    item: Winery and functional beverage templates and tutorials (user request) — ten templates (winery-*, beverage-*), two tutorials, Wine and Beverages gallery categories
-    status: implemented (2026-12-08), released in draft 7.0.0-rc.2
-  - id: e41
-    item: Real estate templates, tutorials and examples, residential and commercial (user request) — US market; residential (single-family rental, small multifamily value-add, fix-and-flip, build-to-rent development, household rent vs buy) and commercial (office lease renew vs relocate, multi-tenant acquisition, development pro forma, refinancing under rate risk, deal portfolio selection); a residential and a commercial step-by-step tutorial with scenarios (base, recession, rate shock), sensitivity and the decision; a worked deal-memo report example for one residential and one commercial deal; Real estate gallery category with tutorial links
-    constraints: primary public data only (FRED, Census, BLS) with URL and access date, everything else labelled illustrative; no investment advice — each template and tutorial notes that guidance will be added in a future version; independent reviewer pass before merge; existing templates bit-identical
-    status: implemented (2026-12-09), released in draft 7.0.0-rc.2
-  - id: e42
-    item: Decision analysis tutorials and templates (user approved defaults) — one tutorial page per method in docs/guide plus a 'Decision analysis' index page, each with a matching `da-*` template using winery and beverage examples - A decision trees and the value of information (should a beverage brand pay for a market test before a national launch?), B risk attitude and certainty equivalents (winery choosing a fixed grape contract vs the spot market), C staged decisions / real options (kombucha pilot in one region with expand-or-abandon at months 6 and 12), D portfolio selection under a budget (winery capital projects - tasting room, bottling line, frost fans, club app - with the optimizer), E scenario and sensitivity discipline (tornado, scenario discovery, two-way decision table, reporting); 15-20 minutes each, plain language, formulas in side notes; 'Decision analysis' gallery category with a Tutorial link; every command runs in CI; independent reviewer pass; existing templates bit-identical
-    status: implemented (2026-12-09), released in draft 7.0.0-rc.2
-  - id: e43
-    item: Wine club retention and growth templates and tutorial (user request) — six monthly 5-year models of the club of the winery-club-vs-three-tier winery (winery-club-growth-ltv, winery-club-design, winery-club-retention-spend, winery-club-tiers, winery-club-acquisition-mix, winery-club-loyalty-points), decision metric club value (5-year NPV of club contribution plus the terminal value of the members left at year 5) plus members at year 5; tutorial docs/guide/tutorial-wine-club.md with the Pareto front, a 5th-percentile risk view, value of information and loyalty points compared as named scenarios
-    constraints: behavioural numbers labelled illustrative unless read in a primary source; one compliance cost per case (no state-by-state shipping law); no alcohol marketing or health claims; existing templates bit-identical
-    status: implemented (2026-12-10), released in draft 7.0.0-rc.3
-  - id: e36
-    item: Mixed-type cells — a node whose value is text in some trials and a number in others (tagged per-trial value), so cells like IF(X="-","-",f(X)) import exactly; numeric statistics computed over numeric trials with the text share reported alongside
-    wsjf: 2.6
-    success: Ofgem 'text used as a number' refusals mostly gone with 0 mismatches; existing models bit-identical; output summaries state how many trials were text.
-  - id: e37
-    item: Array formulas and WORKDAY.INTL — single-cell array formulas whose result is a scalar import as ordinary formulas; fixed-size multi-cell array formulas import per cell where element-wise; WORKDAY.INTL/NETWORKDAYS.INTL with weekend codes; LEFT-of-number and other newly reached functions as measured
+  - id: e44
+    item: >
+      Regression with ARIMA errors — forecasts that use known regressors (past and planned future values, lagged regressors,
+      events) with seasonal ARIMA errors chosen automatically or fixed; coefficients with standard errors; available wherever
+      forecast methods are (method list, backtests, learned ensembles, panels, assumptions fed by forecasts); clear errors when
+      future regressor values are missing for the horizon
+    wsjf: 2.8
+    success: >
+      Coefficients, log-likelihood, forecasts and standard errors match statsmodels SARIMAX with exog on at least 5 oracle
+      cases; on a template with a real driver it beats both plain regression and plain ARIMA in backtest, or the docs say
+      why not; existing forecasts and models bit-identical.
+  - id: e45
+    item: >
+      Event impact analysis — for one series and one change date, a counterfactual forecast from pre-change history (any
+      existing method, optionally with regressors from e44 or control series not affected by the change), the effect per
+      period and cumulative with intervals, the probability that the effect is above zero, a pre-period fit check that warns
+      when the counterfactual is not trustworthy, and a report section in plain language; an estimate step can turn the
+      effect into an assumption distribution as e24s03 does; a worked template and a short tutorial
     wsjf: 2.4
-    success: Annex 2 imports above 60%; Ofgem pooled above 60% together with e36, 0 mismatches.
-  - id: e38
-    item: Lean importer — release per-cell translation state and the workbook as nodes are built, compile formulas once (no re-lexing), stream the sheet XML; report formula text generated on demand
-    wsjf: 2.0
-    success: Supplementary workbook under 1 GB peak and full Ofgem under 2 minutes on an idle machine; outputs byte-identical.
+    depends_on: e44 (control series and drivers as regressors; plain-method impact can ship first)
+    success: >
+      On synthetic series with a known injected effect, the true effect lies inside the 90% interval at close to the stated
+      rate across a seeded batch; with no injected effect the false alarm rate is close to 10%; effects and intervals match a
+      hand-computed reference from statsmodels forecasts on fixtures; reachable from every surface or recorded in
+      specs/parity.yaml.
 
 release_cadence: >
-  rc.1 after e39 (templates, as soon as they are ready); rc.2 after e36 + e37 + e38.
+  Draft prereleases v8.0.0-rc.N (unsigned, D22): rc.1 after e44, rc.2 after e45.
 
 out_of_scope:
+  - item: e36 mixed-type cells, e37 array formulas and WORKDAY.INTL, e38 lean importer
+    why: Deferred, unchanged and still awaiting approval in specs/product/SCOPE_v7.yaml; they can run in parallel with v8.
+  - item: Prophet
+    why: Not valuable — ETS, events and regression (plus e44) already cover trend, seasonality, holidays and drivers; it would add a heavy external dependency for no new capability.
+  - item: Gradient boosted trees (LightGBM, XGBoost) and other general learners
+    why: Not valuable here — they need rich feature sets and give answers that are hard to explain; ADR-0015 chose explainable ensembles. Panels and Chronos-2 covariates cover the many-series case. Revisit only on a concrete user dataset where they win.
+  - item: Full Bayesian structural time series (BSTS, CausalImpact) with priors and MCMC
+    why: Too costly for the value — e45 delivers the user question (did it work, by how much, how sure) with existing methods; revisit if users need priors.
+  - item: Vector autoregression (VAR) and other multi-equation models
+    why: Deferred — fits macro feedback loops, which few 8ball users model; no request yet.
+  - item: Discrete-event simulation and system dynamics (queues, stocks and flows)
+    why: Out of product scope — needs a different engine and model format; Monte Carlo with stochastic processes (e02) covers the planning cases.
+  - item: TimesFM, Granite TTM, Kronos
+    why: Unchanged — gated by ADR-0010 and ADR-0014.
+  - item: Recurring promotion lift
+    why: Already delivered by e24s02; e45 covers one-time changes only.
   - item: Stable releases, signing, notarization
     why: D22.
-  - item: VBA/macros, pivot tables, Power Query, INDIRECT/OFFSET with computed addresses, spilling dynamic arrays
-    why: Unchanged from v6.
-  - item: Medical or safety claims about nail products
-    why: Templates model business decisions; regulatory facts are cited to primary sources, not interpreted.
 
 constraints:
-  - Core stays pure Rust and offline; new dependencies pass deny.toml and MSRV 1.89.
-  - Existing models keep bit-identical results; the importer never produces silently wrong values.
-  - Template data come from primary public sources with licence notes, or are labelled synthetic.
+  - Core stays pure Rust and offline; Python libraries are oracles only; new dependencies pass deny.toml and MSRV 1.89.
+  - Existing models and forecasts keep bit-identical results (all templates at --seed 7, before and after each epic).
+  - Every capability reachable from every surface or recorded in specs/parity.yaml with a reason (CI-checked).
+  - Impact results never claim causation the data cannot support; the report states the assumptions (no other change at the same time, controls unaffected).
 
 references:
-  - specs/product/SCOPE_v6.yaml
-  - specs/epics/e15-excel-model-import/spike.md ('After e34s05')
-  - templates/beauty-*.8ball.yaml (style)
-
-future:
-  - Investment guidance for the real estate templates (user note, 2026-12-08): to be added in a future version.
+  - specs/product/SCOPE_v7.yaml
+  - specs/epics/e24-cpg-analytics/epic.yaml (promotion lift, estimates into assumptions)
+  - specs/adr/0011-calibrated-prediction-intervals.md
+  - specs/adr/0013-panel-forecasting-and-reconciliation.md
+  - specs/adr/0015-learned-ensembles.md
+  - crates/eightball-forecast/src/arima.rs, regression.rs, events.rs (current capabilities)

@@ -49,6 +49,9 @@ import { WELCOME_KEY, Welcome } from "./components/Welcome";
 import { ImportExcel } from "./components/ImportExcel";
 import { Modal } from "./components/Modal";
 import { UnsavedPrompt } from "./components/UnsavedPrompt";
+import { ErrorBanner } from "./components/ErrorBanner";
+import { explainFileError, looksLikeModel, notAModel, PassphraseCancelled, type Explained } from "./errors";
+import { rescue } from "./rescue";
 import "./App.css";
 
 const BLANK = `schema: 8ball/v0
@@ -134,6 +137,8 @@ export default function App() {
   const [resultText, setResultText] = useState("");
   const [histograms, setHistograms] = useState<Record<string, Histogram>>({});
   const [error, setError] = useState<string | null>(null);
+  // A failed open, save or export: shown under the header until dismissed.
+  const [notice, setNotice] = useState<Explained | null>(null);
   const [palette, setPalette] = useState(false);
   const [assistant, setAssistant] = useState(false);
   const [ready, setReady] = useState(false);
@@ -164,6 +169,7 @@ export default function App() {
   const [optimistic, setOptimistic] = useState<{ model: Model; text: string | null } | null>(null);
   const textRef = useRef(text);
   textRef.current = text;
+  if (text !== "") Object.assign(rescue, { text, savedText, path });
   const model = optimistic?.model ?? validation?.model ?? lastGoodModel;
   const dirty = text !== savedText;
   // Model-level undo: snapshots of the text before each app edit (Sheet, editors, Add to model).
@@ -199,7 +205,7 @@ export default function App() {
             passphraseAnswer.current = null;
             setPassphraseAsk(null);
           });
-        if ((await passphraseAnswer.current) === null) throw e;
+        if ((await passphraseAnswer.current) === null) throw new PassphraseCancelled();
       }
     }
   };
@@ -217,8 +223,13 @@ export default function App() {
           setPath(devPath);
           setWelcome(false);
         }
+        // After the error screen's "Try again": the model that was open.
+        if (rescue.text) {
+          start = rescue.text;
+          setSavedText(rescue.savedText);
+          setPath(rescue.path);
+        } else setSavedText(start);
         setText(start);
-        setSavedText(start);
         setReady(true);
       },
       () => {
@@ -345,12 +356,29 @@ export default function App() {
 
   const stop = () => api.cancel();
 
+  /** Run a file operation that may fail: the failure shows under the header with what to do next. */
+  const attempt = async <T,>(op: "open" | "save" | "export", file: string | null, f: () => Promise<T>): Promise<T | undefined> => {
+    try {
+      return await f();
+    } catch (e) {
+      if (!(e instanceof PassphraseCancelled)) setNotice(explainFileError(op, file ?? "the file", errorText(e)));
+    }
+  };
+
   const openFile = async () => {
     if (!isTauri) return;
-    const p = await open({ filters: [{ name: "8ball model", extensions: ["yaml", "yml", "json", "age"] }] });
-    if (typeof p !== "string") return;
-    const opened = await withPassphrase(p, () => api.readText(p));
-    guard(() => loadText(opened, p));
+    let chosen: string | null = null;
+    const opened = await attempt("open", null, async () => {
+      const p = await open({ filters: [{ name: "8ball model", extensions: ["yaml", "yml", "json", "age"] }] });
+      if (typeof p !== "string") return null;
+      chosen = p;
+      return await withPassphrase(p, () => api.readText(p));
+    });
+    if (opened == null || chosen == null) return;
+    const file: string = chosen;
+    if (!looksLikeModel(opened)) return setNotice(notAModel(file, `The file has no "schema: 8ball/…" line. It starts:\n${opened.slice(0, 200)}`));
+    setNotice(null);
+    guard(() => loadText(opened, file));
   };
 
   /** File → Import Excel…: the native dialog picks the workbook; the dev bridge types its path. */
@@ -360,13 +388,15 @@ export default function App() {
     if (typeof p === "string") setImporting({ path: p });
   };
 
-  /** Save the model; true when it is on disk (false: cancelled, or not possible here). */
-  const saveFile = async (as = false): Promise<boolean> => {
+  /** Save the model; true when it is on disk (false: cancelled, failed with a notice, or not possible here). */
+  const saveFile = async (as = false): Promise<boolean> => (await attempt("save", path, () => writeModel(as))) ?? false;
+  const writeModel = async (as: boolean): Promise<boolean> => {
     if (isBridge && path && !as) {
       await withPassphrase(path, () => api.writeText(path, text));
       // Encrypted models keep no (plaintext) history.
       await api.historySnapshot(path, text, "save").catch(() => undefined);
       setSavedText(text);
+      setNotice(null);
       setHistoryVersion((v) => v + 1);
       return true;
     }
@@ -382,6 +412,7 @@ export default function App() {
     await api.historySnapshot(p, text, "save").catch(() => undefined);
     setPath(p);
     setSavedText(text);
+    setNotice(null);
     setHistoryVersion((v) => v + 1);
     return true;
   };
@@ -431,11 +462,7 @@ export default function App() {
     const stem = kind.startsWith("scenarios") ? "scenarios" : ext === "xlsx" ? "results" : "report";
     const p = await save({ defaultPath: `${base}-${stem}.${ext}`, filters: [{ name: filter, extensions: [ext] }] });
     if (!p) return;
-    try {
-      await api.exportReport(text, p, trials ? Number(trials) : undefined, seed ? Number(seed) : undefined, path, kind);
-    } catch (e) {
-      setError(errorText(e));
-    }
+    await attempt("export", p, () => api.exportReport(text, p, trials ? Number(trials) : undefined, seed ? Number(seed) : undefined, path, kind));
   };
 
   /** Typing in the YAML editor (not recorded for model-level undo). */
@@ -724,6 +751,8 @@ export default function App() {
         </div>
       )}
 
+      {notice && <ErrorBanner explained={notice} onDismiss={() => setNotice(null)} />}
+
       <main className="split">
         <section className="pane left">
           <nav className="tabs">
@@ -992,7 +1021,7 @@ export default function App() {
             replaceAsk.proceed();
           }}
           onSave={async () => {
-            const saved = await saveOrCopy().catch(() => false);
+            const saved = await saveOrCopy();
             setReplaceAsk(null);
             if (saved) replaceAsk.proceed();
           }}

@@ -1,7 +1,7 @@
 // e46: unsaved-changes guard, undo, safe Sheet edits, open/save failures and plain-language errors.
-import { copyFileSync, mkdtempSync, readFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -453,6 +453,104 @@ test("safe Sheet edits: an estimate-backed assumption opens its estimate", async
   await expect(page.locator(".file")).not.toContainText("•");
 });
 
+const failure = (page: Page) => page.getByRole("alert").filter({ has: page.locator(".error-main") });
+
+test("open and save failures: a save the disk refuses says why and what to do, and keeps the changes", async ({ page }) => {
+  const file = savedCopy();
+  await open(page, `/?path=${encodeURIComponent(file)}`);
+  await editRent(page, "612");
+  chmodSync(file, 0o444);
+  chmodSync(dirname(file), 0o555);
+  try {
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(failure(page)).toContainText("8ball isn't allowed to write futura-apartments.8ball.yaml");
+    await expect(failure(page)).toContainText("Your changes are still in the app");
+    await expect(failure(page).getByText("cannot write", { exact: false })).toBeHidden();
+    await failure(page).getByText("Details").click();
+    await expect(failure(page).getByText(/cannot write .*Permission denied/)).toBeVisible();
+    expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
+    await expect(page.locator(".file")).toContainText("•");
+    // The same failure while saving before a replace keeps the model that was open.
+    await fileMenu(page, "New blank model");
+    await prompt(page).getByRole("button", { name: "Save", exact: true }).click();
+    await expect(prompt(page)).toHaveCount(0);
+    await expect(page.locator(".model-name")).toHaveText("Futura Apartments");
+    await expect(rentCell(page)).toHaveValue("612");
+  } finally {
+    chmodSync(dirname(file), 0o755);
+    chmodSync(file, 0o644);
+  }
+  // Once it can be written, saving works and the notice goes.
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(failure(page)).toHaveCount(0);
+  await expect(page.locator(".file")).not.toContainText("•");
+  expect(readFileSync(file, "utf8")).toContain("612");
+});
+
+test("open and save failures: a save that fails for a missing folder offers Save as, and Dismiss closes the notice", async ({ page }) => {
+  const file = savedCopy();
+  await open(page, `/?path=${encodeURIComponent(file)}`);
+  await editRent(page, "612");
+  await page.route("**/invoke/write_text", (route) =>
+    route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ kind: "error", message: `cannot write ${file}: No such file or directory (os error 2)` }) }),
+  );
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(failure(page)).toContainText("futura-apartments.8ball.yaml isn't there any more");
+  await expect(failure(page)).toContainText("Save as");
+  await failure(page).getByRole("button", { name: "Dismiss" }).click();
+  await expect(failure(page)).toHaveCount(0);
+});
+
+test("open and save failures: messages name the cause and the next step, and 'not an 8ball model' is told apart", async ({ page }) => {
+  await open(page);
+  const explained = (op: string, file: string, raw: string) =>
+    page.evaluate(async ([o, f, r]) => (await import("/src/errors.ts")).explainFileError(o as "open", f, r), [op, file, raw]);
+  expect(await explained("open", "/m/a.8ball.yaml", "cannot read /m/a.8ball.yaml: stream did not contain valid UTF-8")).toMatchObject({ message: "a.8ball.yaml isn't an 8ball model." });
+  expect(await explained("open", "/m/a.8ball.yaml", "cannot read /m/a.8ball.yaml: No such file or directory (os error 2)")).toMatchObject({ message: "a.8ball.yaml isn't there any more." });
+  expect(await explained("open", "/m/a.8ball.yaml", "cannot read /m/a.8ball.yaml: Permission denied (os error 13)")).toMatchObject({ message: "8ball isn't allowed to read a.8ball.yaml." });
+  expect(await explained("save", "/m/a.8ball.yaml", "cannot write /m/a.8ball.yaml: No space left on device (os error 28)")).toMatchObject({ message: "The disk is full." });
+  expect(await explained("save", "/m/a.8ball.yaml", "cannot write /m/a.8ball.yaml: Read-only file system (os error 30)")).toMatchObject({ message: "a.8ball.yaml is in a read-only location." });
+  const other = (await explained("save", "/m/a.8ball.yaml", "cannot write /m/a.8ball.yaml: something odd")) as { message: string; details: string };
+  expect(other.message).toBe("Couldn't save a.8ball.yaml.");
+  expect(other.details).toContain("something odd");
+  const looks = (text: string) => page.evaluate(async (t) => (await import("/src/errors.ts")).looksLikeModel(t), text);
+  expect(await looks("schema: 8ball/v0\nname: x\n")).toBe(true);
+  expect(await looks('{"schema": "8ball/v0", "name": "x"}')).toBe(true);
+  expect(await looks("name: not a model\nitems: [1, 2]\n")).toBe(false);
+  expect(await looks("PK\u0003\u0004 binary")).toBe(false);
+});
+
+test("error screen: a render error keeps the model text, offers Copy details and Reload, and Try again restores it", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page);
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.insertText("\n# keep me");
+  await expect(page.locator(".file")).toContainText("•");
+  // The next validation answers with a model whose name is not text: drawing it throws.
+  await page.route("**/invoke/validate_model", (route) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, content_hash: null, parse_error: null, diagnostics: [], model: { schema: "8ball/v0", name: { oops: 1 } } }) }),
+  );
+  await page.keyboard.insertText("\n# trigger");
+  const screen = page.getByRole("alert").filter({ hasText: "8ball hit a problem" });
+  await expect(screen).toBeVisible();
+  await expect(screen.getByLabel("Your model text")).toHaveValue(/# keep me/);
+  expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
+  await screen.getByRole("button", { name: "Copy model text" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("# keep me");
+  await screen.getByRole("button", { name: "Copy details" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/React error #31|not valid as a React child/);
+  await expect(screen.getByRole("button", { name: "Reload" })).toBeVisible();
+  // Try again: the model that was open comes back, still unsaved.
+  await page.unroute("**/invoke/validate_model");
+  await screen.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator(".model-name")).toHaveText("Futura Apartments");
+  await expect(page.locator(".file")).toContainText("•");
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await expect(page.locator(".cm-content")).toContainText("# keep me");
+});
+
 test.describe("dark theme", () => {
   test.use({ colorScheme: "dark" });
   test("invalid cell, undo toast and source panel have no serious accessibility violations", async ({ page }) => {
@@ -468,6 +566,27 @@ test.describe("dark theme", () => {
     await page.getByRole("button", { name: "Undo" }).click();
     await page.locator(".sheet tr.clickable", { hasText: "units_rest_of_year" }).click();
     await expect(page.getByRole("dialog", { name: "Source of units_rest_of_year" })).toBeVisible();
+    expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
+  });
+
+  test("save failure notice and error screen have no serious accessibility violations", async ({ page }) => {
+    const file = savedCopy();
+    await open(page, `/?path=${encodeURIComponent(file)}`);
+    await editRent(page, "612");
+    await page.route("**/invoke/write_text", (route) =>
+      route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ kind: "error", message: `cannot write ${file}: Permission denied (os error 13)` }) }),
+    );
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(failure(page)).toBeVisible();
+    await failure(page).getByText("Details").click();
+    expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
+    await page.route("**/invoke/validate_model", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, content_hash: null, parse_error: null, diagnostics: [], model: { schema: "8ball/v0", name: { oops: 1 } } }) }),
+    );
+    await page.getByRole("tab", { name: "YAML" }).click();
+    await page.locator(".cm-content").click();
+    await page.keyboard.insertText("# x");
+    await expect(page.getByRole("alert").filter({ hasText: "8ball hit a problem" })).toBeVisible();
     expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
   });
 

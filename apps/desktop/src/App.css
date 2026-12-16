@@ -403,3 +403,14 @@ pre.example { text-align: left; display: inline-block; background: var(--panel);
 .source-facts div { display: flex; gap: 12px; }
 .source-facts dt { width: 90px; color: var(--muted); }
 .source-facts dd { margin: 0; }
+.error-banner p { margin: 0 0 4px; }
+.error-banner .error-main { font-weight: 600; }
+.error-banner .error-actions { display: flex; gap: 8px; margin: 6px 0; }
+.error-banner details { margin-top: 4px; }
+.error-banner summary { cursor: pointer; }
+.crash { max-width: 760px; margin: 8vh auto; padding: 0 20px; display: grid; gap: 12px; overflow: auto; max-height: 90vh; }
+.crash h1 { margin: 0; font-size: 20px; }
+.crash p { margin: 0; }
+.crash textarea { width: 100%; font-family: var(--mono); font-size: 12px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.crash-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.crash pre { white-space: pre-wrap; font-family: var(--mono); font-size: 12px; }

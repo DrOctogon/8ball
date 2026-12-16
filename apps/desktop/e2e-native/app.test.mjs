@@ -2,7 +2,7 @@
 // WebDriver by tauri-driver. Native Open/Save dialogs are replaced by the debug-only test hook in
 // src-tauri/src/lib.rs (EIGHTBALL_TEST_DIALOG_PATH, EIGHTBALL_TEST_SAVE_DIR); the file commands are real.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -110,6 +110,29 @@ test("exports the HTML report", LIMIT, async () => {
   await waitFor(() => saved("-report.html").some((f) => readFileSync(join(saveDir, f), "utf8").includes("</html>")), `no report in ${saveDir}`);
   const html = readFileSync(join(saveDir, saved("-report.html")[0]), "utf8");
   assert.match(html, /Vision Research/);
+});
+
+test("Open on a file that is not an 8ball model says so and keeps the model", LIMIT, async () => {
+  // The test dialog hook answers Open with the Excel workbook: read_text fails (not text) and the notice says what to do.
+  const name = await textOf(".model-name");
+  await (await button("Open")).click();
+  await waitFor(async () => /isn't an 8ball model/.test(await textOf(".error-main")), "no 'not an 8ball model' notice");
+  assert.match(await textOf(".error-next"), /Import Excel/);
+  assert.equal(await textOf(".model-name"), name);
+  await (await button("Dismiss", '//*[contains(@class, "error-banner")]')).click();
+});
+
+test("Save into a folder that is gone says why and keeps the changes", LIMIT, async () => {
+  // The model was saved into saveDir above; with the folder removed the real write_text command fails.
+  rmSync(saveDir, { recursive: true, force: true });
+  try {
+    await (await button("Save")).click();
+    await waitFor(async () => /isn't there any more/.test(await textOf(".error-main")), "no save failure notice");
+    assert.match(await textOf(".error-next"), /Save as/);
+  } finally {
+    mkdirSync(saveDir, { recursive: true });
+  }
+  await (await button("Dismiss", '//*[contains(@class, "error-banner")]')).click();
 });
 
 test("imports the Futura Apartments workbook", LIMIT, async () => {

@@ -21,6 +21,13 @@ async function open(page: Page, url = "/") {
   await expect(page.locator(".sheet table")).toBeVisible();
 }
 
+async function openTemplate(page: Page, template: string) {
+  await open(page);
+  await page.getByRole("button", { name: "Templates", exact: true }).click();
+  await page.locator(`.template-card[data-template="${template}"]`).click();
+  await expect(page.locator(".model-name")).not.toHaveText("Futura Apartments");
+}
+
 /** A copy of a template on disk, opened through the bridge's ?path= (so Save has somewhere to write). */
 function savedCopy(template = "futura-apartments") {
   const file = join(mkdtempSync(join(tmpdir(), "8ball-e46-")), `${template}.8ball.yaml`);
@@ -332,8 +339,138 @@ test("undo and redo: a text field keeps its own ⌘Z", async ({ page }) => {
   await expect(rentCell(page)).toHaveValue("550");
 });
 
+const inputCell = (page: Page, name: string) => page.getByLabel(`Input ${name}`);
+
+test("safe Sheet edits: text that is not a number is shown invalid and never silently dropped", async ({ page }) => {
+  await open(page);
+  const original = await rentCell(page).inputValue();
+  await rentCell(page).fill("abc");
+  await rentCell(page).press("Enter");
+  await expect(rentCell(page)).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("alert").filter({ hasText: "Not a number" })).toContainText(`the model still uses ${original}`);
+  await expect(rentCell(page)).toHaveAccessibleDescription(/Not a number/);
+  expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
+  // The model is untouched: no unsaved mark, same YAML.
+  await expect(page.locator(".file")).not.toContainText("•");
+  expect(await yamlText(page)).toContain(`rent_per_unit: ${original}`);
+  // An empty cell is not 0.
+  await rentCell(page).fill("");
+  await rentCell(page).press("Enter");
+  await expect(rentCell(page)).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator(".file")).not.toContainText("•");
+  // A number clears the mark and is written.
+  await rentCell(page).fill("640");
+  await expect(rentCell(page)).not.toHaveAttribute("aria-invalid", "true");
+  await rentCell(page).press("Enter");
+  await expect(page.locator(".file")).toContainText("•");
+  expect(await yamlText(page)).toContain("rent_per_unit: 640");
+});
+
+test("safe Sheet edits: a new assumption exists only after Apply", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "+ Assumption" }).click();
+  await page.getByLabel("New assumption name").fill("tmp_x");
+  await page.getByLabel("New assumption name").press("Enter");
+  const editor = page.getByRole("dialog", { name: "Define assumption tmp_x" });
+  await expect(editor).toBeVisible();
+  // Nothing is in the model while the editor is open, and cancelling leaves nothing behind.
+  await expect(page.locator(".sheet .name", { hasText: "tmp_x" })).toHaveCount(0);
+  await editor.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator(".sheet .name", { hasText: "tmp_x" })).toHaveCount(0);
+  await expect(page.locator(".file")).not.toContainText("•");
+  expect(await yamlText(page)).not.toContain("tmp_x");
+  // Applying adds it.
+  await page.getByRole("button", { name: "+ Assumption" }).click();
+  await page.getByLabel("New assumption name").fill("tmp_x");
+  await page.getByLabel("New assumption name").press("Enter");
+  await page.getByRole("dialog", { name: "Define assumption tmp_x" }).getByRole("button", { name: "Apply" }).click();
+  await expect(page.locator(".sheet .name", { hasText: "tmp_x" })).toBeVisible();
+  await expect(page.locator(".file")).toContainText("•");
+});
+
+test("safe Sheet edits: a truncation bound that is not a number is flagged and holds Apply", async ({ page }) => {
+  await open(page);
+  await page.locator(".sheet tr.clickable", { hasText: "units_rented" }).click();
+  await page.getByLabel("Truncate min").fill("ten");
+  await expect(page.getByLabel("Truncate min")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("alert").filter({ hasText: "truncation bound" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Apply" })).toBeDisabled();
+  await page.getByLabel("Truncate min").fill("10");
+  await expect(page.getByRole("button", { name: "Apply" })).toBeEnabled();
+});
+
+test("safe Sheet edits: a forecast-backed assumption opens its source, never a prefilled Normal", async ({ page }) => {
+  await openTemplate(page, "tropical-shampoo");
+  const row = page.locator(".sheet tr.clickable", { hasText: "units_rest_of_year" });
+  await expect(row.locator(".dist")).toContainText("forecast weekly_sales");
+  await row.getByRole("button", { name: /^Show source of units_rest_of_year/ }).click();
+  const panel = page.getByRole("dialog", { name: "Source of units_rest_of_year" });
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText("weekly_sales");
+  await expect(panel).toContainText("sales");
+  await expect(panel).toContainText("14 periods");
+  await expect(panel).toContainText("the sum over the forecast horizon");
+  await expect(page.getByRole("dialog", { name: /Define assumption/ })).toHaveCount(0);
+  await page.mouse.move(0, 0); // a hovered row's muted label is 4.47:1 (existing, light theme)
+  expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
+  // Closing changes nothing.
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator(".file")).not.toContainText("•");
+  // The link goes to the forecast's view.
+  await row.click();
+  await panel.getByRole("button", { name: "Open in Time series" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Time series", selected: true })).toBeVisible();
+  // Replacing is explicit; Cancel leaves the source, Apply swaps it for the chosen distribution and ⌘Z brings it back.
+  await row.click();
+  await panel.getByRole("button", { name: "Replace with a distribution…" }).click();
+  const editor = page.getByRole("dialog", { name: "Define assumption units_rest_of_year" });
+  await editor.getByRole("button", { name: "Cancel" }).click();
+  await expect(row.locator(".dist")).toContainText("forecast weekly_sales");
+  await row.click();
+  await panel.getByRole("button", { name: "Replace with a distribution…" }).click();
+  await editor.getByRole("button", { name: "Apply" }).click();
+  await expect(row.locator(".dist")).toContainText("Normal");
+  expect(await yamlText(page)).not.toContain("from_forecast");
+  await expect(page.locator(".file")).toContainText("•");
+  await page.getByRole("tab", { name: "Sheet" }).focus();
+  await undoKey(page);
+  await expect(row.locator(".dist")).toContainText("forecast weekly_sales");
+});
+
+test("safe Sheet edits: an estimate-backed assumption opens its estimate", async ({ page }) => {
+  await openTemplate(page, "beauty-product-launch-estimated");
+  const row = page.locator(".sheet tr.clickable", { hasText: "promo_lift" });
+  await expect(row.locator(".dist")).toContainText("estimate serum_promotions.average_lift");
+  await row.click();
+  const panel = page.getByRole("dialog", { name: "Source of promo_lift" });
+  await expect(panel).toContainText("serum_promotions");
+  await expect(panel).toContainText("average_lift");
+  await expect(panel).toContainText("Student t");
+  await panel.getByRole("button", { name: "Open in Estimate" }).click();
+  await expect(page.getByRole("tab", { name: "Estimate", selected: true })).toBeVisible();
+  await expect(page.locator(".file")).not.toContainText("•");
+});
+
 test.describe("dark theme", () => {
   test.use({ colorScheme: "dark" });
+  test("invalid cell, undo toast and source panel have no serious accessibility violations", async ({ page }) => {
+    await openTemplate(page, "tropical-shampoo");
+    await page.getByLabel("Input margin_per_unit").fill("abc");
+    await page.getByLabel("Input margin_per_unit").press("Enter");
+    await expect(page.getByLabel("Input margin_per_unit")).toHaveAttribute("aria-invalid", "true");
+    const row = page.locator(".sheet tr", { hasText: "extra_ad_spend" });
+    await row.hover();
+    await row.getByRole("button", { name: "Delete extra_ad_spend" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Deleted extra_ad_spend" })).toBeVisible();
+    expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await page.locator(".sheet tr.clickable", { hasText: "units_rest_of_year" }).click();
+    await expect(page.getByRole("dialog", { name: "Source of units_rest_of_year" })).toBeVisible();
+    expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
+  });
+
   test("unsaved-changes prompt has no serious accessibility violations", async ({ page }) => {
     await open(page);
     await editRent(page);

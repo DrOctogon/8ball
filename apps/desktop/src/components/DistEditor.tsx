@@ -121,6 +121,9 @@ export function DistEditor({ name, assumption, marking, onApply, onClose }: Prop
       : dist.type !== "kde" && hasFormulaIn(dist);
   const fromData = dist.type === "kde" && typeof dist.data === "string";
 
+  // A truncation bound that is not a number would be dropped silently: mark it and hold Apply.
+  const badBound = (t: string) => t.trim() !== "" && !Number.isFinite(Number(t));
+  const badTruncate = badBound(tmin) || badBound(tmax);
   const truncate = useMemo(() => {
     const min = tmin.trim() === "" ? null : Number(tmin);
     const max = tmax.trim() === "" ? null : Number(tmax);
@@ -251,12 +254,13 @@ export function DistEditor({ name, assumption, marking, onApply, onClose }: Prop
             {dist.type === "mixture" && <MixtureFields dist={dist} onChange={setDist} />}
             <label className="field">
               <span>Truncate min</span>
-              <input value={tmin} onChange={(e) => setTmin(e.target.value)} placeholder="none" inputMode="decimal" />
+              <input value={tmin} onChange={(e) => setTmin(e.target.value)} placeholder="none" inputMode="decimal" aria-invalid={badBound(tmin) || undefined} />
             </label>
             <label className="field">
               <span>Truncate max</span>
-              <input value={tmax} onChange={(e) => setTmax(e.target.value)} placeholder="none" inputMode="decimal" />
+              <input value={tmax} onChange={(e) => setTmax(e.target.value)} placeholder="none" inputMode="decimal" aria-invalid={badBound(tmax) || undefined} />
             </label>
+            {badTruncate && <div className="cell-error wide" role="alert">A truncation bound must be a number (or empty for none).</div>}
           </div>
           {!marking && (
             <label className="check">
@@ -284,7 +288,7 @@ export function DistEditor({ name, assumption, marking, onApply, onClose }: Prop
       </div>
       <footer className="drawer-foot">
         <button className="ghost" onClick={onClose}>Cancel</button>
-        <button className="primary" onClick={apply} disabled={(!!error && !hasFormula && !fromData) || (marking && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(newName.trim()))}>Apply</button>
+        <button className="primary" onClick={apply} disabled={badTruncate || (!!error && !hasFormula && !fromData) || (marking && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(newName.trim()))}>Apply</button>
       </footer>
     </div>
   );

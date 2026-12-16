@@ -18,6 +18,7 @@ import {
 } from "./api";
 import { CodeEditor, lineForPath } from "./components/CodeEditor";
 import { DistEditor } from "./components/DistEditor";
+import { SourcePanel } from "./components/SourcePanel";
 import { ModelSheet } from "./components/ModelSheet";
 import { Results } from "./components/Results";
 import { CommandPalette, type Command } from "./components/CommandPalette";
@@ -117,6 +118,10 @@ export default function App() {
   const [validation, setValidation] = useState<Validation | null>(null);
   const [lastGoodModel, setLastGoodModel] = useState<Model | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  // A forecast- or estimate-backed assumption opens its source; this switches to defining a distribution instead.
+  const [replacingSource, setReplacingSource] = useState(false);
+  // A new assumption's name, until its editor is applied (nothing is added to the model before that).
+  const [creating, setCreating] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
 
   const [trials, setTrials] = useState("");
@@ -742,6 +747,7 @@ export default function App() {
                     means={means}
                     onChange={editModel}
                     onEditAssumption={(a) => !following && setEditing(a)}
+                    onAddAssumption={(a) => !following && setCreating(a)}
                     selectedOutput={selected}
                     onSelectOutput={setSelected}
                   />
@@ -844,16 +850,50 @@ export default function App() {
         </section>
       </main>
 
-      {editing && model?.assumptions?.[editing] && (
+      {editing && model?.assumptions?.[editing] && (() => {
+        const current = model.assumptions[editing];
+        const closeEditor = () => {
+          setEditing(null);
+          setReplacingSource(false);
+        };
+        if ((current.from_forecast || current.from_estimate) && !replacingSource) {
+          return (
+            <SourcePanel
+              name={editing}
+              assumption={current}
+              model={model}
+              onClose={closeEditor}
+              onOpenView={() => showView(current.from_forecast ? "timeseries" : "estimate")}
+              onReplace={() => setReplacingSource(true)}
+            />
+          );
+        }
+        // Replacing a source starts from a plain assumption: nothing of the source survives Apply.
+        const { from_forecast: _f, from_estimate: _e, ...plain } = current;
+        return (
+          <DistEditor
+            name={editing}
+            assumption={replacingSource ? plain : current}
+            onClose={closeEditor}
+            onApply={(a) => {
+              const m: Model = JSON.parse(JSON.stringify(model));
+              m.assumptions![editing] = a;
+              editModel(m);
+              closeEditor();
+            }}
+          />
+        );
+      })()}
+      {creating && (
         <DistEditor
-          name={editing}
-          assumption={model.assumptions[editing]}
-          onClose={() => setEditing(null)}
+          name={creating}
+          assumption={{}}
+          onClose={() => setCreating(null)}
           onApply={(a) => {
             const m: Model = JSON.parse(JSON.stringify(model));
-            m.assumptions![editing] = a;
+            m.assumptions = { ...(m.assumptions ?? {}), [creating]: a };
             editModel(m);
-            setEditing(null);
+            setCreating(null);
           }}
         />
       )}

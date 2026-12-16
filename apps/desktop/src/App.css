@@ -396,3 +396,10 @@ pre.example { text-align: left; display: inline-block; background: var(--panel);
 
 /* e46 */
 .toast { position: fixed; left: 16px; bottom: 16px; z-index: 40; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); }
+.sheet input.cell[aria-invalid="true"], .param-grid input[aria-invalid="true"] { border-color: var(--bad); }
+.cell-error { font-size: 11px; padding: 2px 6px; }
+.cell-error::before { content: "⚠ "; color: var(--bad); }
+.source-facts { display: grid; gap: 8px; margin: 0 0 12px; }
+.source-facts div { display: flex; gap: 12px; }
+.source-facts dt { width: 90px; color: var(--muted); }
+.source-facts dd { margin: 0; }

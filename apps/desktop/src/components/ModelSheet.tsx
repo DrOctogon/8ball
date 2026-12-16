@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Assumption, Model, Output } from "../api";
+import type { Model, Output } from "../api";
 import { describeDist, describeProcess } from "../dists";
 import { fmt } from "../format";
 
@@ -10,6 +10,8 @@ type Props = {
   /** `note` describes a destructive edit so the app can offer Undo. */
   onChange: (m: Model, note?: string) => void;
   onEditAssumption: (name: string) => void;
+  /** A new assumption is only added to the model when its editor is applied. */
+  onAddAssumption: (name: string) => void;
   selectedOutput: string | null;
   onSelectOutput: (name: string) => void;
 };
@@ -26,12 +28,39 @@ function nameProblem(name: string, model: Model): string | null {
   return taken ? "Name already used" : null;
 }
 
+/** A numeric input cell: text that is not a number is marked invalid and the model keeps its value (it is never silently dropped). */
+function InputCell({ name, value, onCommit }: { name: string; value: number; onCommit: (n: number) => void }) {
+  const [invalid, setInvalid] = useState(false);
+  const isNumber = (raw: string) => raw.trim() !== "" && Number.isFinite(Number(raw));
+  return (
+    <>
+      <input
+        className="cell"
+        aria-label={`Input ${name}`}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? `bad-${name}` : undefined}
+        defaultValue={String(value)}
+        key={String(value)}
+        inputMode="decimal"
+        onChange={(e) => invalid && isNumber(e.target.value) && setInvalid(false)}
+        onBlur={(e) => {
+          if (!isNumber(e.target.value)) return setInvalid(true);
+          setInvalid(false);
+          if (Number(e.target.value) !== value) onCommit(Number(e.target.value));
+        }}
+        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+      />
+      {invalid && <div id={`bad-${name}`} className="cell-error" role="alert">Not a number: the model still uses {value}.</div>}
+    </>
+  );
+}
+
 function clone(m: Model): Model {
   return JSON.parse(JSON.stringify(m));
 }
 
 /// Spreadsheet-like view of the model: one row per named node, editable in place.
-export function ModelSheet({ model, means, onChange, onEditAssumption, selectedOutput, onSelectOutput }: Props) {
+export function ModelSheet({ model, means, onChange, onEditAssumption, onAddAssumption, selectedOutput, onSelectOutput }: Props) {
   const [adding, setAdding] = useState<null | "inputs" | "assumptions" | "formulas">(null);
   const [newName, setNewName] = useState("");
   const outputs = model.outputs ?? {};
@@ -59,13 +88,13 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
   const add = () => {
     const name = newName.trim();
     if (!adding || nameProblem(name, model)) return;
-    update((m) => {
-      if (adding === "inputs") m.inputs = { ...(m.inputs ?? {}), [name]: 0 };
-      if (adding === "formulas") m.formulas = { ...(m.formulas ?? {}), [name]: "0" };
-      if (adding === "assumptions")
-        m.assumptions = { ...(m.assumptions ?? {}), [name]: { dist: { type: "normal", mean: 0, sd: 1 } } as Assumption };
-    });
-    if (adding === "assumptions") setTimeout(() => onEditAssumption(name), 0);
+    // Deferred: the Enter that confirmed the name must not also press a button in the editor that opens.
+    if (adding === "assumptions") setTimeout(() => onAddAssumption(name), 0);
+    else
+      update((m) => {
+        if (adding === "inputs") m.inputs = { ...(m.inputs ?? {}), [name]: 0 };
+        if (adding === "formulas") m.formulas = { ...(m.formulas ?? {}), [name]: "0" };
+      });
     setAdding(null);
     setNewName("");
   };
@@ -129,18 +158,7 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
               <td className="name" title={name}>{name}</td>
               <td>
                 {typeof v === "number" ? (
-                  <input
-                    className="cell"
-                    aria-label={`Input ${name}`}
-                    defaultValue={String(v)}
-                    key={String(v)}
-                    inputMode="decimal"
-                    onBlur={(e) => {
-                      const n = Number(e.target.value);
-                      if (!Number.isNaN(n) && n !== v) update((m) => (m.inputs![name] = n));
-                    }}
-                    onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-                  />
+                  <InputCell name={name} value={v} onCommit={(n) => update((m) => (m.inputs![name] = n))} />
                 ) : (
                   <span className="muted">{JSON.stringify(v)}</span>
                 )}
@@ -153,7 +171,7 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
 
           <tr className="section"><th colSpan={5}>Assumptions</th></tr>
           {Object.entries(model.assumptions ?? {}).map(([name, a]) => (
-            <tr key={name} data-node={`assumptions.${name}`} tabIndex={-1} className={a.process ? "" : "clickable"} onClick={() => !a.process && onEditAssumption(name)} title={a.process ? "Edit processes in the YAML tab" : "Edit distribution"}>
+            <tr key={name} data-node={`assumptions.${name}`} tabIndex={-1} className={a.process ? "" : "clickable"} onClick={() => !a.process && onEditAssumption(name)} title={a.process ? "Edit processes in the YAML tab" : a.dist ? "Edit distribution" : "Show source"}>
               <td><span className="dot assumption" /></td>
               <td className="name" title={a.label ? `${name} — ${a.label}` : name}>
                 {name}
@@ -165,8 +183,8 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, selectedO
                 ) : (
                   // The row's click handler opens the editor; this button makes it reachable by keyboard.
                   <button className="dist-edit">
-                    <span className="sr-only">Edit distribution of {name}: </span>
-                    {describeDist(a.dist)}
+                    <span className="sr-only">{a.dist ? "Edit distribution of" : "Show source of"} {name}: </span>
+                    {a.dist ? describeDist(a.dist) : a.from_estimate ? `estimate ${a.from_estimate.estimate}.${a.from_estimate.parameter}` : `forecast ${a.from_forecast?.forecast ?? ""}`.trim()}
                   </button>
                 )}
                 {a.truncate && <span className="tag">truncated</span>}

@@ -131,7 +131,10 @@ pub(crate) fn validation(
             .filter(|(m, v)| {
                 !matches!(
                     m,
-                    Method::ChronosBolt | Method::Regression | Method::Ensemble
+                    Method::ChronosBolt
+                        | Method::Regression
+                        | Method::Ensemble
+                        | Method::RegressionArima
                 ) && score(v, opts.measure).is_finite()
             })
             .min_by(|(_, a), (_, b)| score(a, opts.measure).total_cmp(&score(b, opts.measure)));

@@ -14,27 +14,28 @@ stories:
     status: done
     depends_on: []
   - id: e44s02
-    title: "Automatic order with regressors (differencing chosen on the regression residuals, stepwise search as auto-ARIMA) and a method `regression_arima` in the forecast method list: uses the series' regressors, lagged regressors and events; joins backtests, learned ensembles and panels; clear error for missing future regressor values"
+    title: "Automatic order with regressors (differencing chosen on the regression residuals, stepwise search as auto-ARIMA) and a method `regression_arima` in the forecast method list: uses the series' regressors, lagged regressors and events; joins holdout and rolling-window backtests and learned ensembles; future regressor values forecast with their own best method as for regression (panels take no regressors yet: deferred, see handoff)"
     bcps: 3
     delta: ADDED
-    status: todo
+    status: done
     depends_on: [e44s01]
   - id: e44s03
     title: "Surfaces — model format (forecasts.*.method and arima order), CLI forecast output with coefficients, MCP, Python, R, desktop Forecast method list and coefficient table, HTML report; specs/parity.yaml"
     bcps: 2
     delta: ADDED
-    status: todo
+    status: done (non-desktop); desktop with v9 e50
     depends_on: [e44s02]
   - id: e44s04
     title: "Template and docs — a template with a real driver (price or ad spend) comparing regression, ARIMA and regression with ARIMA errors in backtest; docs/guide/forecast.md section on when to use it"
     bcps: 1
     delta: ADDED
-    status: todo
+    status: done (desktop gallery category with v9 e50)
     depends_on: [e44s03]
 acceptance:
   - Coefficients, log-likelihood, forecasts and forecast standard errors match statsmodels SARIMAX with exog on at least 5 oracle cases (oracles/gen_arima_xreg.py).
   - Without regressors every existing ARIMA result is bit-identical; all templates at --seed 7 unchanged.
   - Missing future regressor values for the horizon are an error naming the regressor and the first missing period, never a silent zero.
+  - regression_arima is opt-in (never in the default method list) and requires at least one regressor, like regression; panels reject it until panels take per-series regressors.
   - Reachable from every surface or recorded in specs/parity.yaml with a reason.
 
 design: |
@@ -56,3 +57,83 @@ handoff: |
   default statsmodels L-BFGS stopped 0.013 log-likelihood short on the demand case, so the
   generator polishes with Nelder-Mead and BFGS. No caller uses it yet (e44s02 wires it in);
   existing ARIMA code paths unchanged apart from factoring out non_seasonal_if_m1.
+
+  e44s02 (2026-12-12): Method::RegressionArima (serde regression_arima), opt-in only; needs >= 1
+  regressor exactly like Method::Regression (skipped without regressors). arima::auto_xreg runs
+  the auto_with stepwise search (refactored into stepwise + refit_best, auto_with bit-identical)
+  with differencing from KPSS / seasonal strength on the OLS residuals of y on the regressors;
+  candidate CSS scores use beta from OLS on the differenced data, exact refits estimate beta
+  jointly (fit_xreg). Checked against R forecast 9.1.0 auto.arima(xreg=): level ~ price gives
+  ARIMA(1,0,0) with intercept (beta -12.27, AICc 583.09; KPSS 0.27 < 0.463, so the brief's
+  expected d=1 on `level` does not hold for R either), demand d=0, air_event d=D=1.
+  arima::XregFit (in Params::reg_arima, serde-skipped) carries the lag-shifted regressor columns
+  (history, then each regressor's forecast) and per-path columns from the regressors' simulated
+  paths, so methods::run/paths, lead validations, holdout, rolling-window folds, calibration and
+  learned ensembles use it unchanged. Future regressor values follow Regression: lagged rows from
+  history, the rest forecast with the regressor's own best method and reported as inputs;
+  MissingFuture is only a guard (error naming the regressor and period). Events use the generic
+  clean-and-reapply passes like Regression (not dummies). Fixed Options::arima orders honoured.
+  Rolling windows accept regressors only when the explicit method list contains
+  regression_arima (truncated to each origin and forecast, as holdout); events and Regression
+  stay rejected there. RollingOrigin validation refits the same order and predicts ex post with
+  observed regressor values. Result: Forecast::regression_arima {arima, coefficients (z and
+  normal p in t/p), inputs}; existing serialized fields unchanged. Panels reject regression_arima
+  (no regressors in panels): per-series panel regressors deferred to e44s03 or later. No
+  CLI/MCP/Python/R/desktop changes (no exhaustive Method match needed a new arm).
+
+  e44s02 review fixes (2026-12-12): arima::ols uses eightball_stats least_squares (QR rank
+  tolerance), so constant or collinear regressors give None instead of huge beta; stepwise lowers
+  D then d once when the differenced regressors become constant (rule read from R forecast 9.1.0
+  auto.arima source), the constant candidates are scored only when allowed; fit_xreg/auto_xreg
+  return None on length mismatch; the holdout Chronos ensemble never pairs with regression_arima;
+  a rolling fold that cannot fit it leaves it unranked with a Backtest/Forecast note (hard error
+  only when it is the only method); a note when regression and regression_arima are both ranked
+  under rolling-origin validation; label "Regression with ARIMA(p,d,q) errors, with mean|drift".
+  Known, unchanged: the CSS-scored stepwise search can prefer a larger ARMA order than R's exact
+  search (e.g. (2,0,1) vs R's (1,0,0), AICc 211.7 vs 208.0, same with no regressors), and
+  bootstrapped ARIMA error paths need not average to the point forecast.
+
+  e44s03 (2026-12-12, non-desktop): ForecastMethod::RegressionArima (serde regression_arima) in
+  eightball-model, mapped to Method::RegressionArima in eightball-sim; validation E012 without
+  regressors, and `rolling_windows` now accepts regressors only when `methods` lists
+  regression_arima (events and multiple_linear_regression stay rejected, as in the engine); a
+  fixed `arima:` order is honoured with an explicit method list (with `methods: auto` it still
+  implies plain arima). Schema regenerated; docs/reference/model/forecasts.md updated. CLI:
+  `8ball forecast --methods regression_arima --regressor NAME[:LAG] [--arima p,d,q
+  --arima-constant]` prints an `errors:` line (error-model label, coefficients, sigma2,
+  log-likelihood, AICc) and a coefficient table (term, coefficient, std err, z, p) plus how each
+  regressor was forecast; `--json` carries forecast.regression_arima. MCP forecast_data: methods
+  and regressors descriptions, result key `regression_arima` only when present (no arima-order
+  argument exists on MCP, panel mode rejects it). Python: docstring and test only (methods and
+  regressors already pass through). R: eb_forecast already passes flags through; Rd, README and a
+  testthat test (coefficients at attr(x, "raw")$forecast$regression_arima). The HTML/PDF/xlsx
+  reports show a forecast table with the method label only (no regression fit or coefficients
+  for regression either), so they pick up the label "Regression with ARIMA(p,d,q) errors" and
+  needed no change. specs/parity.yaml: capability forecast_regression_arima, desktop gap
+  "desktop UI in v9 e50" (apps/desktop untouched: Forecast method list and coefficient table are
+  coordinated with e50 on another branch). docs/guide/forecast.md has the section (CI-checked
+  csv and sh run example); e44s04 can extend it with the template comparison. Tests: cli.rs
+  (human and --json, missing regressors), mcp.rs, model.rs (validation, schema), sim align.rs
+  (model forecast with fixed order), python test_api.py, R test-eightball.R. Known: the automatic
+  order can overfit short or periodic series (e.g. seasonal period 14 detected on noise) into a
+  non-invertible MA root, where the Hessian gives NaN standard errors (serialised as null in
+  JSON); not changed here.
+
+  e44s04 (2026-12-13): template promo-price-demand (templates/promo-price-demand.8ball.yaml,
+  registered in eightball-templates TEMPLATES and DATA) with synthetic data/promo-price-demand.csv
+  from scripts/gen_promo_price_demand.py (random.Random(4404), 72 months; true price effect -180,
+  AR(1) phi 0.75). Forecast: regression_arima with fixed AR(1) errors and rolling_windows 24/3;
+  the planned price (list 24.00) is applied by hand as a coefficient x change-in-total-price shift
+  (exact for this model), the coefficient sampled from its estimate and standard error; a test
+  checks the copied numbers against `8ball forecast`. Backtest RMSE (horizon 6; regression cannot
+  enter rolling windows, so both validations): holdout:12 auto orders regression 294.1, ARIMA 321.2,
+  regression_arima 322.8; holdout:12 AR(1) 294.1 / 473.7 / 293.3; rolling 24/3 auto ARIMA 262.7 vs
+  regression_arima 241.2; rolling AR(1) 406.6 vs 220.7. regression_arima does NOT beat plain
+  regression on the point forecast (loses with the automatic order, which over-fits to
+  ARMA(5,0,1)(2,0,0)12; ties with AR(1)); it beats ARIMA throughout. Its gain is the six-month
+  total's spread (sd 740 vs 475 under regression; AR(1) theory 706-730), reported in the header and
+  docs/guide/forecast.md worked example (CI-checked sh run steps). Data not tuned: design fixed
+  before the first run. Tests: crates/eightball-cli/tests/promo_price_demand_template.rs,
+  eightball-templates registration test; all existing template tests unchanged. Desktop gallery:
+  apps/desktop TemplateGallery.tsx categoryOf has no entry for promo-price-demand (add
+  "Forecasting & data" with v9 e50; apps/desktop untouched here).

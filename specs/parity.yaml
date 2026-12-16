@@ -234,6 +234,14 @@ capabilities:
     python: forecast
     r: eb_forecast
     desktop: view:timeseries
+  - id: forecast_regression_arima
+    title: Regression with ARIMA errors (forecast method `regression_arima`)
+    model_file: forecasts.regressors
+    cli: forecast --methods --regressor --arima
+    mcp: forecast_data(methods, regressors)
+    python: forecast(methods, regressors)
+    r: eb_forecast
+    desktop: "gap: desktop UI in v9 e50"
   - id: forecast_hierarchy
     title: Hierarchical forecast
     model_file: forecasts.hierarchy

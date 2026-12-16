@@ -11,6 +11,9 @@ pub struct Backtest {
     pub stride: usize,
     pub folds: Vec<Fold>,
     pub methods: Vec<MethodBacktest>,
+    /// Methods left out at some origins, and why.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -102,7 +105,13 @@ pub(crate) fn run(
             "backtest_length must leave at least 4 training periods",
         ));
     }
-    if !opts.regressors.is_empty() || !opts.events.is_empty() {
+    // Regressors only for an explicit method list with regression with ARIMA errors (the
+    // default list would add plain regression).
+    let reg_arima = opts
+        .methods
+        .as_ref()
+        .is_some_and(|ms| ms.contains(&Method::RegressionArima));
+    if (!opts.regressors.is_empty() && !reg_arima) || !opts.events.is_empty() {
         return Err(invalid(
             "rolling windows do not support regressors or events",
         ));
@@ -129,13 +138,19 @@ pub(crate) fn run(
             ));
         }
         let horizon = opts.horizon.min(values.len() - origin);
-        let local = Options {
+        let mut local = Options {
             horizon,
             validation: Validation::InSample,
             measure: ErrorMeasure::Rmse,
             paths: 0,
             ..opts.clone()
         };
+        // As holdout: regressors end at the origin and are forecast over the window.
+        for regressor in &mut local.regressors {
+            if regressor.values.len() == values.len() {
+                regressor.values.truncate(origin);
+            }
+        }
         let fit = crate::forecast_core(training, &local)
             .map_err(|e| invalid(&format!("cannot fit rolling origin {origin}: {e}")))?;
         let scale = crate::naive_scale(&fit.history, fit.period.unwrap_or(1));
@@ -219,11 +234,32 @@ pub(crate) fn run(
             }
         }));
     }
+    let unfit: Vec<String> = folds
+        .iter()
+        .filter(|f| {
+            reg_arima
+                && !opts.regressors.is_empty()
+                && !f
+                    .methods
+                    .iter()
+                    .any(|m| m.method == Method::RegressionArima)
+        })
+        .map(|f| f.origin.to_string())
+        .collect();
+    let notes = if unfit.is_empty() {
+        vec![]
+    } else {
+        vec![format!(
+            "regression with ARIMA errors could not be fitted at rolling origin {} (e.g. a regressor constant in the training prefix); it is not ranked",
+            unfit.join(", ")
+        )]
+    };
     Ok(Backtest {
         horizon: opts.horizon,
         backtest_length,
         stride,
         folds,
         methods: results,
+        notes,
     })
 }

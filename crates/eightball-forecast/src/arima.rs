@@ -785,44 +785,18 @@ pub fn xreg_errors(y: &[f64], x: &[Vec<f64>], beta: &[f64]) -> Vec<f64> {
 }
 
 /// OLS of `w` on `cols` (plus an intercept when `intercept`): (coefficients, standard errors),
-/// intercept excluded from both.
+/// intercept excluded from both. `None` when the design is rank deficient (QR with a rank
+/// tolerance, as plain regression).
 fn ols(w: &[f64], cols: &[Vec<f64>], intercept: bool) -> Option<(Vec<f64>, Vec<f64>)> {
-    let one = vec![1.0; w.len()];
-    let mut design: Vec<&[f64]> = cols.iter().map(Vec::as_slice).collect();
+    let mut design: Vec<Vec<f64>> = cols.to_vec();
     if intercept {
-        design.insert(0, &one);
+        design.insert(0, vec![1.0; w.len()]);
     }
-    let k = design.len();
-    let xtx: Vec<f64> = (0..k * k)
-        .map(|i| {
-            design[i / k]
-                .iter()
-                .zip(design[i % k])
-                .map(|(a, b)| a * b)
-                .sum()
-        })
+    let (b, rss, inv) = eightball_stats::regress::least_squares(&design, w).ok()?;
+    let df = (w.len() - design.len()) as f64;
+    let se: Vec<f64> = (0..b.len())
+        .map(|j| (rss / df * inv[j][j]).max(0.0).sqrt())
         .collect();
-    let mut b: Vec<f64> = design
-        .iter()
-        .map(|c| c.iter().zip(w).map(|(a, b)| a * b).sum())
-        .collect();
-    if !solve(&mut xtx.clone(), &mut b, k) {
-        return None;
-    }
-    let df = w.len().checked_sub(k).filter(|&d| d > 0)? as f64;
-    let s2 = (0..w.len())
-        .map(|t| w[t] - design.iter().zip(&b).map(|(c, bj)| c[t] * bj).sum::<f64>())
-        .map(|e| e * e)
-        .sum::<f64>()
-        / df;
-    let se = (0..k)
-        .map(|j| {
-            let mut e = vec![0.0; k];
-            e[j] = 1.0;
-            solve(&mut xtx.clone(), &mut e, k);
-            (s2 * e[j]).max(0.0).sqrt()
-        })
-        .collect::<Vec<f64>>();
     let skip = usize::from(intercept);
     Some((b[skip..].to_vec(), se[skip..].to_vec()))
 }
@@ -838,10 +812,7 @@ pub fn fit_xreg(order: Order, y: &[f64], x: &[Vec<f64>]) -> Option<RegArima> {
             beta_se: vec![],
         });
     }
-    for c in x {
-        assert_eq!(c.len(), y.len(), "regressor length must match the series");
-    }
-    if x.iter().flatten().chain(y).any(|v| !v.is_finite()) {
+    if x.iter().any(|c| c.len() != y.len()) || x.iter().flatten().chain(y).any(|v| !v.is_finite()) {
         return None;
     }
     let order = non_seasonal_if_m1(order);
@@ -1012,6 +983,104 @@ pub fn paths_xreg(
     Ok(out)
 }
 
+/// A regression with ARIMA errors ready to forecast from any prefix of its history: the fitted
+/// model with its lag-shifted regressor columns.
+#[derive(Debug, Clone, PartialEq)]
+pub struct XregFit {
+    pub model: RegArima,
+    /// First row of y in the fit (the largest regressor lag).
+    pub start: usize,
+    /// History rows; the rows after them hold each regressor's forecast.
+    pub n: usize,
+    /// Lag-shifted regressor columns over the history and forecast rows.
+    pub x: Vec<Vec<f64>>,
+    /// Per path, the lag-shifted columns of the forecast rows from each regressor's simulated path.
+    pub x_paths: Vec<Vec<Vec<f64>>>,
+}
+
+impl XregFit {
+    /// Regressor columns over rows `from..to` (NaN past the stored rows).
+    fn rows(&self, from: usize, to: usize) -> Vec<Vec<f64>> {
+        self.x
+            .iter()
+            .map(|c| {
+                (from..to)
+                    .map(|t| c.get(t).copied().unwrap_or(f64::NAN))
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// One-step fitted values over `y` and an `h`-step forecast from its end.
+    pub fn forecast(&self, y: &[f64], h: usize) -> Result<(Vec<f64>, Vec<f64>), MissingFuture> {
+        let t = y.len();
+        if t <= self.start {
+            return Ok((vec![f64::NAN; t], vec![f64::NAN; h]));
+        }
+        let f = forecast_xreg(
+            &self.model,
+            &y[self.start..],
+            &self.rows(self.start, t),
+            &self.rows(t, t + h),
+            h,
+        )?;
+        let mut fitted = vec![f64::NAN; self.start];
+        fitted.extend(f.fitted);
+        Ok((fitted, f.forecast))
+    }
+
+    /// Simulated paths from the end of `y`: ARIMA error paths plus xβ, with each regressor's
+    /// simulated path on forecast rows (its point forecast if there are no paths).
+    pub fn paths(&self, y: &[f64], h: usize, n_paths: usize, seed: u64) -> Vec<Vec<f64>> {
+        let t = y.len();
+        if t <= self.start {
+            return vec![vec![f64::NAN; h]; n_paths];
+        }
+        let u = xreg_errors(
+            &y[self.start..],
+            &self.rows(self.start, t),
+            &self.model.beta,
+        );
+        let mut out = paths(&self.model.arima, &u, h, n_paths, seed);
+        let future = self.rows(t, t + h);
+        for (p, path) in out.iter_mut().enumerate() {
+            for (k, v) in path.iter_mut().enumerate() {
+                let row = t + k;
+                *v += self
+                    .model
+                    .beta
+                    .iter()
+                    .enumerate()
+                    .map(|(j, b)| {
+                        let x = match self.x_paths.get(p % self.x_paths.len().max(1)) {
+                            Some(xp) if row >= self.n => {
+                                xp[j].get(row - self.n).copied().unwrap_or(f64::NAN)
+                            }
+                            _ => future[j][k],
+                        };
+                        b * x
+                    })
+                    .sum::<f64>();
+            }
+        }
+        out
+    }
+
+    /// The same order refitted on the prefix `y` of the history.
+    pub fn refit(&self, y: &[f64]) -> Option<XregFit> {
+        let t = y.len();
+        let model = fit_xreg(
+            self.model.arima.order,
+            y.get(self.start..)?,
+            &self.rows(self.start, t),
+        )?;
+        Some(XregFit {
+            model,
+            ..self.clone()
+        })
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Order selection
 
@@ -1121,23 +1190,116 @@ pub fn auto(y: &[f64], m: usize) -> Option<Arima> {
 
 /// [`auto`] with a choice of how many CSS-best candidates are refitted exactly.
 pub fn auto_with(y: &[f64], m: usize, search: Search) -> Option<Arima> {
-    let m = if m >= 2 && y.len() >= 2 * m + 4 { m } else { 0 };
-    let sd = if m > 0 { nsdiffs(y, m) } else { 0 };
-    let ys = if sd > 0 {
-        difference(y, &diff_poly(0, sd, m))
-    } else {
-        y.to_vec()
+    refit_best(
+        stepwise(y, &[], m)?,
+        search,
+        |o| fit_opts(o, y, false),
+        |a| a.aicc,
+    )
+}
+
+/// Automatic order selection with regressors, as R `auto.arima(xreg = )`: differencing from the
+/// residuals of an OLS of y on the regressors, then the [`auto_with`] search with the regressors
+/// in every candidate (β from OLS on the differenced data for the CSS scores, jointly estimated
+/// in the exact refits). Without regressors this is [`auto_with`].
+pub fn auto_xreg(y: &[f64], x: &[Vec<f64>], m: usize, search: Search) -> Option<RegArima> {
+    if x.is_empty() {
+        return auto_with(y, m, search).map(|arima| RegArima {
+            arima,
+            beta: vec![],
+            beta_se: vec![],
+        });
+    }
+    if x.iter().any(|c| c.len() != y.len()) || x.iter().flatten().chain(y).any(|v| !v.is_finite()) {
+        return None;
+    }
+    refit_best(
+        stepwise(y, x, m)?,
+        search,
+        |o| fit_xreg(o, y, x),
+        |r| r.arima.aicc,
+    )
+}
+
+/// Refit the CSS-best candidates exactly: the lower AICc of the two best (`Exact`) or the first
+/// that fits (`Fast`).
+fn refit_best<T>(
+    cands: Vec<Order>,
+    search: Search,
+    fit: impl Fn(Order) -> Option<T>,
+    aicc: impl Fn(&T) -> f64,
+) -> Option<T> {
+    let mut best_two = cands.into_iter().take(2);
+    match search {
+        Search::Exact => best_two
+            .filter_map(fit)
+            .min_by(|a, b| aicc(a).total_cmp(&aicc(b))),
+        Search::Fast => best_two.find_map(fit),
+    }
+}
+
+/// R's `is.constant`: `all.equal(x, rep(x[1]))`, a mean relative difference within 1.5e-8.
+fn is_constant(x: &[f64]) -> bool {
+    let Some(&first) = x.first() else {
+        return true;
     };
-    let d = ndiffs(&ys);
-    let w = difference(y, &diff_poly(d, sd, m));
+    let n = x.len() as f64;
+    let diff = x.iter().map(|v| (v - first).abs()).sum::<f64>() / n;
+    let scale = x.iter().map(|v| v.abs()).sum::<f64>() / n;
+    let tol = 1.5e-8;
+    (if scale > tol { diff / scale } else { diff }) <= tol
+}
+
+/// Stepwise search: candidate orders with finite CSS AICc, best first. With regressors, the
+/// differencing tests run on the OLS residuals and each candidate's CSS fit is on the differenced
+/// series less the differenced regressors times their OLS coefficients.
+fn stepwise(y: &[f64], x: &[Vec<f64>], m: usize) -> Option<Vec<Order>> {
+    let m = if m >= 2 && y.len() >= 2 * m + 4 { m } else { 0 };
+    let base = if x.is_empty() {
+        y.to_vec()
+    } else {
+        xreg_errors(y, x, &ols(y, x, true)?.0)
+    };
+    // As R auto.arima(xreg = ): one difference fewer if it would make a regressor constant.
+    let flattens = |d: usize, sd: usize| {
+        x.iter()
+            .any(|c| is_constant(&difference(c, &diff_poly(d, sd, m))))
+    };
+    let mut sd = if m > 0 { nsdiffs(&base, m) } else { 0 };
+    if sd > 0 && flattens(0, sd) {
+        sd -= 1;
+    }
+    let ys = if sd > 0 {
+        difference(&base, &diff_poly(0, sd, m))
+    } else {
+        base
+    };
+    let mut d = ndiffs(&ys);
+    if d > 0 && flattens(d, sd) {
+        d -= 1;
+    }
+    let delta = diff_poly(d, sd, m);
+    let w = difference(y, &delta);
     let n = w.len();
+    let nb = x.len();
+    let allow_const = d + sd <= 1;
+    // Series each candidate's CSS fit sees, without and with a constant (`None`: the constant
+    // is not allowed or is collinear with the differenced regressors).
+    let (z_plain, z_const) = if x.is_empty() {
+        (w.clone(), allow_const.then(|| w.clone()))
+    } else {
+        let xd: Vec<Vec<f64>> = x.iter().map(|c| difference(c, &delta)).collect();
+        let z = |constant: bool| -> Option<Vec<f64>> {
+            Some(xreg_errors(&w, &xd, &ols(&w, &xd, constant)?.0))
+        };
+        (z(false)?, if allow_const { z(true) } else { None })
+    };
     let (max_p, max_q, max_sp, max_sq) = (
         5usize,
         5usize,
         if m > 0 { 2 } else { 0 },
         if m > 0 { 2 } else { 0 },
     );
-    let allow_const = d + sd <= 1;
     // Condition every candidate on the same leading points so their CSS likelihoods compare.
     let cond = (max_p + max_sp * m.max(1)).min(n / 4);
     let mut seen = std::collections::HashMap::<Order, f64>::new();
@@ -1148,13 +1310,18 @@ pub fn auto_with(y: &[f64], m: usize, search: Search) -> Option<Arima> {
         let v = if n <= cond + o.n_coef() + 3 {
             f64::INFINITY
         } else {
-            match fit_css(o, &w, cond) {
+            let z = if o.constant {
+                z_const.as_ref()
+            } else {
+                Some(&z_plain)
+            };
+            match z.and_then(|z| fit_css(o, z, cond)) {
                 Some((_, half_n_log_s2)) => {
                     let neff = n - cond;
                     // ll = −n/2 (log 2π + 1) − n/2 log σ²
                     let ll = -0.5 * neff as f64 * ((2.0 * std::f64::consts::PI).ln() + 1.0)
                         - half_n_log_s2;
-                    aicc(ll, o.n_coef(), neff)
+                    aicc(ll, o.n_coef() + nb, neff)
                 }
                 None => f64::INFINITY,
             }
@@ -1232,20 +1399,9 @@ pub fn auto_with(y: &[f64], m: usize, search: Search) -> Option<Arima> {
             break;
         }
     }
-    // Refit the few best candidates exactly and keep the lowest AICc.
     let mut cands: Vec<(Order, f64)> = seen.into_iter().filter(|(_, v)| v.is_finite()).collect();
     cands.sort_by(|a, b| a.1.total_cmp(&b.1));
-    match search {
-        Search::Exact => cands
-            .into_iter()
-            .take(2)
-            .filter_map(|(o, _)| fit_opts(o, y, false))
-            .min_by(|a, b| a.aicc.total_cmp(&b.aicc)),
-        Search::Fast => cands
-            .into_iter()
-            .take(2)
-            .find_map(|(o, _)| fit_opts(o, y, false)),
-    }
+    Some(cands.into_iter().map(|(o, _)| o).collect())
 }
 
 // ---------------------------------------------------------------------------------------------

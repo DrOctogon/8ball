@@ -41,6 +41,7 @@ fn recursions_match_statsmodels_exactly() {
                 window: None,
                 arima: None,
                 garch: None,
+                reg_arima: None,
             },
             period: c["period"].as_u64().unwrap() as usize,
         };

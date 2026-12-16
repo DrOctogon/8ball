@@ -201,3 +201,143 @@ fn simulated_paths_agree_with_analytic_intervals() {
         );
     }
 }
+
+/// Differencing and the level model agree with R forecast::auto.arima(y, xreg = x) on the
+/// fixture series (R 4.6.2, forecast 9.1.0; frequency 12 for the seasonal one):
+/// level ~ price: ARIMA(1,0,0) errors with intercept, xreg −12.2709, AICc 583.09 — KPSS on the
+/// OLS residuals is 0.27 < 0.463, so a random-walk error over 120 points is not differenced;
+/// demand ~ price + promo: d = 0; air_event ~ dummy: ARIMA(2,1,1)(0,1,0)12, d = D = 1.
+/// (KPSS on raw `level` is also below the cut-off, so residual-based differencing is covered by
+/// `differencing_follows_the_residuals_not_the_raw_series`.)
+#[test]
+fn automatic_order_differences_the_regression_residuals() {
+    let f = fixture();
+    let h = f["horizon"].as_u64().unwrap() as usize;
+    let pick = |series: &str, regs: &[&str], m: usize| {
+        let y = floats(&f["series"][series]);
+        let n = y.len();
+        let x: Vec<Vec<f64>> = regs
+            .iter()
+            .map(|r| floats(&f["regressors"][r])[..n].to_vec())
+            .collect();
+        assert_eq!(floats(&f["regressors"][regs[0]]).len(), n + h);
+        let exact = arima::auto_xreg(&y, &x, m, arima::Search::Exact).unwrap();
+        let fast = arima::auto_xreg(&y, &x, m, arima::Search::Fast).unwrap();
+        assert_eq!(exact.beta.len(), regs.len());
+        let o = exact.arima.order;
+        assert_eq!((fast.arima.order.d, fast.arima.order.sd), (o.d, o.sd));
+        exact
+    };
+    let level = pick("level", &["price"], 1);
+    let o = level.arima.order;
+    assert_eq!(
+        (o.p, o.d, o.q, o.constant),
+        (1, 0, 0, true),
+        "{}",
+        o.label()
+    );
+    assert!((level.beta[0] + 12.2709).abs() < 0.01, "{:?}", level.beta);
+    assert!(
+        (level.arima.aicc - 583.09).abs() < 0.05,
+        "{}",
+        level.arima.aicc
+    );
+
+    let demand = pick("demand", &["price", "promo"], 1);
+    assert_eq!(demand.arima.order.d, 0, "{}", demand.arima.order.label());
+    assert!((demand.beta[0] + 21.2).abs() < 3.0 * 3.73);
+    assert!((demand.beta[1] - 39.1).abs() < 3.0 * 1.62);
+
+    let air = pick("air_event", &["air_dummy"], 12);
+    let o = air.arima.order;
+    assert_eq!((o.d, o.sd, o.m), (1, 1, 12), "{}", o.label());
+
+    // Without regressors it is the plain automatic search.
+    let y = floats(&f["series"]["demand"]);
+    let plain = arima::auto_with(&y, 1, arima::Search::Exact).unwrap();
+    assert_eq!(
+        arima::auto_xreg(&y, &[], 1, arima::Search::Exact)
+            .unwrap()
+            .arima,
+        plain
+    );
+}
+
+/// Deterministic noise reproducible in R: `sin(a t² + b t)`, t = 0, 1, …
+fn sine_noise(n: usize, a: f64, b: f64) -> Vec<f64> {
+    (0..n)
+        .map(|t| (a * (t * t) as f64 + b * t as f64).sin())
+        .collect()
+}
+
+fn cumsum(v: &[f64], scale: f64) -> Vec<f64> {
+    v.iter()
+        .scan(0.0, |s, e| {
+            *s += scale * e;
+            Some(*s)
+        })
+        .collect()
+}
+
+/// R forecast 9.1.0: t <- 0:99; x <- 50 + cumsum(3 sin(0.37 t² + t)); v <- sin(0.71 t² + 2t);
+/// u <- filter(v, 0.5, "recursive"); y <- 10 + 4x + u: ndiffs(y) = 1 but ndiffs(residuals(lm(y ~ x)))
+/// = 0, and auto.arima(y, xreg = x) is ARIMA(1,0,0) errors with intercept, xreg 4.0170 (s.e. 0.0143).
+#[test]
+fn differencing_follows_the_residuals_not_the_raw_series() {
+    let x: Vec<f64> = cumsum(&sine_noise(100, 0.37, 1.0), 3.0)
+        .iter()
+        .map(|v| 50.0 + v)
+        .collect();
+    let v = sine_noise(100, 0.71, 2.0);
+    let mut u = 0.0;
+    let y: Vec<f64> = (0..100)
+        .map(|t| {
+            u = v[t] + 0.5 * u;
+            10.0 + 4.0 * x[t] + u
+        })
+        .collect();
+    assert_eq!(arima::ndiffs(&y), 1);
+    let fit = arima::auto_xreg(&y, &[x], 1, arima::Search::Exact).unwrap();
+    let o = fit.arima.order;
+    assert_eq!((o.d, o.constant), (0, true), "{}", o.label());
+    assert!(
+        (fit.beta[0] - 4.017).abs() < 0.03,
+        "{:?} {}",
+        fit.beta,
+        o.label()
+    );
+    // The ARMA order is ARIMA(2,0,1) here (AICc 211.67; ours for R's (1,0,0) is 208.03 too): the
+    // existing CSS-scored stepwise search picks (2,0,1) for the error series alone as well, so
+    // this is the plain auto-ARIMA search, not the regressors.
+}
+
+/// R forecast 9.1.0: t <- 0:99; y <- 2t + cumsum(3 sin(0.37 t² + t)); auto.arima(y, xreg = t):
+/// ndiffs on the residuals is 1, but diff(t) is constant, so d drops to 0: ARIMA(1,0,0) errors,
+/// xreg 2.1395 (s.e. 0.0862), no intercept.
+#[test]
+fn a_regressor_constant_after_differencing_lowers_d() {
+    let rw = cumsum(&sine_noise(100, 0.37, 1.0), 3.0);
+    let y: Vec<f64> = (0..100).map(|t| 2.0 * t as f64 + rw[t]).collect();
+    let x: Vec<f64> = (0..100).map(|t| t as f64).collect();
+    let fit = arima::auto_xreg(&y, &[x], 1, arima::Search::Exact).unwrap();
+    assert_eq!(fit.arima.order.d, 0, "{}", fit.arima.order.label());
+    assert!((fit.beta[0] - 2.14).abs() < 0.2, "{:?}", fit.beta);
+}
+
+#[test]
+fn constant_or_mismatched_regressors_are_rejected_without_panicking() {
+    let y: Vec<f64> = cumsum(&sine_noise(60, 0.37, 1.0), 1.0);
+    let flat = vec![vec![0.1; 60]];
+    let with_mean = Order {
+        p: 1,
+        constant: true,
+        ..Order::default()
+    };
+    assert!(arima::fit_xreg(with_mean, &y, &flat).is_none());
+    assert!(arima::auto_xreg(&y, &flat, 1, arima::Search::Exact).is_none());
+    for len in [59, 61] {
+        let x = vec![vec![1.0; len]];
+        assert!(arima::fit_xreg(with_mean, &y, &x).is_none());
+        assert!(arima::auto_xreg(&y, &x, 1, arima::Search::Exact).is_none());
+    }
+}

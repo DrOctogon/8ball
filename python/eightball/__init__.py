@@ -424,6 +424,13 @@ def forecast(
     file, in the period that contains the date (daily data: that date); dates outside the
     history and horizon are ignored.
 
+    ``methods=["regression_arima"]`` with ``regressors=[{"column": "price"}]`` (optional
+    ``"lag"``) fits the regressors with seasonal ARIMA errors of automatically chosen order
+    (never automatic, not for panels): the result gains ``regression_arima`` with the error
+    model (``arima``), the coefficients (``value``, ``std_error``, ``t`` = z, ``p``) and how
+    each regressor's future values were forecast (``inputs``). Rolling-window backtests accept
+    regressors only in this case.
+
     ``measure`` is one of rmse, mad, mape, mase, crps, wape, smape. Non-negative
     intermittent/lumpy series also try Croston, SBA and TSB (see ``demand``).
     ``quality`` lists pre-fit data findings.

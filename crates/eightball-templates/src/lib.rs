@@ -36,6 +36,10 @@ pub const TEMPLATES: &[Template] = &[
         "tropical-shampoo",
         "Tropical shampoo (forecast with events)"
     ),
+    t!(
+        "promo-price-demand",
+        "Promo price demand (regression with ARIMA errors)"
+    ),
     t!("inventory-order", "Seasonal inventory order (optimization)"),
     t!(
         "loan-process-improvement",
@@ -284,6 +288,10 @@ pub const DATA: &[(&str, &str)] = &[
         include_str!("../../../templates/data/tropical-shampoo.csv"),
     ),
     (
+        "data/promo-price-demand.csv",
+        include_str!("../../../templates/data/promo-price-demand.csv"),
+    ),
+    (
         "data/spare-parts.csv",
         include_str!("../../../templates/data/spare-parts.csv"),
     ),
@@ -477,6 +485,17 @@ pub fn data_dir() -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn promo_price_demand_is_registered_with_its_data() {
+        let t = super::get("promo-price-demand").unwrap();
+        assert!(t.text.contains("regression_arima"));
+        assert!(
+            super::DATA
+                .iter()
+                .any(|(p, _)| *p == "data/promo-price-demand.csv")
+        );
+    }
+
     #[test]
     fn every_template_parses_and_its_data_exists() {
         for t in super::TEMPLATES {

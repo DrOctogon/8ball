@@ -81,6 +81,23 @@ test_that("forecast returns a data frame for a vector, a file and a panel", {
   expect_gt(length(unique(p$series)), 1)
 })
 
+test_that("forecast with regression_arima returns the regressor coefficients in the raw result", {
+  skip_if_no_8ball()
+  set.seed(7)
+  n <- 72
+  price <- 10 + 6 * runif(n)
+  u <- as.numeric(stats::filter(8 * (runif(n) - 0.5), 0.7, method = "recursive"))
+  d <- data.frame(month = format(seq(as.Date("2019-01-01"), by = "month", length.out = n)),
+                  sales = 300 - 8 * price + u, price = price)
+  f <- eb_forecast(d, horizon = 3, value = "sales", regressor = "price", methods = "regression_arima")
+  expect_equal(nrow(f), 3)
+  expect_equal(f$method[1], "regression_arima")
+  coef <- attr(f, "raw")$forecast$regression_arima$coefficients[[1]]
+  expect_equal(coef$term, "price")
+  expect_gt(coef$std_error, 0)
+  expect_lt(abs(coef$value + 8), 1)
+})
+
 test_that("templates that read data are copied with their data folder", {
   skip_if_no_templates()
   model <- eb_template("toledo-gas", file.path(tempdir(), "toledo"), templates = templates_dir())

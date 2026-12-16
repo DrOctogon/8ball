@@ -15,7 +15,7 @@ A map from a name to an entry of the form below.
 | `metric` | `rmse` \| `mad` \| `mape` \| `mase` \| `crps` \| `wape` \| `smape` | default `"rmse"` |  |
 | `interval` | number | optional | Prediction interval coverage, e.g. 0.9. |
 | `arima` | `ArimaOrder` (nullable) | optional | Fixed ARIMA orders, or how automatic order selection searches (default: automatic, exact search). |
-| `regressors` | list of `RegressorSpec` | optional | Independent variables for multiple linear regression (Predictor's X's). Each is forecast with its own best method; the regression competes with the other methods. |
+| `regressors` | list of `RegressorSpec` | optional | Independent variables for multiple linear regression or regression with ARIMA errors (Predictor's X's). Each is forecast with its own best method; the regression competes with the other methods. |
 | `regression` | `RegressionSettings` (nullable) | optional |  |
 | `events` | list of `EventSpec` | optional | Known events (promotions, strikes, holidays): excluded from fitting, and their average effect added back where they recur in the forecast. |
 | `events_from` | `EventsFrom` (nullable) | optional | Data entries (with a `time` column) whose dated rows are event occurrences, e.g. fetched holidays: one event per entry, named after it, in the period that contains each date (daily data: that date). Rows with a value of 0 and dates outside the history and horizon are ignored; several dates in one period are one occurrence. |
@@ -95,7 +95,7 @@ One data entry name or a list.
 
 | Code | Meaning |
 |---|---|
-| `E012` | Unknown series or regressor, `horizon` 0, an `interval` outside (0, 1), an empty method list, ARIMA `search` with a fixed `order`, `multiple_linear_regression` without regressors, invalid validation, events or hierarchy settings, `chronos_model` without `chronos_bolt`. |
+| `E012` | Unknown series or regressor, `horizon` 0, an `interval` outside (0, 1), an empty method list, ARIMA `search` with a fixed `order`, `multiple_linear_regression` or `regression_arima` without regressors, invalid validation, events or hierarchy settings, `chronos_model` without `chronos_bolt`. |
 | `W006` | The series names no `value` column. |
 | `W010` | Series and regressor have different units or seasonal adjustment. |
 | `W011` | A regressor is coarser than the series and has no `resample`. |

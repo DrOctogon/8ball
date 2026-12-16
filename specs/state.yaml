@@ -19,8 +19,11 @@ handoff:
   v7_rc2: "e40 winery + functional beverage (10 templates, 2 tutorials), e41 real estate residential + commercial (10 templates, 2 tutorials + index, deal memos; FHFA HPI instead of copyrighted Case-Shiller; not investment advice, guidance in a future version), e42 decision analysis (5 da-* templates, 5 tutorials + index). Each independently reviewed. PRs #77-#80. Value-add template now prices exits on forward NOI (approved 2026-12-09; was current-year NOI)."
   v8: "Scope drafted 2026-12-10 (SCOPE_LATEST.yaml; v7 scope kept as SCOPE_v7.yaml): e44 regression with ARIMA errors, e45 event impact analysis."
   e44s01: "Regression with ARIMA errors engine (arima::fit_xreg etc.) matches statsmodels SARIMAX exog on 6 cases (2026-12-10), branch feat/e44-regression-arima-errors."
+  e44s02: "Method regression_arima (opt-in) with automatic order selection on the regression residuals (arima::auto_xreg, matches R auto.arima xreg differencing on the fixtures); holdout, rolling windows, learned ensembles; panels deferred (2026-12-12), branch feat/e44-regression-arima-errors."
+  e44s03_s04: "regression_arima on every non-desktop surface (model, CLI, MCP, Python, R, docs, parity) and template promo-price-demand (honest backtest: beats ARIMA, ties regression) — branch feat/e44-regression-arima-errors, merged into specs/v9-ui-ux 2026-12-16; desktop UI in v9 e50."
   v9: "UI/UX scope drafted 2026-12-12 (specs/product/SCOPE_v9.yaml, branch specs/v9-ui-ux) from three audits (specs/ux/AUDIT-v9-*.md): e46 never lose work, e47 numbers and names + design foundation, e48 tasks without YAML, e49 results and reports, e50 honest forecasting UI, e51 accessible/responsive/fast."
-  next_skill: e44s02 (auto order with regressors, regression_arima method); e36-e38 (v7) still awaiting approval; v9 scope awaiting approval
+  v9_progress: "Approved 2026-12-16. e46 and e47 phase 1 implemented, independently reviewed, fixed and merged into specs/v9-ui-ux; next e47s04-s05, e48, e49, e50 (with e44 desktop UI), e51. e45s01 and e52 (ARIMA path bias) in progress on their own branches."
+  next_skill: v9 phase 2 lanes; e36-e38 (v7) still awaiting approval
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
   - docs/reference/MonteCarloSimulationinCrystal_Ball_7.3_UK.pdf

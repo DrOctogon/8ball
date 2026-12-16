@@ -451,6 +451,55 @@ fn forecast_data_with_garch_reports_volatility() {
 }
 
 #[test]
+fn forecast_data_with_regression_arima_reports_coefficients() {
+    let mut c = Client::start();
+    c.request(
+        "initialize",
+        json!({ "protocolVersion": "2025-06-18", "capabilities": {} }),
+    );
+    let (mut sales, mut price, mut u, mut state) = (vec![], vec![], 0.0, 7u64);
+    // Pseudo-random price and noise (a periodic pattern would overfit the automatic order).
+    let mut uniform = || {
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (state >> 33) as f64 / (1u64 << 31) as f64
+    };
+    for _ in 0..72 {
+        let p = 10.0 + 6.0 * uniform();
+        u = 0.7 * u + 8.0 * (uniform() - 0.5);
+        price.push(p);
+        sales.push(300.0 - 8.0 * p + u);
+    }
+    let dir = std::env::temp_dir().join(format!("8ball-mcp-regarima-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("sales.csv");
+    let rows: Vec<String> = sales
+        .iter()
+        .zip(&price)
+        .enumerate()
+        .map(|(t, (s, p))| format!("{}-{:02}-01,{s},{p}", 2019 + t / 12, t % 12 + 1))
+        .collect();
+    std::fs::write(&file, format!("month,sales,price\n{}\n", rows.join("\n"))).unwrap();
+    let r = c.tool(
+        "forecast_data",
+        json!({ "file": file, "value": "sales", "methods": ["regression_arima"], "horizon": 3,
+            "regressors": [{ "column": "price" }] }),
+    );
+    assert!(
+        r["best"]["method"]
+            .as_str()
+            .unwrap()
+            .starts_with("Regression with ARIMA")
+    );
+    let coefficients = r["regression_arima"]["coefficients"].as_array().unwrap();
+    assert_eq!(coefficients[0]["term"], "price");
+    assert!(coefficients[0]["std_error"].as_f64().unwrap() > 0.0);
+    assert_eq!(r["forecast"].as_array().unwrap().len(), 3);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn statistical_test_reports_chi_square_and_clear_errors() {
     let dir = std::env::temp_dir().join(format!("8ball-mcp-stats-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

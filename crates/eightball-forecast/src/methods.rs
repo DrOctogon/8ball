@@ -41,6 +41,9 @@ pub enum Method {
     LearnedEnsemble,
     /// Constant mean with GARCH(1,1) volatility (returns); only when requested.
     Garch,
+    /// Regression on the regressors with seasonal ARIMA errors (needs regressors); only when
+    /// requested.
+    RegressionArima,
 }
 
 impl Method {
@@ -102,6 +105,7 @@ impl Method {
             Tsb => "Teunter-Syntetos-Babai",
             LearnedEnsemble => "Learned ensemble",
             Garch => "GARCH(1,1)",
+            RegressionArima => "Regression with ARIMA errors",
         }
     }
 
@@ -113,7 +117,7 @@ impl Method {
             DoubleMovingAverage => 6,
             DoubleExponentialSmoothing | DampedTrend => 4,
             SeasonalAdditive | SeasonalMultiplicative => m + 2,
-            Arima | Regression => 10,
+            Arima | Regression | RegressionArima => 10,
             ChronosBolt | Ensemble | LearnedEnsemble => 8,
             Croston | Sba | Tsb => 6,
             Garch => crate::garch::MIN_OBS,
@@ -141,6 +145,10 @@ pub struct Params {
     /// Fitted GARCH(1,1) parameters.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub garch: Option<crate::garch::Garch>,
+    /// Fitted regression with ARIMA errors and its regressor columns (reported in
+    /// `Forecast::regression_arima`).
+    #[serde(skip)]
+    pub reg_arima: Option<Box<crate::arima::XregFit>>,
 }
 
 /// A method with concrete parameters and seasonal period.
@@ -155,9 +163,23 @@ pub struct Spec {
 impl Spec {
     /// Display name, e.g. "Holt-Winters additive" or "ARIMA(0,1,1)(0,1,1)12".
     pub fn label(&self) -> String {
-        match &self.params.arima {
-            Some(a) => a.order.label(),
-            None => self.method.label().to_string(),
+        match (&self.params.arima, &self.params.reg_arima) {
+            (Some(a), _) => a.order.label(),
+            // R's wording: "Regression with ARIMA(1,0,0) errors, with mean".
+            (None, Some(r)) => {
+                let o = r.model.arima.order;
+                let term = match (o.constant, o.d + o.sd) {
+                    (false, _) => "",
+                    (true, 0) => ", with mean",
+                    (true, _) => ", with drift",
+                };
+                let plain = crate::arima::Order {
+                    constant: false,
+                    ..o
+                };
+                format!("Regression with {} errors{term}", plain.label())
+            }
+            (None, None) => self.method.label().to_string(),
         }
     }
 }
@@ -455,6 +477,13 @@ pub fn run(spec: &Spec, y: &[f64], h: usize) -> (Vec<f64>, Vec<f64>) {
             Some(g) => (vec![g.mu; n], vec![g.mu; h]),
             None => (vec![f64::NAN; n], vec![f64::NAN; h]),
         },
+        // Fitted in `crate::forecast`; a missing regressor value leaves the forecast undefined.
+        RegressionArima => spec
+            .params
+            .reg_arima
+            .as_ref()
+            .and_then(|r| r.forecast(y, h).ok())
+            .unwrap_or_else(|| (vec![f64::NAN; n], vec![f64::NAN; h])),
         Arima => match &spec.params.arima {
             Some(a) => {
                 let f = crate::arima::forecast(a, y, h);
@@ -576,7 +605,7 @@ pub fn fit_with(
         period,
     };
     match method {
-        Regression | ChronosBolt | Ensemble | LearnedEnsemble => base,
+        Regression | ChronosBolt | Ensemble | LearnedEnsemble | RegressionArima => base,
         Garch => Spec {
             params: Params {
                 garch: crate::garch::fit(y),
@@ -824,6 +853,9 @@ pub fn paths(spec: &Spec, y: &[f64], h: usize, n_paths: usize, seed: u64) -> Vec
     }
     if let Some(g) = &spec.params.garch {
         return crate::garch::paths(g, y, h, n_paths, seed);
+    }
+    if let Some(r) = &spec.params.reg_arima {
+        return r.paths(y, h, n_paths, seed);
     }
     let (fitted, _) = run(spec, y, 0);
     let resid: Vec<f64> = y

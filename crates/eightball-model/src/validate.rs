@@ -1068,6 +1068,16 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
                 "multiple_linear_regression needs 'regressors'",
             );
         }
+        if let MethodSelection::List(l) = &f.methods
+            && l.contains(&crate::ForecastMethod::RegressionArima)
+            && f.regressors.is_empty()
+        {
+            c.err(
+                "E012",
+                format!("{path}.methods"),
+                "regression_arima needs 'regressors'",
+            );
+        }
         if let Some(h) = &f.hierarchy {
             let hp = format!("{path}.hierarchy");
             if h.node.trim().is_empty() {
@@ -1266,12 +1276,16 @@ fn check_data_and_forecasts(model: &Model, c: &mut Ctx) {
         }
         if let Some(v) = &f.validation
             && v.kind == ValidationKind::RollingWindows
-            && (!f.regressors.is_empty() || !f.events.is_empty() || f.events_from.is_some())
+            && (!f.events.is_empty()
+                || f.events_from.is_some()
+                || (!f.regressors.is_empty()
+                    && !matches!(&f.methods, MethodSelection::List(l)
+                        if l.contains(&ForecastMethod::RegressionArima))))
         {
             c.err(
                 "E012",
                 format!("{path}.validation.kind"),
-                "rolling_windows does not support regressors or events yet",
+                "rolling_windows does not support events, or regressors without `methods` including regression_arima",
             );
         }
         if let (Some(v), MethodSelection::List(l)) = (&f.validation, &f.methods)

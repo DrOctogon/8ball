@@ -2780,7 +2780,7 @@
           ]
         },
         "regressors": {
-          "description": "Independent variables for multiple linear regression (Predictor's X's). Each is\nforecast with its own best method; the regression competes with the other methods.",
+          "description": "Independent variables for multiple linear regression or regression with ARIMA errors\n(Predictor's X's). Each is forecast with its own best method; the regression competes\nwith the other methods.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/RegressorSpec"
@@ -2886,6 +2886,11 @@
             "sba",
             "tsb"
           ]
+        },
+        {
+          "description": "Regression on the `regressors` with ARIMA errors (automatic order, or `arima.order`).",
+          "type": "string",
+          "const": "regression_arima"
         },
         {
           "description": "Constant mean with GARCH(1,1) volatility (return series).",

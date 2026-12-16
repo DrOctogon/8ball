@@ -1202,8 +1202,9 @@ pub struct ForecastSpec {
     /// exact search).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arima: Option<ArimaOrder>,
-    /// Independent variables for multiple linear regression (Predictor's X's). Each is
-    /// forecast with its own best method; the regression competes with the other methods.
+    /// Independent variables for multiple linear regression or regression with ARIMA errors
+    /// (Predictor's X's). Each is forecast with its own best method; the regression competes
+    /// with the other methods.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub regressors: Vec<RegressorSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1451,6 +1452,8 @@ pub enum ForecastMethod {
     Arima,
     Sarima,
     MultipleLinearRegression,
+    /// Regression on the `regressors` with ARIMA errors (automatic order, or `arima.order`).
+    RegressionArima,
     ChronosBolt,
     Croston,
     Sba,

@@ -752,6 +752,51 @@ fn chronos_2_small_takes_regressors_and_at_most_672_periods() {
 }
 
 #[test]
+fn regression_arima_needs_regressors_and_runs_in_rolling_windows() {
+    use eightball_model::{ForecastMethod, MethodSelection};
+    let set = |m: &mut Model, regressors: bool, rolling: bool| {
+        let f = m.forecasts.get_mut("sales_fc").unwrap();
+        f.methods = MethodSelection::List(vec![ForecastMethod::RegressionArima]);
+        f.regressors = if regressors {
+            vec![serde_json::from_value(serde_json::json!({ "series": "sales_history" })).unwrap()]
+        } else {
+            vec![]
+        };
+        f.arima =
+            serde_json::from_value(serde_json::json!({ "order": [1, 0, 0], "constant": true }))
+                .unwrap();
+        if rolling {
+            f.validation =
+                serde_json::from_value(serde_json::json!({ "kind": "rolling_windows", "size": 6 }))
+                    .unwrap();
+        }
+    };
+    assert_eq!(codes_after(|m| set(m, false, false)), ["E012"]);
+    assert!(codes_after(|m| set(m, true, false)).is_empty());
+    assert!(codes_after(|m| set(m, true, true)).is_empty());
+    // Regressors in rolling windows are only for an explicit list with regression_arima.
+    assert_eq!(
+        codes_after(|m| {
+            set(m, true, true);
+            m.forecasts.get_mut("sales_fc").unwrap().methods = MethodSelection::default();
+        }),
+        ["E012"]
+    );
+    let mut m = io::from_yaml_str(&fixture()).unwrap();
+    set(&mut m, true, false);
+    let v = serde_json::to_value(&m).unwrap();
+    assert!(json_schema_validator().is_valid(&v));
+    assert_eq!(
+        v["forecasts"]["sales_fc"]["methods"],
+        serde_json::json!(["regression_arima"])
+    );
+}
+
+fn json_schema_validator() -> jsonschema::Validator {
+    jsonschema::validator_for(&json_schema()).expect("schema compiles")
+}
+
+#[test]
 fn resample_parses_and_is_refused_where_unsupported() {
     let resample = |m: &mut Model, r: serde_json::Value| {
         m.data.get_mut("sales_history").unwrap().resample =

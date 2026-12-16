@@ -605,6 +605,24 @@ def test_chronos2_forecasts_with_known_future_covariates(tmp_path):
     assert [row["period"] for row in f["forecast"]][:2] == ["2024-01-01", "2024-02-01"]
 
 
+def test_forecast_regression_arima_reports_coefficients(tmp_path):
+    rng = __import__("random").Random(7)
+    price, u, rows = [], 0.0, []
+    for i in range(72):
+        p = 10 + 6 * rng.random()
+        u = 0.7 * u + 8 * (rng.random() - 0.5)
+        price.append(p)
+        rows.append(f"{2019 + i // 12}-{i % 12 + 1:02d}-01,{300 - 8 * p + u},{p}\n")
+    f = tmp_path / "sales.csv"
+    f.write_text("month,sales,price\n" + "".join(rows))
+    r = eb.forecast(f, horizon=3, value="sales", methods=["regression_arima"], regressors=[{"column": "price"}])
+    assert r["best"]["method"].startswith("Regression with ARIMA")
+    c = r["regression_arima"]["coefficients"][0]
+    assert c["term"] == "price" and c["std_error"] > 0 and -9 < c["value"] < -7
+    assert len(r["forecast"]) == 3
+    assert "regression_arima" not in eb.forecast(f, horizon=3, value="sales", methods=["single_exponential_smoothing"])
+
+
 def test_forecast_events_from_holiday_file(tmp_path):
     sales = [100 + i + (40 if i % 12 == 11 else 0) for i in range(48)]
     labels = [f"{2020 + i // 12}-{i % 12 + 1:02d}-01" for i in range(48)]

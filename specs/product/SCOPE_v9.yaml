@@ -1,0 +1,195 @@
+feature_name: v9 — a desktop app analysts can trust with their work, their numbers and their handoff
+status: draft (2026-12-12); awaiting user approval of e46-e51 and their order
+target: v9 (after v8 / e44-e45; unsigned prereleases only, D22)
+updated: "2026-12-12"
+slicing_note: >
+  Desktop-first and vertical: each story changes the UI, its tests (Playwright + axe in light and dark) and
+  the docs that describe it. YAML stays the source of truth; every UI edit writes the model text.
+source: >
+  Three independent audits of the desktop app on 2026-12-12 (specs/ux/AUDIT-v9-design.md,
+  AUDIT-v9-quality.md, AUDIT-v9-journeys.md), run after the Dec 2026 pass (AUDIT-2026-12.md) and not
+  repeating it. Findings reported by two or more audits: unsaved work replaced without asking and no undo;
+  the Sheet shows code ids and raw decimals; output label, format and certainty need YAML; errors in
+  engine language. Five journeys from the repo's own tutorials found YAML or CLI steps in four of them.
+
+core_value: >
+  An analyst coming from Crystal Ball, Predictor or OptQuest can build, run, read and hand over a model in
+  the desktop app without YAML, without losing work, and with numbers that look and behave like their
+  spreadsheet's.
+
+summary: |
+  The Dec 2026 pass fixed onboarding and navigation: welcome, gallery, grouped tabs, plain-language
+  problems. The app now looks calm and clean, and first screen, gallery and Sheet typing are fast. What
+  holds it back is trust. Work can be lost: opening a template replaces unsaved edits, there is no undo,
+  a forecast-backed assumption breaks when clicked, and open and save failures are silent. Numbers do not
+  look like a finance tool's: code identifiers, raw decimals, formatting that changes cell to cell, "$"
+  hard-coded, and a 100.00% certainty headline when no range is set. Common tasks still end in YAML:
+  naming and formatting an output, setting up an optimization, and putting an estimate into the model.
+  The exported report re-runs the model and can disagree with the screen.
+
+  v9 fixes these in six epics, safety first. A small design foundation (tokens and about eight house
+  primitives) comes early, so the Sheet, results and charts are made consistent once instead of
+  restyling each of 30 views. The forecasting fixes ship with the v8 forecasting UI (e44s03, e45s03), so
+  regression with ARIMA errors and event impact land in a view that already validates honestly.
+
+  Accessibility and responsiveness close the gaps the Dec pass left: headings and landmarks, control
+  names, chart text alternatives, small windows and 200% zoom, editor typing latency, run progress.
+
+in_scope:
+  - id: e46
+    item: >
+      Never lose work, and fail in plain language — ask before replacing a changed model (every
+      replace path and window close); model-level undo/redo for app edits, with an undo toast after
+      deletes; invalid input cells shown as invalid instead of silently ignored; a new assumption is
+      created only on Apply; a forecast- or estimate-backed assumption opens its source, never a
+      prefilled Normal; open and save failures shown with what to do next, and a top-level error screen
+      that keeps the model text; one plain-language error layer for every analysis view, with connector
+      failures mapped to cause, next step and Retry (raw text under Details); "not an 8ball model"
+      detected at Open; a stopped run marked as partial
+    wsjf: 3.0
+    sources: [quality 1-3, design 3, journeys 1, 10, 11, quality 5 (partial runs)]
+    success: >
+      No path replaces or closes a changed model without a prompt (one e2e test per path); ⌘Z restores
+      the model after each kind of app edit; no analysis view shows an error code or raw URL as its main
+      message; a stopped run shows "partial" wherever its numbers appear.
+  - id: e47
+    item: >
+      Numbers and names an analyst trusts, on a small design foundation — design tokens (space, type,
+      radius, elevation, semantic chart colours) and about eight house primitives (Panel, Stat, Tabs,
+      Banner, Field, Menu, Drawer, ChartFrame), adopted by the views this epic touches; one display-name
+      rule (label first, id second) across Sheet, Results, tornado, scatter and reports; a Sheet with
+      column headers, values shown and entered in their format, collapsible sections and full text on
+      demand; one formatter per output (currency from the model, proper minus, fixed decimals per column,
+      compact axes, integer-aware); a useful certainty headline when no range is set, at one decimal;
+      red and green kept for outcome direction only; a plain run receipt with technical detail behind a
+      disclosure; a declared font stack
+    wsjf: 2.8
+    sources: [design 1, 4, 5, 7, 9, 13, 14, 15]
+    success: >
+      In the three audited templates every number on Results, tornado and Sheet uses the model's
+      currency and one decimal count per column; no snake_case id appears as primary text where a label
+      exists; tokens replace the ad hoc values in the touched views; existing e2e and axe checks pass.
+  - id: e48
+    item: >
+      Finish common tasks without YAML — a define-forecast panel (label, format, certainty range, saved
+      to the model) and an editable model name and description; + Decision in the Sheet and an objective
+      and requirements form in Optimize, with infeasible candidates naming the failed requirement; one
+      shared "Use in model" action for forecast, fit, estimate and regression results (and later event
+      impact), with a choice of total, average, each period or one period and paths saved relative to
+      the model; Excel import shows row labels and values next to formula cells
+    wsjf: 2.6
+    depends_on: e47 (primitives)
+    sources: [design 2, journeys 2, 4, 8, 9, 12]
+    success: >
+      The winery tutorial, the decision-analysis portfolio optimization and the forecast-to-assumption
+      journey complete in the desktop with no YAML step (checked by e2e journey tests); the tutorials'
+      desktop steps are rewritten to match.
+  - id: e49
+    item: >
+      Results and reports you can hand over — an all-outputs summary table (mean, P5, P95, certainty;
+      click to drill in) instead of wrapping output tabs; analysis navigation kept in view as one bar;
+      charts with titled axes and units, optional percentile markers, a visible drag-to-set-range hint and
+      Copy / Save image; the report exports the run on screen (its seed, sampling, trials and certainty
+      range), confirms where it was saved, takes a short summary or recommendation, includes the active
+      decision result when there is one, and moves replay details to an appendix; an Export action next
+      to the results; certainty always computed for the run on screen (including runs opened from History)
+    wsjf: 2.4
+    depends_on: e47
+    sources: [design 6, 8, 11, 12, journeys 3, 13, design residual note (certainty keyed to the displayed run)]
+    success: >
+      A test exports a report after a run with the default random seed and its numbers equal the
+      screen's; a 7-output template shows all outputs without wrapping tabs at 1280 px; every chart can
+      be copied as an image.
+  - id: e50
+    item: >
+      Honest forecasting in the desktop, shipped with the v8 forecasting UI — validation defaults to
+      held-back data when the series is long enough (with a note when it falls back to in-sample);
+      options the engine rejects are disabled with the reason; a kept result is labelled with the
+      settings it was computed with; interval coverage shown and measurable in the Time series view;
+      placement and shared patterns for e44s03 (method row, coefficient table, per-period future driver
+      values, missing-value message next to the driver) and e45s03 (Forecasting → Impact of a change,
+      linked from Time series); a desktop-first forecasting tutorial; old view and template names fixed
+      in the guide
+    wsjf: 2.2
+    depends_on: e44s02 (regressors in backtests); coordinated with e44s03, e45s03
+    sources: [journeys 5, 6, 7, 14, journeys "UI the v8 features will need"]
+    success: >
+      A forecast with a driver can be validated on held-back data and its coverage read in the Time
+      series view; no view text tells the user to edit YAML for forecasting; the forecasting tutorial's
+      desktop steps run in CI.
+  - id: e51
+    item: >
+      Accessible, responsive and fast — headings and named landmarks; controls named with their row and
+      state (forecast toggle, command palette, row delete reachable by keyboard); each chart has a text
+      summary, and Overlay & scatter a table view; a resizable or collapsible split, scrollable tab bars and
+      truncation with full text on demand, down to 1024×700 and 200% zoom; YAML typing no longer
+      re-renders the results; an accessible run progress with trial counts and a polite completion
+      announcement; data-source requests as forms instead of raw JSON, with loading states; the light
+      contrast defect fixed; the screen-reader checklist run once and recorded; e2e gaps closed (Stop,
+      narrow layout, moderate axe on one view, keystroke latency)
+    wsjf: 2.0
+    depends_on: e47 (primitives carry most of the semantics)
+    sources: [quality 4-12, design 10, journeys 15]
+    success: >
+      Zero axe findings at moderate impact or above on the authoring view and every Results view in both
+      themes; YAML keystroke p90 under 100 ms after a run on the largest template (production build);
+      every view usable at 1024×700 and 200% zoom without horizontal page scrolling;
+      docs/screen-reader-checklist.md filled in.
+
+order: >
+  e46 first (trust, mostly independent). e47's tokens and primitives early in parallel, then e48 and e49
+  on top. e50 alongside e44s03/e45s03 once e44s02 lands. e51 last, partly absorbed by e47's primitives.
+
+release_cadence: >
+  Draft prereleases v9.0.0-rc.N (unsigned, D22): rc.1 after e46 + e47, rc.2 after e48 + e49, rc.3 after
+  e50 + e51.
+
+out_of_scope:
+  - item: A component library or framework migration (shadcn, MUI, Tailwind)
+    why: Not valuable. Tokens and house primitives are enough, and the existing dialog and tab accessibility work would have to be redone.
+  - item: Replacing ECharts or moving charts to SVG
+    why: Not valuable. ECharts already themes from CSS and supports brush, markers and image export; text summaries and tables do more for screen readers than SVG nodes.
+  - item: Ribbon, left icon rail or other new navigation tiers
+    why: Not valuable. Grouped tabs and the command palette cover navigation; e49 reduces tiers instead.
+  - item: In-app theme switcher beyond the OS setting
+    why: Deferred until users ask; dark theme is already solid.
+  - item: Re-skinning the secondary views (Forecasting, Data, Decisions) wholesale
+    why: Deferred. They adopt the primitives when a story touches them.
+  - item: Graphical drag-and-drop decision-tree canvas
+    why: Not valuable now. The outline and forms reach the right answer; a sticky result (e51) and node renames fix the pain.
+  - item: Virtualizing the gallery or Sheet, code-splitting the bundle
+    why: Measured unnecessary (71 cards in 246 ms, 24 ms Sheet typing, about 1 s to first screen from local disk).
+  - item: Simulation engine speed
+    why: Run times were measured on a shared debug build; re-measure on a release build before scoping any engine work.
+  - item: Full 320 px reflow
+    why: Desktop modelling tool; 1024×700 and 200% zoom are the floor.
+  - item: Bulk "mark many inputs uncertain" in Excel import, writing the import report to a file
+    why: Deferred until the label fix in e48 shows whether people import large workbooks.
+  - item: Signing and notarization
+    why: D22. The ad-hoc bundle signature (2026-12-10) only removes the "damaged" message.
+  - item: v7 importer epics e36-e38
+    why: Separate track, still awaiting approval in SCOPE_v7.yaml.
+
+constraints:
+  - No new UI framework or component library; new dependencies pass deny.toml, and the frontend bundle may not grow by more than 10% gzip.
+  - YAML stays the source of truth; UI edits write the model text, and existing models and templates stay bit-identical at --seed 7.
+  - Every new interaction is keyboard-operable and has a Playwright test with axe in light and dark; the existing e2e suite keeps passing.
+  - Desktop and docs change together; a tutorial step that changes is re-checked in CI.
+  - Everything works offline; connector failures never block the rest of the app.
+  - Native-only paths (open, save, export, window close) get a test in the native e2e lane (e2e-native) where the browser bridge cannot reach them.
+
+success_criteria:
+  - The five audited journeys (winery tutorial, forecast with a driver to an assumption, decision tree and portfolio optimization, Excel import, manager report) complete in the desktop app with no YAML or CLI step.
+  - No path loses changed work without a prompt, and app edits can be undone.
+  - The exported report matches the results on screen.
+  - Zero moderate-or-worse axe findings on the core views in both themes; the screen-reader checklist is recorded.
+  - A re-run of the three audits finds none of their high-impact findings still open.
+
+references:
+  - specs/ux/AUDIT-v9-design.md
+  - specs/ux/AUDIT-v9-quality.md
+  - specs/ux/AUDIT-v9-journeys.md
+  - specs/ux/AUDIT-2026-12.md
+  - specs/product/SCOPE_LATEST.yaml (v8, e44-e45)
+  - specs/epics/e44-regression-arima-errors/epic.yaml, specs/epics/e45-event-impact/epic.yaml
+  - docs/screen-reader-checklist.md

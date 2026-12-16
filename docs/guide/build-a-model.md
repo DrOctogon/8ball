@@ -56,6 +56,15 @@ All three match SciPy (`scipy.stats.johnsonsu`, `gaussian_kde`, and weighted sum
 
 **Desktop.** The distribution gallery has **Johnson SU** under Continuous and a **Data & mixtures** group: **Kernel density** (values, or a data entry name, and the bandwidth) and **Mixture** (components with a weight, a type and that type's parameters; **Add component**). The preview updates as you type; a kernel density over a data entry is previewed only after the run reads the data.
 
+## Keeping your work safe in the desktop app
+
+- **Unsaved changes are never replaced silently.** New blank model, opening a template, **Open…**, **Import Excel…**, opening a shared model and closing the window ask **Save changes to …?** (**Save**, **Don't save**, **Cancel**) when the model has unsaved changes.
+- **Undo and redo.** ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Shift+Z) undo and redo edits the app makes: the Sheet, the distribution editor, the tree, **Add to model**, applying an optimization. After deleting a Sheet row a toast offers **Undo**. The YAML editor keeps its own undo while it has the focus, and text fields undo their own typing.
+- **Sheet cells that are not numbers** are marked invalid ("Not a number: the model still uses 500") instead of being dropped. A new assumption is added to the model only when you press **Apply** in its editor.
+- **Forecast- and estimate-backed assumptions** open a source panel (forecast or estimate, series, horizon, aggregate, a link to its view) instead of the distribution editor; **Replace with a distribution…** swaps the source explicitly and can be undone.
+- **Open, save and export failures** appear under the toolbar with what to do next (**Details** holds the raw text). A file that is not an 8ball model is refused at **Open** with a hint. If the screen itself fails, an error screen keeps your model text (**Copy model text**, **Try again**, **Reload**).
+- **Errors in the analysis views** name the cause and the next step; connector failures (timeout, offline, unknown series, missing key) offer **Retry**. A run stopped with Esc or **■ Stop** is marked **Partial results** wherever its numbers show.
+
 ## Spreadsheet functions
 
 Unreleased (e28). Formulas use Excel syntax over the model's names. The functions:

@@ -993,7 +993,7 @@ test("decision table and 2D simulation match the CLI on shipped templates", asyn
   await expect(view).toContainText("no decision variables");
   await expect(page.getByLabel("Outer draws")).toHaveValue("50");
   await expect(page.getByLabel("Inner trials")).toHaveValue("1000");
-  await page.getByLabel("operating_costs").check();
+  await page.getByRole("checkbox", { name: "operating_costs" }).check();
   await page.getByLabel("2D seed").fill("42");
   await page.getByRole("button", { name: "Run 2D" }).click();
   const twoD = page.getByRole("table", { name: "2D simulation" });

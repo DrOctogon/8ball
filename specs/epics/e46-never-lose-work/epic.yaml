@@ -1,17 +1,49 @@
 epic_id: e46
 slug: never-lose-work
 title: Never lose work, and fail in plain language
-status: in progress (2026-12-16)
+status: done in the browser lane, native lane unverified (2026-12-16)
 scope_ref: specs/product/SCOPE_v9.yaml#e46
 evidence: specs/ux/AUDIT-v9-quality.md (1-3, 5), AUDIT-v9-design.md (3), AUDIT-v9-journeys.md (1, 10, 11)
 stories:
-  - {id: e46s01, status: todo, title: "Unsaved-changes guard — Save / Don't save / Cancel before every path that replaces the model (New blank, template open from gallery and palette, Open, shared model) and on window close (Tauri close-requested)"}
-  - {id: e46s02, status: todo, title: "Model-level undo/redo (⌘Z / ⇧⌘Z) over model-text snapshots for app edits (Sheet, distribution editor, tree, Add to model); toast with Undo after a row delete; YAML editor keeps its own history"}
-  - {id: e46s03, status: todo, title: "Safe Sheet edits — invalid numeric input shown invalid (not silently ignored); a new assumption is created on Apply, not before; forecast-/estimate-backed assumptions open a source panel (source, aggregate, horizon, link to its view, explicit 'replace with a distribution'), never a prefilled Normal"}
-  - {id: e46s04, status: todo, title: "Open/save failures shown with a next step; top-level error boundary that keeps the model text (Copy details / Reload); 'not an 8ball model' detected at Open"}
-  - {id: e46s05, status: todo, title: "Plain-language errors for every analysis view — one shared error layer (code and raw text under Details); connector failures mapped to cause + next step + Retry; stopped runs marked partial wherever their numbers show"}
+  - {id: e46s01, status: done, title: "Unsaved-changes guard — Save / Don't save / Cancel before every path that replaces the model (New blank, template open from gallery and palette, Open, shared model) and on window close (Tauri close-requested)"}
+  - {id: e46s02, status: done, title: "Model-level undo/redo (⌘Z / ⇧⌘Z) over model-text snapshots for app edits (Sheet, distribution editor, tree, Add to model); toast with Undo after a row delete; YAML editor keeps its own history"}
+  - {id: e46s03, status: done, title: "Safe Sheet edits — invalid numeric input shown invalid (not silently ignored); a new assumption is created on Apply, not before; forecast-/estimate-backed assumptions open a source panel (source, aggregate, horizon, link to its view, explicit 'replace with a distribution'), never a prefilled Normal"}
+  - {id: e46s04, status: done, title: "Open/save failures shown with a next step; top-level error boundary that keeps the model text (Copy details / Reload); 'not an 8ball model' detected at Open"}
+  - {id: e46s05, status: done, title: "Plain-language errors for every analysis view — one shared error layer (code and raw text under Details); connector failures mapped to cause + next step + Retry; stopped runs marked partial wherever their numbers show"}
 acceptance:
   - One e2e test per replace path (bridge) and a native e2e test for window close where the bridge cannot reach it.
   - ⌘Z restores the model after each kind of app edit.
   - No analysis view shows an error code or raw URL as its main message.
   - Existing e2e and axe checks pass in light and dark; models bit-identical.
+handoff: |
+  Evidence. apps/desktop/e2e/never-lose-work.spec.ts (new, 37 tests, axe in light and dark) plus the existing
+  suite: 93 of 93 Playwright tests pass under CI=1 (the bridge lane). Commits e46s01-e46s05 are one each.
+  e46s01: one `guard()` in App.tsx wraps every replace path (New blank in File menu, palette and welcome; gallery
+  template and blank; palette templates; Open after the file is read; Import Excel Load; opening a shared model) and
+  window close (`onCloseRequested`, capability `core:window:allow-destroy`); an e2e test per path. e46s02: stack of
+  text snapshots in App (`commit`/`stepHistory`); every `editModel` (Sheet, DistEditor, tree, Add to model, Fit,
+  Prepare, Scenarios, …) and `editText` (optimize Apply, History load, Assistant) is undoable; YAML typing is not
+  recorded (CodeMirror keeps its own, ⌘Z there is the editor's); an Undo toast follows a Sheet delete; an undo waits
+  for model edits still converting to YAML. e46s03: InputCell marks non-numbers invalid (aria-invalid + alert, the
+  model keeps its value, empty is not 0); + Assumption opens the editor and writes on Apply only; SourcePanel for
+  from_forecast/from_estimate with an explicit "Replace with a distribution…" that strips the source; truncation
+  bounds that are not numbers hold Apply. e46s04: `errors.ts` (explainFileError, looksLikeModel), ErrorBanner, a
+  notice banner under the header for open/save/export failures, top-level ErrorBoundary with the model kept in
+  `rescue.ts` (Copy model text, Copy details, Try again restores the model and its unsaved state, Reload).
+  e46s05: `explainError` maps validation codes, request failures (timeout, offline, 401/403, 404, 429, 5xx, missing
+  key, AI endpoint, shared model, unreadable data files) to cause + next step, raw text under Details; Retry on the
+  Data sources preview and on refresh of a fetched forecast series; ErrorBanner replaces the `<pre>` banners in 22
+  components; a run stopped with Stop shows "Partial results" above Results and Overlay & scatter and in the receipt.
+  Decisions. Prompt order for Open: pick the file, read it, then ask (Cancelling the dialog or a read error never
+  prompts). Undo is not offered while a modal dialog is open. The 10 s toast also goes when the text changes
+  another way. Closest-to-Excel choices: Save / Don't save / Cancel wording; a failed Save inside the prompt leaves
+  the model open. No Rust change: the engine's `cannot read|write <path>: <io error>` text is mapped in the UI.
+  Gaps. (1) The native lane (e2e-native) tests were added (Open on a non-model file, Save into a removed folder,
+  window close with Cancel and Don't save) but not run: macOS has no WKWebView driver, and whether WebDriver's
+  close-window raises Tauri's close-requested event is unverified; CI (Linux/Windows) must confirm. The bridge
+  cannot reach the Tauri close event or native Open. (2) Stop mid-run is still untestable in the bridge (single
+  thread); the partial banner is tested with a patched run response. (3) History's recorded runs carry a trial count
+  but no stopped flag, so a stopped run saved in History compare is not marked (needs a store field). (4) The fetch
+  timeout is still 30 s (the quality audit's "shorten or show"; not in the story). (5) Sheet delete buttons now
+  have names ("Delete rent_per_unit") but are still hover-only (e51). (6) Light-theme `--muted` on a hovered Sheet
+  row is 4.47:1 (existing; e47/e51); the source-panel test moves the pointer away before axe.

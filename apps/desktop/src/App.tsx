@@ -471,7 +471,8 @@ export default function App() {
     if (!following) commit(t);
   };
 
-  const stepHistory = (from: "past" | "future") => {
+  const stepHistory = async (from: "past" | "future") => {
+    await settled.current;
     if (following) return;
     const h = history.current;
     const t = h[from].pop();
@@ -491,7 +492,14 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast, text]);
 
-  const editModel = async (m: Model, note?: string) => {
+  // Model edits still converting to YAML: an undo waits for them, so it reverts the edit the user just made.
+  const settled = useRef<Promise<unknown>>(Promise.resolve());
+  const editModel = (m: Model, note?: string) => {
+    const done = applyModel(m, note);
+    settled.current = Promise.all([settled.current, done]);
+    return done;
+  };
+  const applyModel = async (m: Model, note?: string) => {
     if (following) return;
     setOptimistic({ model: m, text: null });
     try {

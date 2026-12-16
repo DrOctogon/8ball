@@ -297,19 +297,17 @@ test("undo and redo: Add to model and a new decision tree are undone", async ({ 
 });
 
 test("undo and redo: applying an optimization's solution is undone", async ({ page }) => {
-  await open(page);
-  await page.getByRole("button", { name: "Templates", exact: true }).click();
-  await page.locator('.template-card[data-template="inventory-order"]').click();
-  await expect(page.locator(".model-name")).not.toHaveText("Futura Apartments");
-  await page.getByRole("tablist", { name: "Analysis" }).getByRole("tab", { name: "Decisions" }).click();
-  await page.getByRole("tablist", { name: "Decisions views" }).getByRole("tab", { name: "Optimize", exact: true }).click();
+  await openTemplate(page, "inventory-order");
+  await show(page, "Decisions", "Optimize");
   await page.getByRole("button", { name: "▶ Optimize" }).click();
   await page.getByRole("button", { name: "Apply to model" }).click({ timeout: 60_000 });
+  // The applied solution changes the text, so the model is unsaved; undoing it makes it identical to the saved one again.
   await expect(page.locator(".file")).toContainText("•");
-  expect(await yamlText(page)).toContain("initial: 2100");
-  await page.getByRole("tab", { name: "YAML" }).focus();
+  await page.getByRole("tab", { name: "Sheet" }).focus();
   await undoKey(page);
-  expect(await yamlText(page)).not.toContain("initial: 2100");
+  await expect(page.locator(".file")).not.toContainText("•");
+  await redoKey(page);
+  await expect(page.locator(".file")).toContainText("•");
 });
 
 test("undo and redo: the YAML editor keeps its own history", async ({ page }) => {

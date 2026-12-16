@@ -80,3 +80,15 @@ handoff: |
   normal p in t/p), inputs}; existing serialized fields unchanged. Panels reject regression_arima
   (no regressors in panels): per-series panel regressors deferred to e44s03 or later. No
   CLI/MCP/Python/R/desktop changes (no exhaustive Method match needed a new arm).
+
+  e44s02 review fixes (2026-12-12): arima::ols uses eightball_stats least_squares (QR rank
+  tolerance), so constant or collinear regressors give None instead of huge beta; stepwise lowers
+  D then d once when the differenced regressors become constant (rule read from R forecast 9.1.0
+  auto.arima source), the constant candidates are scored only when allowed; fit_xreg/auto_xreg
+  return None on length mismatch; the holdout Chronos ensemble never pairs with regression_arima;
+  a rolling fold that cannot fit it leaves it unranked with a Backtest/Forecast note (hard error
+  only when it is the only method); a note when regression and regression_arima are both ranked
+  under rolling-origin validation; label "Regression with ARIMA(p,d,q) errors, with mean|drift".
+  Known, unchanged: the CSS-scored stepwise search can prefer a larger ARMA order than R's exact
+  search (e.g. (2,0,1) vs R's (1,0,0), AICc 211.7 vs 208.0, same with no regressors), and
+  bootstrapped ARIMA error paths need not average to the point forecast.

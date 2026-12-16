@@ -63,7 +63,7 @@ export function fmt(v: number | null | undefined, opts: FormatOpts = {}): string
   }
   if (v === 0) return `${prefix}0`;
   if (a >= 1e15 || a < 1e-6) return `${sign(v < 0)}${prefix}${Math.abs(v).toExponential(3)}`;
-  const d = opts.digits ?? (format === "currency" ? (a >= 100 ? 0 : 2) : a >= 1000 ? 0 : a >= 100 ? 1 : a >= 1 ? 2 : 4);
+  const d = opts.digits ?? (a >= 1000 ? 0 : a >= 100 ? 1 : a >= 1 ? 2 : 4) // per-value fallback; columns should pass digits from digitsFor;
   const r = Number(a.toFixed(d));
   return `${sign(v < 0 && r !== 0)}${prefix}${group(r, d, d)}`;
 }

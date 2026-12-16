@@ -632,7 +632,7 @@ test("estimate view reports price elasticity and promotion lift", async ({ page 
   await expect(promos).toHaveCount(11, { timeout: 30_000 });
   await expect(promos.first()).toContainText("2024-02-19");
   await expect(view.locator(".estimate-result h3")).toContainText("Average lift 46.0%");
-  await expect(view.locator(".estimate-result h3")).toContainText("dip -9.1%");
+  await expect(view.locator(".estimate-result h3")).toContainText("dip −9.1%");
   await expect(page.getByRole("table", { name: "Baseline regression" }).locator("tbody tr").nth(1)).toContainText("trend");
   expect(serious(await new AxeBuilder({ page }).include('[data-testid="estimate-view"]').analyze())).toEqual([]);
 

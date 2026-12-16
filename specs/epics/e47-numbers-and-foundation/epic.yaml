@@ -1,16 +1,40 @@
 epic_id: e47
 slug: numbers-and-foundation
 title: Numbers and names an analyst trusts, on a small design foundation
-status: in progress (2026-12-16)
+status: in progress (2026-12-16); phase 1 (s01-s03) done, s04-s05 follow e46
 scope_ref: specs/product/SCOPE_v9.yaml#e47
 evidence: specs/ux/AUDIT-v9-design.md (1, 4, 5, 7, 9, 13, 14, 15)
 stories:
-  - {id: e47s01, status: todo, title: "Design tokens (space, type, radius, elevation, semantic chart colours separate from node-type colours) and a declared font stack; light and dark"}
-  - {id: e47s02, status: todo, title: "House primitives Panel, Stat, Tabs (one style), Banner, Field, Menu, Drawer, ChartFrame — built on the tokens, adopted where the existing classes live, keeping current accessibility behaviour (useDialog, Tabs keyboard)"}
-  - {id: e47s03, status: todo, title: "One formatter per output — currency from the model's units, proper minus everywhere, fixed decimals per column/series, compact axis labels, integer-aware; one display-name helper (label first, id second)"}
+  - {id: e47s01, status: done, title: "Design tokens (space, type, radius, elevation, semantic chart colours separate from node-type colours) and a declared font stack; light and dark"}
+  - {id: e47s02, status: done, title: "House primitives Panel, Stat, Tabs (one style), Banner, Field, Menu, Drawer, ChartFrame — built on the tokens, adopted where the existing classes live, keeping current accessibility behaviour (useDialog, Tabs keyboard)"}
+  - {id: e47s03, status: done, title: "One formatter per output — currency from the model's units, proper minus everywhere, fixed decimals per column/series, compact axis labels, integer-aware; one display-name helper (label first, id second)"}
   - {id: e47s04, status: todo, title: "Sheet speaks analyst — column headers, labels first, values shown and entered in their format, collapsible sections, full text on demand (after e46 lands)"}
   - {id: e47s05, status: todo, title: "Results wording — useful certainty headline when no range is set (one decimal), red/green only for outcome direction (tornado/spider two-tone), plain run receipt with technical detail behind a disclosure"}
 acceptance:
   - In the three audited templates every number on Results, tornado and Sheet uses the model's currency and one decimal count per column.
   - No snake_case id as primary text where a label exists.
   - Tokens replace ad hoc values in touched views; frontend bundle grows < 10% gzip; existing e2e and axe pass.
+
+handoff_phase1: >
+  Phase 1 (e47s01-s03) on feat/e47-foundation. Tokens are CSS custom properties in App.css (space 4/8/12/16/24,
+  type 11/12/13/16/24, radius 4/8/pill, two elevations); the font stack is declared (system UI and monospace;
+  Inter and JetBrains Mono were never bundled). Chart semantics live apart from node colours: --chart-low/high
+  (neutral two-tone, tornado and spider), --chart-neg/pos (outcome direction only, unused so far; Results.tsx
+  sensitivity bars still use --assumption/--bad and belong to e47s05), --chart-series; themeColors() exposes them.
+  Primitives are in components/ui.tsx (Panel, Stat, Banner, Field, ChartFrame, Drawer, plus Menu and Tabs
+  re-exported). They render the existing class names, so adoption is a drop-in; adopted so far in Tornado, Charts,
+  Optimize, Time series, Panel/Prepare/Classify/Regression/Estimate/Voi/WhatIf/Tree/History (Banner, ChartFrame,
+  Stat, Panel). Not adopted: App.tsx, ModelSheet, DistEditor (Drawer, Field), Results (Stat, Panel, ChartFrame,
+  Tabs) - e47s04/s05 do those. Tabs still has three visual styles (.tabs underline, .sub-tabs pill, .segmented);
+  unifying them touches App.tsx and Results.tsx, so it is left for after e46. format.ts: fmt keeps its per-value
+  signature (callers in Results/Sheet unchanged), now with U+2212 on every path including percent, no sign on a
+  rounded zero, a model currency symbol (units.currency is free text such as "USD millions": the leading ISO code
+  picks the symbol, no code keeps "$"), and no exponent below 1e15. New: digitsFor/formatterFor (fixed decimals per
+  column from format and spread, integer-aware, compact axis labels like $1.3M), currencyOf(model), labelOf and
+  displayName(model, id) => {primary, secondary}. Applied in Tornado (table, axis, tooltip, input range as
+  integers, label with id beside it), Overlay/Scatter (axis, titles, labels in selects), Compare tables (per-row
+  decimals), Decision table and 2D table, History mean and deltas, VOI. Not applied (no output format in scope):
+  Optimize objectives, Tree values. For s04/s05: replace Results' and the Sheet's fmt(v, {format}) calls with
+  formatterFor(column values, {format, currency: currencyOf(model)}) and the id text with displayName. Unit check:
+  npm run test:unit (node --experimental-strip-types, wired into CI before the Playwright step). Existing e2e text
+  updated where formatting changed on purpose (currency on decision tables, proper minus on percent).

@@ -77,10 +77,11 @@ export function ChartsView({ model, result }: { model: Model | null; result: Sim
     const sy = formatterFor(scatter.points.map((p) => p[1]), { format: model?.outputs?.[y]?.format, currency });
     return {
       animation: false,
-      grid: { left: 8, right: 16, top: 16, bottom: 32, containLabel: true },
+      title: { text: nameOf(y), left: 8, top: 0, textStyle: { color: c.muted, fontSize: 12, fontWeight: "normal" } },
+      grid: { left: 8, right: 16, top: 36, bottom: 32, containLabel: true },
       tooltip: { formatter: (p: { value: [number, number] }) => `${nameOf(x)}: ${sx.value(p.value[0])}<br/>${nameOf(y)}: ${sy.value(p.value[1])}` },
       xAxis: { type: "value", scale: true, name: nameOf(x), nameLocation: "middle", nameGap: 24, nameTextStyle: { color: c.muted }, axisLabel: { color: c.muted, formatter: sx.axis, hideOverlap: true }, splitLine: { lineStyle: { color: c.line, opacity: 0.4 } } },
-      yAxis: { type: "value", scale: true, name: nameOf(y), nameTextStyle: { color: c.muted }, axisLabel: { color: c.muted, formatter: sy.axis }, splitLine: { lineStyle: { color: c.line, opacity: 0.4 } } },
+      yAxis: { type: "value", scale: true, axisLabel: { color: c.muted, formatter: sy.axis }, splitLine: { lineStyle: { color: c.line, opacity: 0.4 } } },
       series: [{ type: "scatter", data: scatter.points, symbolSize: 3, itemStyle: { color: c.forecast, opacity: 0.45 } }],
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

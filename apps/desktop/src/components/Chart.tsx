@@ -63,5 +63,11 @@ export function themeColors() {
     faint: v("--faint"),
     warn: v("--warn"),
     bad: v("--bad"),
+    // Chart semantics (e47s01): neutral low/high input, outcome direction, single series.
+    low: v("--chart-low"),
+    high: v("--chart-high"),
+    neg: v("--chart-neg"),
+    pos: v("--chart-pos"),
+    series: v("--chart-series"),
   };
 }

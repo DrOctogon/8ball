@@ -107,9 +107,9 @@ export function TornadoView({ text, path, model, selected, onSelect }: { text: s
         },
       },
       series: [
-        side(() => 0, c.bad, `At P${Math.round(res.percentiles[0] * 100)}`),
+        side(() => 0, c.low, `At P${Math.round(res.percentiles[0] * 100)}`),
         {
-          ...side((n) => n - 1, c.assumption, `At P${Math.round(res.percentiles[res.percentiles.length - 1] * 100)}`),
+          ...side((n) => n - 1, c.high, `At P${Math.round(res.percentiles[res.percentiles.length - 1] * 100)}`),
           markLine: {
             symbol: "none",
             silent: true,

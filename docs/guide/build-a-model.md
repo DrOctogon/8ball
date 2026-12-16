@@ -163,7 +163,7 @@ workbook in a few minutes with several GB of memory (see the e15 spike, "After e
 
 ## Templates
 
-New templates: `reorder-point`, `sq-policy`, `spare-parts`, `segment-pricing`, `seat-protection` and `competitive-pricing`. Finance templates: `european-option` (GBM price paths checked against Black–Scholes for every expiry month), `portfolio-var` (ten-day VaR, CVaR and drawdown of three correlated assets) and `cvar-allocation` (maximize return with a CVaR floor; analytic optimum 63.5% risky).
+New templates: `reorder-point`, `sq-policy`, `spare-parts`, `segment-pricing`, `seat-protection` and `competitive-pricing`. Finance templates: `european-option` (GBM price paths checked against Black–Scholes for every expiry month), `portfolio-var` (ten-day VaR, CVaR and drawdown of three correlated assets) and `cvar-allocation` (maximize return with a CVaR floor; analytic optimum 63.5% risky). Forecasting template: `promo-price-demand` (six months of units ordered when the list price rises; monthly units follow price with persistent shocks, so it uses `regression_arima` with an AR(1) error order and a rolling-window backtest, and shifts the forecast by the fitted price coefficient for the planned price; synthetic data from `scripts/gen_promo_price_demand.py`; see [forecast](forecast.md#worked-example-price-driven-demand)).
 
 ### Beauty & cosmetics templates
 

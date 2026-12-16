@@ -302,7 +302,7 @@ month,demand,price
 # => Regression with ARIMA(1,0,0) errors
 ```
 
-The output gives the error model (coefficients, σ², log-likelihood, AICc) and one row per regressor with its coefficient, standard error, z statistic and normal p-value (`--json`: `forecast.regression_arima`). Compare it with the alternatives on a holdout: `--methods multiple_linear_regression,arima,regression_arima --validation holdout:6`. In a model:
+The output gives the error model (coefficients, σ², log-likelihood, AICc) and one row per regressor with its coefficient, standard error, z statistic and normal p-value (`--json`: `forecast.regression_arima`). Compare it with the alternatives on a holdout: `--methods regression,arima,regression_arima --validation holdout:6` (the CLI calls `multiple_linear_regression` `regression`). In a model:
 
 ```yaml snippet
 forecasts:
@@ -318,6 +318,35 @@ forecasts:
 - Future values of the regressors are forecast with each regressor's own best method, as for regression (lagged regressors use history for the first `lag` periods) and listed as `… forecast with …`. Forecast intervals do not include uncertainty in β, as in statsmodels. Missing future values are an error naming the regressor and period.
 - It joins holdout and rolling-window backtests and learned ensembles; with rolling windows it is the only method that accepts regressors. Events are handled as for regression. Panels reject it until panels take per-series regressors.
 - The desktop app has no coefficient table for it yet (planned with v9 e50).
+
+### Worked example: price-driven demand
+
+The `promo-price-demand` template plans six months of orders for a product whose monthly units follow its shelf price (synthetic data, 72 months from `scripts/gen_promo_price_demand.py`: true price effect −180 units per dollar, AR(1) shocks with φ = 0.75). The template's list price rises to 24.00, so demand must respond to a price the history has not seen; plain ARIMA cannot do that. Plain regression can, but its residuals have a Durbin–Watson statistic of 0.55 (positive autocorrelation: a month's shock is carried into the next ones), so it treats a six-month total as less uncertain than it is. Validate and run it, then repeat the backtest. The CLI compares all three methods on one 12-month holdout (regression is not available in rolling windows):
+
+```sh run
+8ball validate --strict templates/promo-price-demand.8ball.yaml
+8ball run templates/promo-price-demand.8ball.yaml --seed 7
+# => planned_units
+8ball forecast templates/data/promo-price-demand.csv --value units --regressor price --methods regression,arima,regression_arima --horizon 6 --validation holdout:12
+# => Standard regression
+8ball forecast templates/data/promo-price-demand.csv --value units --regressor price --methods regression,arima,regression_arima --arima 1,0,0 --arima-constant --horizon 6 --validation holdout:12
+# => Regression with ARIMA(1,0,0) errors
+8ball forecast templates/data/promo-price-demand.csv --value units --regressor price --methods arima,regression_arima --horizon 6 --backtest-length 24 --stride 3
+# => rolling windows: 8 origins
+```
+
+RMSE in units over six-month forecasts (lower is better):
+
+| Validation | Regression | ARIMA | Regression with ARIMA errors |
+|---|---|---|---|
+| holdout 12, automatic orders | **294.1** | 321.2 | 322.8 |
+| holdout 12, errors AR(1) (`--arima 1,0,0 --arima-constant`) | 294.1 | 473.7 | **293.3** |
+| rolling windows 24/3 (8 origins), automatic orders | not allowed | 262.7 | **241.2** |
+| rolling windows 24/3 (8 origins), AR(1) | not allowed | 406.6 | **220.7** |
+
+So `regression_arima` beats ARIMA wherever the driver matters, but it does **not** beat plain regression on the point forecast: with the automatic order it loses (the search chooses an over-fitted ARMA(5,0,1)(2,0,0)₁₂), and with the AR(1) order it ties (293.3 against 294.1 on one window, no real difference). The six-month error is dominated by how well the price itself is forecast, and a shock's half-life is about two months. What it changes is the uncertainty: the standard deviation of the six-month total is about 740 units against about 475 under plain regression (AR(1) errors alone give 706 from the fitted parameters), which decides how many units to order. Even so, the backtest shows its intervals are not wide enough: the 95% interval covered 82% of 45 held-out months. When you only need a point forecast, the simpler regression is as good; use `regression_arima` when the total or the interval matters.
+
+8ball forecasts the price too (Holt-Winters: 23.04 for January to May, 19.60 for the June promotion), so the planned price enters the template by hand. Because the price is additive in the model, the effect of a different price plan is exact: demand moves by the price coefficient (−187.09, standard error 8.55) times the change in total price. The planned average price of 23.40 is 5.53 dollars of total price above the forecast, so demand drops 187.09 × 5.53 ≈ 1,035 units. The template samples the coefficient from its estimate and standard error, uncertainty that forecast intervals omit, and a test checks that the numbers it copies are the fitted ones.
 
 ## Intermittent demand
 

@@ -1,0 +1,116 @@
+# Promo price demand: how many units should a brand order from its contract manufacturer for
+# January to June 2025 when it plans to raise the list price from 22.50 to 24.00?
+#
+# Why regression with ARIMA errors. Monthly units follow the shelf price (a list price that
+# steps up every January and promotions in June and November), but what the price does not
+# explain (competitors, weather, distribution) lingers: the regression's Durbin-Watson statistic
+# is 0.55, far below 2. Plain multiple linear regression treats those leftovers as independent,
+# so the six-month total looks far more certain than it is (a month's shock is carried into
+# the next ones). Plain ARIMA keeps the persistence but does not know about price, so it
+# cannot respond to a price plan. Regression with ARIMA errors (`regression_arima`) fits
+# units = intercept + b x price + u, with u an AR(1) process, by one exact likelihood. The order
+# (1,0,0) is fixed, read off the regression residuals (their lag-1 autocorrelation is 0.72);
+# the automatic search picks the over-fitted ARMA(5,0,1)(2,0,0)12 here.
+#
+# Mechanics. The price is a regressor, so 8ball forecasts it too (Holt-Winters multiplicative:
+# 23.04 for January to May and 19.60 for the June promotion, average 22.48). Units at those
+# prices are the `from_forecast` assumption (sum over six months). The plan differs from the
+# forecast price, so the template shifts demand by the fitted price coefficient times the
+# difference in total price. That is exact for this model: the price enters additively, and the
+# AR(1) part does not depend on future prices. The coefficient is sampled from its estimate
+# and standard error (-187.09 +/- 8.55 units per month per dollar), uncertainty that forecast
+# intervals leave out. `inputs` copies those numbers from the coefficient table of
+# `8ball forecast templates/data/promo-price-demand.csv --value units --regressor price
+#   --methods regression_arima --arima 1,0,0 --arima-constant --horizon 6`; a test checks them.
+#
+# Backtest (seed 7; RMSE in units, horizon 6, lower is better). Regression cannot enter rolling
+# windows (the engine rejects it there), so the comparison uses both validations:
+#   holdout:12, automatic orders   regression 294.1 | ARIMA 321.2 | regression_arima 322.8
+#   holdout:12, order (1,0,0)      regression 294.1 | ARIMA 473.7 | regression_arima 293.3
+#   rolling windows 24/3, auto     ARIMA 262.7 | regression_arima 241.2 (8 origins)
+#   rolling windows 24/3, (1,0,0)  ARIMA 406.6 | regression_arima 220.7 (8 origins)
+# Result: with the driver in the model, regression_arima beats ARIMA in every comparison and,
+# with the (1,0,0) order, ties plain regression on RMSE (293.3 against 294.1, one 12-month
+# window, so no real difference). It does NOT beat regression on the point forecast with the
+# automatic order (322.8 against 294.1; the over-fitted order costs it). The price forecast
+# dominates the six-month error, and a month's shock fades with a half-life of about two
+# months. The gain is in the uncertainty: the standard deviation of the six-month total is
+# about 740 units with regression_arima against 475 with plain regression (the AR(1) errors
+# alone give 706 from the fitted coefficient and variance, 730 from the true values), and the
+# price coefficient's standard error (8.5) comes from the likelihood with autocorrelated
+# errors. The intervals are still not wide enough in the backtest: the 95% interval covered
+# 82% of the 45 held-out months and 88% of the eight six-month totals (forecast intervals
+# ignore the uncertainty of the coefficients and of the future price, which the coefficient
+# draw below partly adds back).
+#
+# Hand check (seed-independent). The planned average price is (5 x 24.00 + 24.00 x 0.85) / 6
+# = 23.40, 0.92 above the forecast 22.48. Over six months that is 5.53 dollars of extra total
+# price, so demand falls by 187.09 x 5.53 = 1,035 units from about 27,750 at the forecast
+# prices to about 26,710 (the exact figures are in the run).
+#
+# Data. data/promo-price-demand.csv is SYNTHETIC (scripts/gen_promo_price_demand.py, Python
+# random.Random(4404), 72 months from 2019-01): units = 5200 - 180 x (price - 20) + u with
+# u = 0.75 u(-1) + N(0, 120^2), so the true coefficient is -180 and the true AR coefficient 0.75
+# (estimates: -187 and 0.73). It is not real sales data; replace it with your own monthly
+# units and price.
+# Every other number (unit cost, salvage value, order size, the planned price) is an
+# illustrative assumption.
+schema: 8ball/v0
+name: Promo price demand
+description: How many units to order for January to June when the list price rises to 24.00, given demand that follows price and has persistent shocks?
+units:
+  currency: USD
+
+settings:
+  trials: 5000
+  sampling: latin_hypercube
+
+data:
+  units: { source: data/promo-price-demand.csv, time: month, value: units }
+  price: { source: data/promo-price-demand.csv, time: month, value: price }
+
+forecasts:
+  demand_fc:
+    series: units
+    horizon: 6
+    methods: [regression_arima]
+    regressors: [{ series: price }]
+    arima: { order: [1, 0, 0], constant: true }
+    validation: { kind: rolling_windows, size: 24, stride: 3 }
+
+inputs:
+  units_ordered: 27000
+  unit_cost: 11.5
+  salvage_per_unit: 6.0
+  planned_list_price: 24.0
+  planned_june_discount: 0.15
+  forecast_avg_price: 22.479
+
+assumptions:
+  units_at_forecast_prices:
+    label: Units January to June at the forecast prices
+    from_forecast: { forecast: demand_fc, aggregate: sum }
+  price_effect:
+    label: Units a month lost per dollar of price (fitted coefficient and standard error)
+    dist: { type: normal, mean: -187.09, sd: 8.55 }
+
+formulas:
+  planned_avg_price: (5 * planned_list_price + planned_list_price * (1 - planned_june_discount)) / 6
+  planned_units: units_at_forecast_prices + price_effect * 6 * (planned_avg_price - forecast_avg_price)
+  shortfall: MAX(planned_units - units_ordered, 0)
+  units_sold: MIN(planned_units, units_ordered)
+  profit: units_sold * planned_avg_price + MAX(units_ordered - planned_units, 0) * salvage_per_unit - units_ordered * unit_cost
+
+outputs:
+  planned_units:
+    label: Units demanded January to June at the planned price
+  shortfall:
+    label: Units demanded beyond the order
+    certainty: { max: 0 }
+  profit:
+    label: Profit, January to June
+    format: currency
+
+meta:
+  created_by: human
+  tags: [template, forecasting, regression, regression-arima, synthetic-data]

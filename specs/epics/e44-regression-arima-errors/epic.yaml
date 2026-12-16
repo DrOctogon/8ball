@@ -14,10 +14,10 @@ stories:
     status: done
     depends_on: []
   - id: e44s02
-    title: "Automatic order with regressors (differencing chosen on the regression residuals, stepwise search as auto-ARIMA) and a method `regression_arima` in the forecast method list: uses the series' regressors, lagged regressors and events; joins backtests, learned ensembles and panels; clear error for missing future regressor values"
+    title: "Automatic order with regressors (differencing chosen on the regression residuals, stepwise search as auto-ARIMA) and a method `regression_arima` in the forecast method list: uses the series' regressors, lagged regressors and events; joins holdout and rolling-window backtests and learned ensembles; future regressor values forecast with their own best method as for regression (panels take no regressors yet: deferred, see handoff)"
     bcps: 3
     delta: ADDED
-    status: todo
+    status: done
     depends_on: [e44s01]
   - id: e44s03
     title: "Surfaces — model format (forecasts.*.method and arima order), CLI forecast output with coefficients, MCP, Python, R, desktop Forecast method list and coefficient table, HTML report; specs/parity.yaml"
@@ -35,6 +35,7 @@ acceptance:
   - Coefficients, log-likelihood, forecasts and forecast standard errors match statsmodels SARIMAX with exog on at least 5 oracle cases (oracles/gen_arima_xreg.py).
   - Without regressors every existing ARIMA result is bit-identical; all templates at --seed 7 unchanged.
   - Missing future regressor values for the horizon are an error naming the regressor and the first missing period, never a silent zero.
+  - regression_arima is opt-in (never in the default method list) and requires at least one regressor, like regression; panels reject it until panels take per-series regressors.
   - Reachable from every surface or recorded in specs/parity.yaml with a reason.
 
 design: |
@@ -56,3 +57,26 @@ handoff: |
   default statsmodels L-BFGS stopped 0.013 log-likelihood short on the demand case, so the
   generator polishes with Nelder-Mead and BFGS. No caller uses it yet (e44s02 wires it in);
   existing ARIMA code paths unchanged apart from factoring out non_seasonal_if_m1.
+
+  e44s02 (2026-12-12): Method::RegressionArima (serde regression_arima), opt-in only; needs >= 1
+  regressor exactly like Method::Regression (skipped without regressors). arima::auto_xreg runs
+  the auto_with stepwise search (refactored into stepwise + refit_best, auto_with bit-identical)
+  with differencing from KPSS / seasonal strength on the OLS residuals of y on the regressors;
+  candidate CSS scores use beta from OLS on the differenced data, exact refits estimate beta
+  jointly (fit_xreg). Checked against R forecast 9.1.0 auto.arima(xreg=): level ~ price gives
+  ARIMA(1,0,0) with intercept (beta -12.27, AICc 583.09; KPSS 0.27 < 0.463, so the brief's
+  expected d=1 on `level` does not hold for R either), demand d=0, air_event d=D=1.
+  arima::XregFit (in Params::reg_arima, serde-skipped) carries the lag-shifted regressor columns
+  (history, then each regressor's forecast) and per-path columns from the regressors' simulated
+  paths, so methods::run/paths, lead validations, holdout, rolling-window folds, calibration and
+  learned ensembles use it unchanged. Future regressor values follow Regression: lagged rows from
+  history, the rest forecast with the regressor's own best method and reported as inputs;
+  MissingFuture is only a guard (error naming the regressor and period). Events use the generic
+  clean-and-reapply passes like Regression (not dummies). Fixed Options::arima orders honoured.
+  Rolling windows accept regressors only when the explicit method list contains
+  regression_arima (truncated to each origin and forecast, as holdout); events and Regression
+  stay rejected there. RollingOrigin validation refits the same order and predicts ex post with
+  observed regressor values. Result: Forecast::regression_arima {arima, coefficients (z and
+  normal p in t/p), inputs}; existing serialized fields unchanged. Panels reject regression_arima
+  (no regressors in panels): per-series panel regressors deferred to e44s03 or later. No
+  CLI/MCP/Python/R/desktop changes (no exhaustive Method match needed a new arm).

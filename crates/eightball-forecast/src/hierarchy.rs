@@ -394,7 +394,11 @@ pub fn forecast(req: &Request) -> Result<HierarchyForecast, String> {
         fcs.iter()
             .zip(&res)
             .map(|((_, f), r)| {
-                node_paths(f, h, req.paths, &|p, k| r[starts[p][k / block] + k % block])
+                // Centred over the common dates the blocks are drawn from.
+                let r = methods::centred(r[start..].to_vec());
+                node_paths(f, h, req.paths, &|p, k| {
+                    r[starts[p][k / block] + k % block - start]
+                })
             })
             .collect::<Result<_, _>>()?
     } else {

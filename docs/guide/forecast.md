@@ -103,7 +103,7 @@ Restrictions:
 - `backtest_length` must leave at least four training periods; each origin needs four finite observed training values.
 - `stride` defaults to 1 and requires `backtest_length`.
 - This mode is mutually exclusive with holdout.
-- Events, regressors, regression, Chronos-Bolt and the explicit `ensemble` method are rejected in this first implementation ([learned ensembles](#learned-ensembles-and-data-quality) are built from these folds).
+- Events, regressors (except with `regression_arima`, see [below](#regression-with-arima-errors)), regression, Chronos-Bolt and the explicit `ensemble` method are rejected in this first implementation ([learned ensembles](#learned-ensembles-and-data-quality) are built from these folds).
 - MASE needs positive training-only naive scales; zero-denominator percentage errors remain undefined.
 - The older `--validation rolling:N` is fixed-parameter one-step validation. It is not this fold-local refitting mode. Simple/weighted-lead modes are also distinct from expanding-window refits.
 
@@ -251,7 +251,73 @@ forecasts:
     validation: { kind: rolling_windows, size: 24, stride: 2 }
 ```
 
-`size` is the backtest length and `stride` the gap between forecast origins (default 1). Coverage is measured period by period at 80% and 95%; separately, `aggregate_coverage` in the results checks the forecast's `interval` for the sum and the mean over each backtest window (the quantities `aggregate: sum` and `mean` assumptions sample), from the same joint paths the forecast uses: the method's paths simulated from each window's training data, or, with conformal intervals, the point forecast plus earlier windows' error vectors. `holdout` validation reports `aggregate_coverage` for its single window. Conformal assumption paths resample the signed backtest errors rather than drawing from the symmetric band. Per-period coverage scores only the 80% and 95% levels, whatever `interval` is. Rolling windows do not support regressors, events, `multiple_linear_regression` or `chronos_bolt` yet; `8ball validate` says so. The optimizer reruns the backtest for every candidate it evaluates, so keep `size / stride` small in optimized models. Hierarchy nodes show no coverage, because their intervals come from reconciled joint paths.
+`size` is the backtest length and `stride` the gap between forecast origins (default 1). Coverage is measured period by period at 80% and 95%; separately, `aggregate_coverage` in the results checks the forecast's `interval` for the sum and the mean over each backtest window (the quantities `aggregate: sum` and `mean` assumptions sample), from the same joint paths the forecast uses: the method's paths simulated from each window's training data, or, with conformal intervals, the point forecast plus earlier windows' error vectors. `holdout` validation reports `aggregate_coverage` for its single window. Conformal assumption paths resample the signed backtest errors rather than drawing from the symmetric band. Per-period coverage scores only the 80% and 95% levels, whatever `interval` is. Rolling windows do not support events, `multiple_linear_regression` or `chronos_bolt` yet, and regressors only with `regression_arima`; `8ball validate` says so. The optimizer reruns the backtest for every candidate it evaluates, so keep `size / stride` small in optimized models. Hierarchy nodes show no coverage, because their intervals come from reconciled joint paths.
+
+## Regression with ARIMA errors
+
+Use `regression_arima` when a known driver (price, ad spend, temperature) explains the series but the leftovers are not independent: plain `multiple_linear_regression` assumes uncorrelated errors, so its intervals come out too narrow when the residuals drift (a Durbin–Watson statistic well below 2), while ARIMA alone ignores the driver. The method fits y = Xβ + u, where u is a seasonal ARIMA process, by exact maximum likelihood (statsmodels `SARIMAX` with `exog` and `simple_differencing`, checked in `oracles/gen_arima_xreg.py`). Without `--arima` the order is chosen automatically by the stepwise AICc search, with differencing decided on the regression residuals (as R `forecast::auto.arima(xreg=)`).
+
+```csv file=driver-demand.csv
+month,demand,price
+2022-01-01,129.6,11.8
+2022-02-01,117.9,13.7
+2022-03-01,128.6,12.0
+2022-04-01,136.3,10.7
+2022-05-01,127.2,12.5
+2022-06-01,138.2,10.4
+2022-07-01,139.9,10.4
+2022-08-01,122.3,12.8
+2022-09-01,118.7,13.9
+2022-10-01,126.8,12.6
+2022-11-01,135.4,10.6
+2022-12-01,123.9,12.1
+2023-01-01,130.9,10.8
+2023-02-01,135.7,10.1
+2023-03-01,128.3,11.8
+2023-04-01,127.5,12.1
+2023-05-01,129.1,12.0
+2023-06-01,128.7,11.8
+2023-07-01,118.6,14.0
+2023-08-01,122.9,13.4
+2023-09-01,133.2,11.3
+2023-10-01,131.1,11.2
+2023-11-01,119.4,13.1
+2023-12-01,117.3,13.4
+2024-01-01,117.5,13.8
+2024-02-01,138.5,10.0
+2024-03-01,117.0,13.6
+2024-04-01,114.9,13.9
+2024-05-01,137.6,10.3
+2024-06-01,119.5,13.1
+2024-07-01,135.7,10.3
+2024-08-01,116.1,13.9
+2024-09-01,135.1,10.5
+2024-10-01,133.5,10.4
+2024-11-01,115.5,13.2
+2024-12-01,122.3,12.2
+```
+
+```sh run
+8ball forecast driver-demand.csv --value demand --regressor price --methods regression_arima --arima 1,0,0 --arima-constant --horizon 3
+# => Regression with ARIMA(1,0,0) errors
+```
+
+The output gives the error model (coefficients, σ², log-likelihood, AICc) and one row per regressor with its coefficient, standard error, z statistic and normal p-value (`--json`: `forecast.regression_arima`). Compare it with the alternatives on a holdout: `--methods multiple_linear_regression,arima,regression_arima --validation holdout:6`. In a model:
+
+```yaml snippet
+forecasts:
+  demand_fc:
+    series: demand
+    horizon: 6
+    methods: [regression_arima]
+    regressors: [{ series: price }]
+    arima: { order: [1, 0, 0], constant: true }   # omit for an automatic order
+```
+
+- Opt-in: never in the default method list, and it needs at least one `regressors` entry (`E012` otherwise). MCP `forecast_data` and Python `forecast` take `methods: ["regression_arima"]` with `regressors`; R `eb_forecast(..., methods = "regression_arima", regressor = "price")`.
+- Future values of the regressors are forecast with each regressor's own best method, as for regression (lagged regressors use history for the first `lag` periods) and listed as `… forecast with …`. Forecast intervals do not include uncertainty in β, as in statsmodels. Missing future values are an error naming the regressor and period.
+- It joins holdout and rolling-window backtests and learned ensembles; with rolling windows it is the only method that accepts regressors. Events are handled as for regression. Panels reject it until panels take per-series regressors.
+- The desktop app has no coefficient table for it yet (planned with v9 e50).
 
 ## Intermittent demand
 

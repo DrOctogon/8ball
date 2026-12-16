@@ -4,6 +4,10 @@ All notable changes are documented here. This project uses Semantic Versioning; 
 
 ## [Unreleased]
 
+### Added
+
+- Regression with ARIMA errors (e44): the forecast method `regression_arima` fits y = Xβ + u with seasonal ARIMA errors u by exact maximum likelihood (matches statsmodels `SARIMAX` with `exog`), choosing the order automatically (differencing on the regression residuals, stepwise AICc search) or taking a fixed `arima:` order. It is opt-in, needs at least one regressor, forecasts the regressors' future values with their own best methods like `multiple_linear_regression`, and joins holdout and rolling-window backtests and learned ensembles (panels reject it). Reachable as `forecasts.<name>.methods: [regression_arima]` in the model format (JSON schema updated; `8ball validate` requires regressors and allows regressors in `rolling_windows` for this method only), `8ball forecast --methods regression_arima --regressor NAME [--arima p,d,q]` (prints the error model and a coefficient table with standard errors, z and p; `--json`: `forecast.regression_arima`), MCP `forecast_data` (result `regression_arima`), Python `forecast(methods=["regression_arima"], regressors=...)` and R `eb_forecast(methods = "regression_arima", regressor = ...)`. The desktop app has no UI for it yet (v9 e50; recorded in specs/parity.yaml). docs/guide/forecast.md has a section. Existing forecasts, models and outputs are unchanged.
+
 ## [7.0.0-rc.3] - 2026-12-10
 
 Third draft of v7, published as an unsigned testing prerelease: wine club retention, growth and loyalty points templates and tutorial (e43), checked by three independent reviews that recomputed every result; the value-add template now prices sales on forward NOI; decision tables refuse an out-of-range percentile. All behavioural numbers in the wine club templates are illustrative. Mixed-type cells, array formulas and the lean importer (e36-e38) are still on hold.

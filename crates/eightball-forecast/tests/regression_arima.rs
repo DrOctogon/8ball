@@ -286,3 +286,34 @@ fn default_method_list_is_unchanged() {
     let json = serde_json::to_value(&f).unwrap();
     assert!(json.get("regression_arima").is_none());
 }
+
+/// The Chronos ensemble's holdout score belongs to the partner its forecast uses, which is never
+/// regression with ARIMA errors (it needs the regressors the ensemble does not pass).
+#[test]
+fn holdout_chronos_ensemble_never_pairs_with_it() {
+    if !eightball_tsfm::installed(eightball_forecast::ChronosModel::default()) {
+        eprintln!("skipped: chronos-bolt-tiny is not installed");
+        return;
+    }
+    let (y, regs) = data_with(96, 0.97);
+    let run = |methods: Vec<Method>| {
+        let opts = Options {
+            methods: Some(methods),
+            validation: Validation::Holdout(6),
+            ..options(regs.clone())
+        };
+        let f = forecast(&y, &opts).unwrap();
+        f.ranking
+            .iter()
+            .find(|r| r.method == Method::Ensemble)
+            .map(|r| (r.label.clone(), r.score))
+            .unwrap()
+    };
+    let with = run(vec![
+        Method::ChronosBolt,
+        Method::SingleExponentialSmoothing,
+        Method::RegressionArima,
+    ]);
+    let without = run(vec![Method::ChronosBolt, Method::SingleExponentialSmoothing]);
+    assert_eq!(with, without);
+}

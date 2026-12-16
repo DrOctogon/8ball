@@ -701,13 +701,7 @@ pub fn fit(order: Order, y: &[f64]) -> Option<Arima> {
 
 /// `thorough`: also optimize from a zero start (not only from the CSS estimates).
 fn fit_opts(order: Order, y: &[f64], thorough: bool) -> Option<Arima> {
-    let mut order = order;
-    if order.m <= 1 {
-        order.sp = 0;
-        order.sd = 0;
-        order.sq = 0;
-        order.m = 0;
-    }
+    let order = non_seasonal_if_m1(order);
     let delta = diff_poly(order.d, order.sd, order.m);
     if y.len() <= delta.len() + order.n_coef() + 2 {
         return None;
@@ -750,6 +744,272 @@ fn fit_opts(order: Order, y: &[f64], thorough: bool) -> Option<Arima> {
         loglik: ll,
         aicc: aicc(ll, order.n_coef(), w.len()),
     })
+}
+
+fn non_seasonal_if_m1(mut order: Order) -> Order {
+    if order.m <= 1 {
+        order.sp = 0;
+        order.sd = 0;
+        order.sq = 0;
+        order.m = 0;
+    }
+    order
+}
+
+// ---------------------------------------------------------------------------------------------
+// Regression with ARIMA errors
+
+/// `yₜ = xₜ'β + uₜ` with `uₜ` following `arima` (statsmodels SARIMAX with exog and
+/// `simple_differencing=True`: y and every regressor are differenced before estimation).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RegArima {
+    /// The model of the errors `u = y − Xβ`; its `loglik` and `aicc` are the full model's.
+    pub arima: Arima,
+    pub beta: Vec<f64>,
+    /// Standard errors of β from the numerical Hessian of the log-likelihood (NaN if singular).
+    pub beta_se: Vec<f64>,
+}
+
+/// A regressor has no (finite) value for a forecast period (both 0-based).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MissingFuture {
+    pub regressor: usize,
+    pub period: usize,
+}
+
+/// `y − Xβ` over the history (`x` holds one column per regressor).
+pub fn xreg_errors(y: &[f64], x: &[Vec<f64>], beta: &[f64]) -> Vec<f64> {
+    (0..y.len())
+        .map(|t| y[t] - x.iter().zip(beta).map(|(c, b)| c[t] * b).sum::<f64>())
+        .collect()
+}
+
+/// OLS of `w` on `cols` (plus an intercept when `intercept`): (coefficients, standard errors),
+/// intercept excluded from both.
+fn ols(w: &[f64], cols: &[Vec<f64>], intercept: bool) -> Option<(Vec<f64>, Vec<f64>)> {
+    let one = vec![1.0; w.len()];
+    let mut design: Vec<&[f64]> = cols.iter().map(Vec::as_slice).collect();
+    if intercept {
+        design.insert(0, &one);
+    }
+    let k = design.len();
+    let xtx: Vec<f64> = (0..k * k)
+        .map(|i| {
+            design[i / k]
+                .iter()
+                .zip(design[i % k])
+                .map(|(a, b)| a * b)
+                .sum()
+        })
+        .collect();
+    let mut b: Vec<f64> = design
+        .iter()
+        .map(|c| c.iter().zip(w).map(|(a, b)| a * b).sum())
+        .collect();
+    if !solve(&mut xtx.clone(), &mut b, k) {
+        return None;
+    }
+    let df = w.len().checked_sub(k).filter(|&d| d > 0)? as f64;
+    let s2 = (0..w.len())
+        .map(|t| w[t] - design.iter().zip(&b).map(|(c, bj)| c[t] * bj).sum::<f64>())
+        .map(|e| e * e)
+        .sum::<f64>()
+        / df;
+    let se = (0..k)
+        .map(|j| {
+            let mut e = vec![0.0; k];
+            e[j] = 1.0;
+            solve(&mut xtx.clone(), &mut e, k);
+            (s2 * e[j]).max(0.0).sqrt()
+        })
+        .collect::<Vec<f64>>();
+    let skip = usize::from(intercept);
+    Some((b[skip..].to_vec(), se[skip..].to_vec()))
+}
+
+/// Fit regression with ARIMA errors of the given order by exact maximum likelihood (ARMA
+/// coefficients, mean and β jointly). Without regressors this is [`fit`]. `None` if the data
+/// are too short, non-finite, or the regressors are collinear after differencing.
+pub fn fit_xreg(order: Order, y: &[f64], x: &[Vec<f64>]) -> Option<RegArima> {
+    if x.is_empty() {
+        return fit(order, y).map(|arima| RegArima {
+            arima,
+            beta: vec![],
+            beta_se: vec![],
+        });
+    }
+    for c in x {
+        assert_eq!(c.len(), y.len(), "regressor length must match the series");
+    }
+    if x.iter().flatten().chain(y).any(|v| !v.is_finite()) {
+        return None;
+    }
+    let order = non_seasonal_if_m1(order);
+    let nb = x.len();
+    let delta = diff_poly(order.d, order.sd, order.m);
+    if y.len() <= delta.len() + order.n_coef() + nb + 2 {
+        return None;
+    }
+    let w = difference(y, &delta);
+    let xd: Vec<Vec<f64>> = x.iter().map(|c| difference(c, &delta)).collect();
+    let (b0, se0) = ols(&w, &xd, order.constant)?;
+    // β = b0 + scale · coordinate keeps the optimizer's coordinates near unit size.
+    let scale: Vec<f64> = se0
+        .iter()
+        .map(|s| if s.is_finite() && *s > 0.0 { *s } else { 1.0 })
+        .collect();
+    let z0 = xreg_errors(&w, &xd, &b0);
+    let lay = layout_for(order, &z0);
+    let dim = lay.dim();
+    let m = order.m;
+    let beta_of =
+        |x: &[f64]| -> Vec<f64> { (0..nb).map(|j| b0[j] + scale[j] * x[dim + j]).collect() };
+    let negll = |x: &[f64]| {
+        let (ar, ma, sar, sma, mean) = lay.unpack(&x[..dim]);
+        let ssm = Ssm::new(&full_ar(&ar, &sar, m), &full_ma(&ma, &sma, m));
+        let z = xreg_errors(&w, &xd, &beta_of(x));
+        let ll = concentrated(&filter(&ssm, &z, mean)).0;
+        if ll.is_finite() { -ll } else { f64::INFINITY }
+    };
+    let mut starts = vec![vec![0.0; dim + nb]];
+    if let Some((mut s, _)) = fit_css(order, &z0, 0) {
+        s.resize(dim + nb, 0.0);
+        starts.insert(0, s);
+    }
+    let (xh, v) = starts
+        .iter()
+        .map(|s| minimize(negll, s))
+        .min_by(|a, b| a.1.total_cmp(&b.1))?;
+    if !v.is_finite() {
+        return None;
+    }
+    let beta = beta_of(&xh);
+    let (ar, ma, sar, sma, mean) = lay.unpack(&xh[..dim]);
+    let ssm = Ssm::new(&full_ar(&ar, &sar, m), &full_ma(&ma, &sma, m));
+    let (ll, s2) = concentrated(&filter(&ssm, &xreg_errors(&w, &xd, &beta), mean));
+    // β block of the inverse Hessian. The ARMA transform is a separate block of the Jacobian, so
+    // it does not change the β block; the concentrated (profile) likelihood gives the same block.
+    let cov = inverse_hessian(&negll, &xh);
+    let beta_se = (0..nb)
+        .map(|j| {
+            let c = cov
+                .as_ref()
+                .map_or(f64::NAN, |c| c[(dim + j) * (dim + nb) + dim + j]);
+            if c > 0.0 {
+                scale[j] * c.sqrt()
+            } else {
+                f64::NAN
+            }
+        })
+        .collect();
+    Some(RegArima {
+        arima: Arima {
+            order,
+            ar,
+            ma,
+            sar,
+            sma,
+            mean,
+            sigma2: s2,
+            loglik: ll,
+            aicc: aicc(ll, order.n_coef() + nb, w.len()),
+        },
+        beta,
+        beta_se,
+    })
+}
+
+/// Inverse of the central-difference Hessian of `f` at `x` (row-major), if it is invertible.
+fn inverse_hessian(f: &impl Fn(&[f64]) -> f64, x: &[f64]) -> Option<Vec<f64>> {
+    let d = x.len();
+    let h = 1e-4;
+    let at = |i: usize, si: f64, j: usize, sj: f64| {
+        let mut p = x.to_vec();
+        p[i] += si * h;
+        p[j] += sj * h;
+        f(&p)
+    };
+    let mut hess = vec![0.0; d * d];
+    for i in 0..d {
+        for j in i..d {
+            let v = (at(i, 1.0, j, 1.0) - at(i, 1.0, j, -1.0) - at(i, -1.0, j, 1.0)
+                + at(i, -1.0, j, -1.0))
+                / (4.0 * h * h);
+            hess[i * d + j] = v;
+            hess[j * d + i] = v;
+        }
+    }
+    let mut inv = vec![0.0; d * d];
+    for j in 0..d {
+        let mut e = vec![0.0; d];
+        e[j] = 1.0;
+        if !solve(&mut hess.clone(), &mut e, d) {
+            return None;
+        }
+        for i in 0..d {
+            inv[i * d + j] = e[i];
+        }
+    }
+    Some(inv)
+}
+
+/// `xₜ'β` for the first `h` future periods, or the first missing regressor value.
+fn future_xbeta(x_future: &[Vec<f64>], beta: &[f64], h: usize) -> Result<Vec<f64>, MissingFuture> {
+    for (j, c) in x_future.iter().enumerate() {
+        if let Some(period) = (0..h).find(|&i| !c.get(i).is_some_and(|v| v.is_finite())) {
+            return Err(MissingFuture {
+                regressor: j,
+                period,
+            });
+        }
+    }
+    Ok((0..h)
+        .map(|i| x_future.iter().zip(beta).map(|(c, b)| c[i] * b).sum())
+        .collect())
+}
+
+/// Forecast `h` steps given the regressors' history `x` and their future values `x_future`
+/// (forecast variance treats β as known, as statsmodels does).
+pub fn forecast_xreg(
+    model: &RegArima,
+    y: &[f64],
+    x: &[Vec<f64>],
+    x_future: &[Vec<f64>],
+    h: usize,
+) -> Result<ArimaForecast, MissingFuture> {
+    let xf = future_xbeta(x_future, &model.beta, h)?;
+    let u = xreg_errors(y, x, &model.beta);
+    let mut fc = forecast(&model.arima, &u, h);
+    // In-sample: fitted u plus xₜ'β = yₜ − uₜ.
+    for ((f, a), b) in fc.fitted.iter_mut().zip(y).zip(&u) {
+        *f += a - b;
+    }
+    fc.forecast.iter_mut().zip(&xf).for_each(|(f, v)| *f += v);
+    Ok(fc)
+}
+
+/// Simulated paths (as [`paths`]) given future regressor values.
+pub fn paths_xreg(
+    model: &RegArima,
+    y: &[f64],
+    x: &[Vec<f64>],
+    x_future: &[Vec<f64>],
+    h: usize,
+    n_paths: usize,
+    seed: u64,
+) -> Result<Vec<Vec<f64>>, MissingFuture> {
+    let xf = future_xbeta(x_future, &model.beta, h)?;
+    let mut out = paths(
+        &model.arima,
+        &xreg_errors(y, x, &model.beta),
+        h,
+        n_paths,
+        seed,
+    );
+    for p in &mut out {
+        p.iter_mut().zip(&xf).for_each(|(v, b)| *v += b);
+    }
+    Ok(out)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1003,6 +1263,7 @@ fn inverse_diff(delta: &[f64], h: usize) -> Vec<f64> {
     c
 }
 
+#[derive(Debug)]
 pub struct ArimaForecast {
     /// One-step in-sample predictions of y (NaN for the first deg δ points).
     pub fitted: Vec<f64>,

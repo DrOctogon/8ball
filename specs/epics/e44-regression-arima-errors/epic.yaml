@@ -11,7 +11,7 @@ stories:
     title: "Engine — fit regression with ARIMA errors for a fixed order: yₜ = xₜ'β + uₜ, uₜ seasonal ARIMA (with mean/drift); exact likelihood on the differenced series and regressors; coefficients with standard errors; forecasts, standard errors and simulated paths given future regressor values; error when future values are missing"
     bcps: 3
     delta: ADDED
-    status: in progress
+    status: done
     depends_on: []
   - id: e44s02
     title: "Automatic order with regressors (differencing chosen on the regression residuals, stepwise search as auto-ARIMA) and a method `regression_arima` in the forecast method list: uses the series' regressors, lagged regressors and events; joins backtests, learned ensembles and panels; clear error for missing future regressor values"
@@ -46,3 +46,13 @@ design: |
   forecast of u; forecast variance ignores β uncertainty, as statsmodels does. Coefficient
   standard errors from the numerical Hessian of the concentrated log-likelihood (the profile
   likelihood gives the same β block as the full observed information).
+
+handoff: |
+  e44s01 (2026-12-10): arima::fit_xreg / forecast_xreg / paths_xreg / xreg_errors, RegArima,
+  MissingFuture in crates/eightball-forecast/src/arima.rs; tests/arima_xreg.rs against
+  oracles/fixtures/arima_xreg.json (6 cases: AR(1)+mean with 2 regressors, ARMA(1,1), (0,1,1),
+  (1,1,0) with drift, seasonal (1,0,0)(0,1,1)12, airline with an event dummy). Log-likelihood,
+  β (< 1e-3 SE) and β SE (< 1e-4 relative) match; forecasts and d=D=0 forecast SEs to 1e-6. The
+  default statsmodels L-BFGS stopped 0.013 log-likelihood short on the demand case, so the
+  generator polishes with Nelder-Mead and BFGS. No caller uses it yet (e44s02 wires it in);
+  existing ARIMA code paths unchanged apart from factoring out non_seasonal_if_m1.

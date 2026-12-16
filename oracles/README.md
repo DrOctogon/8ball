@@ -7,6 +7,7 @@ JSON in `fixtures/`; Python is only needed to regenerate them.
 |---|---|---|---|
 | `gen_distributions.py` | SciPy | `fixtures/distributions.json` | `eightball-model` (syntax/coverage), `eightball-stats` (M1: pdf/cdf/ppf/moments) |
 | `gen_dists_e18.py` | SciPy (`johnsonsu`, `gaussian_kde`, brentq for KDE and mixture quantiles, `johnsonsu.fit`) | `fixtures/dists_e18.json` | `eightball-stats` Johnson SU, kernel density and mixtures (pdf/cdf/ppf/moments to 1e-10) and Johnson SU fitting; `eightball-model` syntax (`uv run --with scipy --with numpy python oracles/gen_dists_e18.py`) |
+| `gen_arima_xreg.py` | statsmodels SARIMAX with exog (`simple_differencing=True`, `cov_type="approx"`, Nelder-Mead + BFGS polish) | `fixtures/arima_xreg.json` | `eightball-forecast` regression with ARIMA errors: likelihood, β and standard errors, forecasts given future regressors (`uv run oracles/gen_arima_xreg.py`) |
 | `gen_garch.py` | arch (GARCH(1,1), constant mean, normal) | `fixtures/garch.json`, `templates/data/garch-returns.csv` | `eightball-forecast` GARCH estimator |
 | `gen_risk.py` | empyrical-reloaded (VaR, CVaR), numpy (max drawdown) | `fixtures/risk.json` | `eightball-stats` tail risk |
 | `gen_stats.py` | SciPy (t, rank, ANOVA, chi-square, correlation tests; Shapiro-Wilk, Levene) | `fixtures/stats.json` | `eightball-stats` inference |

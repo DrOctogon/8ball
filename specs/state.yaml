@@ -18,7 +18,8 @@ handoff:
   v7: "e39 six nail-industry templates (gel launch tree, salon unit economics w/ BLS OEWS 39-5092, press-on DTC, shade seasonality w/ synthetic sales, expansion scenarios, TPO reformulation per Regulation (EU) 2025/877). PRs #74-#75."
   v7_rc2: "e40 winery + functional beverage (10 templates, 2 tutorials), e41 real estate residential + commercial (10 templates, 2 tutorials + index, deal memos; FHFA HPI instead of copyrighted Case-Shiller; not investment advice, guidance in a future version), e42 decision analysis (5 da-* templates, 5 tutorials + index). Each independently reviewed. PRs #77-#80. Value-add template now prices exits on forward NOI (approved 2026-12-09; was current-year NOI)."
   v8: "Scope drafted 2026-12-10 (SCOPE_LATEST.yaml; v7 scope kept as SCOPE_v7.yaml): e44 regression with ARIMA errors, e45 event impact analysis."
-  next_skill: e44s01 (v8 approved 2026-12-10); e36-e38 (v7) still awaiting approval
+  e44s01: "Regression with ARIMA errors engine (arima::fit_xreg etc.) matches statsmodels SARIMAX exog on 6 cases (2026-12-10), branch feat/e44-regression-arima-errors."
+  next_skill: e44s02 (auto order with regressors, regression_arima method); e36-e38 (v7) still awaiting approval
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf
   - docs/reference/MonteCarloSimulationinCrystal_Ball_7.3_UK.pdf

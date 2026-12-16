@@ -9,8 +9,11 @@ export type FormatOpts = { format?: string; digits?: number; currency?: string }
 const symbols = new Map<string, string>();
 /** "USD" → "$", "EUR" → "€"; no currency given means "$" (the engine's historical default); unknown codes print as the code. */
 export function currencySymbol(code?: string): string {
-  // `units.currency` is free text ("USD millions"): the leading ISO 4217 code picks the symbol. Anything else keeps "$".
-  code = code?.match(/^[A-Za-z]{3}\b/)?.[0].toUpperCase();
+  // `units.currency` is free text ("USD millions", "Mio EUR", "€"): a leading symbol wins, else the first
+  // ISO 4217-looking token (uppercase, or a lowercase leading one) picks the symbol. Anything else keeps "$".
+  const sym = code?.match(/^\p{Sc}+/u)?.[0];
+  if (sym) return sym;
+  code = (code?.match(/\b[A-Z]{3}\b/) ?? code?.match(/^[a-z]{3}\b/i))?.[0].toUpperCase();
   if (!code) return "$";
   let s = symbols.get(code);
   if (s === undefined) {
@@ -32,10 +35,16 @@ export function currencyOf(model: { [section: string]: unknown } | null | undefi
 }
 
 const sign = (negative: boolean) => (negative ? MINUS : "");
-const group = (a: number, min: number, max: number) => a.toLocaleString(undefined, { minimumFractionDigits: min, maximumFractionDigits: max });
+let locale: string | undefined; // undefined = the user's locale
+/** Pin the number locale (tests; or a future in-app setting). */
+export const setLocale = (l: string | undefined) => {
+  locale = l;
+};
+const group = (a: number, min: number, max: number) => a.toLocaleString(locale, { minimumFractionDigits: min, maximumFractionDigits: max });
 
 /** Decimals for a column or series, set once from its values (format and spread), not value by value. */
 export function digitsFor(values: readonly (number | null | undefined)[], format?: string): number {
+  if (format === "integer") return 0;
   const v = values.filter((x): x is number => typeof x === "number" && Number.isFinite(x));
   if (!v.length) return format === "percent" ? 1 : 0;
   const maxAbs = Math.max(...v.map(Math.abs));
@@ -44,7 +53,7 @@ export function digitsFor(values: readonly (number | null | undefined)[], format
   const fine = spread > 0 ? Math.min(6, Math.max(0, Math.ceil(-Math.log10(spread)) + 1)) : 0;
   if (format === "percent") return Math.max(1, Math.min(4, fine - 2));
   if (v.every(Number.isInteger)) return 0; // integer-aware: counts and discrete assumptions never grow ".00"
-  if (format === "currency") return Math.max(maxAbs >= 100 ? 0 : 2, fine);
+  if (format === "currency") return fine ? Math.max(2, fine) : maxAbs >= 100 ? 0 : 2; // whole units, or at least cents
   const base = maxAbs >= 1000 ? 0 : maxAbs >= 100 ? 1 : maxAbs >= 1 ? 2 : 4;
   return Math.max(base, fine);
 }
@@ -59,16 +68,26 @@ export function fmt(v: number | null | undefined, opts: FormatOpts = {}): string
   if (format === "percent") {
     const d = opts.digits ?? 1;
     const r = Number((a * 100).toFixed(d)); // a value that rounds to 0 prints without a sign
-    return `${sign(v < 0 && r !== 0)}${group(r, d, d)}%`;
+    return `${sign(v < 0 && r !== 0)}${r.toFixed(d)}%`; // ungrouped, as before
   }
-  if (v === 0) return `${prefix}0`;
-  if (a >= 1e15 || a < 1e-6) return `${sign(v < 0)}${prefix}${Math.abs(v).toExponential(3)}`;
+  if (v === 0) {
+    const z = opts.digits ?? 0;
+    return `${prefix}${group(0, z, z)}`;
+  }
+  // Without column digits, tiny values keep the exponent form (a p-value of 2e-5 must not read 0.0000).
+  if (a >= 1e15 || (opts.digits == null && a < 1e-3)) return `${sign(v < 0)}${a.toExponential(3).replace("-", MINUS)}`;
   const d = opts.digits ?? (a >= 1000 ? 0 : a >= 100 ? 1 : a >= 1 ? 2 : 4) // per-value fallback; columns should pass digits from digitsFor;
   const r = Number(a.toFixed(d));
   return `${sign(v < 0 && r !== 0)}${prefix}${group(r, d, d)}`;
 }
 
 export const pct = (v: number | null | undefined, digits = 1, opts: Omit<FormatOpts, "format" | "digits"> = {}) => fmt(v, { ...opts, format: "percent", digits });
+
+/** Decimals needed to print `x` exactly, ignoring float noise (7.000000000000001 → 0), at most 6. */
+const tickDigits = (x: number) => {
+  const s = Number(x.toPrecision(10)).toFixed(6).replace(/0+$/, "");
+  return s.endsWith(".") ? 0 : s.length - s.indexOf(".") - 1;
+};
 
 const compactNf = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
@@ -91,9 +110,10 @@ export function formatterFor(values: readonly (number | null | undefined)[], opt
     digits,
     value: (v) => fmt(v, o),
     axis: (v) => {
-      if (opts.format === "percent") return fmt(v, { ...o, digits: Math.min(digits, Number.isInteger(v * 100) ? 0 : digits) });
+      // Decimals come from the tick itself, so 0, 0.2, 0.4 never collapse to 0, 0, 0 and 0.025 stays 0.025.
+      if (opts.format === "percent") return fmt(v, { ...opts, digits: tickDigits(v * 100) });
       const a = Math.abs(v);
-      if (a < 1000) return fmt(v, { ...opts, digits: Number.isInteger(v) ? 0 : Math.min(digits, 2) });
+      if (a < 1000) return fmt(v, { ...opts, digits: tickDigits(v) });
       const prefix = opts.format === "currency" ? currencySymbol(opts.currency) : "";
       return `${sign(v < 0)}${prefix}${compactNf.format(a)}`;
     },
@@ -101,7 +121,7 @@ export function formatterFor(values: readonly (number | null | undefined)[], opt
 }
 
 /** A p-value as the engine's readings print it. */
-export const pValue = (p: number) => (p < 1e-4 ? p.toExponential(2) : p.toFixed(4));
+export const pValue = (p: number) => (p < 1e-4 ? p.toExponential(2).replace("-", MINUS) : p.toFixed(4));
 
 type Named = { [section: string]: unknown } | null | undefined;
 const SECTIONS = ["outputs", "assumptions", "formulas", "inputs", "decisions"] as const;
@@ -119,4 +139,11 @@ export function labelOf(model: Named, id: string): string | undefined {
 export function displayName(model: Named, id: string): { primary: string; secondary?: string } {
   const label = labelOf(model, id);
   return label && label !== id ? { primary: label, secondary: id } : { primary: id };
+}
+
+/** The format a decision-table statistic prints in: probabilities as percent, unitless and count statistics plain, the rest in the output's own format. */
+export function statFormat(stat: string, outputFormat?: string): string | undefined {
+  if (stat.startsWith("prob_")) return "percent";
+  if (["cpk", "z_total", "defects_ppm", "variance"].includes(stat)) return undefined;
+  return outputFormat;
 }

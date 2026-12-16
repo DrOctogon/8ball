@@ -596,7 +596,7 @@ pub fn cmd(a: Args, as_json: bool) -> ExitCode {
     if let Some(r) = &f.regression_arima {
         let m = &r.arima;
         println!(
-            "\n  errors: {} · ar {:?} ma {:?} sar {:?} sma {:?} mean {:.4} · sigma2 {:.4} · log-likelihood {:.2} · AICc {:.2}",
+            "\n  errors: {} · ar {:.4?} ma {:.4?} sar {:.4?} sma {:.4?} mean {:.4} · sigma2 {:.4} · log-likelihood {:.2} · AICc {:.2}",
             f.best.label, m.ar, m.ma, m.sar, m.sma, m.mean, m.sigma2, m.loglik, m.aicc
         );
         println!(

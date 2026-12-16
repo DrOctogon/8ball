@@ -2780,7 +2780,7 @@
           ]
         },
         "regressors": {
-          "description": "Independent variables for multiple linear regression (Predictor's X's). Each is\nforecast with its own best method; the regression competes with the other methods.",
+          "description": "Independent variables for multiple linear regression or regression with ARIMA errors\n(Predictor's X's). Each is forecast with its own best method; the regression competes\nwith the other methods.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/RegressorSpec"

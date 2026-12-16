@@ -107,6 +107,38 @@ fn regressor_from_another_entry_is_joined_by_date() {
     assert!(alignment_warnings(&joined, Some(&d)).is_empty());
 }
 
+#[test]
+fn regression_arima_model_forecast_honours_the_fixed_order() {
+    let d = dir("regarima");
+    let mut csv = String::from("month,sales,price\n");
+    let mut u = 0.0;
+    for i in 0..48 {
+        u = 0.7 * u + f64::from((i * 37) % 11) - 5.0;
+        let price = 10.0 + f64::from((i * 5) % 7);
+        csv.push_str(&format!(
+            "{}-{:02}-01,{},{price}\n",
+            2020 + i / 12,
+            i % 12 + 1,
+            300.0 - 8.0 * price + u
+        ));
+    }
+    write(&d, "s.csv", csv);
+    let m = model(
+        "  sales: { source: s.csv, time: month, value: sales }\n  price: { source: s.csv, time: month, value: price }\n",
+        "{ series: sales, horizon: 3, methods: [regression_arima], arima: { order: [1, 0, 0], constant: true }, regressors: [{ series: price }] }",
+    );
+    assert!(paths(&m, &d).iter().all(|p| p.len() == 3));
+    let run = run_forecasts(&m, Some(&d), 11)
+        .unwrap()
+        .remove("fc")
+        .unwrap();
+    assert!(
+        run.summary.method.contains("ARIMA(1,0,0) errors"),
+        "{}",
+        run.summary.method
+    );
+}
+
 fn dated(labels: &[&str], values: &[f64]) -> Series {
     Series {
         name: "x".into(),

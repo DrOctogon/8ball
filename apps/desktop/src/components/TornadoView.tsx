@@ -65,7 +65,8 @@ export function TornadoView({ text, path, model, selected, onSelect }: { text: s
   const ends = out?.bars.flatMap((b) => b.points.map((p) => p.output)).concat(out.base, ...out.bars.map((b) => b.swing)) ?? [];
   const fo = formatterFor(ends, { format, currency });
   const f = fo.value;
-  const fi = formatterFor(out?.bars.flatMap((b) => b.points.map((p) => p.input)) ?? []);
+  // Inputs have their own units, so each row gets its own decimals (0.44 → 0.56 beside 250 → 450).
+  const fi = (b: { points: { input: number }[] }) => formatterFor(b.points.map((p) => p.input));
   const c = themeColors();
   // Chart names: the label, falling back to the id where two labels collide (ECharts merges equal names).
   const labels = out?.bars.map((b) => displayName(model, b.assumption).primary) ?? [];
@@ -113,7 +114,7 @@ export function TornadoView({ text, path, model, selected, onSelect }: { text: s
       tooltip: {
         formatter: (p: { dataIndex: number }) => {
           const b = bars[p.dataIndex];
-          const lines = b.points.map((q) => `P${Math.round(q.percentile * 100)}: input ${fi.value(q.input)} → ${f(q.output)}`);
+          const lines = b.points.map((q) => `P${Math.round(q.percentile * 100)}: input ${fi(b).value(q.input)} → ${f(q.output)}`);
           return `<b>${nameOf(b.assumption)}</b><br/>${lines.join("<br/>")}<br/>swing ${f(b.swing)}`;
         },
       },
@@ -178,7 +179,7 @@ export function TornadoView({ text, path, model, selected, onSelect }: { text: s
             {out.bars.map((b) => (
               <tr key={b.assumption}>
                 <td>{displayName(model, b.assumption).primary}{displayName(model, b.assumption).secondary && <> <code className="muted">{b.assumption}</code></>}</td>
-                <td className="num">{fi.value(b.points[0].input)} → {fi.value(b.points[b.points.length - 1].input)}</td>
+                <td className="num">{fi(b).value(b.points[0].input)} → {fi(b).value(b.points[b.points.length - 1].input)}</td>
                 <td className="num">{f(b.points[0].output)}</td>
                 <td className="num">{f(b.points[b.points.length - 1].output)}</td>
                 <td className="num">{f(b.swing)}</td>

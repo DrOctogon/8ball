@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, errorText, type Frontier, type FrontierProgress, type Model, type OptCandidate, type OptimizeView as View } from "../api";
 import { Chart, themeColors } from "./Chart";
 import { Help } from "./Help";
-import { fmt } from "../format";
+import { fmt, formatterFor } from "../format";
 import { Banner, ChartFrame, Stat } from "./ui";
 
 type Props = { text: string; path: string | null; model: Model | null; errors: number; onApply: (text: string) => void; onChange: (m: Model) => void };
@@ -236,6 +236,8 @@ function FrontierPanel({ frontier }: { frontier: Frontier }) {
     yAxis: { ...axis, name: first },
     series: [{ name: "Frontier", type: "line", symbolSize: 8, lineStyle: { color: c.forecast, width: 2 }, itemStyle: { color: c.forecast }, data }],
   };
+  const f0 = formatterFor(frontier.points.map((p) => p.objectives[0]));
+  const f1 = formatterFor(frontier.points.map((p) => p.objectives[1]));
   return (
     <div className="panel frontier">
       <b>{frontier.cancelled ? "Partial efficient frontier" : "Efficient frontier"} ({frontier.points.length} points)</b>
@@ -253,8 +255,8 @@ function FrontierPanel({ frontier }: { frontier: Frontier }) {
         <tbody>
           {frontier.points.map((p, i) => (
             <tr key={i}>
-              <td className="num">{fmt(p.objectives[0])}</td>
-              <td className="num">{fmt(p.objectives[1])}</td>
+              <td className="num">{f0.value(p.objectives[0])}</td>
+              <td className="num">{f1.value(p.objectives[1])}</td>
               <td>{Object.entries(p.decisions).map(([k, v]) => `${k}=${fmt(v)}`).join(", ")}</td>
             </tr>
           ))}
@@ -288,6 +290,8 @@ function SolutionTable({
     return idx.slice(0, 40);
   }, [r, view.objectives]);
   const names = Object.keys(r.candidates[0]?.decisions ?? {});
+  // One scale per objective column over every candidate shown.
+  const fobj = view.objectives.map((_, k) => formatterFor(rows.map((i) => r.candidates[i].objectives[k])));
   return (
     <div className="panel">
       <b>{r.pareto?.length ? `Pareto front (${r.pareto.length})` : "Top candidates"}</b>
@@ -307,7 +311,7 @@ function SolutionTable({
               <tr key={i} className={`${i === r.best ? "best" : ""} ${i === picked ? "picked" : ""}`} onClick={() => onPick(i)}>
                 <td>{c.id}</td>
                 {names.map((n) => <td key={n}>{decisionText(n, c.decisions[n])}</td>)}
-                {c.objectives.map((v, k) => <td key={k} className="num">{fmt(v)}</td>)}
+                {c.objectives.map((v, k) => <td key={k} className="num">{fobj[k].value(v)}</td>)}
                 <td className="muted">{c.feasible ? (c.refined ? `${c.trials} trials` : "") : "infeasible"}</td>
               </tr>
             );

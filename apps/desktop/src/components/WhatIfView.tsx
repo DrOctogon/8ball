@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, errorText, type Model } from "../api";
-import { currencyOf, displayName, fmt, formatterFor } from "../format";
+import { currencyOf, displayName, fmt, formatterFor, statFormat } from "../format";
 import { Banner } from "./ui";
 
 type Props = { text: string; path: string | null; model: Model | null; errors: number };
@@ -98,14 +98,14 @@ function DecisionTablePanel({ text, path, model, errors }: Props) {
         <label className="field inline compact">
           <span>Decision</span>
           <select value={v1} onChange={(e) => setFirst(e.target.value)} aria-label="First decision">
-            {names.map((n) => <option key={n}>{n}</option>)}
+            {names.map((n) => <option key={n} value={n}>{displayName(model, n).primary}</option>)}
           </select>
         </label>
         <label className="field inline compact">
           <span>Across</span>
           <select value={v2} onChange={(e) => setSecond(e.target.value)} aria-label="Second decision">
             <option value="">— none —</option>
-            {names.filter((n) => n !== v1).map((n) => <option key={n}>{n}</option>)}
+            {names.filter((n) => n !== v1).map((n) => <option key={n} value={n}>{displayName(model, n).primary}</option>)}
           </select>
         </label>
         <label className="field inline compact">
@@ -121,7 +121,7 @@ function DecisionTablePanel({ text, path, model, errors }: Props) {
         <label className="field inline compact">
           <span>Output</span>
           <select value={out} onChange={(e) => setOutput(e.target.value)} aria-label="Table output">
-            {outputs.map((o) => <option key={o}>{o}</option>)}
+            {outputs.map((o) => <option key={o} value={o}>{displayName(model, o).primary}</option>)}
           </select>
         </label>
         <label className="field inline compact">
@@ -150,12 +150,12 @@ function DecisionTablePanel({ text, path, model, errors }: Props) {
         <button className="primary" onClick={run} disabled={busy || errors > 0 || !out}>{busy ? "Simulating…" : "Run table"}</button>
       </div>
       {error && <Banner tone="bad"><pre>{error}</pre></Banner>}
-      {table && <TableResult table={table} minimize={minimize} label={label} format={model?.outputs?.[table.output]?.format} currency={currencyOf(model)} />}
+      {table && <TableResult table={table} minimize={minimize} label={label} format={statFormat(table.stat.stat, model?.outputs?.[table.output]?.format)} outputLabel={displayName(model, table.output).primary} currency={currencyOf(model)} />}
     </section>
   );
 }
 
-function TableResult({ table, minimize, label, format, currency }: { table: DecisionTable; minimize: boolean; label: (name: string, v: number) => string; format?: string; currency?: string }) {
+function TableResult({ table, minimize, label, format, currency, outputLabel }: { table: DecisionTable; minimize: boolean; label: (name: string, v: number) => string; format?: string; currency?: string; outputLabel: string }) {
   const [rowVar, colVar] = table.variables;
   const finite = table.cells.flat().filter((x): x is number => x != null && Number.isFinite(x));
   const lo = Math.min(...finite), hi = Math.max(...finite);
@@ -173,7 +173,7 @@ function TableResult({ table, minimize, label, format, currency }: { table: Deci
     <>
       <div className="lead-line">
         Best: {Object.entries(table.best).map(([k, v]) => `${k} = ${label(k, v)}`).join(", ")} → <b data-testid="decision-best">{fo.value(table.best_value)}</b>
-        <span className="muted" style={{ fontWeight: 400 }}> · {statText} of {table.output} · {table.trials.toLocaleString()} trials per cell</span>
+        <span className="muted" style={{ fontWeight: 400 }}> · {statText} of {outputLabel} · {table.trials.toLocaleString()} trials per cell</span>
       </div>
       <table className="sobol decision-table" aria-label="Decision table">
         <thead>
@@ -237,7 +237,7 @@ function TwoDPanel({ text, path, model, errors }: Props) {
             <legend className="muted">Uncertainty assumptions (fixed within each inner simulation; the rest is variability)</legend>
             {assumptions.map((a) => (
               <label key={a} className="check">
-                <input type="checkbox" checked={chosen.includes(a)} onChange={(e) => setUncertain(e.target.checked ? [...chosen, a] : chosen.filter((x) => x !== a))} /> {a}
+                <input type="checkbox" checked={chosen.includes(a)} onChange={(e) => setUncertain(e.target.checked ? [...chosen, a] : chosen.filter((x) => x !== a))} /> {displayName(model, a).primary}{displayName(model, a).secondary && <> <code className="muted">{a}</code></>}
               </label>
             ))}
           </fieldset>

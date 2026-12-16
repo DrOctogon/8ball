@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText, type Model } from "../api";
-import { fmt } from "../format";
+import { fmt, formatterFor } from "../format";
 import { Banner } from "./ui";
 
 type Props = { text: string; path: string | null; model: Model | null; errors: number; onChange: (m: Model) => void };
@@ -152,6 +152,9 @@ export function TreeView({ text, path, model, errors, onChange }: Props) {
       }
     });
 
+  // Columns share one scale: branch probabilities, and the EVPI values.
+  const fp = formatterFor(res?.sensitivity.flatMap((s) => [s.p, s.stable_from, s.stable_to, ...s.break_even.map((b) => b.p)]) ?? []);
+  const fe = formatterFor([res?.evpi.overall, ...(res?.evpi.nodes.map((e) => e.evpi) ?? [])]);
   return (
     <div className="output-view tree-view" data-testid="tree-view">
       <section className="panel">
@@ -300,10 +303,10 @@ export function TreeView({ text, path, model, errors, onChange }: Props) {
               {res.sensitivity.map((s) => (
                 <tr key={`${s.node}:${s.branch}`}>
                   <td>{s.node} → {s.child}</td>
-                  <td className="num">{fmt(s.p)}</td>
-                  <td className="num">{fmt(s.stable_from)}</td>
-                  <td className="num">{fmt(s.stable_to)}</td>
-                  <td>{s.break_even.map((b) => `${fmt(b.p)}: ${b.changes.map((c) => `${c.node} ${c.from ?? "(not reached)"} → ${c.to ?? "(not reached)"}`).join(", ")}`).join("; ") || "never"}</td>
+                  <td className="num">{fp.value(s.p)}</td>
+                  <td className="num">{fp.value(s.stable_from)}</td>
+                  <td className="num">{fp.value(s.stable_to)}</td>
+                  <td>{s.break_even.map((b) => `${fp.value(b.p)}: ${b.changes.map((c) => `${c.node} ${c.from ?? "(not reached)"} → ${c.to ?? "(not reached)"}`).join(", ")}`).join("; ") || "never"}</td>
                 </tr>
               ))}
             </tbody>
@@ -312,8 +315,8 @@ export function TreeView({ text, path, model, errors, onChange }: Props) {
           <table className="sobol" aria-label="EVPI">
             <thead><tr><th scope="col">Chance node</th><th scope="col" className="num">EVPI</th></tr></thead>
             <tbody>
-              {res.evpi.overall != null && <tr><td>every chance node (taken as independent)</td><td className="num" data-testid="evpi-overall">{fmt(res.evpi.overall)}</td></tr>}
-              {res.evpi.nodes.map((e) => <tr key={e.node}><td>{e.node}</td><td className="num">{fmt(e.evpi)}</td></tr>)}
+              {res.evpi.overall != null && <tr><td>every chance node (taken as independent)</td><td className="num" data-testid="evpi-overall">{fe.value(res.evpi.overall)}</td></tr>}
+              {res.evpi.nodes.map((e) => <tr key={e.node}><td>{e.node}</td><td className="num">{fe.value(e.evpi)}</td></tr>)}
             </tbody>
           </table>
           {res.warnings?.map((w) => <p key={w} className="hint">{w}</p>)}

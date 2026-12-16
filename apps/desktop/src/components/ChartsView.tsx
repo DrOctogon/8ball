@@ -45,7 +45,9 @@ export function ChartsView({ model, result }: { model: Model | null; result: Sim
 
   const overlayOption = useMemo(() => {
     if (!overlay || overlay.edges.length < 2) return null;
-    const ox = formatterFor(overlay.edges, { format: model?.outputs?.[picked[0]]?.format, currency });
+    // One shared axis: use the outputs' format only when they all agree, otherwise plain numbers.
+    const formats = new Set(picked.map((n) => model?.outputs?.[n]?.format));
+    const ox = formatterFor(overlay.edges, { format: formats.size === 1 ? [...formats][0] : undefined, currency });
     const mids = overlay.edges.slice(0, -1).map((e, i) => (e + overlay.edges[i + 1]) / 2);
     return {
       animation: false,

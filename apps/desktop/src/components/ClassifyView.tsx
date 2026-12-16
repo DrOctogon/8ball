@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { api, errorText, isTauri } from "../api";
-import { fmt, pct } from "../format";
+import { fmt, formatterFor, pct } from "../format";
 import { Banner } from "./ui";
 
 /** `classify_items` row (crates/eightball-forecast/src/classify.rs `ItemClass`); `cv` is null when infinite. */
@@ -109,6 +109,8 @@ export function ClassifyView() {
       return dir * (typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b)));
     });
   }, [rows, sort]);
+  const fTotal = formatterFor((rows ?? []).map((r) => r.total));
+  const fMean = formatterFor((rows ?? []).map((r) => r.mean));
 
   const cutField = (k: keyof typeof CUTOFFS, label: string) => (
     <label className="field inline compact">
@@ -189,10 +191,10 @@ export function ClassifyView() {
                     <td>{r.id}</td>
                     <td>{r.abc}</td>
                     <td>{r.xyz}</td>
-                    <td className="num">{fmt(r.total)}</td>
+                    <td className="num">{fTotal.value(r.total)}</td>
                     <td className="num">{pct(r.share)}</td>
                     <td className="num">{pct(r.cumulative_share)}</td>
-                    <td className="num">{fmt(r.mean)}</td>
+                    <td className="num">{fMean.value(r.mean)}</td>
                     <td className="num">{r.cv == null ? "∞" : fmt(r.cv, { digits: 3 })}</td>
                     <td>{r.demand?.class ?? ""}</td>
                   </tr>

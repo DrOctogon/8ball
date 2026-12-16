@@ -1,0 +1,16 @@
+epic_id: e47
+slug: numbers-and-foundation
+title: Numbers and names an analyst trusts, on a small design foundation
+status: in progress (2026-12-16)
+scope_ref: specs/product/SCOPE_v9.yaml#e47
+evidence: specs/ux/AUDIT-v9-design.md (1, 4, 5, 7, 9, 13, 14, 15)
+stories:
+  - {id: e47s01, status: todo, title: "Design tokens (space, type, radius, elevation, semantic chart colours separate from node-type colours) and a declared font stack; light and dark"}
+  - {id: e47s02, status: todo, title: "House primitives Panel, Stat, Tabs (one style), Banner, Field, Menu, Drawer, ChartFrame — built on the tokens, adopted where the existing classes live, keeping current accessibility behaviour (useDialog, Tabs keyboard)"}
+  - {id: e47s03, status: todo, title: "One formatter per output — currency from the model's units, proper minus everywhere, fixed decimals per column/series, compact axis labels, integer-aware; one display-name helper (label first, id second)"}
+  - {id: e47s04, status: todo, title: "Sheet speaks analyst — column headers, labels first, values shown and entered in their format, collapsible sections, full text on demand (after e46 lands)"}
+  - {id: e47s05, status: todo, title: "Results wording — useful certainty headline when no range is set (one decimal), red/green only for outcome direction (tornado/spider two-tone), plain run receipt with technical detail behind a disclosure"}
+acceptance:
+  - In the three audited templates every number on Results, tornado and Sheet uses the model's currency and one decimal count per column.
+  - No snake_case id as primary text where a label exists.
+  - Tokens replace ad hoc values in touched views; frontend bundle grows < 10% gzip; existing e2e and axe pass.

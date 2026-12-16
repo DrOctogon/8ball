@@ -1,0 +1,12 @@
+epic_id: e49
+slug: results-and-reports
+title: Results and reports you can hand over
+status: todo
+scope_ref: specs/product/SCOPE_v9.yaml#e49
+depends_on: [e47s02, e47s03]
+evidence: specs/ux/AUDIT-v9-design.md (6, 8, 11, 12), AUDIT-v9-journeys.md (3, 13)
+stories:
+  - {id: e49s01, status: todo, title: "All-outputs summary table (mean, P5, P95, certainty; click to drill in) replacing wrapping output tabs; analysis navigation kept in view as one bar"}
+  - {id: e49s02, status: todo, title: "ChartFrame everywhere in Results: titled axes with units, optional percentile markers, drag-to-set-range hint, Copy / Save image"}
+  - {id: e49s03, status: todo, title: "Report = the run on screen (seed, sampling, trials, certainty range), success confirmation with Open/Reveal, summary field, active decision result included, replay in an appendix; Export next to the results"}
+  - {id: e49s04, status: todo, title: "Certainty always computed for the displayed run (including runs from History); test"}

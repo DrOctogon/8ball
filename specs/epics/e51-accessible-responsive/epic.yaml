@@ -1,0 +1,14 @@
+epic_id: e51
+slug: accessible-responsive
+title: Accessible, responsive and fast
+status: todo
+scope_ref: specs/product/SCOPE_v9.yaml#e51
+depends_on: [e47s02]
+evidence: specs/ux/AUDIT-v9-quality.md (4-12), AUDIT-v9-design.md (10), AUDIT-v9-journeys.md (15)
+stories:
+  - {id: e51s01, status: todo, title: "Headings and named landmarks; controls named with row and state (forecast toggle aria-pressed, Command palette, row delete on focus-within with row name)"}
+  - {id: e51s02, status: todo, title: "Chart text summaries (role=img) and a table view for Overlay & scatter"}
+  - {id: e51s03, status: todo, title: "Resizable/collapsible split, scrollable tab bars, truncation with full text; usable at 1024×700 and 200% zoom; sticky tree result"}
+  - {id: e51s04, status: todo, title: "YAML typing decoupled from results re-render (p90 < 100 ms after a run, production build) with a latency check; accessible run progress with trial counts; bridge runs simulations off the request thread and a Stop test"}
+  - {id: e51s05, status: todo, title: "Data-source requests as forms with loading states; distribution editor preview on top with shape glyphs and an Advanced section; light contrast fix"}
+  - {id: e51s06, status: todo, title: "Screen-reader checklist run and recorded; moderate axe gate on one view"}

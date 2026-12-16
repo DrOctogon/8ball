@@ -1,0 +1,12 @@
+epic_id: e50
+slug: honest-forecasting-ui
+title: Honest forecasting in the desktop, shipped with the v8 forecasting UI
+status: todo
+scope_ref: specs/product/SCOPE_v9.yaml#e50
+depends_on: [e44s02]
+evidence: specs/ux/AUDIT-v9-journeys.md (5, 6, 7, 14, "UI the v8 features will need")
+stories:
+  - {id: e50s01, status: todo, title: "Held-back validation by default when the series is long enough (visible note on fallback); incompatible options disabled with the reason; kept results labelled by the settings they were computed with"}
+  - {id: e50s02, status: todo, title: "Interval coverage shown and measurable in the Time series view"}
+  - {id: e50s03, status: todo, title: "Placement and shared patterns for e44s03 (method row, coefficient table, per-period future driver values, missing-value message by the driver) and e45s03 (Forecasting → Impact of a change, linked from Time series)"}
+  - {id: e50s04, status: todo, title: "Desktop-first forecasting tutorial (CI-checked) and guide name fixes"}

@@ -1,0 +1,13 @@
+epic_id: e48
+slug: tasks-without-yaml
+title: Finish common tasks without YAML
+status: todo
+scope_ref: specs/product/SCOPE_v9.yaml#e48
+depends_on: [e47s02]
+evidence: specs/ux/AUDIT-v9-design.md (2), AUDIT-v9-journeys.md (2, 4, 8, 9, 12)
+stories:
+  - {id: e48s01, status: todo, title: "Define-forecast panel (label, format, certainty range saved to the model) from the output toggle; editable model name and description in the header"}
+  - {id: e48s02, status: todo, title: "+ Decision in the Sheet (integer, continuous, list; bounds, step) and an objective/requirements form in Optimize; infeasible candidates name the failed requirement"}
+  - {id: e48s03, status: todo, title: "Shared 'Use in model' for forecast, fit, estimate and regression results — total, average, each period or one period; data paths saved relative to the model"}
+  - {id: e48s04, status: todo, title: "Excel import shows row labels and current values next to formula cells, with search"}
+  - {id: e48s05, status: todo, title: "Tutorials' desktop steps rewritten to the new flows; e2e journey tests for winery, portfolio optimization and forecast-to-assumption"}

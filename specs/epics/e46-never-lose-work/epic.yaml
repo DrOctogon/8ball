@@ -1,0 +1,17 @@
+epic_id: e46
+slug: never-lose-work
+title: Never lose work, and fail in plain language
+status: in progress (2026-12-16)
+scope_ref: specs/product/SCOPE_v9.yaml#e46
+evidence: specs/ux/AUDIT-v9-quality.md (1-3, 5), AUDIT-v9-design.md (3), AUDIT-v9-journeys.md (1, 10, 11)
+stories:
+  - {id: e46s01, status: todo, title: "Unsaved-changes guard — Save / Don't save / Cancel before every path that replaces the model (New blank, template open from gallery and palette, Open, shared model) and on window close (Tauri close-requested)"}
+  - {id: e46s02, status: todo, title: "Model-level undo/redo (⌘Z / ⇧⌘Z) over model-text snapshots for app edits (Sheet, distribution editor, tree, Add to model); toast with Undo after a row delete; YAML editor keeps its own history"}
+  - {id: e46s03, status: todo, title: "Safe Sheet edits — invalid numeric input shown invalid (not silently ignored); a new assumption is created on Apply, not before; forecast-/estimate-backed assumptions open a source panel (source, aggregate, horizon, link to its view, explicit 'replace with a distribution'), never a prefilled Normal"}
+  - {id: e46s04, status: todo, title: "Open/save failures shown with a next step; top-level error boundary that keeps the model text (Copy details / Reload); 'not an 8ball model' detected at Open"}
+  - {id: e46s05, status: todo, title: "Plain-language errors for every analysis view — one shared error layer (code and raw text under Details); connector failures mapped to cause + next step + Retry; stopped runs marked partial wherever their numbers show"}
+acceptance:
+  - One e2e test per replace path (bridge) and a native e2e test for window close where the bridge cannot reach it.
+  - ⌘Z restores the model after each kind of app edit.
+  - No analysis view shows an error code or raw URL as its main message.
+  - Existing e2e and axe checks pass in light and dark; models bit-identical.

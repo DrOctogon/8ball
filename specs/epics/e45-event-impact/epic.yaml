@@ -1,0 +1,37 @@
+epic_id: e45
+slug: event-impact
+title: Event impact analysis — did a one-time change (price change, new layout, campaign) move the numbers, by how much, and how sure
+status: todo
+scope_ref: specs/product/SCOPE_LATEST.yaml#e45
+depends_on: [e44]  # e45s01 needs only existing methods; e45s02 needs e44
+stories:
+  - id: e45s01
+    title: "Engine — for one series and one change period: counterfactual forecast paths from pre-change history (any existing method, auto by default), effect per period and cumulative (actual − counterfactual) with intervals from the paths, probability the cumulative effect is above zero, and a pre-period fit check (holdout coverage and error) that warns when the counterfactual is not trustworthy"
+    bcps: 3
+    delta: ADDED
+    status: todo
+    depends_on: []
+  - id: e45s02
+    title: "Drivers and control series — the counterfactual can use regressors with known values and control series not affected by the change, through regression with ARIMA errors (e44)"
+    bcps: 2
+    delta: ADDED
+    status: todo
+    depends_on: [e45s01, e44s02]
+  - id: e45s03
+    title: "Surfaces — CLI 8ball impact, MCP estimate_impact, Python, R, desktop Data → Impact view with actual vs counterfactual chart, HTML report section in plain language stating the assumptions; estimate step turning the effect into an assumption distribution as e24s03; specs/parity.yaml"
+    bcps: 2
+    delta: ADDED
+    status: todo
+    depends_on: [e45s01]
+  - id: e45s04
+    title: "Template and tutorial — a worked one-time change (e.g. a price change at a winery tasting room or a beauty retailer) with synthetic documented data, the effect fed into a decision model; short tutorial"
+    bcps: 1
+    delta: ADDED
+    status: todo
+    depends_on: [e45s03]
+acceptance:
+  - Calibration on seeded synthetic batches - with an injected known effect the true effect lies inside the 90% interval at close to 90%; with no effect the 90% interval excludes zero at close to 10%.
+  - Effects and intervals match a hand-computed reference from statsmodels forecasts on fixtures.
+  - The report states what the result assumes (no other change at the same time, controls unaffected) and never says "caused" without that qualification.
+  - Recurring promotions stay with e24s02; this epic covers one change date per analysis.
+  - Existing models bit-identical; reachable from every surface or recorded in specs/parity.yaml.

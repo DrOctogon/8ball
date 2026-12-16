@@ -134,6 +134,10 @@ fn forecasts_from_lagged_regressors_with_coefficients_and_paths() {
     };
     let f = forecast(&y, &fixed).unwrap();
     assert_eq!(
+        f.best.label,
+        "Regression with ARIMA(1,0,0) errors, with mean"
+    );
+    assert_eq!(
         f.regression_arima.unwrap().arima.order.label(),
         "ARIMA(1,0,0) with mean"
     );
@@ -238,6 +242,38 @@ fn joins_rolling_window_backtests_and_learned_ensembles() {
         assert!(fc.iter().all(|v| v.is_finite()));
     }
     assert!(f.calibration.is_some());
+    // No leakage: changing every target and regressor row from the first origin on leaves the
+    // first fold's forecast bit-identical.
+    let origin = bt.folds[0].origin;
+    let fold0 = |f: &eightball_forecast::Forecast| {
+        f.backtest.as_ref().unwrap().folds[0]
+            .methods
+            .iter()
+            .find(|m| m.method == Method::RegressionArima)
+            .unwrap()
+            .forecast
+            .clone()
+    };
+    let bump = |v: &[Option<f64>]| -> Vec<Option<f64>> {
+        v.iter()
+            .enumerate()
+            .map(|(t, x)| x.map(|x| if t >= origin { x * 1.5 + 7.0 } else { x }))
+            .collect()
+    };
+    let changed = Options {
+        regressors: opts
+            .regressors
+            .iter()
+            .map(|r| RegressorInput {
+                values: bump(&r.values),
+                ..r.clone()
+            })
+            .collect(),
+        ..opts.clone()
+    };
+    let g = forecast(&bump(&y), &changed).unwrap();
+    assert_eq!(fold0(&f), fold0(&g));
+    assert_ne!(f.forecast, g.forecast);
     let ens = f.ensemble.as_ref().unwrap();
     assert!(ens.members.contains(&Method::RegressionArima), "{ens:?}");
     assert_eq!(f.forecast.len(), 6);
@@ -411,4 +447,40 @@ fn rolling_origin_refits_the_same_order() {
         "{:?}",
         f.notes
     );
+}
+
+/// Simulated paths line up with the forecast rows, lag included: every path's lag-1 regressor
+/// takes the last observed value in the first forecast row, and the regressor part of the paths
+/// centres on xβ of the forecast, so the paths differ from the forecast only as the ARIMA error
+/// paths differ from the error forecast (their bootstrapped innovations need not average zero).
+#[test]
+fn paths_line_up_with_the_forecast_rows() {
+    let (y, regs) = data(96);
+    let n_paths = 2000;
+    let f = forecast(
+        &y,
+        &Options {
+            paths: n_paths,
+            ..options(regs.clone())
+        },
+    )
+    .unwrap();
+    let r = f.best.spec.params.reg_arima.as_ref().unwrap();
+    let n = r.n;
+    let last_x1 = regs[0].values[n - 1].unwrap();
+    assert!(r.x_paths.iter().all(|p| p[0][0] == last_x1));
+    let hist: Vec<Vec<f64>> = r.x.iter().map(|c| c[r.start..n].to_vec()).collect();
+    let u = arima::xreg_errors(&f.history[r.start..], &hist, &r.model.beta);
+    let errors = arima::paths(&r.model.arima, &u, 6, n_paths, Options::default().seed);
+    let error_forecast = arima::forecast(&r.model.arima, &u, 6).forecast;
+    let mean = |p: &[Vec<f64>], k: usize| p.iter().map(|p| p[k]).sum::<f64>() / p.len() as f64;
+    for k in 0..6 {
+        let total = mean(&f.paths, k) - f.forecast[k];
+        let error_part = mean(&errors, k) - error_forecast[k];
+        assert!(
+            (total - error_part).abs() < 1e-6,
+            "lead {}: {total} vs {error_part}",
+            k + 1
+        );
+    }
 }

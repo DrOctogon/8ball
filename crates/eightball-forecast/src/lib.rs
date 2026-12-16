@@ -1316,6 +1316,9 @@ fn regression_arima_fit(
         .iter()
         .map(|p| (0..n + h).map(|t| shifted(p, &p.forecast, t)).collect())
         .collect();
+    // shortcut: backtest folds run with `paths: 0`, so each regressor brings 10 simulated paths,
+    // reused in turn by the 100 fold paths; enough for coverage only, simulate more per fold if
+    // coverage tests need it.
     let x_paths: Vec<Vec<Vec<f64>>> = (0..inputs.iter().map(|p| p.paths.len()).max().unwrap_or(0))
         .map(|i| {
             inputs

@@ -165,7 +165,20 @@ impl Spec {
     pub fn label(&self) -> String {
         match (&self.params.arima, &self.params.reg_arima) {
             (Some(a), _) => a.order.label(),
-            (None, Some(r)) => format!("Regression with {} errors", r.model.arima.order.label()),
+            // R's wording: "Regression with ARIMA(1,0,0) errors, with mean".
+            (None, Some(r)) => {
+                let o = r.model.arima.order;
+                let term = match (o.constant, o.d + o.sd) {
+                    (false, _) => "",
+                    (true, 0) => ", with mean",
+                    (true, _) => ", with drift",
+                };
+                let plain = crate::arima::Order {
+                    constant: false,
+                    ..o
+                };
+                format!("Regression with {} errors{term}", plain.label())
+            }
             (None, None) => self.method.label().to_string(),
         }
     }

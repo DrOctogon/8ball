@@ -4,6 +4,7 @@ import { api, errorText, isTauri, type Change, type Comparison, type Explanation
 import { currencyOf, fmt } from "../format";
 import { CompareView } from "./CompareView";
 import { Modal } from "./Modal";
+import { Banner } from "./ui";
 
 type Props = {
   path: string | null;
@@ -92,7 +93,7 @@ function DiffWith({ text }: { text: string }) {
             <h3 id="diff-with-title">Diff with another model</h3>
             <p className="muted">Lists what changed from that model to the current one.</p>
             <input name="file" aria-label="Model file path" placeholder="/path/to/model.8ball.yaml" autoFocus required />
-            {asking.error && <p className="banner bad" role="alert">{asking.error}</p>}
+            {asking.error && <Banner tone="bad">{asking.error}</Banner>}
             <div className="actions">
               <button type="button" className="ghost" onClick={() => setAsking(null)}>Cancel</button>
               <button type="submit">Diff</button>

@@ -4,6 +4,7 @@ import { api, errorText, isTauri, type DataSourceRow, type FetchPreview, type Fc
 import { Chart, themeColors } from "./Chart";
 import { fmt } from "../format";
 import { StatTestPanel } from "./StatTestPanel";
+import { Banner, ChartFrame } from "./ui";
 
 type Props = { model: Model | null; path: string | null; onChange: (m: Model) => void; onShowDataSources: () => void; onBrowseTemplates: () => void };
 
@@ -319,7 +320,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
         )}
         {busy && <span className="muted">fitting…</span>}
       </div>
-      {refreshNote && <div className="banner" role="status"><pre>{refreshNote}</pre></div>}
+      {refreshNote && <Banner role="status"><pre>{refreshNote}</pre></Banner>}
 
       {res && (
         <div className="certainty-bar">
@@ -475,7 +476,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
         </div>
       )}
 
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {error && <Banner tone="bad"><pre>{error}</pre></Banner>}
       {!file && !error && (
         <div className="chart-empty">
           <div>
@@ -503,9 +504,9 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
               {f.adjusted.length ? ` · clipped ${f.adjusted.length} outlier(s)` : ""}
             </span>
           </div>
-          <div className="chart-box">
+          <ChartFrame>
             <Chart option={option} height={300} />
-          </div>
+          </ChartFrame>
 
           <div className="panel">
             <div className="certainty-bar" style={{ marginBottom: 6 }}>
@@ -818,8 +819,8 @@ export function DataSourcesPanel({ model, path, onChange }: { model: Model; path
           </div>
         </div>
       )}
-      {note && <div className="banner" role="status"><pre>{note}</pre></div>}
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {note && <Banner role="status"><pre>{note}</pre></Banner>}
+      {error && <Banner tone="bad"><pre>{error}</pre></Banner>}
     </div>
   );
 }

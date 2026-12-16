@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, errorText, type Model } from "../api";
 import { currencyOf, displayName, fmt, formatterFor } from "../format";
+import { Banner } from "./ui";
 
 type Props = { text: string; path: string | null; model: Model | null; errors: number };
 
@@ -148,7 +149,7 @@ function DecisionTablePanel({ text, path, model, errors }: Props) {
         </label>
         <button className="primary" onClick={run} disabled={busy || errors > 0 || !out}>{busy ? "Simulating…" : "Run table"}</button>
       </div>
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {error && <Banner tone="bad"><pre>{error}</pre></Banner>}
       {table && <TableResult table={table} minimize={minimize} label={label} format={model?.outputs?.[table.output]?.format} currency={currencyOf(model)} />}
     </section>
   );
@@ -251,7 +252,7 @@ function TwoDPanel({ text, path, model, errors }: Props) {
           </div>
         </>
       )}
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {error && <Banner tone="bad"><pre>{error}</pre></Banner>}
       {res && (
         <>
           <div className="hint">{res.outer} outer draws of {res.uncertain.join(", ")} · {res.inner.toLocaleString()} inner trials each. Each row is an inner statistic; the columns are its P5 / P50 / P95 across the outer draws.</div>

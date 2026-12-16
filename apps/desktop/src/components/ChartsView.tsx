@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, errorText, type Model, type Overlay, type Scatter, type SimResult } from "../api";
 import { currencyOf, displayName, fmt, formatterFor, pct } from "../format";
 import { Chart, themeColors } from "./Chart";
+import { Panel } from "./ui";
 
 // Series identity, not node type or outcome direction: no --assumption or --bad here.
 const PALETTE = ["--forecast", "--decision", "--chart-low", "--chart-high", "--muted"];
@@ -90,8 +91,7 @@ export function ChartsView({ model, result }: { model: Model | null; result: Sim
   return (
     <div className="output-view">
       {error && <p className="warn">{error}</p>}
-      <section className="panel">
-        <h3>Overlay <span className="muted">compare forecast distributions</span></h3>
+      <Panel title="Overlay" hint="compare forecast distributions">
         <div className="checks">
           {outputs.map((o) => (
             <label key={o} className="check">
@@ -105,16 +105,19 @@ export function ChartsView({ model, result }: { model: Model | null; result: Sim
           ))}
         </div>
         {overlayOption ? <Chart option={overlayOption} height={240} /> : <div className="chart-empty small">Pick at least one forecast.</div>}
-      </section>
-      <section className="panel">
-        <h3>
-          Scatter <span className="muted">trial by trial</span>
-          {scatter && (
-            <span className="muted right-push">
-              rank correlation {fmt(scatter.spearman, { digits: 3 })} · linear {fmt(scatter.pearson, { digits: 3 })} · {scatter.points.length.toLocaleString()} of {scatter.n.toLocaleString()} trials shown
-            </span>
-          )}
-        </h3>
+      </Panel>
+      <Panel
+        title={
+          <>
+            Scatter <span className="muted">trial by trial</span>
+            {scatter && (
+              <span className="muted right-push">
+                rank correlation {fmt(scatter.spearman, { digits: 3 })} · linear {fmt(scatter.pearson, { digits: 3 })} · {scatter.points.length.toLocaleString()} of {scatter.n.toLocaleString()} trials shown
+              </span>
+            )}
+          </>
+        }
+      >
         <div className="certainty-bar">
           <label className="field inline">
             <span>X</span>
@@ -129,7 +132,7 @@ export function ChartsView({ model, result }: { model: Model | null; result: Sim
           </label>
         </div>
         {scatterOption && <Chart option={scatterOption} height={280} />}
-      </section>
+      </Panel>
     </div>
   );
 }

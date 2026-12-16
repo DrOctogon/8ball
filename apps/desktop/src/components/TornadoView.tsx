@@ -3,6 +3,7 @@ import { api, errorText, type Model, type TornadoResult } from "../api";
 import { currencyOf, displayName, formatterFor } from "../format";
 import { Chart, themeColors } from "./Chart";
 import { Help } from "./Help";
+import { ChartFrame } from "./ui";
 
 const PRESETS = {
   tornado: [0.1, 0.9],
@@ -155,13 +156,13 @@ export function TornadoView({ text, path, model, selected, onSelect }: { text: s
         <span className="muted right-push">Each assumption moves alone; the others stay at their median.</span>
       </div>
       {error && <p className="warn">{error}</p>}
-      <div className="chart-box">
+      <ChartFrame>
         {option ? (
           <Chart option={option} height={mode === "tornado" ? Math.max(200, (out?.bars.length ?? 0) * 38 + 60) : 300} />
         ) : (
           <div className="chart-empty">{busy ? "Computing…" : "No assumptions to sweep."}</div>
         )}
-      </div>
+      </ChartFrame>
       {out && mode === "tornado" && (
         <table className="sobol">
           <thead>

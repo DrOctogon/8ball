@@ -50,8 +50,9 @@ import { ImportExcel } from "./components/ImportExcel";
 import { Modal } from "./components/Modal";
 import { UnsavedPrompt } from "./components/UnsavedPrompt";
 import { ErrorBanner } from "./components/ErrorBanner";
-import { describeLocation, explainFileError, looksLikeModel, notAModel, PassphraseCancelled, type Explained } from "./errors";
+import { describeLocation, explainError, explainFileError, looksLikeModel, notAModel, PassphraseCancelled, type Explained } from "./errors";
 import { rescue } from "./rescue";
+import { pushSnapshot } from "./history";
 import "./App.css";
 
 const BLANK = `schema: 8ball/v0
@@ -125,7 +126,7 @@ export default function App() {
   const [histograms, setHistograms] = useState<Record<string, Histogram>>({});
   const [error, setError] = useState<string | null>(null);
   // A failed open, save or export: shown under the header until dismissed.
-  const [notice, setNotice] = useState<Explained | null>(null);
+  const [notice, setNotice] = useState<(Explained & { action?: { label: string; run: () => void } }) | null>(null);
   const [palette, setPalette] = useState(false);
   const [assistant, setAssistant] = useState(false);
   const [ready, setReady] = useState(false);
@@ -163,10 +164,18 @@ export default function App() {
   // YAML typing is not recorded here: the YAML editor keeps its own history.
   const history = useRef<{ past: string[]; future: string[] }>({ past: [], future: [] });
   const [toast, setToast] = useState<{ message: string; text: string } | null>(null);
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
+  // True from the first YAML keystroke after an app edit, undo or load: that burst is already one undo step.
+  const typing = useRef(false);
+  const savedRef = useRef(savedText);
+  savedRef.current = savedText;
+  // Model edits still converting to YAML: undo and the unsaved-changes check wait for them.
+  const settled = useRef<Promise<unknown>>(Promise.resolve());
+  const hasUnsaved = async () => {
+    await settled.current;
+    return textRef.current !== savedRef.current;
+  };
   /** Run `proceed` now, or after the user decides what to do with unsaved changes. */
-  const guard = (proceed: () => void) => (dirtyRef.current ? setReplaceAsk({ proceed }) : proceed());
+  const guard = async (proceed: () => void) => ((await hasUnsaved()) ? setReplaceAsk({ proceed }) : proceed());
 
   /** Run a file operation; for an encrypted (.age) file that needs a passphrase, ask and retry. */
   const withPassphrase = async <T,>(file: string, op: () => Promise<T>): Promise<T> => {
@@ -292,8 +301,9 @@ export default function App() {
   // Closing the window with unsaved changes asks first (the Tauri window's close request).
   useEffect(() => {
     if (!isTauri) return;
-    const un = getCurrentWindow().onCloseRequested((e) => {
-      if (!dirtyRef.current) return;
+    const un = getCurrentWindow().onCloseRequested(async (e) => {
+      // Tauri waits for this handler before it decides whether the window closes.
+      if (!(await hasUnsaved())) return;
       e.preventDefault();
       setReplaceAsk({ proceed: () => void getCurrentWindow().destroy() });
     });
@@ -304,6 +314,7 @@ export default function App() {
 
   const loadText = (t: string, p: string | null) => {
     history.current = { past: [], future: [] };
+    typing.current = false;
     setToast(null);
     setFollowing(null);
     setText(t);
@@ -352,20 +363,27 @@ export default function App() {
     }
   };
 
+  /** Read a model file and replace the open model with it (asking first when `ask` and there are unsaved changes). */
+  const readModel = async (file: string, ask: boolean) => {
+    const opened = await attempt("open", file, () => withPassphrase(file, () => api.readText(file)));
+    if (opened == null) return;
+    const load = () => (ask ? guard(() => loadText(opened, file)) : loadText(opened, file));
+    if (!looksLikeModel(opened)) {
+      // Valid text without a schema line: say so, but let the user open it and fix it in the YAML tab.
+      return setNotice({ ...notAModel(file, `The file has no "schema: 8ball/…" line. It starts:\n${opened.slice(0, 200)}`), action: { label: "Open anyway", run: () => { setNotice(null); load(); } } });
+    }
+    setNotice(null);
+    load();
+  };
+
   const openFile = async () => {
     if (!isTauri) return;
-    let chosen: string | null = null;
-    const opened = await attempt("open", null, async () => {
-      const p = await open({ filters: [{ name: "8ball model", extensions: ["yaml", "yml", "json", "age"] }] });
-      if (typeof p !== "string") return null;
-      chosen = p;
-      return await withPassphrase(p, () => api.readText(p));
-    });
-    if (opened == null || chosen == null) return;
-    const file: string = chosen;
-    if (!looksLikeModel(opened)) return setNotice(notAModel(file, `The file has no "schema: 8ball/…" line. It starts:\n${opened.slice(0, 200)}`));
-    setNotice(null);
-    guard(() => loadText(opened, file));
+    const p = await attempt("open", null, () => open({ filters: [{ name: "8ball model", extensions: ["yaml", "yml", "json", "age"] }] }));
+    if (typeof p !== "string") return;
+    // An encrypted file asks for its passphrase, which then also seals the open model when it is saved:
+    // decide about unsaved changes (Save uses the open model's passphrase) before reading it.
+    if (/\.age$/i.test(p) && (await hasUnsaved())) return guard(() => void readModel(p, false));
+    await readModel(p, true);
   };
 
   /** File → Import Excel…: the native dialog picks the workbook; the dev bridge types its path. */
@@ -452,17 +470,23 @@ export default function App() {
     await attempt("export", p, () => api.exportReport(text, p, trials ? Number(trials) : undefined, seed ? Number(seed) : undefined, path, kind));
   };
 
-  /** Typing in the YAML editor (not recorded for model-level undo). */
+  /** Typing in the YAML editor: the editor keeps its own history, and a burst of typing is one app-undo step. */
   const editYaml = (t: string) => {
-    if (!following) setText(t);
+    if (following || t === textRef.current) return;
+    if (!typing.current) {
+      typing.current = true;
+      pushSnapshot(history.current.past, textRef.current);
+      history.current.future = [];
+    }
+    setText(t);
   };
 
   /** An edit made by the app: becomes the text and can be undone. `note` also offers Undo in a toast. */
   const commit = (t: string, note?: string) => {
     if (t === textRef.current) return;
-    history.current.past.push(textRef.current);
-    if (history.current.past.length > 200) history.current.past.shift();
+    pushSnapshot(history.current.past, textRef.current);
     history.current.future = [];
+    typing.current = false;
     textRef.current = t;
     setText(t);
     setToast(note ? { message: note, text: t } : null);
@@ -475,9 +499,13 @@ export default function App() {
     await settled.current;
     if (following) return;
     const h = history.current;
-    const t = h[from].pop();
+    // Snapshots equal to the text on screen (the YAML editor's own undo got there first) are no step.
+    let t: string | undefined;
+    do t = h[from].pop();
+    while (t !== undefined && t === textRef.current);
     if (t === undefined) return;
-    h[from === "past" ? "future" : "past"].push(textRef.current);
+    pushSnapshot(h[from === "past" ? "future" : "past"], textRef.current);
+    typing.current = false;
     textRef.current = t;
     setOptimistic(null);
     setText(t);
@@ -492,8 +520,6 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast, text]);
 
-  // Model edits still converting to YAML: an undo waits for them, so it reverts the edit the user just made.
-  const settled = useRef<Promise<unknown>>(Promise.resolve());
   const editModel = (m: Model, note?: string) => {
     const done = applyModel(m, note);
     settled.current = Promise.all([settled.current, done]);
@@ -740,13 +766,13 @@ export default function App() {
       {following && (
         <div className="banner share warn" role="status">
           <span>
-            Following {following.host} — read-only.{followError ? ` ${followError}` : ""}
+            Following {following.host} — read-only.{followError ? ` ${explainError(followError).message}` : ""}
           </span>
           <button className="ghost small" onClick={makeCopy}>Make a copy</button>
         </div>
       )}
 
-      {notice && <ErrorBanner explained={notice} onDismiss={() => setNotice(null)} />}
+      {notice && <ErrorBanner explained={notice} action={notice.action} onDismiss={() => setNotice(null)} />}
 
       <main className="split">
         <section className="pane left">
@@ -826,14 +852,16 @@ export default function App() {
                   {runBlocked ? <span className="warn">{runBlocked}</span> : <button className="small" onClick={run}>Run again</button>}
                 </div>
               )}
-              {result && !running && result.receipt.stop_reason === "cancelled" && ["distribution", "charts"].includes(rightView) && (
-                <div className="banner warn partial stale" role="status">
-                  <span>
-                    <b>Partial results.</b> The run was stopped after {result.receipt.trials_run.toLocaleString()} of {result.receipt.trials_requested.toLocaleString()} trials, so these numbers are less precise than a full run.
-                  </span>
-                  {runBlocked ? <span className="warn">{runBlocked}</span> : <button className="small" onClick={run}>Run again</button>}
-                </div>
-              )}
+              <div className="live-region" role="status">
+                {result && !running && result.receipt.stop_reason === "cancelled" && ["distribution", "charts"].includes(rightView) && (
+                  <div className="banner warn partial stale">
+                    <span>
+                      <b>Partial results.</b> The run was stopped after {result.receipt.trials_run.toLocaleString()} of {result.receipt.trials_requested.toLocaleString()} trials, so these numbers are less precise than a full run.
+                    </span>
+                    {runBlocked ? <span className="warn">{runBlocked}</span> : <button className="small" onClick={run}>Run again</button>}
+                  </div>
+                )}
+              </div>
               {rightView === "distribution" && (
                 <Results model={model} result={result} histograms={histograms} running={running} selected={selected} onSelect={setSelected} text={text} path={path} onRun={run} runBlocked={runBlocked} />
               )}
@@ -1009,12 +1037,15 @@ export default function App() {
         />
       )}
       {assistant && <AssistantPanel text={text} path={path} model={model} onUse={editText} onChange={editModel} onClose={() => setAssistant(false)} />}
-      {toast && (
-        <div className="toast" role="status">
-          <span>{toast.message}</span>
-          <button className="small" onClick={() => stepHistory("past")}>Undo</button>
-        </div>
-      )}
+      {/* Always mounted, so a screen reader announces the toast when its text arrives. */}
+      <div className="live-region" role="status">
+        {toast && (
+          <div className="toast">
+            <span>{toast.message}</span>
+            <button className="small" onClick={() => stepHistory("past")}>Undo</button>
+          </div>
+        )}
+      </div>
       {replaceAsk && (
         <UnsavedPrompt
           name={path ? path.split(/[\\/]/).pop()! : model?.name ?? "Untitled model"}

@@ -220,14 +220,21 @@ test("undo and redo: ⌘Z restores a Sheet edit and ⇧⌘Z reapplies it", async
 test("undo and redo: a formula edit, a new input and an output toggle are undone one at a time", async ({ page }) => {
   await open(page);
   const formula = page.getByLabel("Formula revenue");
+  const toggle = page.locator(".sheet tr", { hasText: "profit" }).locator("button.out-toggle");
   const before = await formula.inputValue();
+  await expect(toggle).toHaveClass(/on/);
   await formula.fill("units_rented * rent_per_unit * 2");
   await formula.press("Enter");
   await page.getByRole("button", { name: "+ Input" }).click();
   await page.getByLabel("New input name").fill("tax_rate");
   await page.getByLabel("New input name").press("Enter");
   await expect(page.locator(".sheet .name", { hasText: "tax_rate" })).toBeVisible();
+  await toggle.click();
+  await expect(toggle).not.toHaveClass(/on/);
   await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await undoKey(page);
+  await expect(toggle).toHaveClass(/on/);
+  await expect(page.locator(".sheet .name", { hasText: "tax_rate" })).toBeVisible();
   await undoKey(page);
   await expect(page.locator(".sheet .name", { hasText: "tax_rate" })).toHaveCount(0);
   await expect(formula).toHaveValue("units_rented * rent_per_unit * 2");
@@ -669,6 +676,164 @@ test("partial runs: a stopped run is marked partial wherever its numbers show", 
   await expect(page.locator(".receipt")).toHaveCount(0); // the overlay view has no receipt
   await show(page, "Results", "Distribution");
   await expect(page.locator(".receipt")).not.toContainText("partial");
+});
+
+// e46 review fixes.
+const yamlEnd = async (page: Page) => {
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  const text = await page.locator(".cm-content").innerText();
+  await page.getByRole("tab", { name: "Sheet" }).click();
+  return text;
+};
+const typeInYaml = async (page: Page, text: string) => {
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.insertText(text);
+  await expect(page.locator(".cm-content")).toContainText(text.trim());
+  await page.getByRole("tab", { name: "Sheet" }).click();
+};
+
+test("review M2: a YAML typing burst is one app-undo step, and the Sheet edit before it survives", async ({ page }) => {
+  await open(page);
+  const original = await rentCell(page).inputValue();
+  await editRent(page, "550");
+  await typeInYaml(page, "\n# typed in yaml");
+  await undoKey(page);
+  expect(await yamlEnd(page)).not.toContain("# typed in yaml");
+  await expect(rentCell(page)).toHaveValue("550");
+  await undoKey(page);
+  await expect(rentCell(page)).toHaveValue(original);
+  await redoKey(page);
+  await redoKey(page);
+  await expect(rentCell(page)).toHaveValue("550");
+  expect(await yamlEnd(page)).toContain("# typed in yaml");
+});
+
+test("review M2: typing in the YAML editor invalidates redo", async ({ page }) => {
+  await open(page);
+  const original = await rentCell(page).inputValue();
+  await editRent(page, "550");
+  await undoKey(page);
+  await expect(rentCell(page)).toHaveValue(original);
+  await typeInYaml(page, "\n# newer text");
+  await redoKey(page);
+  await expect(rentCell(page)).toHaveValue(original);
+  expect(await yamlEnd(page)).toContain("# newer text");
+});
+
+test("review m2: an invalid-cell alert goes when undo changes the cell's value", async ({ page }) => {
+  await open(page);
+  await editRent(page, "550");
+  await rentCell(page).fill("abc");
+  await rentCell(page).press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: "Not a number" })).toBeVisible();
+  await undoKey(page);
+  await expect(rentCell(page)).not.toHaveValue("550");
+  await expect(page.getByRole("alert").filter({ hasText: "Not a number" })).toHaveCount(0);
+});
+
+test("review m4: a replace asks even while the last edit is still converting to YAML", async ({ page }) => {
+  await open(page);
+  await page.route("**/invoke/model_to_yaml", async (route) => {
+    await new Promise((r) => setTimeout(r, 800));
+    await route.continue();
+  });
+  await rentCell(page).fill("550");
+  await rentCell(page).press("Enter");
+  await fileMenu(page, "New blank model");
+  await expect(prompt(page)).toBeVisible();
+  await prompt(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator(".model-name")).toHaveText("Futura Apartments");
+  await expect(rentCell(page)).toHaveValue("550");
+});
+
+test("review m5 m6: the error screen alerts on its message only and takes the focus; status regions exist before they speak", async ({ page }) => {
+  await open(page);
+  await expect(page.locator('[role="status"].live-region')).toHaveCount(2);
+  await page.route("**/invoke/validate_model", (route) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, content_hash: null, parse_error: null, diagnostics: [], model: { schema: "8ball/v0", name: { oops: 1 } } }) }),
+  );
+  await page.getByRole("tab", { name: "YAML" }).click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.insertText("# x");
+  const heading = page.getByRole("heading", { name: "8ball hit a problem" });
+  await expect(heading).toBeFocused();
+  await expect(page.getByRole("alert").filter({ has: page.locator("textarea") })).toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: "8ball hit a problem" })).toHaveCount(1);
+});
+
+test("review m7: error numbers that differ between platforms do not pick a cause", async ({ page }) => {
+  await open(page);
+  const explained = (raw: string) => page.evaluate(async (r) => (await import("/src/errors.ts")).explainFileError("save", "/m/a.8ball.yaml", r), raw);
+  expect(await explained("cannot write /m/a.8ball.yaml: Input/output error (os error 5)")).toMatchObject({ message: "Couldn't save a.8ball.yaml." });
+  expect(await explained("cannot write /m/a.8ball.yaml: Broken pipe (os error 32)")).toMatchObject({ message: "Couldn't save a.8ball.yaml." });
+  expect(await explained("cannot write /m/a.8ball.yaml: No such device (os error 19)")).toMatchObject({ message: "Couldn't save a.8ball.yaml." });
+  expect(await explained("cannot write /m/a.8ball.yaml: Access is denied. (os error 5)")).toMatchObject({ message: "8ball isn't allowed to write a.8ball.yaml." });
+});
+
+test("review m9: the Following banner shows the plain cause, not the raw address", async ({ page, context }) => {
+  const file = savedCopy();
+  await open(page, `/?path=${encodeURIComponent(file)}`);
+  await fileMenu(page, "Share on LAN");
+  await expect(page.locator(".share-code")).toHaveText(/^\d{6}$/);
+  const url = await page.locator(".share-url").innerText();
+  const code = await page.locator(".share-code").innerText();
+  const follower = await context.newPage();
+  await open(follower);
+  await fileMenu(follower, "Open shared model…");
+  await follower.getByLabel("Share URL").fill(url);
+  await follower.getByLabel("Pairing code").fill(code);
+  await follower.getByRole("dialog", { name: "Open shared model" }).getByRole("button", { name: "Open" }).click();
+  await expect(follower.getByText(/Following 127\.0\.0\.1:\d+ — read-only/)).toBeVisible();
+  await follower.route("**/invoke/share_fetch", (route) =>
+    route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ kind: "error", message: `${url}: Connection refused (os error 61)` }) }),
+  );
+  const banner = follower.locator(".banner.share.warn");
+  await expect(banner).toContainText("Couldn't reach the shared model.", { timeout: 10_000 });
+  await expect(banner).not.toContainText("Connection refused");
+  await page.getByRole("button", { name: "Stop sharing" }).click();
+});
+
+test("review m1: Retry after a failed Add to model and refresh runs the refresh again", async ({ page }) => {
+  let status = 200;
+  const csv = "day,visits\n" + Array.from({ length: 20 }, (_, i) => `2024-01-${String(i + 1).padStart(2, "0")},${100 + i}`).join("\n") + "\n";
+  let requests = 0;
+  const server = createServer((_req, res) => {
+    requests++;
+    res.statusCode = status;
+    res.setHeader("Content-Type", "text/csv");
+    res.end(status === 200 ? csv : "nope");
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  const port = (server.address() as { port: number }).port;
+  const dir = mkdtempSync(join(tmpdir(), "8ball-e46-retry-"));
+  const file = join(dir, "sources.8ball.yaml");
+  writeFileSync(file, "schema: 8ball/v0\nname: Sources demo\nassumptions:\n  x: { dist: { type: normal, mean: 1, sd: 1 } }\noutputs: { x: {} }\n");
+  try {
+    await open(page, `/?path=${encodeURIComponent(file)}`);
+    await show(page, "Forecasting", "Time series");
+    await page.getByRole("button", { name: "Data sources…" }).click();
+    await page.getByRole("button", { name: "Use url" }).click();
+    await page.getByLabel("Request JSON").fill(JSON.stringify({ source: "url", url: `http://127.0.0.1:${port}/visits.csv`, format: "csv", time: "day", value: "visits" }));
+    await page.getByRole("button", { name: "Preview" }).click();
+    await expect(page.getByRole("table", { name: "Preview rows" }).locator("tbody tr")).toHaveCount(12);
+    await page.getByLabel("Data entry name").fill("visits");
+    await page.getByLabel("Snapshot path").fill("data/visits.csv");
+    status = 500;
+    await page.getByRole("button", { name: "Add to model and refresh" }).click();
+    const panel = page.locator(".data-sources");
+    await expect(panel.locator(".error-main")).toHaveText("The data source had a problem on its own side.");
+    status = 200;
+    await panel.getByRole("button", { name: "Retry" }).click();
+    // The refresh ran again (the snapshot is written); it was not a second preview.
+    await expect(panel.locator("[role=status]")).toContainText("Added data entry visits: 20 values");
+    expect(readFileSync(join(dir, "data/visits.csv"), "utf8")).toContain("2024-01-01,100");
+  } finally {
+    server.close();
+  }
 });
 
 test.describe("dark theme", () => {

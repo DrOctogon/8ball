@@ -33,13 +33,13 @@ export function explainFileError(op: "open" | "save" | "export", file: string, r
   if (/valid UTF-8|binary/i.test(text)) return notAModel(named, text);
   if (/no such file|not found|os error (2|3)\b|cannot find the (file|path)/i.test(text))
     return make(`${name} isn't there any more.`, op === "open" ? "It may have been moved, renamed or deleted. Choose it again with Open…." : `The folder may have been moved or deleted. ${elsewhere}`);
-  if (/permission denied|access is denied|os error (5|13)\b|operation not permitted/i.test(text))
+  if (/permission denied|access is denied|os error 13\b|operation not permitted/i.test(text))
     return make(`8ball isn't allowed to ${op === "open" ? "read" : "write"} ${name}.`, `Check the file's permissions, or ${op === "open" ? "copy it somewhere you own" : "save to a folder you own"}. ${op === "open" ? "" : "Your changes are still in the app."}`.trim());
   if (/no space left|disk full|quota|os error (28|112)\b/i.test(text))
     return make("The disk is full.", `Free some space, or save to another drive. Your changes are still in the app.`);
-  if (/read-only file system|os error (30|19)\b/i.test(text))
+  if (/read-only file system|os error 30\b/i.test(text))
     return make(`${name} is in a read-only location.`, `${elsewhere} Your changes are still in the app.`);
-  if (/used by another process|resource busy|os error (16|32)\b/i.test(text))
+  if (/used by another process|resource busy|os error 16\b/i.test(text))
     return make(`${name} is in use by another program.`, "Close it there (or let your sync client finish), then try again.");
   if (/is a directory|os error 21\b/i.test(text)) return make(`${name} is a folder, not a file.`, elsewhere);
   if (/passphrase/i.test(text)) return make(`${name} needs its passphrase.`, "Try again and enter the passphrase it was saved with.");
@@ -89,10 +89,11 @@ export function explainError(raw: string): Explained {
       details: text,
     };
   }
-  const request = /^request to (\S+) failed: ([\s\S]*)$/.exec(text);
+  // Unanchored: refreshing a data entry prefixes it ("data.visits: request to … failed: …").
+  const request = /request to (\S+) failed: ([\s\S]*)$/.exec(text);
   if (request) return explainNetwork("The data source", request[2], text);
-  const key = /^(.+?) needs an API key/.exec(text);
-  if (key) return { message: `${key[1]} needs an API key.`, next: "Get the free key from the source's website (the address is in Details), save it in 8ball's credential store or set it as an environment variable, then try again.", retry: true, details: text };
+  const key = /([^:]+?) needs an API key/.exec(text);
+  if (key) return { message: `${key[1].trim()} needs an API key.`, next: "Get the free key from the source's website (the address is in Details), save it in 8ball's credential store or set it as an environment variable, then try again.", retry: true, details: text };
   if (/^credential store:/.test(text)) return { message: "8ball couldn't read your saved credentials.", next: "Check that 8ball may use your system keychain, or set the key as an environment variable.", retry: true, details: text };
   const ai = /^could not reach the model at \S+: ([\s\S]*)$/.exec(text);
   if (ai) return { message: "Couldn't reach the AI model.", next: "Check that its server is running and the address in the assistant settings is right, then try again.", retry: true, details: text };
@@ -103,7 +104,7 @@ export function explainError(raw: string): Explained {
     const name = baseName(file[1]);
     const make = (message: string, next: string): Explained => ({ message, next, details: text });
     if (/no such file|not found|os error (2|3)\b|cannot find/i.test(file[2])) return make(`${name} isn't there any more.`, "Check the file path, then try again.");
-    if (/permission denied|access is denied|os error (5|13)\b/i.test(file[2])) return make(`8ball isn't allowed to read ${name}.`, "Check the file's permissions, or use a copy you own.");
+    if (/permission denied|access is denied|os error 13\b/i.test(file[2])) return make(`8ball isn't allowed to read ${name}.`, "Check the file's permissions, or use a copy you own.");
     return make(`Couldn't read ${name}.`, "Check that the file is where the model says, and that it is not open in another program.");
   }
   if (/^line \d+ column \d+:/.test(text)) return { message: "The model text isn't valid YAML.", next: "Fix it in the YAML tab; the problems list shows where.", details: text };

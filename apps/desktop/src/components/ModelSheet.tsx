@@ -40,7 +40,6 @@ function InputCell({ name, value, onCommit }: { name: string; value: number; onC
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? `bad-${name}` : undefined}
         defaultValue={String(value)}
-        key={String(value)}
         inputMode="decimal"
         onChange={(e) => invalid && isNumber(e.target.value) && setInvalid(false)}
         onBlur={(e) => {
@@ -158,7 +157,7 @@ export function ModelSheet({ model, means, onChange, onEditAssumption, onAddAssu
               <td className="name" title={name}>{name}</td>
               <td>
                 {typeof v === "number" ? (
-                  <InputCell name={name} value={v} onCommit={(n) => update((m) => (m.inputs![name] = n))} />
+                  <InputCell key={String(v)} name={name} value={v} onCommit={(n) => update((m) => (m.inputs![name] = n))} />
                 ) : (
                   <span className="muted">{JSON.stringify(v)}</span>
                 )}

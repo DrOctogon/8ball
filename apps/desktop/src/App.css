@@ -24,8 +24,8 @@
   --elev-2: 0 24px 60px rgba(0, 0, 0, 0.4); /* modal dialogs */
   /* Chart semantics, separate from the node-type colours above: low/high input is a neutral two-tone,
      red/green are only for outcome direction, one hue for a single series. */
-  --chart-low: #6f7a8f;
-  --chart-high: #a9c4f5;
+  --chart-low: #667288; /* 3.7:1 on --panel, 3.0:1 against --chart-high */
+  --chart-high: #b4cdf8; /* 11.1:1 on --panel */
   --chart-neg: #e8788a;
   --chart-pos: #4fbf8f;
   --chart-series: #5b9cff;
@@ -58,8 +58,8 @@
     --ok: #087a4c;
     --focus: #2f6fe4;
     --on-accent: #ffffff;
-    --chart-low: #3b4a66;
-    --chart-high: #8fb0ea;
+    --chart-low: #2b3650; /* 12.0:1 on white, 3.95:1 against --chart-high */
+    --chart-high: #6a94dd; /* 3.05:1 on white (WCAG 1.4.11) */
     --chart-neg: #c0334f;
     --chart-pos: #087a4c;
     --chart-series: #2f6fe4;
@@ -88,7 +88,7 @@ button.link { border: 0; background: none; color: var(--muted); padding: 2px 0; 
 button.link:hover { color: var(--text); }
 
 /* fields */
-.field { display: flex; flex-direction: column; gap: 3px; }
+.field { display: flex; flex-direction: column; gap: var(--space-1); }
 .field > span { font-size: var(--text-xs); color: var(--muted); }
 .field input, .field select {
   background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 5px var(--space-2); min-width: 0;
@@ -190,10 +190,10 @@ button.link:hover { color: var(--text); }
 .prepare-step { border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-2); display: flex; flex-direction: column; gap: 6px; }
 .hint.right { position: absolute; right: 12px; top: 8px; }
 .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--space-2); margin: 0; }
-.stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 6px 10px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); }
 .stat dt { font-size: var(--text-xs); color: var(--muted); }
 .stat dd { margin: 0; font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 10px var(--space-3); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-3); }
 .panel h3 { margin: 0 0 var(--space-2); font-size: var(--text-sm); font-weight: 600; display: flex; align-items: center; gap: var(--space-2); }
 .panel h3 .muted { font-weight: 400; }
 .panel h3 button { margin-left: auto; }
@@ -206,7 +206,7 @@ table.sobol td, table.forecasts td { padding: var(--space-1) 6px; border-bottom:
 .meter { display: inline-block; height: 6px; border-radius: var(--radius-sm); background: var(--forecast); margin-right: var(--space-2); vertical-align: middle; }
 .receipt { margin-top: auto; padding: var(--space-2) var(--space-4); font-size: var(--text-xs); color: var(--muted); border-top: 1px solid var(--line); }
 .warn { color: var(--warn); }
-.banner { margin: 10px var(--space-4) 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--line); background: var(--panel); }
+.banner { margin: var(--space-3) var(--space-4) 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--line); background: var(--panel); }
 .banner.warn { border-color: var(--warn); }
 .banner.bad { border-color: var(--bad); color: var(--bad); }
 .banner.share, .banner.stale { display: flex; align-items: center; gap: var(--space-3); justify-content: space-between; }

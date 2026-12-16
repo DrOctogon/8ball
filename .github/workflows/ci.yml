@@ -211,11 +211,11 @@ jobs:
       - name: Install frontend and browser
         working-directory: apps/desktop
         run: npm ci && npx playwright install --with-deps chromium
-      - name: Build the bridge
-        run: cargo build -p eightball-desktop --features dev-bridge --example dev-bridge
       - name: Formatter unit tests
         working-directory: apps/desktop
         run: npm run test:unit
+      - name: Build the bridge
+        run: cargo build -p eightball-desktop --features dev-bridge --example dev-bridge
       - name: UI tests
         working-directory: apps/desktop
         run: npx playwright test

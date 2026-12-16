@@ -1,15 +1,15 @@
 epic_id: e47
 slug: numbers-and-foundation
 title: Numbers and names an analyst trusts, on a small design foundation
-status: in progress (2026-12-16); phase 1 (s01-s03) done, s04-s05 follow e46
+status: in progress (2026-12-16); phase 1 (s01, s03 done; s02 partial) reviewed and fixed; s04-s05 follow e46
 scope_ref: specs/product/SCOPE_v9.yaml#e47
 evidence: specs/ux/AUDIT-v9-design.md (1, 4, 5, 7, 9, 13, 14, 15)
 stories:
   - {id: e47s01, status: done, title: "Design tokens (space, type, radius, elevation, semantic chart colours separate from node-type colours) and a declared font stack; light and dark"}
-  - {id: e47s02, status: done, title: "House primitives Panel, Stat, Tabs (one style), Banner, Field, Menu, Drawer, ChartFrame — built on the tokens, adopted where the existing classes live, keeping current accessibility behaviour (useDialog, Tabs keyboard)"}
+  - {id: e47s02, status: partial, title: "House primitives Panel, Stat, Tabs (one style), Banner, Field, Menu, Drawer, ChartFrame — built on the tokens, adopted where the existing classes live, keeping current accessibility behaviour (useDialog, Tabs keyboard). Partial: Panel, Stat, Banner, ChartFrame and Drawer exist and Banner/ChartFrame/Stat/Panel are adopted outside the e46 files; Field, Menu and Tabs unification (three tab styles) move to e47s05 / e47s04 with App.tsx, Results and the Sheet"}
   - {id: e47s03, status: done, title: "One formatter per output — currency from the model's units, proper minus everywhere, fixed decimals per column/series, compact axis labels, integer-aware; one display-name helper (label first, id second)"}
   - {id: e47s04, status: todo, title: "Sheet speaks analyst — column headers, labels first, values shown and entered in their format, collapsible sections, full text on demand (after e46 lands)"}
-  - {id: e47s05, status: todo, title: "Results wording — useful certainty headline when no range is set (one decimal), red/green only for outcome direction (tornado/spider two-tone), plain run receipt with technical detail behind a disclosure"}
+  - {id: e47s05, status: todo, title: "Results wording, and one tab style across Results/App (Tabs unification from e47s02) — useful certainty headline when no range is set (one decimal), red/green only for outcome direction (tornado/spider two-tone), plain run receipt with technical detail behind a disclosure"}
 acceptance:
   - In the three audited templates every number on Results, tornado and Sheet uses the model's currency and one decimal count per column.
   - No snake_case id as primary text where a label exists.
@@ -38,3 +38,16 @@ handoff_phase1: >
   formatterFor(column values, {format, currency: currencyOf(model)}) and the id text with displayName. Unit check:
   npm run test:unit (node --experimental-strip-types, wired into CI before the Playwright step). Existing e2e text
   updated where formatting changed on purpose (currency on decision tables, proper minus on percent).
+
+handoff_review_fixes: >
+  Independent review of phase 1 fixed (see commits "e47 review"). Contrast (WCAG 1.4.11, measured): light
+  --chart-high #6a94dd is 3.05:1 on white, --chart-low #2b3650 is 12.0:1, and they are 3.95:1 apart; dark
+  --chart-low #667288 is 3.70:1 on --panel, --chart-high #b4cdf8 is 11.1:1, 3.01:1 apart. Known gap until
+  e47s04/s05: a model with a non-USD units.currency (EUR, GBP) shows its symbol on the tornado, overlay/scatter,
+  compare, decision and 2D tables, History and VOI, but Results and the Sheet still call fmt(v, {format}) without
+  currency and print "$"; the same output can read EUR in one place and $ in another. Deliberately left per-value
+  (not columns, or terms of different scale): Regression coefficient columns (intercept and slopes differ by
+  orders of magnitude), Estimate and Panel scalars, Tree headline value/SE/expected value, decision values in
+  Optimize/Tree/VOI ("k = v"), the decision-table row/column headers, p-values. Inline styles in touched views
+  (widths, marginBottom) remain. fmt without digits is pinned to the base branch's output by a unit test (except
+  the minus sign, no sign on a rounded-zero percent, and values from 1e9 up printing in full).

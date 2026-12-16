@@ -1,5 +1,5 @@
 import type { Comparison, Model } from "../api";
-import { fmt } from "../format";
+import { currencyOf, formatterFor } from "../format";
 import { Modal } from "./Modal";
 
 const STAT_LABELS: Record<string, string> = {
@@ -13,6 +13,7 @@ export function CompareTables({ comparison: c, model, headers }: { comparison: C
     <div className="compare-tables">
       {c.outputs.map((o) => {
         const format = model?.outputs?.[o.output]?.format;
+        const currency = currencyOf(model);
         return (
           <table key={o.output} className="sobol compare-table">
             <caption>{model?.outputs?.[o.output]?.label ?? o.output}</caption>
@@ -25,6 +26,8 @@ export function CompareTables({ comparison: c, model, headers }: { comparison: C
             <tbody>
               {o.stats.filter((s) => s.values.some((v) => v != null)).map((s) => {
                 const f = s.stat === "certainty" ? "percent" : format;
+                // One decimal count per row, from the values and their differences together.
+                const fr = formatterFor([...s.values, ...s.deltas], { format: f, currency });
                 return (
                   <tr key={s.stat}>
                     <th scope="row">{STAT_LABELS[s.stat] ?? s.stat}</th>
@@ -33,10 +36,10 @@ export function CompareTables({ comparison: c, model, headers }: { comparison: C
                       const beyond = s.beyond_error[i];
                       return (
                         <td key={i} className="num">
-                          {fmt(v, { format: f })}
+                          {fr.value(v)}
                           {d != null && (
                             <span className={beyond ? "delta beyond" : "delta"}>
-                              {" "}({d > 0 ? "+" : ""}{fmt(d, { format: f })})
+                              {" "}({d > 0 ? "+" : ""}{fr.value(d)})
                               {beyond && <span className="flag" title="Beyond Monte Carlo error"> ●<span className="sr-only"> beyond Monte Carlo error</span></span>}
                             </span>
                           )}

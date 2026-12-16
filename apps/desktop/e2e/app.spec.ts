@@ -632,7 +632,7 @@ test("estimate view reports price elasticity and promotion lift", async ({ page 
   await expect(promos).toHaveCount(11, { timeout: 30_000 });
   await expect(promos.first()).toContainText("2024-02-19");
   await expect(view.locator(".estimate-result h3")).toContainText("Average lift 46.0%");
-  await expect(view.locator(".estimate-result h3")).toContainText("dip -9.1%");
+  await expect(view.locator(".estimate-result h3")).toContainText("dip −9.1%");
   await expect(page.getByRole("table", { name: "Baseline regression" }).locator("tbody tr").nth(1)).toContainText("trend");
   expect(serious(await new AxeBuilder({ page }).include('[data-testid="estimate-view"]').analyze())).toEqual([]);
 
@@ -975,15 +975,15 @@ test("decision table and 2D simulation match the CLI on shipped templates", asyn
   const table = page.getByRole("table", { name: "Decision table" });
   const row = (v: string) => table.locator("tbody tr", { has: page.locator("th", { hasText: new RegExp(`^${v}$`) }) });
   await expect(table.locator("thead")).toContainText("with_express");
-  await expect(row("1,000").locator("td").nth(0)).toHaveText("18,000");
-  await expect(row("1,000").locator("td").nth(1)).toHaveText("23,370");
-  await expect(row("3,000").locator("td").nth(1)).toHaveText("30,793");
-  await expect(row("4,000").locator("td").nth(0)).toHaveText("20,343");
+  await expect(row("1,000").locator("td").nth(0)).toHaveText("$18,000");
+  await expect(row("1,000").locator("td").nth(1)).toHaveText("$23,370");
+  await expect(row("3,000").locator("td").nth(1)).toHaveText("$30,793");
+  await expect(row("4,000").locator("td").nth(0)).toHaveText("$20,343");
   // Best cell: order_qty 2000 with express, 34,929.93.
   await expect(table.locator("td.best")).toHaveCount(1);
   await expect(row("2,000").locator("td").nth(1)).toHaveClass(/best/);
-  await expect(row("2,000").locator("td").nth(1)).toContainText("34,930");
-  await expect(page.getByTestId("decision-best")).toHaveText("34,930");
+  await expect(row("2,000").locator("td").nth(1)).toContainText("$34,930");
+  await expect(page.getByTestId("decision-best")).toHaveText("$34,930");
   await expect(view.locator(".lead-line")).toContainText("express_option = with_express, order_qty = 2,000");
 
   // Expected from `8ball sim2d templates/futura-apartments.8ball.yaml --uncertain operating_costs --seed 42`
@@ -998,9 +998,9 @@ test("decision table and 2D simulation match the CLI on shipped templates", asyn
   await page.getByRole("button", { name: "Run 2D" }).click();
   const twoD = page.getByRole("table", { name: "2D simulation" });
   const cells = (k: string) => twoD.locator(`tr[data-row="profit:${k}"] td.num`);
-  await expect(cells("mean")).toHaveText(["867.6", "2,710", "4,368"]);
-  await expect(cells("inner_p05")).toHaveText(["−1,709", "132.7", "1,791"]);
-  await expect(cells("inner_p95")).toHaveText(["3,291", "5,133", "6,791"]);
+  await expect(cells("mean")).toHaveText(["$868", "$2,710", "$4,368"]);
+  await expect(cells("inner_p05")).toHaveText(["−$1,709", "$133", "$1,791"]);
+  await expect(cells("inner_p95")).toHaveText(["$3,291", "$5,133", "$6,791"]);
   const results = await new AxeBuilder({ page }).include('[data-testid="whatif-view"]').analyze();
   expect(results.violations.filter((v) => ["critical", "serious"].includes(v.impact ?? ""))).toEqual([]);
 });

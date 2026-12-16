@@ -2,6 +2,7 @@ import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, isTauri, type RegressionReport } from "../api";
 import { fmt, pValue } from "../format";
+import { Banner } from "./ui";
 
 const list = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
@@ -59,7 +60,7 @@ export function RegressionView() {
       <p className="hint">
         Least squares, or logistic regression for a yes/no outcome. Text columns are categories, each level compared with a reference level (the first in sorted order unless set). Same as <code>8ball regress</code>.
       </p>
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {error && <Banner tone="bad"><pre>{error}</pre></Banner>}
       {!res && !error && (
         <div className="chart-empty small">
           See how an outcome depends on other columns: enter a file, the outcome column and one or more predictor columns, then press Fit.

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { api, errorText, type Frontier, type FrontierProgress, type Model, type OptCandidate, type OptimizeView as View } from "../api";
 import { Chart, themeColors } from "./Chart";
 import { Help } from "./Help";
-import { fmt } from "../format";
+import { fmt, formatterFor } from "../format";
+import { Banner, ChartFrame, Stat } from "./ui";
 
 type Props = { text: string; path: string | null; model: Model | null; errors: number; onApply: (text: string) => void; onChange: (m: Model) => void };
 
@@ -161,8 +162,8 @@ export function OptimizeView({ text, path, model, errors, onApply, onChange }: P
           </span>
         )}
       </div>
-      {!islandsOk && <div className="banner warn" role="alert">Islands must be a whole number of at least 1 (1 = off).</div>}
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {!islandsOk && <Banner tone="warn" role="alert">Islands must be a whole number of at least 1 (1 = off).</Banner>}
+      {error && <Banner tone="bad"><pre>{error}</pre></Banner>}
       {!r && !frontier && !running && !error && <div className="chart-empty">Press Optimize to search the decision space.</div>}
       {frontier && <FrontierPanel frontier={frontier} />}
 
@@ -176,7 +177,7 @@ export function OptimizeView({ text, path, model, errors, onApply, onChange }: P
             </span>
           </div>
           {r.warnings.map((w) => (
-            <div key={w} className="banner warn">{w}</div>
+            <Banner key={w} tone="warn">{w}</Banner>
           ))}
 
           {chosen && (
@@ -190,30 +191,21 @@ export function OptimizeView({ text, path, model, errors, onApply, onChange }: P
               </div>
               <dl className="stats-grid">
                 {Object.entries(chosen.decisions).map(([k, v]) => (
-                  <div className="stat" key={k}>
-                    <dt>{k}</dt>
-                    <dd>{decisionText(k, v)}</dd>
-                  </div>
+                  <Stat key={k} k={k} v={decisionText(k, v)} />
                 ))}
                 {view.objectives.map((o, i) => (
-                  <div className="stat objective" key={o}>
-                    <dt>{o}</dt>
-                    <dd>{fmt(chosen.objectives[i])}</dd>
-                  </div>
+                  <Stat key={o} className="objective" k={o} v={fmt(chosen.objectives[i])} />
                 ))}
                 {view.requirements.map((q, i) => (
-                  <div className={`stat ${chosen.violations[chosen.violations.length - view.requirements.length + i] > 0 ? "bad" : ""}`} key={q}>
-                    <dt>{q}</dt>
-                    <dd>{fmt(chosen.requirements[i])}</dd>
-                  </div>
+                  <Stat key={q} className={chosen.violations[chosen.violations.length - view.requirements.length + i] > 0 ? "bad" : undefined} k={q} v={fmt(chosen.requirements[i])} />
                 ))}
               </dl>
             </div>
           )}
 
-          <div className="chart-box">
+          <ChartFrame>
             <Chart option={chartOption(view, multi)} height={280} onPick={(i) => setPicked(i)} />
-          </div>
+          </ChartFrame>
           <div className="hint">
             {multi
               ? "Each dot is a simulated plan; the highlighted ones form the Pareto front. Click a dot to inspect it."
@@ -244,16 +236,18 @@ function FrontierPanel({ frontier }: { frontier: Frontier }) {
     yAxis: { ...axis, name: first },
     series: [{ name: "Frontier", type: "line", symbolSize: 8, lineStyle: { color: c.forecast, width: 2 }, itemStyle: { color: c.forecast }, data }],
   };
+  const f0 = formatterFor(frontier.points.map((p) => p.objectives[0]));
+  const f1 = formatterFor(frontier.points.map((p) => p.objectives[1]));
   return (
     <div className="panel frontier">
       <b>{frontier.cancelled ? "Partial efficient frontier" : "Efficient frontier"} ({frontier.points.length} points)</b>
       <span className="muted"> · seed {frontier.seed} · dropped {frontier.infeasible} infeasible, {frontier.dominated} dominated</span>
       {frontier.cancelled && (
-        <div className="banner warn">Cancelled: showing only the points finished before Cancel. Run Frontier again for the full sweep.</div>
+        <Banner tone="warn">Cancelled: showing only the points finished before Cancel. Run Frontier again for the full sweep.</Banner>
       )}
-      <div className="chart-box">
+      <ChartFrame>
         <Chart option={option} height={260} />
-      </div>
+      </ChartFrame>
       <table className="sobol">
         <thead>
           <tr><th className="num">{first}</th><th className="num">{second}</th><th>Decisions</th></tr>
@@ -261,8 +255,8 @@ function FrontierPanel({ frontier }: { frontier: Frontier }) {
         <tbody>
           {frontier.points.map((p, i) => (
             <tr key={i}>
-              <td className="num">{fmt(p.objectives[0])}</td>
-              <td className="num">{fmt(p.objectives[1])}</td>
+              <td className="num">{f0.value(p.objectives[0])}</td>
+              <td className="num">{f1.value(p.objectives[1])}</td>
               <td>{Object.entries(p.decisions).map(([k, v]) => `${k}=${fmt(v)}`).join(", ")}</td>
             </tr>
           ))}
@@ -296,6 +290,8 @@ function SolutionTable({
     return idx.slice(0, 40);
   }, [r, view.objectives]);
   const names = Object.keys(r.candidates[0]?.decisions ?? {});
+  // One scale per objective column over every candidate shown.
+  const fobj = view.objectives.map((_, k) => formatterFor(rows.map((i) => r.candidates[i].objectives[k])));
   return (
     <div className="panel">
       <b>{r.pareto?.length ? `Pareto front (${r.pareto.length})` : "Top candidates"}</b>
@@ -315,7 +311,7 @@ function SolutionTable({
               <tr key={i} className={`${i === r.best ? "best" : ""} ${i === picked ? "picked" : ""}`} onClick={() => onPick(i)}>
                 <td>{c.id}</td>
                 {names.map((n) => <td key={n}>{decisionText(n, c.decisions[n])}</td>)}
-                {c.objectives.map((v, k) => <td key={k} className="num">{fmt(v)}</td>)}
+                {c.objectives.map((v, k) => <td key={k} className="num">{fobj[k].value(v)}</td>)}
                 <td className="muted">{c.feasible ? (c.refined ? `${c.trials} trials` : "") : "infeasible"}</td>
               </tr>
             );

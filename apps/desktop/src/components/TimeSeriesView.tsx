@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { api, errorText, isTauri, type DataSourceRow, type FetchPreview, type FcMethod, type FcMethodResult, type ChronosModel, type EventSpec, type FcValidation, type Model, type RegSelection, type SeriesAnalysis, type SeriesRequest } from "../api";
 import { Chart, themeColors } from "./Chart";
-import { fmt } from "../format";
+import { fmt, pct } from "../format";
 import { StatTestPanel } from "./StatTestPanel";
+import { Banner, ChartFrame } from "./ui";
 
 type Props = { model: Model | null; path: string | null; onChange: (m: Model) => void; onShowDataSources: () => void; onBrowseTemplates: () => void };
 
@@ -319,7 +320,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
         )}
         {busy && <span className="muted">fitting…</span>}
       </div>
-      {refreshNote && <div className="banner" role="status"><pre>{refreshNote}</pre></div>}
+      {refreshNote && <Banner role="status"><pre>{refreshNote}</pre></Banner>}
 
       {res && (
         <div className="certainty-bar">
@@ -441,7 +442,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
                 </label>
                 {eff && (
                   <span className="muted">
-                    effect {eff.effect.map((v, k) => `${v >= 0 ? "+" : ""}${fmt(v)} (${(100 * eff.relative[k]).toFixed(1)}%)`).join(", ")}
+                    effect {eff.effect.map((v, k) => `${v >= 0 ? "+" : ""}${fmt(v)} (${pct(eff.relative[k])})`).join(", ")}
                     {eff.future_periods.length ? ` · in forecast ×${eff.future_periods.length}` : ""}
                   </span>
                 )}
@@ -456,7 +457,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
                 <span>dates from <code>{n}</code></span>
                 {eff && (
                   <span className="muted">
-                    effect {eff.effect.map((v, k) => `${v >= 0 ? "+" : ""}${fmt(v)} (${(100 * eff.relative[k]).toFixed(1)}%)`).join(", ")} · {eff.historical_occurrences} past
+                    effect {eff.effect.map((v, k) => `${v >= 0 ? "+" : ""}${fmt(v)} (${pct(eff.relative[k])})`).join(", ")} · {eff.historical_occurrences} past
                     {eff.future_periods.length ? ` · in forecast ×${eff.future_periods.length}` : ""}
                   </span>
                 )}
@@ -475,7 +476,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
         </div>
       )}
 
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {error && <Banner tone="bad"><pre>{error}</pre></Banner>}
       {!file && !error && (
         <div className="chart-empty">
           <div>
@@ -503,9 +504,9 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
               {f.adjusted.length ? ` · clipped ${f.adjusted.length} outlier(s)` : ""}
             </span>
           </div>
-          <div className="chart-box">
+          <ChartFrame>
             <Chart option={option} height={300} />
-          </div>
+          </ChartFrame>
 
           <div className="panel">
             <div className="certainty-bar" style={{ marginBottom: 6 }}>
@@ -558,7 +559,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
               <div className="certainty-bar" style={{ marginBottom: 6 }}>
                 <b>Regression</b>
                 <span className="muted">
-                  R² {f.regression.fit.r2.toFixed(4)} · adjusted {f.regression.fit.adj_r2.toFixed(4)} · F {fmt(f.regression.fit.f)} · DW{" "}
+                  R² {fmt(f.regression.fit.r2, { digits: 4 })} · adjusted {fmt(f.regression.fit.adj_r2, { digits: 4 })} · F {fmt(f.regression.fit.f)} · DW{" "}
                   {f.regression.fit.durbin_watson.toFixed(2)} · n {f.regression.fit.n}
                 </span>
               </div>
@@ -572,7 +573,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
                       <td>{c.term}</td>
                       <td className="num">{fmt(c.value)}</td>
                       <td className="num">{fmt(c.std_error)}</td>
-                      <td className="num">{c.t.toFixed(2)}</td>
+                      <td className="num">{fmt(c.t, { digits: 2 })}</td>
                       <td className={`num ${c.p > 0.05 ? "warn" : ""}`}>{c.p < 1e-4 ? c.p.toExponential(1) : c.p.toFixed(4)}</td>
                       <td className="num">{c.vif != null ? c.vif.toFixed(2) : ""}</td>
                     </tr>
@@ -818,8 +819,8 @@ export function DataSourcesPanel({ model, path, onChange }: { model: Model; path
           </div>
         </div>
       )}
-      {note && <div className="banner" role="status"><pre>{note}</pre></div>}
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {note && <Banner role="status"><pre>{note}</pre></Banner>}
+      {error && <Banner tone="bad"><pre>{error}</pre></Banner>}
     </div>
   );
 }
@@ -872,17 +873,17 @@ function paramText(p: FcMethodResult["spec"]["params"]): string {
   const a = p.arima;
   if (a) {
     const terms: string[] = [];
-    const add = (name: string, v: number[]) => v.forEach((x, i) => terms.push(`${name}${i + 1} ${x.toFixed(3)}`));
+    const add = (name: string, v: number[]) => v.forEach((x, i) => terms.push(`${name}${i + 1} ${fmt(x, { digits: 3 })}`));
     add("ar", a.ar);
     add("ma", a.ma);
     add("sar", a.sar);
     add("sma", a.sma);
     if (a.order.constant) terms.push(`${a.order.d + a.order.sd ? "drift" : "mean"} ${fmt(a.mean)}`);
-    terms.push(`AICc ${a.aicc.toFixed(1)}`);
+    terms.push(`AICc ${fmt(a.aicc, { digits: 1 })}`);
     return terms.join(", ");
   }
   return Object.entries(p)
-    .map(([k, v]) => `${k} ${k === "window" ? v : Number(v).toFixed(3)}`)
+    .map(([k, v]) => `${k} ${k === "window" ? v : fmt(Number(v), { digits: 3 })}`)
     .join(", ");
 }
 

@@ -152,8 +152,7 @@ export function TreeView({ text, path, model, errors, onChange }: Props) {
       }
     });
 
-  // Columns share one scale: branch probabilities, and the EVPI values.
-  const fp = formatterFor(res?.sensitivity.flatMap((s) => [s.p, s.stable_from, s.stable_to, ...s.break_even.map((b) => b.p)]) ?? []);
+  // EVPI values share one scale. Break-even probabilities stay per value: a break-even of 0.382 must not round to 0.38.
   const fe = formatterFor([res?.evpi.overall, ...(res?.evpi.nodes.map((e) => e.evpi) ?? [])]);
   return (
     <div className="output-view tree-view" data-testid="tree-view">
@@ -303,10 +302,10 @@ export function TreeView({ text, path, model, errors, onChange }: Props) {
               {res.sensitivity.map((s) => (
                 <tr key={`${s.node}:${s.branch}`}>
                   <td>{s.node} → {s.child}</td>
-                  <td className="num">{fp.value(s.p)}</td>
-                  <td className="num">{fp.value(s.stable_from)}</td>
-                  <td className="num">{fp.value(s.stable_to)}</td>
-                  <td>{s.break_even.map((b) => `${fp.value(b.p)}: ${b.changes.map((c) => `${c.node} ${c.from ?? "(not reached)"} → ${c.to ?? "(not reached)"}`).join(", ")}`).join("; ") || "never"}</td>
+                  <td className="num">{fmt(s.p)}</td>
+                  <td className="num">{fmt(s.stable_from)}</td>
+                  <td className="num">{fmt(s.stable_to)}</td>
+                  <td>{s.break_even.map((b) => `${fmt(b.p)}: ${b.changes.map((c) => `${c.node} ${c.from ?? "(not reached)"} → ${c.to ?? "(not reached)"}`).join(", ")}`).join("; ") || "never"}</td>
                 </tr>
               ))}
             </tbody>

@@ -11,6 +11,9 @@ pub struct Backtest {
     pub stride: usize,
     pub folds: Vec<Fold>,
     pub methods: Vec<MethodBacktest>,
+    /// Methods left out at some origins, and why.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -231,11 +234,32 @@ pub(crate) fn run(
             }
         }));
     }
+    let unfit: Vec<String> = folds
+        .iter()
+        .filter(|f| {
+            reg_arima
+                && !opts.regressors.is_empty()
+                && !f
+                    .methods
+                    .iter()
+                    .any(|m| m.method == Method::RegressionArima)
+        })
+        .map(|f| f.origin.to_string())
+        .collect();
+    let notes = if unfit.is_empty() {
+        vec![]
+    } else {
+        vec![format!(
+            "regression with ARIMA errors could not be fitted at rolling origin {} (e.g. a regressor constant in the training prefix); it is not ranked",
+            unfit.join(", ")
+        )]
+    };
     Ok(Backtest {
         horizon: opts.horizon,
         backtest_length,
         stride,
         folds,
         methods: results,
+        notes,
     })
 }

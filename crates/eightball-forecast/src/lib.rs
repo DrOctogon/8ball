@@ -585,8 +585,21 @@ fn forecast_core_with_validation(
     } else {
         vec![]
     };
+    let mut fit_notes = vec![];
     let reg_arima = if !inputs.is_empty() && want_reg_arima {
-        Some(regression_arima_fit(&y, m, opts, arima_order, &inputs)?)
+        let others = opts.methods.as_ref().is_some_and(|l| {
+            l.iter()
+                .any(|m| !matches!(m, Method::RegressionArima | Method::LearnedEnsemble))
+        });
+        match regression_arima_fit(&y, m, opts, arima_order, &inputs) {
+            Ok(r) => Some(r),
+            // Other methods can still forecast; only a lone regression_arima fails.
+            Err(e) if others => {
+                fit_notes.push(format!("regression with ARIMA errors left out: {e}"));
+                None
+            }
+            Err(e) => return Err(e),
+        }
     } else {
         None
     };
@@ -969,6 +982,17 @@ fn forecast_core_with_validation(
             },
         },
     };
+    notes.extend(fit_notes);
+    let ranked = |m: Method| ranking.iter().any(|r| r.method == m);
+    if matches!(opts.validation, Validation::RollingOrigin(_))
+        && ranked(Method::Regression)
+        && ranked(Method::RegressionArima)
+    {
+        notes.push("rolling-origin scores of regression and regression with ARIMA errors are not comparable: the first uses forecast regressor values, the second the observed ones".into());
+    }
+    if let Some(bt) = &backtest {
+        notes.extend(bt.notes.iter().cloned());
+    }
     let (lo_p, hi_p) = (
         (1.0 - opts.interval) / 2.0,
         1.0 - (1.0 - opts.interval) / 2.0,

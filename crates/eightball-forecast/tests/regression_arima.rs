@@ -314,6 +314,101 @@ fn holdout_chronos_ensemble_never_pairs_with_it() {
         Method::SingleExponentialSmoothing,
         Method::RegressionArima,
     ]);
-    let without = run(vec![Method::ChronosBolt, Method::SingleExponentialSmoothing]);
+    let without = run(vec![
+        Method::ChronosBolt,
+        Method::SingleExponentialSmoothing,
+    ]);
     assert_eq!(with, without);
+}
+
+/// A promotion flag that is still all zero in the first training prefixes: those folds cannot
+/// fit regression with ARIMA errors (the flag is collinear with the mean), so the method is left
+/// unranked with a note instead of failing the whole backtest — unless it is the only method.
+#[test]
+fn a_fold_it_cannot_fit_leaves_it_unranked() {
+    let (y, mut regs) = data(72);
+    let promo: Vec<Option<f64>> = (0..72)
+        .map(|t| Some(if t >= 58 && t % 3 == 0 { 1.0 } else { 0.0 }))
+        .collect();
+    let y: Vec<Option<f64>> = y
+        .iter()
+        .zip(&promo)
+        .map(|(v, p)| v.map(|v| v + 8.0 * p.unwrap()))
+        .collect();
+    regs.push(RegressorInput {
+        name: "promo".into(),
+        values: promo,
+        lag: 0,
+    });
+    let opts = Options {
+        methods: Some(vec![
+            Method::SingleExponentialSmoothing,
+            Method::RegressionArima,
+        ]),
+        validation: Validation::RollingWindows {
+            backtest_length: 18,
+            stride: 3,
+        },
+        arima_search: arima::Search::Fast,
+        ..options(regs.clone())
+    };
+    let f = forecast(&y, &opts).unwrap();
+    let bt = f.backtest.as_ref().unwrap();
+    assert!(
+        !bt.folds[0]
+            .methods
+            .iter()
+            .any(|m| m.method == Method::RegressionArima)
+    );
+    let ranked = f
+        .ranking
+        .iter()
+        .find(|r| r.method == Method::RegressionArima)
+        .unwrap();
+    assert!(!ranked.score.is_finite());
+    assert_eq!(f.best.method, Method::SingleExponentialSmoothing);
+    assert!(
+        f.notes
+            .iter()
+            .any(|n| n.contains("regression with ARIMA errors") && n.contains("54")),
+        "{:?}",
+        f.notes
+    );
+    // The full history has promotions, so the final fit reports its coefficients.
+    let promo_coef = &f.regression_arima.as_ref().unwrap().coefficients[2];
+    assert!((promo_coef.value - 8.0).abs() < 2.0, "{promo_coef:?}");
+
+    let only = Options {
+        methods: Some(vec![Method::RegressionArima]),
+        ..opts
+    };
+    assert!(forecast(&y, &only).is_err());
+}
+
+/// Legacy rolling-origin validation refits the chosen order on the training part (one-step
+/// predictions with the observed regressor values) and says its score is not comparable with
+/// plain regression's.
+#[test]
+fn rolling_origin_refits_the_same_order() {
+    let (y, regs) = data(96);
+    let opts = Options {
+        methods: Some(vec![Method::Regression, Method::RegressionArima]),
+        validation: Validation::RollingOrigin(12),
+        ..options(regs)
+    };
+    let f = forecast(&y, &opts).unwrap();
+    let r = f
+        .ranking
+        .iter()
+        .find(|r| r.method == Method::RegressionArima)
+        .unwrap();
+    assert_eq!(r.validation.n, 12);
+    assert!(r.score.is_finite() && r.score != r.fit.rmse, "{r:?}");
+    // AR(0.9) errors: one-step errors are close to the shocks (σ = 1).
+    assert!(r.score < 1.6, "{}", r.score);
+    assert!(
+        f.notes.iter().any(|n| n.contains("not comparable")),
+        "{:?}",
+        f.notes
+    );
 }

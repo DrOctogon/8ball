@@ -5,6 +5,7 @@ import { fmt } from "../format";
 import { CompareTables } from "./CompareView";
 import { DistEditor } from "./DistEditor";
 import { CommitInput } from "./TreeView";
+import { ErrorBanner } from "./ErrorBanner";
 
 type Props = {
   text: string;
@@ -253,7 +254,7 @@ export function ScenariosView({ text: modelText, path, model, errors, trials, se
           <button className="ghost small" onClick={() => onExport("scenarios-pdf")} disabled={!isTauri || errors > 0 || names.length === 0}>Export PDF…</button>
           <button className="ghost small" onClick={() => onExport("scenarios-xlsx")} disabled={!isTauri || errors > 0 || names.length === 0}>Export workbook…</button>
         </div>
-        {error && <p className="warn" role="alert">{error}</p>}
+        {error && <ErrorBanner error={error} />}
         {result && result.text !== modelText && <p className="warn" role="status">The scenarios have changed since this comparison; compare again to update it.</p>}
         {result && (
           <>

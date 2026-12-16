@@ -3,6 +3,7 @@ import { api, errorText, type ForecastSummary, type Histogram, type Model, type 
 import { fmt, pct } from "../format";
 import { Chart, themeColors } from "./Chart";
 import { Help } from "./Help";
+import { ErrorBanner } from "./ErrorBanner";
 
 type Props = {
   model: Model | null;
@@ -62,7 +63,7 @@ export function Results({ model, result, histograms, running, selected, onSelect
       {result && (
         <footer className="receipt" title={`run ${result.receipt.run_id} · model ${result.receipt.model_sha256.slice(0, 12)}`}>
           {result.receipt.trials_run.toLocaleString()} trials · {result.receipt.sampling.replace("_", " ")} · seed {result.receipt.seed} ·{" "}
-          {result.receipt.duration_ms} ms · {result.receipt.stop_reason.replace("_", " ")}
+          {result.receipt.duration_ms} ms · {result.receipt.stop_reason === "cancelled" ? "stopped early (partial)" : result.receipt.stop_reason.replace("_", " ")}
           {result.notes?.map((n) => (
             <div key={n}>ℹ {n}</div>
           ))}
@@ -439,7 +440,7 @@ function SobolPanel({ text, path }: { text: string; path: string | null }) {
         <Help term="sobol_indices" label="Sobol indices" />
         <button className="ghost small" onClick={run} disabled={busy}>{busy ? "Analysing…" : res ? "Re-run" : "Analyse"}</button>
       </h3>
-      {error && <p className="warn">{error}</p>}
+      {error && <ErrorBanner error={error} />}
       {res?.outputs.map((o) => (
         <table key={o.output} className="sobol">
           <thead>

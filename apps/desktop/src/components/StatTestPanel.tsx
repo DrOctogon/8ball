@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, errorText, type Alternative, type SeriesAnalysis, type StatTestKind, type StatTestReport } from "../api";
 import { fmt, pValue } from "../format";
+import { ErrorBanner } from "./ErrorBanner";
 
 const KINDS: [StatTestKind, string][] = [
   ["t", "t-test (Welch)"],
@@ -89,7 +90,7 @@ export function StatTestPanel({ file, columns }: { file: string; columns: Series
         )}
         <button onClick={() => run()} disabled={!value}>Run test</button>
       </div>
-      {error && <div className="banner warn">{error}</div>}
+      {error && <ErrorBanner error={error} />}
       {res && (
         <div className="stat-test-result">
           <div className="lead-line">{res.test}</div>

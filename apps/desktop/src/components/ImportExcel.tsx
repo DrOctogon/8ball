@@ -4,6 +4,7 @@ import { describeDist } from "../dists";
 import { fmt } from "../format";
 import { DistEditor } from "./DistEditor";
 import { useDialog } from "./Modal";
+import { ErrorBanner } from "./ErrorBanner";
 
 type Imported = { yaml: string; model: Model; report: ImportReport };
 /** An imported input cell, or a marked (uncertain) one. */
@@ -148,7 +149,7 @@ export function ImportExcel({ initialPath, onLoad, onClose }: { initialPath: str
           )}
         </div>
         <div className="import-body">
-          {error && <p className="banner bad" role="alert">{error}</p>}
+          {error && <ErrorBanner error={error} />}
           {busy && !cells && <p className="muted">Reading the workbook…</p>}
           {cells && !imported && (
             <>

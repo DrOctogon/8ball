@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, errorText, type Model } from "../api";
+import { ErrorBanner } from "./ErrorBanner";
 
 /** `prepare_data` result (crates/eightball-mcp `prepare_data`). */
 type Prepared = {
@@ -326,7 +327,7 @@ export function PrepareView({ model, text, path, onChange }: { model: Model | nu
         </div>
       </section>
 
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {error && <ErrorBanner error={error} />}
       {note && <div className="banner" role="status">{note}</div>}
       {res && (
         <section className="panel">

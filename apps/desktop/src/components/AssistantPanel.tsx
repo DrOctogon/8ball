@@ -3,6 +3,7 @@ import { api, errorText, type AiBuilt, type AiFinding, type AiStatus, type Dist,
 import { describeDist } from "../dists";
 import { fmt } from "../format";
 import { Help } from "./Help";
+import { ErrorBanner } from "./ErrorBanner";
 
 type Props = { text: string; path: string | null; model: Model | null; onUse: (yaml: string) => void; onChange: (m: Model) => void; onClose: () => void };
 /** A number field's value, or undefined when empty. */
@@ -206,7 +207,7 @@ export function AssistantPanel({ text, path, model, onUse, onChange, onClose }: 
             {used && <p role="status">{used}</p>}
           </div>
         )}
-        {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+        {error && <ErrorBanner error={error} />}
       </div>
     </aside>
   );

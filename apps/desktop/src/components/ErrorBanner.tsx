@@ -1,7 +1,7 @@
-import type { Explained } from "../errors";
+import { explainError, type Explained } from "../errors";
 
 /// An error in plain language: cause, next step and (optionally) Retry, with the raw text under Details.
-export function ErrorBanner({ explained, onRetry, onDismiss }: { explained: Explained; onRetry?: () => void; onDismiss?: () => void }) {
+export function ErrorBanner({ error, explained = explainError(error ?? ""), onRetry, onDismiss }: { error?: string; explained?: Explained; onRetry?: () => void; onDismiss?: () => void }) {
   return (
     <div className="banner bad error-banner" role="alert">
       <p className="error-main">{explained.message}</p>

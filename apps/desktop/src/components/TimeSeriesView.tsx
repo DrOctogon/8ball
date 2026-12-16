@@ -4,6 +4,7 @@ import { api, errorText, isTauri, type DataSourceRow, type FetchPreview, type Fc
 import { Chart, themeColors } from "./Chart";
 import { fmt } from "../format";
 import { StatTestPanel } from "./StatTestPanel";
+import { ErrorBanner } from "./ErrorBanner";
 
 type Props = { model: Model | null; path: string | null; onChange: (m: Model) => void; onShowDataSources: () => void; onBrowseTemplates: () => void };
 
@@ -475,7 +476,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
         </div>
       )}
 
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {error && <ErrorBanner error={error} onRetry={fetched.length && path ? refresh : undefined} />}
       {!file && !error && (
         <div className="chart-empty">
           <div>
@@ -819,7 +820,7 @@ export function DataSourcesPanel({ model, path, onChange }: { model: Model; path
         </div>
       )}
       {note && <div className="banner" role="status"><pre>{note}</pre></div>}
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {error && <ErrorBanner error={error} onRetry={runPreview} />}
     </div>
   );
 }

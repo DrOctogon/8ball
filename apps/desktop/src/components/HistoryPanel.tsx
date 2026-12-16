@@ -4,6 +4,7 @@ import { api, errorText, isTauri, type Change, type Comparison, type Explanation
 import { fmt } from "../format";
 import { CompareView } from "./CompareView";
 import { Modal } from "./Modal";
+import { ErrorBanner } from "./ErrorBanner";
 
 type Props = {
   path: string | null;
@@ -54,7 +55,7 @@ function DiffWith({ text }: { text: string }) {
   return (
     <>
       <button className="ghost small" onClick={pick} title="Compare the current model with another model file">Diff with…</button>
-      {error && <p className="warn" role="alert">{error}</p>}
+      {error && <ErrorBanner error={error} />}
       {diff && (
         <section className="panel model-diff" aria-label="Model diff">
           <h3>
@@ -92,7 +93,7 @@ function DiffWith({ text }: { text: string }) {
             <h3 id="diff-with-title">Diff with another model</h3>
             <p className="muted">Lists what changed from that model to the current one.</p>
             <input name="file" aria-label="Model file path" placeholder="/path/to/model.8ball.yaml" autoFocus required />
-            {asking.error && <p className="banner bad" role="alert">{asking.error}</p>}
+            {asking.error && <ErrorBanner error={asking.error} />}
             <div className="actions">
               <button type="button" className="ghost" onClick={() => setAsking(null)}>Cancel</button>
               <button type="submit">Diff</button>
@@ -205,7 +206,7 @@ export function HistoryPanel({ path, text, model, selected, version, onLoadText 
       <div className="diff-with">
         <DiffWith text={text} />
       </div>
-      {error && <p className="warn">{error}</p>}
+      {error && <ErrorBanner error={error} />}
       <ol className="history">
         {(view?.entries ?? []).map((e) => {
           const s = out ? e.run?.outputs[out] : undefined;

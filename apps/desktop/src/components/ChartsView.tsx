@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, errorText, type Model, type Overlay, type Scatter, type SimResult } from "../api";
 import { fmt, pct } from "../format";
 import { Chart, themeColors } from "./Chart";
+import { ErrorBanner } from "./ErrorBanner";
 
 const PALETTE = ["--forecast", "--assumption", "--decision", "--bad", "--muted"];
 
@@ -83,7 +84,7 @@ export function ChartsView({ model, result }: { model: Model | null; result: Sim
 
   return (
     <div className="output-view">
-      {error && <p className="warn">{error}</p>}
+      {error && <ErrorBanner error={error} />}
       <section className="panel">
         <h3>Overlay <span className="muted">compare forecast distributions</span></h3>
         <div className="checks">

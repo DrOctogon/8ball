@@ -4,6 +4,7 @@ import { api, errorText, isTauri } from "../api";
 import { fmt } from "../format";
 import { Chart, themeColors } from "./Chart";
 import { Help } from "./Help";
+import { ErrorBanner } from "./ErrorBanner";
 
 /** MCP `resample_data` (eightball_data::Series). */
 type Series = { name: string; time: string | null; labels: string[]; values: (number | null)[]; frequency: string };
@@ -111,7 +112,7 @@ export function ResampleView() {
         <Help term="resample" label="resampling" guide="data.md#resample-a-dated-series" />
       </div>
       <p className="hint">Weeks are labelled by their last day; months, quarters and years by their first day. Same as <code>8ball data resample</code>; a model's data entry does it with <code>resample:</code>.</p>
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {error && <ErrorBanner error={error} />}
       {saved && <p role="status">{saved}</p>}
       {!res && !error && (
         <div className="chart-empty small">

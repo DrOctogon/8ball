@@ -50,7 +50,7 @@ import { ImportExcel } from "./components/ImportExcel";
 import { Modal } from "./components/Modal";
 import { UnsavedPrompt } from "./components/UnsavedPrompt";
 import { ErrorBanner } from "./components/ErrorBanner";
-import { explainFileError, looksLikeModel, notAModel, PassphraseCancelled, type Explained } from "./errors";
+import { describeLocation, explainFileError, looksLikeModel, notAModel, PassphraseCancelled, type Explained } from "./errors";
 import { rescue } from "./rescue";
 import "./App.css";
 
@@ -79,19 +79,6 @@ const GROUPS: { id: Group; label: string; views: { id: View; label: string }[] }
   { id: "history", label: "History", views: [{ id: "history", label: "History" }] },
 ];
 const groupOf = (v: View) => GROUPS.find((g) => g.views.some((x) => x.id === v))!;
-
-const SECTION_NAMES: Record<string, string> = {
-  inputs: "input", assumptions: "assumption", formulas: "formula", outputs: "output", decisions: "decision", data: "data entry",
-  forecasts: "forecast", correlations: "correlations", settings: "settings", optimize: "optimization", timeline: "timeline",
-  decision_tree: "decision tree", scenarios: "scenario",
-};
-
-/** Where a problem is, in words: `assumptions.cost.dist.sd` → "assumption cost (dist.sd)". */
-function describeLocation(path: string): string {
-  const [section, name, ...rest] = path.split(".");
-  if (!(section in SECTION_NAMES)) return path;
-  return `${SECTION_NAMES[section]}${name ? ` ${name}` : ""}${rest.length ? ` (${rest.join(".")})` : ""}`;
-}
 
 /** Where ⌘Z means "undo my typing": the YAML editor, text areas, text inputs (a Sheet cell only while it holds an unsaved entry). */
 function ownsUndo(target: EventTarget | null): boolean {
@@ -824,10 +811,18 @@ export default function App() {
               </nav>
             )}
             <div {...(group.views.length > 1 ? { role: "tabpanel", id: "view-panel", "aria-labelledby": `view-${rightView}` } : {})}>
-              {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+              {error && <ErrorBanner error={error} />}
               {result && !running && resultText !== text && ["distribution", "charts"].includes(rightView) && (
                 <div className="banner warn stale" role="status">
                   <span>The model has changed since this run, so these results may not match it.</span>
+                  {runBlocked ? <span className="warn">{runBlocked}</span> : <button className="small" onClick={run}>Run again</button>}
+                </div>
+              )}
+              {result && !running && result.receipt.stop_reason === "cancelled" && ["distribution", "charts"].includes(rightView) && (
+                <div className="banner warn partial stale" role="status">
+                  <span>
+                    <b>Partial results.</b> The run was stopped after {result.receipt.trials_run.toLocaleString()} of {result.receipt.trials_requested.toLocaleString()} trials, so these numbers are less precise than a full run.
+                  </span>
                   {runBlocked ? <span className="warn">{runBlocked}</span> : <button className="small" onClick={run}>Run again</button>}
                 </div>
               )}
@@ -945,7 +940,7 @@ export default function App() {
             <p className="muted">Opens read-only and follows the sharer's saves. To edit, make a copy; to hand over, share your copy.</p>
             <input name="url" aria-label="Share URL" placeholder="http://192.168.1.20:4889" autoFocus required />
             <input name="code" aria-label="Pairing code" placeholder="6-digit code" inputMode="numeric" required />
-            {followAsk.error && <p className="banner bad" role="alert">{followAsk.error}</p>}
+            {followAsk.error && <ErrorBanner error={followAsk.error} />}
             <div className="actions">
               <button type="button" className="ghost" onClick={() => setFollowAsk(null)}>Cancel</button>
               <button type="submit">Open</button>

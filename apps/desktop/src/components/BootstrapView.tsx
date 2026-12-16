@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, errorText, type Model } from "../api";
 import { fmt, pct } from "../format";
 import { Help } from "./Help";
+import { ErrorBanner } from "./ErrorBanner";
 
 type Props = { text: string; path: string | null; model: Model | null; errors: number; trials?: number; seed?: number };
 
@@ -69,7 +70,7 @@ export function BootstrapView({ text, path, model, errors, trials, seed }: Props
         <Help term="bootstrap" label="the bootstrap" guide="analyse.md#precision-of-results-bootstrap" />
       </div>
       <p className="hint">Trials and seed come from Run settings (the model's settings when empty).</p>
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {error && <ErrorBanner error={error} />}
       {!res && !error && (
         <div className="chart-empty small">
           How much would the mean, median or P95 of {out} move with a different set of trials? Press Measure precision to see each statistic with its standard error and confidence interval.

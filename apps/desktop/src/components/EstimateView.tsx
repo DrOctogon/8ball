@@ -2,6 +2,7 @@ import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, isTauri, type ElasticityReport, type LiftReport, type RegressionReport } from "../api";
 import { fmt, pct, pValue } from "../format";
+import { ErrorBanner } from "./ErrorBanner";
 
 type Kind = "elasticity" | "lift";
 const DATA = ["csv", "tsv", "txt", "xlsx", "xls", "xlsm", "ods", "json", "parquet", "sqlite", "sqlite3", "db"];
@@ -129,7 +130,7 @@ export function EstimateView() {
           : "A baseline (trend, seasonality, holidays) fitted to unpromoted periods; each run of promoted periods is one promotion, measured against it, and the periods after it show the pantry-loading dip."}{" "}
         Rows are periods in time order. Same as <code>8ball estimate</code>; use it in a model with <code>estimates:</code> and <code>from_estimate</code>.
       </p>
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {error && <ErrorBanner error={error} />}
       {!res && !error && (
         <div className="chart-empty small">
           Estimate how demand responds to price, or how much promotions lift sales, from a sales history: enter a file and its columns, then press Estimate.

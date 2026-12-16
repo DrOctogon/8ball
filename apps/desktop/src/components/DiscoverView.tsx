@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, errorText, type Model } from "../api";
 import { fmt, pct } from "../format";
 import { Help } from "./Help";
+import { ErrorBanner } from "./ErrorBanner";
 
 type Props = { text: string; path: string | null; model: Model | null; errors: number; seed?: number };
 
@@ -66,7 +67,7 @@ export function DiscoverView({ text, path, model, errors, seed }: Props) {
         <button className="primary" onClick={run} disabled={busy || threshold.trim() === "" || !Number.isFinite(Number(threshold))}>{busy ? "Searching…" : "Find scenarios"}</button>
         <Help term="discover" label="scenario discovery" guide="decide.md#scenario-discovery" />
       </div>
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {error && <ErrorBanner error={error} />}
       {!res && !error && (
         <div className="chart-empty small">
           When does {out} end up {side} the threshold? Set the threshold and press Find scenarios to see which ranges of the assumptions lead there.

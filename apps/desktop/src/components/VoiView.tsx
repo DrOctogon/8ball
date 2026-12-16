@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, errorText, type Model } from "../api";
 import { fmt, pct } from "../format";
 import { Help } from "./Help";
+import { ErrorBanner } from "./ErrorBanner";
 
 type Props = { text: string; path: string | null; model: Model | null; errors: number; seed?: number };
 
@@ -75,7 +76,7 @@ export function VoiView({ text, path, model, errors, seed }: Props) {
         <button className="primary" onClick={run} disabled={busy}>{busy ? "Computing…" : "Compute value of information"}</button>
         <Help term="voi" label="value of information" guide="decide.md#value-of-information" />
       </div>
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {error && <ErrorBanner error={error} />}
       {!res && !error && (
         <div className="chart-empty small">
           What would it be worth to know the uncertain quantities before deciding? Press Compute value of information to see the most you should pay for perfect information, and which assumption to research first.

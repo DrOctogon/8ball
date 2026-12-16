@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { api, errorText, isTauri } from "../api";
 import { fmt, pct } from "../format";
+import { ErrorBanner } from "./ErrorBanner";
 
 /** `classify_items` row (crates/eightball-forecast/src/classify.rs `ItemClass`); `cv` is null when infinite. */
 type ItemClass = {
@@ -139,7 +140,7 @@ export function ClassifyView() {
       <p className="hint">
         ABC by cumulative share of the summed value (A while the share before the item is below A, B below B); XYZ by the coefficient of variation per period. Same as <code>8ball classify</code>.
       </p>
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {error && <ErrorBanner error={error} />}
       {!rows && !error && (
         <div className="chart-empty small">
           Sort items by how much they matter (ABC) and how steady their demand is (XYZ). Enter a file with one row per item and period, name the item column, then press Classify.

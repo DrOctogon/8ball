@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText, type Model } from "../api";
 import { fmt } from "../format";
+import { ErrorBanner } from "./ErrorBanner";
 
 type Props = { text: string; path: string | null; model: Model | null; errors: number; onChange: (m: Model) => void };
 
@@ -191,7 +192,7 @@ export function TreeView({ text, path, model, errors, onChange }: Props) {
           {busy && <span className="muted" role="status">Rolling back…</span>}
         </div>
         {errors > 0 && <p className="warn">Fix the problems listed under the model to roll the tree back.</p>}
-        {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+        {error && <ErrorBanner error={error} />}
         {res && errors === 0 && (
           <>
             <div className="lead-line">

@@ -4,6 +4,7 @@ import { api, errorText, isTauri, type Dist, type Model } from "../api";
 import { describeDist } from "../dists";
 import { fmt } from "../format";
 import { Help } from "./Help";
+import { ErrorBanner } from "./ErrorBanner";
 
 /** MCP `fit_distribution` (crates/eightball-stats/src/fit.rs `FitResult`); `null` where a fit has no score. */
 type Fit = { dist: Dist; params: number; aic: number | null; bic: number | null; ks: number; ks_p_value: number; anderson_darling: number; ranked: boolean };
@@ -71,7 +72,7 @@ export function FitView({ model, onChange }: { model: Model | null; onChange: (m
         <button className="primary" onClick={run} disabled={busy || !file.trim()}>{busy ? "Fitting…" : "Fit distributions"}</button>
         <Help term="fit" label="distribution fitting" guide="build-a-model.md#fit-a-distribution-to-data" />
       </div>
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {error && <ErrorBanner error={error} />}
       {!res && !error && (
         <div className="chart-empty small">
           Have past data for an uncertain quantity? Enter the data file (and the column, if not the first numeric one), then press Fit distributions to see which distribution matches it best.

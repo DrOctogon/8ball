@@ -3,6 +3,7 @@ import { api, errorText, type Frontier, type FrontierProgress, type Model, type 
 import { Chart, themeColors } from "./Chart";
 import { Help } from "./Help";
 import { fmt } from "../format";
+import { ErrorBanner } from "./ErrorBanner";
 
 type Props = { text: string; path: string | null; model: Model | null; errors: number; onApply: (text: string) => void; onChange: (m: Model) => void };
 
@@ -162,7 +163,7 @@ export function OptimizeView({ text, path, model, errors, onApply, onChange }: P
         )}
       </div>
       {!islandsOk && <div className="banner warn" role="alert">Islands must be a whole number of at least 1 (1 = off).</div>}
-      {error && <div className="banner bad" role="alert"><pre>{error}</pre></div>}
+      {error && <ErrorBanner error={error} />}
       {!r && !frontier && !running && !error && <div className="chart-empty">Press Optimize to search the decision space.</div>}
       {frontier && <FrontierPanel frontier={frontier} />}
 

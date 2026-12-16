@@ -1,5 +1,6 @@
 // e46: unsaved-changes guard, undo, safe Sheet edits, open/save failures and plain-language errors.
-import { chmodSync, copyFileSync, mkdtempSync, readFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -551,6 +552,127 @@ test("error screen: a render error keeps the model text, offers Copy details and
   await expect(page.locator(".cm-content")).toContainText("# keep me");
 });
 
+async function show(page: Page, group: string, view?: string) {
+  await page.getByRole("tablist", { name: "Analysis" }).getByRole("tab", { name: group, exact: true }).click();
+  if (view) await page.getByRole("tablist", { name: `${group} views` }).getByRole("tab", { name: view, exact: true }).click();
+}
+
+test("plain-language errors: codes, addresses and engine phrases are turned into a cause and a next step", async ({ page }) => {
+  await open(page);
+  const explain = (raw: string) => page.evaluate(async (r) => (await import("/src/errors.ts")).explainError(r), raw);
+  const invalid = await explain("E005 assumptions.units.dist.sd: standard deviation must be positive\nE006 formulas.profit: unknown name 'cost'");
+  expect(invalid.message).toBe("Assumption units (dist.sd): standard deviation must be positive\nFormula profit: unknown name 'cost'");
+  expect(invalid.message).not.toMatch(/E00\d/);
+  expect(invalid.details).toContain("E005");
+  const url = "https://api.worldbank.org/v2/country/US/indicator/NOT.A.REAL.SERIES?format=json";
+  const timeout = await explain(`request to ${url} failed: timeout: global`);
+  expect(timeout).toMatchObject({ message: "The data source didn't answer in time.", retry: true });
+  expect(timeout.message + timeout.next).not.toContain("worldbank");
+  expect(timeout.details).toContain(url);
+  expect(await explain(`request to ${url} failed: HTTP 404 Not Found: x`)).toMatchObject({ message: "The data source doesn't have what was asked for.", retry: false });
+  expect(await explain(`request to ${url} failed: HTTP 403 Forbidden: x`)).toMatchObject({ message: "The data source didn't accept the request (not authorized).", retry: true });
+  expect(await explain(`request to ${url} failed: HTTP 429 Too Many Requests: x`)).toMatchObject({ message: "The data source is limiting requests." });
+  expect(await explain(`request to ${url} failed: HTTP 500 Internal Server Error: x`)).toMatchObject({ message: "The data source had a problem on its own side." });
+  expect(await explain(`request to ${url} failed: io: Connection refused (os error 61)`)).toMatchObject({ message: "Couldn't reach the data source." });
+  expect(await explain("FRED needs an API key: store FRED_API_KEY with `8ball credentials set fred` or set the environment variable (free key at https://fred.stlouisfed.org)")).toMatchObject({ message: "FRED needs an API key.", retry: true });
+  expect(await explain("could not reach the model at http://localhost:11434/v1: Connection refused")).toMatchObject({ message: "Couldn't reach the AI model." });
+  expect(await explain("http://192.168.1.20:4889: Connection refused (os error 61)")).toMatchObject({ message: "Couldn't reach the shared model." });
+  expect(await explain("cannot read data/sales.csv: No such file or directory (os error 2)")).toMatchObject({ message: "sales.csv isn't there any more." });
+  expect(await explain("Error: Error: line 1 column 1: unexpected character: '\\u{3}'")).toMatchObject({ message: "The model text isn't valid YAML." });
+  // Already plain text is kept, without a code or an address.
+  expect(await explain("step 2 (filter): no column named 'store'")).toEqual({ message: "step 2 (filter): no column named 'store'" });
+});
+
+test("plain-language errors: a failing data source shows cause and next step, Retry runs it again, raw text is under Details", async ({ page }) => {
+  let status = 404;
+  const csv = "day,visits\n" + Array.from({ length: 20 }, (_, i) => `2024-01-${String(i + 1).padStart(2, "0")},${100 + i}`).join("\n") + "\n";
+  const server = createServer((_req, res) => {
+    res.statusCode = status;
+    res.setHeader("Content-Type", "text/csv");
+    res.end(status === 200 ? csv : "nope");
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  const port = (server.address() as { port: number }).port;
+  const file = join(mkdtempSync(join(tmpdir(), "8ball-e46-src-")), "sources.8ball.yaml");
+  writeFileSync(file, "schema: 8ball/v0\nname: Sources demo\nassumptions:\n  x: { dist: { type: normal, mean: 1, sd: 1 } }\noutputs: { x: {} }\n");
+  try {
+    await open(page, `/?path=${encodeURIComponent(file)}`);
+    await show(page, "Forecasting", "Time series");
+    await page.getByRole("button", { name: "Data sources…" }).click();
+    const panel = page.locator(".data-sources");
+    await page.getByRole("button", { name: "Use url" }).click();
+    const address = `http://127.0.0.1:${port}/visits.csv`;
+    await page.getByLabel("Request JSON").fill(JSON.stringify({ source: "url", url: address, format: "csv", time: "day", value: "visits" }));
+    // 404: not found, nothing to retry.
+    await page.getByRole("button", { name: "Preview" }).click();
+    const banner = panel.getByRole("alert");
+    await expect(banner.locator(".error-main")).toHaveText("The data source doesn't have what was asked for.");
+    await expect(banner.locator(".error-main")).not.toContainText(String(port));
+    await expect(banner.getByRole("button", { name: "Retry" })).toHaveCount(0);
+    await expect(banner.getByText(address)).toBeHidden();
+    await banner.getByText("Details").click();
+    await expect(banner.getByText(`request to ${address} failed: HTTP 404`, { exact: false })).toBeVisible();
+    expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
+    // 500: the service's problem; Retry after it recovers.
+    status = 500;
+    await page.getByRole("button", { name: "Preview" }).click();
+    await expect(banner.locator(".error-main")).toHaveText("The data source had a problem on its own side.");
+    status = 200;
+    await banner.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByRole("table", { name: "Preview rows" }).locator("tbody tr")).toHaveCount(12);
+    await expect(banner).toHaveCount(0);
+    // Nothing listening: unreachable.
+    server.close();
+    await page.getByRole("button", { name: "Preview" }).click();
+    await expect(banner.locator(".error-main")).toHaveText("Couldn't reach the data source.");
+    await expect(banner.getByRole("button", { name: "Retry" })).toBeVisible();
+    // The rest of the app still works.
+    await expect(page.locator(".sheet table")).toBeVisible();
+  } finally {
+    server.close();
+  }
+});
+
+test("plain-language errors: an analysis view's engine error is plain, with the raw text under Details", async ({ page }) => {
+  await open(page);
+  await show(page, "Forecasting", "Time series");
+  await page.getByLabel("Data file path").fill("/nonexistent/sales.csv");
+  await page.getByLabel("Data file path").press("Enter");
+  const banner = page.getByRole("alert").filter({ has: page.locator(".error-main") });
+  await expect(banner.locator(".error-main")).toHaveText("sales.csv isn't there any more.", { timeout: 15_000 });
+  await expect(banner.locator(".error-next")).toContainText("Check the file path");
+  await banner.getByText("Details").click();
+  await expect(banner.locator("pre")).toContainText("/nonexistent/sales.csv");
+  expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
+});
+
+test("partial runs: a stopped run is marked partial wherever its numbers show", async ({ page }) => {
+  await open(page);
+  await page.route("**/invoke/run_simulation", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.result.receipt.stop_reason = "cancelled";
+    body.result.receipt.trials_run = 400;
+    await route.fulfill({ response, json: body });
+  });
+  await page.getByRole("button", { name: "▶ Run" }).click();
+  await expect(page.locator(".stats-grid")).toBeVisible({ timeout: 30_000 });
+  const banner = page.getByRole("status").filter({ hasText: "Partial results" });
+  await expect(banner).toContainText("stopped after 400 of 1,000 trials");
+  await expect(page.locator(".receipt")).toContainText("stopped early (partial)");
+  expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
+  // The overlay and scatter view shows the same run, so it says so too.
+  await show(page, "Results", "Overlay & scatter");
+  await expect(banner).toBeVisible();
+  // Running again in full clears it.
+  await page.unroute("**/invoke/run_simulation");
+  await banner.getByRole("button", { name: "Run again" }).click();
+  await expect(banner).toHaveCount(0);
+  await expect(page.locator(".receipt")).toHaveCount(0); // the overlay view has no receipt
+  await show(page, "Results", "Distribution");
+  await expect(page.locator(".receipt")).not.toContainText("partial");
+});
+
 test.describe("dark theme", () => {
   test.use({ colorScheme: "dark" });
   test("invalid cell, undo toast and source panel have no serious accessibility violations", async ({ page }) => {
@@ -587,6 +709,25 @@ test.describe("dark theme", () => {
     await page.locator(".cm-content").click();
     await page.keyboard.insertText("# x");
     await expect(page.getByRole("alert").filter({ hasText: "8ball hit a problem" })).toBeVisible();
+    expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
+  });
+
+  test("partial-run banner and a data source failure have no serious accessibility violations", async ({ page }) => {
+    await open(page);
+    await page.route("**/invoke/run_simulation", async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.result.receipt.stop_reason = "cancelled";
+      body.result.receipt.trials_run = 400;
+      await route.fulfill({ response, json: body });
+    });
+    await page.getByRole("button", { name: "▶ Run" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Partial results" })).toBeVisible({ timeout: 30_000 });
+    expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
+    await show(page, "Forecasting", "Time series");
+    await page.getByLabel("Data file path").fill("/nonexistent/sales.csv");
+    await page.getByLabel("Data file path").press("Enter");
+    await expect(page.locator(".error-main")).toBeVisible({ timeout: 15_000 });
     expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
   });
 

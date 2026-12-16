@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   api,
   errorText,
@@ -46,6 +47,7 @@ import { TemplateGallery, type Category } from "./components/TemplateGallery";
 import { WELCOME_KEY, Welcome } from "./components/Welcome";
 import { ImportExcel } from "./components/ImportExcel";
 import { Modal } from "./components/Modal";
+import { UnsavedPrompt } from "./components/UnsavedPrompt";
 import "./App.css";
 
 const BLANK = `schema: 8ball/v0
@@ -137,6 +139,8 @@ export default function App() {
   const [followError, setFollowError] = useState<string | null>(null);
   const followedSha = useRef("");
   const [followAsk, setFollowAsk] = useState<{ error: string | null } | null>(null);
+  // Set while a prompt asks what to do with unsaved changes before `proceed` replaces the model or closes the window.
+  const [replaceAsk, setReplaceAsk] = useState<{ proceed: () => void } | null>(null);
   const [passphraseAsk, setPassphraseAsk] = useState<{ file: string; message: string; answer: (p: string | null) => void } | null>(null);
 
   const debounced = useDebounced(text, 150);
@@ -148,6 +152,10 @@ export default function App() {
   textRef.current = text;
   const model = optimistic?.model ?? validation?.model ?? lastGoodModel;
   const dirty = text !== savedText;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  /** Run `proceed` now, or after the user decides what to do with unsaved changes. */
+  const guard = (proceed: () => void) => (dirtyRef.current ? setReplaceAsk({ proceed }) : proceed());
 
   /** Run a file operation; for an encrypted (.age) file that needs a passphrase, ask and retry. */
   const withPassphrase = async <T,>(file: string, op: () => Promise<T>): Promise<T> => {
@@ -265,6 +273,19 @@ export default function App() {
     return () => clearInterval(t);
   }, [sharing]);
 
+  // Closing the window with unsaved changes asks first (the Tauri window's close request).
+  useEffect(() => {
+    if (!isTauri) return;
+    const un = getCurrentWindow().onCloseRequested((e) => {
+      if (!dirtyRef.current) return;
+      e.preventDefault();
+      setReplaceAsk({ proceed: () => void getCurrentWindow().destroy() });
+    });
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
+
   const loadText = (t: string, p: string | null) => {
     setFollowing(null);
     setText(t);
@@ -307,7 +328,9 @@ export default function App() {
   const openFile = async () => {
     if (!isTauri) return;
     const p = await open({ filters: [{ name: "8ball model", extensions: ["yaml", "yml", "json", "age"] }] });
-    if (typeof p === "string") loadText(await withPassphrase(p, () => api.readText(p)), p);
+    if (typeof p !== "string") return;
+    const opened = await withPassphrase(p, () => api.readText(p));
+    guard(() => loadText(opened, p));
   };
 
   /** File → Import Excel…: the native dialog picks the workbook; the dev bridge types its path. */
@@ -317,20 +340,21 @@ export default function App() {
     if (typeof p === "string") setImporting({ path: p });
   };
 
-  const saveFile = async (as = false) => {
+  /** Save the model; true when it is on disk (false: cancelled, or not possible here). */
+  const saveFile = async (as = false): Promise<boolean> => {
     if (isBridge && path && !as) {
       await withPassphrase(path, () => api.writeText(path, text));
       // Encrypted models keep no (plaintext) history.
       await api.historySnapshot(path, text, "save").catch(() => undefined);
       setSavedText(text);
       setHistoryVersion((v) => v + 1);
-      return;
+      return true;
     }
-    if (!isTauri) return;
+    if (!isTauri) return false;
     let p = path;
     if (!p || as) {
       const chosen = await save({ defaultPath: `${(model?.name ?? "model").replace(/[^\w-]+/g, "-").toLowerCase()}.8ball.yaml`, filters: [{ name: "8ball model", extensions: ["yaml"] }, { name: "Encrypted 8ball model", extensions: ["age"] }] });
-      if (!chosen) return;
+      if (!chosen) return false;
       p = chosen;
     }
     const target = p;
@@ -339,6 +363,7 @@ export default function App() {
     setPath(p);
     setSavedText(text);
     setHistoryVersion((v) => v + 1);
+    return true;
   };
 
   /** Editing a followed model starts from an unsaved copy. */
@@ -347,7 +372,7 @@ export default function App() {
     setSavedText("");
     if (isTauri) void saveFile(true);
   };
-  const saveOrCopy = (as = false) => (following ? makeCopy() : saveFile(as));
+  const saveOrCopy = async (as = false) => (following ? (makeCopy(), false) : saveFile(as));
 
   const shareLan = async () => {
     setError(null);
@@ -366,11 +391,13 @@ export default function App() {
   const openShared = async (url: string, code: string) => {
     try {
       const m = await api.shareFetch(url, code);
-      loadText(m.text, null);
-      followedSha.current = m.sha256;
-      setFollowError(null);
-      setFollowing({ url, code, host: url.replace(/^https?:\/\//, "").replace(/\/.*$/, "") });
-      setFollowAsk(null);
+      guard(() => {
+        loadText(m.text, null);
+        followedSha.current = m.sha256;
+        setFollowError(null);
+        setFollowing({ url, code, host: url.replace(/^https?:\/\//, "").replace(/\/.*$/, "") });
+        setFollowAsk(null);
+      });
     } catch (e) {
       setFollowAsk({ error: errorText(e) });
     }
@@ -499,7 +526,7 @@ export default function App() {
     { id: "saveas", label: "Save as…", hint: "⇧⌘S", action: () => saveOrCopy(true) },
     { id: "share", label: "Share on LAN", action: shareLan },
     { id: "follow", label: "Open shared model…", action: () => setFollowAsk({ error: null }) },
-    { id: "new", label: "New model", action: () => loadText(BLANK, null) },
+    { id: "new", label: "New model", action: () => guard(() => loadText(BLANK, null)) },
     { id: "report", label: "Export HTML report…", action: () => exportReport("html") },
     { id: "report-pdf", label: "Export PDF…", action: () => exportReport("pdf") },
     { id: "report-xlsx", label: "Export workbook…", action: () => exportReport("xlsx") },
@@ -528,7 +555,7 @@ export default function App() {
     { id: "assistant", label: "Open assistant (build, explain, review with AI)", action: () => setAssistant(true) },
     { id: "sheet", label: "Show sheet", action: () => setView("sheet") },
     { id: "code", label: "Show YAML", action: () => setView("code") },
-    ...templates.map((t) => ({ id: `tpl-${t.id}`, label: `Open template: ${t.name}`, action: () => loadText(t.text, null) })),
+    ...templates.map((t) => ({ id: `tpl-${t.id}`, label: `Open template: ${t.name}`, action: () => guard(() => loadText(t.text, null)) })),
   ];
 
   const passphraseDialog = passphraseAsk && (
@@ -581,7 +608,7 @@ export default function App() {
         <MenuButton
           label="File"
           items={[
-            { label: "New blank model", action: () => loadText(BLANK, null) },
+            { label: "New blank model", action: () => guard(() => loadText(BLANK, null)) },
             { label: "Templates…", action: () => setGallery({}) },
             { label: "Open…", hint: "⌘O", action: openFile },
             { label: "Import Excel…", action: importExcel },
@@ -804,24 +831,30 @@ export default function App() {
         <TemplateGallery
           templates={templates}
           initialCategory={gallery.category}
-          onOpen={(t) => {
-            loadText(t.text, null);
-            setGallery(null);
-          }}
-          onBlank={() => {
-            loadText(BLANK, null);
-            setGallery(null);
-          }}
+          onOpen={(t) =>
+            guard(() => {
+              loadText(t.text, null);
+              setGallery(null);
+            })
+          }
+          onBlank={() =>
+            guard(() => {
+              loadText(BLANK, null);
+              setGallery(null);
+            })
+          }
           onClose={() => setGallery(null)}
         />
       )}
       {importing && (
         <ImportExcel
           initialPath={importing.path}
-          onLoad={(yaml) => {
-            loadText(yaml, null);
-            setImporting(null);
-          }}
+          onLoad={(yaml) =>
+            guard(() => {
+              loadText(yaml, null);
+              setImporting(null);
+            })
+          }
           onClose={() => setImporting(null)}
         />
       )}
@@ -837,14 +870,31 @@ export default function App() {
             dismissWelcome();
             void openFile();
           }}
-          onBlank={() => {
-            dismissWelcome();
-            loadText(BLANK, null);
-          }}
+          onBlank={() =>
+            guard(() => {
+              dismissWelcome();
+              loadText(BLANK, null);
+            })
+          }
           onClose={dismissWelcome}
         />
       )}
       {assistant && <AssistantPanel text={text} path={path} model={model} onUse={editText} onChange={editModel} onClose={() => setAssistant(false)} />}
+      {replaceAsk && (
+        <UnsavedPrompt
+          name={path ? path.split(/[\\/]/).pop()! : model?.name ?? "Untitled model"}
+          onCancel={() => setReplaceAsk(null)}
+          onDiscard={() => {
+            setReplaceAsk(null);
+            replaceAsk.proceed();
+          }}
+          onSave={async () => {
+            const saved = await saveOrCopy().catch(() => false);
+            setReplaceAsk(null);
+            if (saved) replaceAsk.proceed();
+          }}
+        />
+      )}
     </div>
   );
 }

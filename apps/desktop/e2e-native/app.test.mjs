@@ -126,3 +126,23 @@ test("imports the Futura Apartments workbook", LIMIT, async () => {
   await waitFor(async () => (await textOf(".model-name")) === "futura-apartments", "imported model not loaded");
   assert.equal(await textOf(".file"), "unsaved");
 });
+
+// Last: it ends by closing the window. Closing with unsaved changes asks first (Tauri close-requested);
+// the browser bridge cannot raise that event. (Not run on macOS: it has no WKWebView driver.)
+test("closing the window with unsaved changes asks first", LIMIT, async () => {
+  const cell = await css('input.cell[aria-label^="Input "]');
+  await cell.clear();
+  await cell.sendKeys("123456", "\uE007");
+  await waitFor(async () => (await textOf(".file")).includes("•"), "edit not marked unsaved");
+  await driver.close();
+  const prompt = await css('[role="alertdialog"]');
+  assert.match(await prompt.getText(), /Save changes to/);
+  // Cancel keeps the window and the edit.
+  await (await button("Cancel", '//*[@role="alertdialog"]')).click();
+  await waitFor(async () => (await driver.findElements(By.css('[role="alertdialog"]'))).length === 0, "prompt still open");
+  assert.match(await textOf(".file"), /•/);
+  // Don't save closes it.
+  await driver.close();
+  await (await button("Don't save", '//*[@role="alertdialog"]')).click();
+  await waitFor(async () => (await driver.getAllWindowHandles()).length === 0, "window still open").catch(() => {});
+});

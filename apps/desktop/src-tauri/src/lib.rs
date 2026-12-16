@@ -1656,9 +1656,31 @@ mod native_e2e {
         default_path: Option<String>,
     }
 
+    /// The next Open answer: the first line of `open-path.txt` in the save directory when the test
+    /// wrote one, else `EIGHTBALL_TEST_DIALOG_PATH`.
     #[tauri::command]
     fn open() -> Option<String> {
-        std::env::var("EIGHTBALL_TEST_DIALOG_PATH").ok()
+        let chosen = std::env::var_os("EIGHTBALL_TEST_SAVE_DIR")
+            .map(|dir| std::path::Path::new(&dir).join("open-path.txt"))
+            .and_then(|file| std::fs::read_to_string(file).ok())
+            .and_then(|text| text.lines().next().map(|l| l.trim().to_string()))
+            .filter(|p| !p.is_empty());
+        chosen.or_else(|| std::env::var("EIGHTBALL_TEST_DIALOG_PATH").ok())
+    }
+
+    /// WebDriver cannot raise the window's close request itself: the test emits `e2e-close-window`
+    /// and the real `window.close()` runs, as the X button or ⌘Q would.
+    pub fn close_on_event<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+        use tauri::{Listener, Manager};
+        if std::env::var_os("EIGHTBALL_TEST_DIALOG_PATH").is_none() {
+            return;
+        }
+        let handle = app.clone();
+        app.listen("e2e-close-window", move |_| {
+            if let Some(window) = handle.get_webview_window("main") {
+                let _ = window.close();
+            }
+        });
     }
 
     #[tauri::command]
@@ -1698,8 +1720,13 @@ pub fn run() {
     let mut context = tauri::generate_context!();
     #[cfg(debug_assertions)]
     native_e2e::webdriver_browser_args(context.config_mut());
-    builder
+    let app = builder
         .manage(AppState::default())
+        .setup(|_app| {
+            #[cfg(debug_assertions)]
+            native_e2e::close_on_event(_app.handle());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::validate_model,
             commands::model_to_yaml,
@@ -1748,8 +1775,20 @@ pub fn run() {
             commands::history_compare,
             commands::history_explain
         ])
-        .run(context)
-        .expect("error while running tauri application");
+        .build(context)
+        .expect("error while building tauri application");
+    app.run(|handle, event| {
+        // ⌘Q on macOS (and the last window going away) asks to exit without a code. While the window
+        // still exists, send it through its own close request so the unsaved-changes prompt runs;
+        // once it is destroyed no window is left and the exit goes ahead.
+        if let tauri::RunEvent::ExitRequested { api, code: None, .. } = event {
+            use tauri::Manager;
+            if let Some(window) = handle.get_webview_window("main") {
+                api.prevent_exit();
+                let _ = window.close();
+            }
+        }
+    });
 }
 
 #[cfg(test)]

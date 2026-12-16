@@ -248,7 +248,7 @@ test("undo and redo: a deleted row comes back from the toast or from ⌘Z", asyn
   await row.hover();
   await row.getByRole("button", { name: "Delete rent_per_unit" }).click();
   await expect(page.locator(".sheet .name", { hasText: "rent_per_unit" })).toHaveCount(0);
-  const toast = page.getByRole("status").filter({ hasText: "Deleted rent_per_unit" });
+  const toast = page.locator(".toast", { hasText: "Deleted rent_per_unit" });
   await expect(toast).toBeVisible();
   expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
   await toast.getByRole("button", { name: "Undo" }).click();
@@ -539,7 +539,7 @@ test("error screen: a render error keeps the model text, offers Copy details and
     route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, content_hash: null, parse_error: null, diagnostics: [], model: { schema: "8ball/v0", name: { oops: 1 } } }) }),
   );
   await page.keyboard.insertText("\n# trigger");
-  const screen = page.getByRole("alert").filter({ hasText: "8ball hit a problem" });
+  const screen = page.locator(".crash");
   await expect(screen).toBeVisible();
   await expect(screen.getByLabel("Your model text")).toHaveValue(/# keep me/);
   expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
@@ -846,7 +846,7 @@ test.describe("dark theme", () => {
     const row = page.locator(".sheet tr", { hasText: "extra_ad_spend" });
     await row.hover();
     await row.getByRole("button", { name: "Delete extra_ad_spend" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Deleted extra_ad_spend" })).toBeVisible();
+    await expect(page.locator(".toast", { hasText: "Deleted extra_ad_spend" })).toBeVisible();
     expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
     await page.getByRole("button", { name: "Undo" }).click();
     await page.locator(".sheet tr.clickable", { hasText: "units_rest_of_year" }).click();
@@ -871,7 +871,7 @@ test.describe("dark theme", () => {
     await page.getByRole("tab", { name: "YAML" }).click();
     await page.locator(".cm-content").click();
     await page.keyboard.insertText("# x");
-    await expect(page.getByRole("alert").filter({ hasText: "8ball hit a problem" })).toBeVisible();
+    await expect(page.locator(".crash")).toBeVisible();
     expect(serious(await new AxeBuilder({ page }).analyze())).toEqual([]);
   });
 

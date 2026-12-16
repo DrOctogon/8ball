@@ -150,22 +150,82 @@ test("imports the Futura Apartments workbook", LIMIT, async () => {
   assert.equal(await textOf(".file"), "unsaved");
 });
 
-// Last: it ends by closing the window. Closing with unsaved changes asks first (Tauri close-requested);
-// the browser bridge cannot raise that event. (Not run on macOS: it has no WKWebView driver.)
-test("closing the window with unsaved changes asks first", LIMIT, async () => {
+const BLANK_MODEL = "schema: 8ball/v0\nname: Opened model\ninputs:\n  price: 10\nformulas:\n  revenue: price * 2\noutputs:\n  revenue: {}\n";
+// The test dialog hook answers the next Open with the first line of open-path.txt in the save directory.
+const openNext = (file) => writeFileSync(join(saveDir, "open-path.txt"), `${file}\n`);
+const promptDialog = '//*[@role="alertdialog"]';
+const editFirstInput = async () => {
   const cell = await css('input.cell[aria-label^="Input "]');
   await cell.clear();
-  await cell.sendKeys("123456", "\uE007");
+  await cell.sendKeys(String(Math.floor(Math.random() * 9000) + 1000), "\uE007");
   await waitFor(async () => (await textOf(".file")).includes("•"), "edit not marked unsaved");
-  await driver.close();
-  const prompt = await css('[role="alertdialog"]');
-  assert.match(await prompt.getText(), /Save changes to/);
-  // Cancel keeps the window and the edit.
-  await (await button("Cancel", '//*[@role="alertdialog"]')).click();
-  await waitFor(async () => (await driver.findElements(By.css('[role="alertdialog"]'))).length === 0, "prompt still open");
+};
+const noPrompt = async () => (await driver.findElements(By.css('[role="alertdialog"]'))).length === 0;
+
+test("Open replaces a changed model only after asking; an encrypted file asks before its passphrase", LIMIT, async () => {
+  const modelFile = join(saveDir, "opened.8ball.yaml");
+  writeFileSync(modelFile, BLANK_MODEL);
+  await editFirstInput();
+  const name = await textOf(".model-name");
+  openNext(modelFile);
+  await (await button("Open")).click();
+  assert.match(await (await css('[role="alertdialog"]')).getText(), /Save changes to/);
+  await (await button("Cancel", promptDialog)).click();
+  await waitFor(noPrompt, "prompt still open");
+  assert.equal(await textOf(".model-name"), name);
   assert.match(await textOf(".file"), /•/);
-  // Don't save closes it.
-  await driver.close();
-  await (await button("Don't save", '//*[@role="alertdialog"]')).click();
-  await waitFor(async () => (await driver.getAllWindowHandles()).length === 0, "window still open").catch(() => {});
+  // An .age file: the prompt comes first (the passphrase would otherwise also seal the open model on Save).
+  const sealed = join(saveDir, "sealed.age");
+  writeFileSync(sealed, "not really encrypted");
+  openNext(sealed);
+  await (await button("Open")).click();
+  await css('[role="alertdialog"]');
+  assert.equal((await driver.findElements(By.css("#passphrase-title"))).length, 0, "passphrase asked before the prompt");
+  await (await button("Cancel", promptDialog)).click();
+  await waitFor(noPrompt, "prompt still open");
+  assert.equal((await driver.findElements(By.css("#passphrase-title"))).length, 0);
+  // Don't save: the file replaces the model.
+  openNext(modelFile);
+  await (await button("Open")).click();
+  await (await button("Don't save", promptDialog)).click();
+  await waitFor(async () => (await textOf(".model-name")) === "Opened model", "opened model not loaded");
+});
+
+test("Open anyway loads a text file without a schema line", LIMIT, async () => {
+  const plain = join(saveDir, "plain-notes.yaml");
+  writeFileSync(plain, "name: not a model\nitems: [1, 2]\n");
+  openNext(plain);
+  await (await button("Open")).click();
+  await waitFor(async () => /isn't an 8ball model/.test(await textOf(".error-main")), "no notice");
+  await (await button("Open anyway", '//*[contains(@class, "error-banner")]')).click();
+  await waitFor(async () => (await textOf(".file")).startsWith("plain-notes.yaml"), "file not opened");
+});
+
+// Last: it ends by closing the window. The test hook emits `e2e-close-window`, which runs the real
+// window.close() (as the X button or ⌘Q would) and raises Tauri's close-requested event.
+test("closing the window with unsaved changes asks first", LIMIT, async () => {
+  openNext(join(saveDir, "opened.8ball.yaml"));
+  await (await button("Open")).click();
+  await waitFor(async () => (await textOf(".model-name")) === "Opened model", "model not reopened");
+  await editFirstInput();
+  const close = () =>
+    driver.executeAsyncScript(
+      "const done = arguments[arguments.length - 1]; window.__TAURI_INTERNALS__.invoke('plugin:event|emit', { event: 'e2e-close-window' }).then(() => done(), (e) => done(String(e)));",
+    );
+  assert.equal(await close(), undefined);
+  assert.match(await (await css('[role="alertdialog"]')).getText(), /Save changes to/);
+  // Cancel keeps the window and the edit.
+  await (await button("Cancel", promptDialog)).click();
+  await waitFor(noPrompt, "prompt still open");
+  assert.match(await textOf(".file"), /•/);
+  // Don't save closes it (the session ends with the window).
+  await close();
+  await (await button("Don't save", promptDialog)).click();
+  await waitFor(async () => {
+    try {
+      return (await driver.getAllWindowHandles()).length === 0;
+    } catch {
+      return true; // the driver session went away with the app
+    }
+  }, "window still open");
 });

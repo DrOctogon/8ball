@@ -64,6 +64,7 @@ fn method(m: ForecastMethod) -> Result<Method, String> {
         F::DampedTrendMultiplicative => Method::DampedTrendMultiplicative,
         F::Arima | F::Sarima => Method::Arima,
         F::MultipleLinearRegression => Method::Regression,
+        F::RegressionArima => Method::RegressionArima,
         F::ChronosBolt => Method::ChronosBolt,
         F::Croston => Method::Croston,
         F::Sba => Method::Sba,

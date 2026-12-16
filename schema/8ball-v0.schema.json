@@ -2888,6 +2888,11 @@
           ]
         },
         {
+          "description": "Regression on the `regressors` with ARIMA errors (automatic order, or `arima.order`).",
+          "type": "string",
+          "const": "regression_arima"
+        },
+        {
           "description": "Constant mean with GARCH(1,1) volatility (return series).",
           "type": "string",
           "const": "garch"

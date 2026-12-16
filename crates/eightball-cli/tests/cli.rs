@@ -1066,6 +1066,90 @@ fn forecast_chronos2_needs_future_regressor_rows_for_the_horizon() {
     );
 }
 
+/// Demand driven by a price series with AR(1) errors, as a CSV.
+fn price_driven_demand_csv() -> String {
+    let (mut csv, mut u) = (String::from("month,demand,price\n"), 0.0);
+    for t in 0..60 {
+        let price = 10.0 + 3.0 * (t as f64 * 0.7).sin() + (t % 5) as f64 * 0.4;
+        u = 0.8 * u + 2.0 * (t as f64 * 12.9898).sin();
+        csv.push_str(&format!(
+            "{}-{:02}-01,{},{price}\n",
+            2020 + t / 12,
+            t % 12 + 1,
+            200.0 - 6.0 * price + u
+        ));
+    }
+    csv
+}
+
+#[test]
+fn forecast_regression_arima_prints_coefficients_and_the_error_model() {
+    let p = tmp("regression-arima.csv", &price_driven_demand_csv());
+    let run = |json: bool| {
+        let mut cmd = bin();
+        if json {
+            cmd.arg("--json");
+        }
+        let out = cmd
+            .args(["forecast", "--value", "demand", "--regressor", "price"])
+            .args(["--methods", "regression_arima", "--arima", "1,0,0"])
+            .args(["--arima-constant", "--horizon", "6"])
+            .arg(&p)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let text = run(false);
+    assert!(
+        text.contains("best: Regression with ARIMA(1,0,0) errors"),
+        "{text}"
+    );
+    assert!(
+        text.contains("errors:") && text.contains("log-likelihood"),
+        "{text}"
+    );
+    let row = text
+        .lines()
+        .find(|l| l.trim_start().starts_with("price "))
+        .expect("price row");
+    assert!(row.contains("-6."), "{row}");
+    assert!(text.contains("price forecast with "), "{text}");
+    let v: serde_json::Value = serde_json::from_str(&run(true)).unwrap();
+    let r = &v["forecast"]["regression_arima"];
+    assert_eq!(r["arima"]["order"]["p"], 1);
+    let terms: Vec<&str> = r["coefficients"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["term"].as_str().unwrap())
+        .collect();
+    assert_eq!(terms, ["price"]);
+    assert!(r["coefficients"][0]["std_error"].as_f64().unwrap() > 0.0);
+    assert!(v["forecast"]["regression"].is_null());
+}
+
+#[test]
+fn forecast_regression_arima_without_regressors_is_an_error() {
+    let p = tmp("regression-arima-none.csv", &price_driven_demand_csv());
+    let out = bin()
+        .args([
+            "forecast",
+            "--value",
+            "demand",
+            "--methods",
+            "regression_arima",
+        ])
+        .arg(&p)
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+}
+
 #[test]
 fn forecast_events_from_a_holiday_file_equal_the_explicit_event() {
     let mut body = String::from("month,sales\n");

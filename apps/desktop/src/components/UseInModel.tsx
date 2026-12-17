@@ -67,7 +67,7 @@ export function forecastChoices(horizon: number): UseChoice[] {
 }
 
 /** Assumptions backed by forecast `fc` for the chosen choice. */
-export function useForecast(m: Model, fc: string, key: string, horizon: number, series: string): string {
+export function useForecast(m: Model, fc: string, key: string, horizon: number, series: string, prefix = fc): string {
   m.assumptions ??= {};
   const add = (base: string, label: string, from: { aggregate: string; period?: number }) => {
     const n = unique(base, m.assumptions);
@@ -75,13 +75,13 @@ export function useForecast(m: Model, fc: string, key: string, horizon: number, 
     return n;
   };
   if (key === "each") {
-    for (let k = 1; k <= horizon; k++) add(`${fc}_p${k}`, `${series}, period ${k}`, { aggregate: "period", period: k });
+    for (let k = 1; k <= horizon; k++) add(`${prefix}_p${k}`, `${series}, period ${k}`, { aggregate: "period", period: k });
     return `Added ${horizon} assumptions, one per period, from ${fc}.`;
   }
   if (key.startsWith("period:")) {
     const k = Number(key.slice(7));
-    return `Added ${add(`${fc}_p${k}`, `${series}, period ${k}`, { aggregate: "period", period: k })} (period ${k} of ${fc}).`;
+    return `Added ${add(`${prefix}_p${k}`, `${series}, period ${k}`, { aggregate: "period", period: k })} (period ${k} of ${fc}).`;
   }
   const word = key === "sum" ? "total" : "average";
-  return `Added ${add(`${fc}_${key === "sum" ? "total" : "average"}`, `${series}, next ${horizon} periods (${key})`, { aggregate: key })} (${word} of ${fc}).`;
+  return `Added ${add(`${prefix}_${key === "sum" ? "total" : "average"}`, `${series}, next ${horizon} periods (${key})`, { aggregate: key })} (${word} of ${fc}).`;
 }

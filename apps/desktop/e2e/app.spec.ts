@@ -273,8 +273,8 @@ test("time series view ranks methods, charts the forecast and adds it to the mod
   await expect(page.locator(".timeseries .lead-line")).toContainText("Holt-Winters multiplicative", { timeout: 30_000 });
   await expect(page.locator(".timeseries .lead-line")).toContainText("season 12");
   await expect(page.locator("table.methods tbody tr")).toHaveCount(12);
-  // The model's forecast is used by an assumption, so it is not offered again.
-  await expect(page.getByRole("button", { name: "Add to model as assumption" })).toHaveCount(0);
+  // The model's forecast is already in the model; Use in model adds more assumptions from it.
+  await expect(page.locator(".timeseries")).toContainText("is in the model");
   // Pinning a method re-fits with only that method.
   await page.locator("table.methods tbody tr", { hasText: "Single moving average" }).click();
   await expect(page.locator(".timeseries .lead-line")).toContainText("Single moving average");
@@ -300,7 +300,7 @@ test("time series view ranks methods, charts the forecast and adds it to the mod
   await input.fill(join(templates, "data/airline-passengers.csv"));
   await input.press("Enter");
   await expect(page.locator(".timeseries .lead-line")).toContainText(/Holt-Winters|ARIMA\(/, { timeout: 30_000 });
-  await page.getByRole("button", { name: "Add to model as assumption" }).click();
+  await page.getByRole("button", { name: "Use in model" }).click();
   await page.getByRole("tab", { name: "YAML" }).click();
   await expect(page.locator(".cm-content")).toContainText("passengers_total");
   await expect(page.locator(".cm-content")).toContainText("from_forecast");
@@ -522,7 +522,7 @@ test("GARCH volatility forecast shows volatility and backs an assumption", async
   await expect(page.locator(".timeseries .lead-line")).toContainText("GARCH(1,1)", { timeout: 30_000 });
   await expect(page.locator(".timeseries")).toContainText("long-run volatility");
   await expect(page.locator("th", { hasText: "Volatility" })).toBeVisible();
-  await page.getByRole("button", { name: "Add to model as assumption" }).click();
+  await page.getByRole("button", { name: "Use in model" }).click();
   await page.getByRole("tab", { name: "YAML" }).click();
   await expect(page.locator(".cm-content")).toContainText("garch");
   // The model accepts `methods: [garch]` (only the "unused assumption" hint is expected).
@@ -1654,11 +1654,10 @@ test("fit to data ranks distributions for a column and puts the chosen fit into 
   await expect(table).toContainText("not ranked");
   expect(serious(await new AxeBuilder({ page }).include('[data-testid="fit-view"]').analyze())).toEqual([]);
   await page.getByLabel("Assumption to replace").selectOption("units_rented");
-  const first = table.locator("tbody tr").first().getByRole("button");
-  const label = (await first.getAttribute("aria-label"))!;
-  await first.click();
+  const label = (await view.getByLabel("What to use in the model").locator("option").first().textContent())!;
+  await view.getByRole("button", { name: "Use in model" }).click();
   await expect(view.getByRole("status")).toContainText("units_rented now uses");
-  await expect(page.locator(".sheet tr", { hasText: "units_rented" })).toContainText(label.replace(/^Use (.*) for units_rented$/, "$1"));
+  await expect(page.locator(".sheet tr", { hasText: "units_rented" })).toContainText(label);
 });
 
 test("precision view bootstraps an output's statistics with standard errors and intervals", async ({ page }) => {
@@ -1834,4 +1833,35 @@ test.describe("dark theme", () => {
     await expect(page.locator(".problems li.warning")).toBeVisible();
     await check("YAML editor and problems with errors and warnings");
   });
+});
+
+test("time series: automatic held-back validation, coverage panel, regression with ARIMA errors (e50)", async ({ page }) => {
+  test.setTimeout(300_000); // the engine fits every method on each change
+  await open(page);
+  await show(page, "Forecasting", "Time series");
+  const input = page.getByLabel("Data file path");
+  await input.fill(join(templates, "data/promo-price-demand.csv"));
+  await input.press("Enter");
+  await expect(page.locator(".timeseries .lead-line")).toBeVisible({ timeout: 30_000 });
+  // 72 observations: the last quarter (12 periods) is held back, and the ranking says so.
+  await expect(page.getByLabel("Validation", { exact: true })).toHaveValue("auto");
+  await expect(page.locator(".timeseries")).toContainText("holdout, 12");
+  await expect(page.getByLabel("Interval coverage")).toContainText("Not measured");
+  await page.getByLabel("Value column").selectOption("units");
+  await expect(page.getByLabel("Interval coverage")).toContainText("Not measured", { timeout: 120_000 });
+  await page.getByLabel("Validation", { exact: true }).selectOption("rolling_windows");
+  await page.getByLabel("Validation stride").fill("6");
+  await expect(page.getByLabel("Interval coverage")).toContainText("Conformal", { timeout: 150_000 });
+  await page.getByLabel("Validation", { exact: true }).selectOption("auto");
+  await page.getByLabel("Regressor price").check();
+  await page.getByLabel("Regression with ARIMA errors").check();
+  await expect(page.locator("table.methods")).toContainText(/Regression with ARIMA\(.*errors/, { timeout: 120_000 });
+  await page.getByLabel("What to use in the model").selectOption("each");
+  await page.getByRole("button", { name: "Use in model" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "one per period" })).toBeVisible();
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const found = serious(await new AxeBuilder({ page }).include(".timeseries").analyze()).flatMap((v) => v.nodes.map((n) => `${v.id} ${n.target.join(" ")}: ${n.any[0]?.message ?? n.failureSummary}`));
+    expect(found, scheme).toEqual([]);
+  }
 });

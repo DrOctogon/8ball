@@ -283,7 +283,7 @@ test("undo and redo: Add to model and a new decision tree are undone", async ({ 
   await page.getByRole("tablist", { name: "Analysis" }).getByRole("tab", { name: "Forecasting" }).click();
   await page.getByLabel("Data file path").fill(join(templates, "data/airline-passengers.csv"));
   await page.getByLabel("Data file path").press("Enter");
-  await page.getByRole("button", { name: "Add to model as assumption" }).click({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Use in model" }).click({ timeout: 30_000 });
   await expect(page.locator(".sheet .name", { hasText: "passengers_total" })).toBeVisible();
   await expect(page.locator(".file")).toContainText("•");
   await undoKey(page);

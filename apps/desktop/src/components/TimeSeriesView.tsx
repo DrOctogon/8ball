@@ -280,7 +280,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
       ...(effVal.kind === "in_sample" ? {} : { validation: effVal as FcValidation }),
       ...(measure === "rmse" ? {} : { metric: measure }),
     };
-    const said = useForecast(m, fc, key, horizon, res.value);
+    const said = useForecast(m, fc, key, horizon, res.value, base);
     setPick(`fc:${fc}`);
     return said;
   };
@@ -547,7 +547,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
                 </select>
               )}
             </div>
-            <table className="sobol methods">
+            <table className="sobol methods" tabIndex={0} aria-label="Forecast methods">
               <thead>
                 <tr>
                   <th>Method</th>

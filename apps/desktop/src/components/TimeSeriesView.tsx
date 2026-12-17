@@ -37,6 +37,23 @@ const validationLabel = (v: FcRequestValidation) => {
   const n = typeof v.size === "number" ? v.size : v.size.backtest_length;
   return `${name}, ${n}`;
 };
+/** Future driver values per period: each driver is forecast with its own best method (the engine takes no typed-in values yet). */
+function DriverValues({ inputs, future }: { inputs: { name: string; lag: number; method: string; forecast: number[] }[]; future: string[] }) {
+  if (!inputs.length) return null;
+  return (
+    <details>
+      <summary>Driver values for the forecast periods</summary>
+      <table className="sobol">
+        <thead><tr><th>Driver</th><th>Forecast with</th>{future.map((p) => <th key={p} className="num">{p}</th>)}</tr></thead>
+        <tbody>
+          {inputs.map((i) => (
+            <tr key={i.name}><td>{i.name}{i.lag ? ` (lag ${i.lag})` : ""}</td><td>{i.method}</td>{future.map((p, k) => <td key={p} className="num">{fmt(i.forecast[k])}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  );
+}
 const VALIDATIONS: [ValKind, string][] = [
   ["in_sample", "In-sample"],
   ["holdout", "Holdout"],
@@ -91,6 +108,8 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
   const [regs, setRegs] = useState<Reg[]>([]);
   const [selection, setSelection] = useState<RegSelection>("standard");
   const [constant, setConstant] = useState(true);
+  // Opt-in: the engine never ranks regression with ARIMA errors unless asked.
+  const [regArima, setRegArima] = useState(false);
   const [events, setEvents] = useState<EventSpec[]>([]);
   const [eventsFrom, setEventsFrom] = useState<string[]>([]);
   const [res, setRes] = useState<SeriesAnalysis | null>(null);
@@ -159,7 +178,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
             : valKind === "rolling_windows"
               ? { kind: "rolling_windows", size: { backtest_length: valSize, stride: valStride } }
               : { kind: valKind, size: valSize },
-        methods: only ? [only] : includeChronos ? [...CLASSIC_METHODS, ...(regs.length ? ["regression" as FcMethod] : []), "chronos_bolt"] : undefined,
+        methods: only ? [only] : includeChronos || (regArima && regs.length) ? [...CLASSIC_METHODS, ...(regs.length ? ["regression" as FcMethod] : []), ...(regArima && regs.length ? ["regression_arima" as FcMethod] : []), ...(includeChronos ? ["chronos_bolt" as FcMethod] : [])] : undefined,
         screen: screen ? 3 : undefined,
         regressors: regs.length ? regs : undefined,
         regression: regs.length ? { selection, constant } : undefined,
@@ -267,8 +286,8 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
       horizon,
       ...(only
         ? { methods: [toModelMethod(only) as FcMethod] }
-        : includeChronos
-          ? { methods: [...CLASSIC_METHODS, ...(regEntries.length ? ["regression" as FcMethod] : []), "chronos_bolt" as FcMethod].map(toModelMethod) as FcMethod[] }
+        : includeChronos || (regArima && regEntries.length)
+          ? { methods: [...CLASSIC_METHODS, ...(regEntries.length ? ["regression" as FcMethod] : []), ...(regArima && regEntries.length ? ["regression_arima" as FcMethod] : []), ...(includeChronos ? ["chronos_bolt" as FcMethod] : [])].map(toModelMethod) as FcMethod[] }
           : {}),
       ...(usesChronos && chronosModel !== "chronos-bolt-tiny" ? { chronos_model: chronosModel } : {}),
       ...(regEntries.length ? { regressors: regEntries } : {}),
@@ -432,6 +451,10 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
               <label className="check" style={{ margin: 0 }}>
                 <input type="checkbox" checked={constant} onChange={(e) => setConstant(e.target.checked)} /> Constant
               </label>
+              <label className="check" style={{ margin: 0 }} title="Fit the drivers with ARIMA errors, so autocorrelated residuals do not overstate significance">
+                <input type="checkbox" checked={regArima} aria-label="Regression with ARIMA errors" onChange={(e) => setRegArima(e.target.checked)} /> Regression with ARIMA errors
+              </label>
+              {error && /regressor|future|driver/i.test(error) && <span className="warn hint" role="alert">Driver values: {error}</span>}
             </>
           )}
         </div>
@@ -571,7 +594,30 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
             </table>
           </div>
 
-          {f.regression && (
+          {f.regression_arima && f.best.method === "regression_arima" && (
+            <div className="panel regression" aria-label="Regression with ARIMA errors">
+              <div className="certainty-bar" style={{ marginBottom: 6 }}>
+                <b>Regression with ARIMA errors</b>
+                <span className="muted">error model ARIMA({f.regression_arima.arima.order.p},{f.regression_arima.arima.order.d},{f.regression_arima.arima.order.q}); z and normal p per term</span>
+              </div>
+              <table className="sobol">
+                <thead><tr><th>Term</th><th className="num">Coefficient</th><th className="num">Std error</th><th className="num">z</th><th className="num">p</th></tr></thead>
+                <tbody>
+                  {f.regression_arima.coefficients.map((c) => (
+                    <tr key={c.term}>
+                      <td>{c.term}</td>
+                      <td className="num">{fmt(c.value)}</td>
+                      <td className="num">{fmt(c.std_error)}</td>
+                      <td className="num">{fmt(c.t, { digits: 2 })}</td>
+                      <td className={`num ${c.p > 0.05 ? "warn" : ""}`}>{c.p < 1e-4 ? c.p.toExponential(1) : c.p.toFixed(4)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <DriverValues inputs={f.regression_arima.inputs} future={res.future} />
+            </div>
+          )}
+          {f.regression && f.best.method !== "regression_arima" && (
             <div className="panel regression">
               <div className="certainty-bar" style={{ marginBottom: 6 }}>
                 <b>Regression</b>
@@ -598,11 +644,45 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
                 </tbody>
               </table>
               <div className="hint">
-                {f.regression.inputs.map((i) => `${i.name} forecast with ${i.method}`).join(" · ")}
-                {f.regression.fit.excluded.length ? ` · left out: ${f.regression.fit.excluded.join(", ")}` : ""}
+                {f.regression.fit.excluded.length ? `left out: ${f.regression.fit.excluded.join(", ")}` : ""}
               </div>
+              <DriverValues inputs={f.regression.inputs} future={res.future} />
             </div>
           )}
+
+          <div className="panel coverage" aria-label="Interval coverage">
+            <div className="certainty-bar" style={{ marginBottom: 6 }}>
+              <b>Interval coverage</b>
+              <span className="muted">how often past actuals fell inside the interval</span>
+            </div>
+            {f.calibration ? (
+              <>
+                <table className="sobol">
+                  <thead><tr><th>Interval</th><th className="num">Model</th><th className="num">Conformal</th><th className="num">Windows</th></tr></thead>
+                  <tbody>
+                    {f.calibration.coverage.map((c) => (
+                      <tr key={c.level}>
+                        <td>{Math.round(c.level * 100)}%{f.calibration!.interval_method === "conformal" ? " (used: conformal)" : " (used: model)"}</td>
+                        <td className="num">{pct(c.model)}</td>
+                        <td className="num">{pct(c.conformal)}</td>
+                        <td className="num">{c.model_n}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {f.calibration.note && <div className="hint">{f.calibration.note}</div>}
+              </>
+            ) : (
+              <div className="hint">
+                Not measured. Choose rolling windows under Validation to measure how often the interval holds the actual value.
+              </div>
+            )}
+            {f.aggregate_coverage && (
+              <div className="hint">
+                {Math.round(f.aggregate_coverage.level * 100)}% interval for the total over a window held: sum {pct(f.aggregate_coverage.sum)}, average {pct(f.aggregate_coverage.mean)} ({f.aggregate_coverage.windows} window{f.aggregate_coverage.windows === 1 ? "" : "s"}).
+              </div>
+            )}
+          </div>
 
           <div className="panel">
             <div className="certainty-bar" style={{ marginBottom: 6 }}>

@@ -44,6 +44,8 @@ test("minus is U+2212 everywhere, never a hyphen, never on a rounded zero", () =
   assert.equal(fmt(null), "—");
   assert.equal(fmt(-0.001, { format: "currency", digits: 2 }), "$0.00");
   assert.equal(pValue(2e-7), "2.00e−7");
+  assert.equal(pValue(null), "—");
+  assert.equal(pValue(Number.NaN), "—");
   assert.ok(formatterFor([-2e6, 3e6], { format: "currency" }).axis(-1.3e6).startsWith(MINUS));
 });
 

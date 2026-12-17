@@ -173,6 +173,8 @@ export type SeriesRequest = {
   methods?: FcMethod[]; measure?: "rmse" | "mad" | "mape" | "mase" | "crps" | "wape" | "smape"; validation?: FcRequestValidation; period?: number;
   /** Hold back the last quarter (at most 12 periods) when the series has 24+ observations; the result says what was used. */
   auto_validation?: boolean;
+  /** A model forecast's fixed ARIMA order (`arima:`). */
+  arima?: { p: number; d: number; q: number; sp?: number; sd?: number; sq?: number; constant?: boolean };
   screen?: number; interval?: number;
   regressors?: { column: string; lag: number }[];
   regression?: { selection: RegSelection; constant: boolean };

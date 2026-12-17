@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { api, errorText, isTauri, type DataSourceRow, type FetchPreview, type FcMethod, type FcMethodResult, type ChronosModel, type EventSpec, type FcRequestValidation, type FcValidation, type Model, type RegSelection, type SeriesAnalysis, type SeriesRequest } from "../api";
 import { Chart, themeColors } from "./Chart";
-import { fmt, pct } from "../format";
-import { UseInModel, forecastChoices, ident, relativeTo, unique, useForecast } from "./UseInModel";
+import { fmt, pct, pValue } from "../format";
+import { UseInModel } from "./UseInModel";
+import { forecastChoices, ident, relativeTo, toModelValidation, unique, useForecast } from "../modelUse";
 import { StatTestPanel } from "./StatTestPanel";
 import { Banner, ChartFrame } from "./ui";
 import { ErrorBanner } from "./ErrorBanner";
@@ -18,6 +19,7 @@ type ForecastSpec = {
   events?: EventSpec[];
   events_from?: string | string[];
   chronos_model?: ChronosModel;
+  arima?: { order?: number[]; seasonal?: number[]; constant?: boolean; search?: string };
 };
 type Reg = { column: string; lag: number };
 type Measure = "rmse" | "mad" | "mape" | "mase" | "crps" | "wape" | "smape";
@@ -55,6 +57,8 @@ function DriverValues({ inputs, future }: { inputs: { name: string; lag: number;
     </details>
   );
 }
+/** One holdout window is "inside" or "outside"; more windows are a share. */
+const coverageWord = (v: number | null, windows: number) => (v == null ? "not measured" : windows === 1 ? (v >= 0.5 ? "inside" : "outside") : `inside in ${pct(v)}`);
 const VALIDATIONS: [ValKind, string][] = [
   ["in_sample", "In-sample"],
   ["holdout", "Holdout"],
@@ -92,6 +96,10 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
   const [constant, setConstant] = useState(true);
   // Opt-in: the engine never ranks regression with ARIMA errors unless asked.
   const [regArima, setRegArima] = useState(false);
+  // The model forecast's fixed ARIMA order (`arima:`), kept so the numbers match the template.
+  const [arimaFixed, setArimaFixed] = useState<ForecastSpec["arima"] | null>(null);
+  // What the shown result was computed with, for the label that stays on screen after a failed refit.
+  const [used, setUsed] = useState<{ measure: Measure; horizon: number; drivers: string[] } | null>(null);
   const [events, setEvents] = useState<EventSpec[]>([]);
   const [eventsFrom, setEventsFrom] = useState<string[]>([]);
   const [res, setRes] = useState<SeriesAnalysis | null>(null);
@@ -134,6 +142,8 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
         return d && d.source === src.source && d.value ? [{ column: d.value, lag: r.lag ?? 0 }] : [];
       }),
     );
+    setArimaFixed(spec.arima?.order ? spec.arima : null);
+    setRegArima(Array.isArray(spec.methods) && spec.methods.length > 1 && spec.methods.includes("regression_arima" as FcMethod));
     setSelection(spec.regression?.selection ?? "standard");
     setConstant(spec.regression?.constant ?? true);
     setEvents(spec.events ?? []);
@@ -142,6 +152,19 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
   }, [pick, model]);
 
   const usesChronos = only ? only === "chronos_bolt" : includeChronos;
+  // Rolling windows refit every method on each window; the engine cannot do that for these.
+  const hasRegArima = only ? only === "regression_arima" : regArima;
+  const rollingBlock = regs.length && !hasRegArima
+    ? "Rolling windows cannot refit plain regression: tick Regression with ARIMA errors to measure a forecast with drivers"
+    : events.length || eventsFrom.length ? "Rolling windows do not take events"
+    : usesChronos ? "Rolling windows do not take Chronos" : null;
+  const rolling = (valAuto ? false : valKind === "rolling_windows");
+  // The methods to rank. Under rolling windows with drivers, plain regression is left out (the engine rejects it there).
+  const methodList = (regsOn: boolean, withRegression = !rolling): FcMethod[] | undefined =>
+    only ? [only]
+    : includeChronos || (regArima && regsOn) ? [...CLASSIC_METHODS, ...(regsOn && withRegression ? ["regression" as FcMethod] : []), ...(regArima && regsOn ? ["regression_arima" as FcMethod] : []), ...(includeChronos ? ["chronos_bolt" as FcMethod] : [])]
+    : regsOn && rolling ? [...CLASSIC_METHODS]
+    : undefined;
   const entry = pick.startsWith("fc:") ? data[forecasts[pick.slice(3)]?.series] : undefined;
   const sheet = entry?.table ?? undefined;
   const req: SeriesRequest | null = file
@@ -160,7 +183,8 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
             : valKind === "rolling_windows"
               ? { kind: "rolling_windows", size: { backtest_length: valSize, stride: valStride } }
               : { kind: valKind, size: valSize },
-        methods: only ? [only] : includeChronos || (regArima && regs.length) ? [...CLASSIC_METHODS, ...(regs.length ? ["regression" as FcMethod] : []), ...(regArima && regs.length ? ["regression_arima" as FcMethod] : []), ...(includeChronos ? ["chronos_bolt" as FcMethod] : [])] : undefined,
+        methods: methodList(regs.length > 0),
+        arima: arimaFixed?.order ? { p: arimaFixed.order[0], d: arimaFixed.order[1], q: arimaFixed.order[2], sp: arimaFixed.seasonal?.[0] ?? 0, sd: arimaFixed.seasonal?.[1] ?? 0, sq: arimaFixed.seasonal?.[2] ?? 0, constant: !!arimaFixed.constant } : undefined,
         screen: screen ? 3 : undefined,
         regressors: regs.length ? regs : undefined,
         regression: regs.length ? { selection, constant } : undefined,
@@ -189,6 +213,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
         (r) => {
           if (!live) return;
           setRes(r);
+          setUsed({ measure, horizon, drivers: regs.map((x) => x.column) });
           setError(null);
           setBusy(false);
         },
@@ -226,18 +251,26 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
     }
   };
 
+  // A new data file starts from the defaults, not the previous forecast's settings.
+  const newFile = (p: string) => {
+    setPick("file");
+    setFile(p);
+    setTime("");
+    setValue("");
+    setOnly(null);
+    setIncludeChronos(false);
+    setChronosModel("chronos-bolt-tiny");
+    setRegs([]);
+    setRegArima(false);
+    setArimaFixed(null);
+    setValAuto(true);
+  };
+
   const chooseFile = async () => {
     if (!isTauri) return;
     const p = await open({ multiple: false, filters: [{ name: "Data", extensions: ["csv", "tsv", "txt", "xlsx", "xls", "xlsm", "ods", "json", "parquet", "sqlite", "sqlite3", "db"] }] });
     if (typeof p === "string") {
-      setPick("file");
-      setFile(p);
-      setTime("");
-      setValue("");
-      setOnly(null);
-      setIncludeChronos(false);
-      setChronosModel("chronos-bolt-tiny");
-      setRegs([]);
+      newFile(p);
     }
   };
 
@@ -246,7 +279,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
   // Shared "Use in model": an existing model forecast is used as it is; a file forecast is added first.
   const addToModel = (m: Model, key: string): string => {
     if (!res) return "";
-    if (pick.startsWith("fc:")) return useForecast(m, pick.slice(3), key, horizon, res.value);
+    if (pick.startsWith("fc:")) return useForecast(m, pick.slice(3), key, useHorizon, res.value);
     const dataSec = (m.data ??= {}) as Record<string, DataSource>;
     const fcSec = (m.forecasts ??= {}) as Record<string, ForecastSpec>;
     const base = ident(res.value);
@@ -257,27 +290,25 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
       dataSec[name] = { source: relativeTo(res.file, path), ...(res.time ? { time: res.time } : {}), value: r.column, ...(sheet ? { table: sheet } : {}) };
       return { series: name, ...(r.lag ? { lag: r.lag } : {}) };
     });
-    // Save what the results were ranked with, so the model reproduces them.
-    const effVal = valAuto && res.validation ? res.validation : valKind === "in_sample"
+    // Save what the results were ranked with, in the model's format, so the model reproduces them.
+    const effVal = toModelValidation(valAuto && res.validation ? res.validation : valKind === "in_sample"
       ? { kind: "in_sample" }
-      : valKind === "rolling_windows" && valStride > 1
-        ? { kind: valKind, size: valSize, stride: valStride }
-        : { kind: valKind, size: valSize };
+      : valKind === "rolling_windows"
+        ? { kind: valKind, size: { backtest_length: valSize, stride: valStride } }
+        : { kind: valKind, size: valSize });
+    const methods = methodList(regEntries.length > 0);
     const fc = unique(`${base}_forecast`, fcSec);
     fcSec[fc] = {
       series: ds,
       horizon,
-      ...(only
-        ? { methods: [toModelMethod(only) as FcMethod] }
-        : includeChronos || (regArima && regEntries.length)
-          ? { methods: [...CLASSIC_METHODS, ...(regEntries.length ? ["regression" as FcMethod] : []), ...(regArima && regEntries.length ? ["regression_arima" as FcMethod] : []), ...(includeChronos ? ["chronos_bolt" as FcMethod] : [])].map(toModelMethod) as FcMethod[] }
-          : {}),
+      ...(methods ? { methods: methods.map(toModelMethod) as FcMethod[] } : {}),
+      ...(arimaFixed?.order ? { arima: arimaFixed } : {}),
       ...(usesChronos && chronosModel !== "chronos-bolt-tiny" ? { chronos_model: chronosModel } : {}),
       ...(regEntries.length ? { regressors: regEntries } : {}),
       ...(regEntries.length && (selection !== "standard" || !constant) ? { regression: { selection, constant } } : {}),
       ...(events.length ? { events } : {}),
       ...(eventsFrom.length ? { events_from: eventsFrom.length === 1 ? eventsFrom[0] : eventsFrom } : {}),
-      ...(effVal.kind === "in_sample" ? {} : { validation: effVal as FcValidation }),
+      ...(effVal ? { validation: effVal as FcValidation } : {}),
       ...(measure === "rmse" ? {} : { metric: measure }),
     };
     const said = useForecast(m, fc, key, horizon, res.value, base);
@@ -286,6 +317,8 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
   };
 
   const inModel = pick.startsWith("fc:");
+  // A forecast already in the model is used as saved: its horizon, not the box above.
+  const useHorizon = inModel ? forecasts[pick.slice(3)]?.horizon ?? horizon : horizon;
   // Model data entries with dates that can supply event occurrences (e.g. fetched holidays).
   const eventCandidates = Object.keys(data).filter((n) => data[n].time && !eventsFrom.includes(n) && n !== pickedSpec?.series);
   const f = res?.forecast;
@@ -313,12 +346,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
             defaultValue=""
             onKeyDown={(e) => {
               if (e.key === "Enter") {
-                setPick("file");
-                setFile((e.target as HTMLInputElement).value);
-                setTime("");
-                setValue("");
-                setOnly(null);
-                setRegs([]);
+                newFile((e.target as HTMLInputElement).value);
               }
             }}
           />
@@ -357,8 +385,12 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
             <select value={valAuto ? "auto" : valKind} onChange={(e) => { const v = e.target.value; setValAuto(v === "auto"); if (v !== "auto") setValKind(v as ValKind); }} aria-label="Validation">
               <option value="auto">Automatic (hold back the last quarter)</option>
               {VALIDATIONS.map(([k, l]) => {
-                const short = !!res && res.labels.length < 12 && k !== "in_sample";
-                return <option key={k} value={k} disabled={short} title={short ? "Needs at least 12 observations to hold any back" : undefined}>{l}{short ? " (needs 12+ observations)" : ""}</option>;
+                // Lead validations rank in-sample; only the held-back kinds need history to spare.
+                const heldBack = k === "holdout" || k === "rolling_origin" || k === "rolling_windows";
+                const need = 2 * valSize;
+                const short = heldBack && !!res && res.labels.length < need;
+                const why = short ? `needs at least ${need} observations (twice the validation size)` : k === "rolling_windows" ? rollingBlock : null;
+                return <option key={k} value={k} disabled={!!why} title={why ?? undefined}>{l}{why ? ` (${why})` : ""}</option>;
               })}
             </select>
           </label>
@@ -419,6 +451,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
                       onChange={(e) => setRegs(regs.map((x) => (x.column === c.name ? { ...x, lag: Math.max(0, Number(e.target.value) || 0) } : x)))}
                     />
                   )}
+                  {r && error && error.includes(c.name) && <span className="warn hint driver-error">{error}</span>}
                 </span>
               );
             })}
@@ -435,7 +468,6 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
               <label className="check" style={{ margin: 0 }} title="Fit the drivers with ARIMA errors, so autocorrelated residuals do not overstate significance">
                 <input type="checkbox" checked={regArima} aria-label="Regression with ARIMA errors" onChange={(e) => setRegArima(e.target.checked)} /> Regression with ARIMA errors
               </label>
-              {error && /regressor|future|driver/i.test(error) && <span className="warn hint" role="alert">Driver values: {error}</span>}
             </>
           )}
         </div>
@@ -530,9 +562,9 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
           <div className="panel">
             <div className="certainty-bar" style={{ marginBottom: 6 }}>
               <b>Methods</b>
-              <span className="muted">ranked by {measure.toUpperCase()} ({validationLabel(res.validation)})</span>
+              <span className="muted">ranked by {(used?.measure ?? measure).toUpperCase()} ({validationLabel(res.validation)}){used?.drivers.length ? `, drivers: ${used.drivers.join(", ")}` : ""}</span>
               {res.validation_note && <span className="warn hint">{res.validation_note}</span>}
-              {error && <span className="warn hint">Showing the last result, computed with the settings above.</span>}
+              {error && <span className="warn hint">The settings you changed did not run. This is the last result, computed with the settings named here.</span>}
               <div className="spacer" />
               {only && <button className="ghost small" onClick={() => setOnly(null)}>Compare all methods</button>}
               {!only && <button className="ghost small" onClick={() => setOnly("garch")} title="Constant mean with GARCH(1,1) volatility, for return series">Volatility (GARCH)</button>}
@@ -576,10 +608,10 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
           </div>
 
           {f.regression_arima && f.best.method === "regression_arima" && (
-            <div className="panel regression" aria-label="Regression with ARIMA errors">
+            <section className="panel regression" aria-label="Coefficients, regression with ARIMA errors">
               <div className="certainty-bar" style={{ marginBottom: 6 }}>
                 <b>Regression with ARIMA errors</b>
-                <span className="muted">error model ARIMA({f.regression_arima.arima.order.p},{f.regression_arima.arima.order.d},{f.regression_arima.arima.order.q}); z and normal p per term</span>
+                <span className="muted">error model: {f.best.label}; z and normal p per term</span>
               </div>
               <table className="sobol">
                 <thead><tr><th>Term</th><th className="num">Coefficient</th><th className="num">Std error</th><th className="num">z</th><th className="num">p</th></tr></thead>
@@ -590,16 +622,16 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
                       <td className="num">{fmt(c.value)}</td>
                       <td className="num">{fmt(c.std_error)}</td>
                       <td className="num">{fmt(c.t, { digits: 2 })}</td>
-                      <td className={`num ${c.p > 0.05 ? "warn" : ""}`}>{c.p < 1e-4 ? c.p.toExponential(1) : c.p.toFixed(4)}</td>
+                      <td className={`num ${c.p != null && c.p > 0.05 ? "warn" : ""}`}>{pValue(c.p)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               <DriverValues inputs={f.regression_arima.inputs} future={res.future} />
-            </div>
+            </section>
           )}
           {f.regression && f.best.method !== "regression_arima" && (
-            <div className="panel regression">
+            <section className="panel regression" aria-label="Coefficients, standard regression">
               <div className="certainty-bar" style={{ marginBottom: 6 }}>
                 <b>Regression</b>
                 <span className="muted">
@@ -618,7 +650,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
                       <td className="num">{fmt(c.value)}</td>
                       <td className="num">{fmt(c.std_error)}</td>
                       <td className="num">{fmt(c.t, { digits: 2 })}</td>
-                      <td className={`num ${c.p > 0.05 ? "warn" : ""}`}>{c.p < 1e-4 ? c.p.toExponential(1) : c.p.toFixed(4)}</td>
+                      <td className={`num ${c.p != null && c.p > 0.05 ? "warn" : ""}`}>{pValue(c.p)}</td>
                       <td className="num">{c.vif != null ? c.vif.toFixed(2) : ""}</td>
                     </tr>
                   ))}
@@ -628,10 +660,10 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
                 {f.regression.fit.excluded.length ? `left out: ${f.regression.fit.excluded.join(", ")}` : ""}
               </div>
               <DriverValues inputs={f.regression.inputs} future={res.future} />
-            </div>
+            </section>
           )}
 
-          <div className="panel coverage" aria-label="Interval coverage">
+          <section className="panel coverage" aria-label="Interval coverage">
             <div className="certainty-bar" style={{ marginBottom: 6 }}>
               <b>Interval coverage</b>
               <span className="muted">how often past actuals fell inside the interval</span>
@@ -639,14 +671,14 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
             {f.calibration ? (
               <>
                 <table className="sobol">
-                  <thead><tr><th>Interval</th><th className="num">Model</th><th className="num">Conformal</th><th className="num">Windows</th></tr></thead>
+                  <thead><tr><th>Interval</th><th className="num">Model</th><th className="num">Conformal</th><th className="num">Months checked</th></tr></thead>
                   <tbody>
                     {f.calibration.coverage.map((c) => (
                       <tr key={c.level}>
-                        <td>{Math.round(c.level * 100)}%{f.calibration!.interval_method === "conformal" ? " (used: conformal)" : " (used: model)"}</td>
+                        <td>{Math.round(c.level * 100)}%{Math.abs(c.level - f.interval) < 1e-9 ? ` (the interval shown, ${f.calibration!.interval_method})` : ""}</td>
                         <td className="num">{pct(c.model)}</td>
                         <td className="num">{pct(c.conformal)}</td>
-                        <td className="num">{c.model_n}</td>
+                        <td className="num">{c.model_n === c.conformal_n ? c.model_n : `${c.model_n} / ${c.conformal_n}`}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -655,15 +687,15 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
               </>
             ) : (
               <div className="hint">
-                Not measured. Choose rolling windows under Validation to measure how often the interval holds the actual value.
+                Not measured. {rollingBlock ? `${rollingBlock}.` : valAuto || valKind === "in_sample" || valKind === "simple_lead" || valKind === "weighted_lead" ? "Choose Rolling windows under Validation to measure how often the interval holds the actual value." : valKind === "holdout" ? "A single holdout measures only the total and average over its window; choose Rolling windows for each period." : "Choose Rolling windows under Validation."}
               </div>
             )}
             {f.aggregate_coverage && (
               <div className="hint">
-                {Math.round(f.aggregate_coverage.level * 100)}% interval for the total over a window held: sum {pct(f.aggregate_coverage.sum)}, average {pct(f.aggregate_coverage.mean)} ({f.aggregate_coverage.windows} window{f.aggregate_coverage.windows === 1 ? "" : "s"}).
+                Totals over {f.aggregate_coverage.windows === 1 ? "the one held-back window" : `each of ${f.aggregate_coverage.windows} held-back windows`}, against the {Math.round(f.aggregate_coverage.level * 100)}% interval: sum {coverageWord(f.aggregate_coverage.sum, f.aggregate_coverage.windows)}, average {coverageWord(f.aggregate_coverage.mean, f.aggregate_coverage.windows)}.
               </div>
             )}
-          </div>
+          </section>
 
           <div className="panel">
             <div className="certainty-bar" style={{ marginBottom: 6 }}>
@@ -672,7 +704,8 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
               <div className="spacer" />
               {inModel && <span className="muted">Forecast <code>{pick.slice(3)}</code> is in the model.</span>}
             </div>
-            <UseInModel model={model} onChange={onChange} choices={forecastChoices(horizon)} apply={addToModel} />
+            {inModel && <p className="hint">Uses forecast <code>{pick.slice(3)}</code> as saved in the model ({useHorizon} periods); settings changed on screen are not written to it.</p>}
+            <UseInModel model={model} onChange={onChange} choices={forecastChoices(useHorizon)} apply={addToModel} resetKey={key} />
             <table className="sobol">
               <thead>
                 <tr><th>Period</th><th className="num">Forecast</th><th className="num">Low</th><th className="num">High</th>{f.volatility && <th className="num">Volatility</th>}</tr>

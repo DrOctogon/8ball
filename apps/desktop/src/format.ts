@@ -121,7 +121,7 @@ export function formatterFor(values: readonly (number | null | undefined)[], opt
 }
 
 /** A p-value as the engine's readings print it. */
-export const pValue = (p: number) => (p < 1e-4 ? p.toExponential(2).replace("-", MINUS) : p.toFixed(4));
+export const pValue = (p: number | null | undefined) => (p == null || Number.isNaN(p) ? "—" : p < 1e-4 ? p.toExponential(2).replace("-", MINUS) : p.toFixed(4));
 
 type Named = { [section: string]: unknown } | null | undefined;
 const SECTIONS = ["outputs", "assumptions", "formulas", "inputs", "decisions"] as const;

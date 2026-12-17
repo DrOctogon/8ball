@@ -21,19 +21,19 @@
 # a $0.15/sf reserve) and sells at the end of year 5 at the exit cap plus a drift, discounted at
 # the developer's 7.5% required return. Profit on cost = value at stabilisation / total cost − 1.
 #
-# Results (seed 7; a plain run sells). Escalation mean 3.9% (P5 1.1%, P95 7.3%); the index rose
-# 5.5% in the 12 months to October 2026 (237.470 to 250.628). Total cost mean $18.47M (P5
-# $17.64M, P95 $19.47M); stabilised NOI about $1.15M; yield on cost 6.22% against an exit cap of
-# about 5.92%: development spread mean 0.30% (30 basis points; positive in 76% of trials), a thin
-# margin for the risks of building and leasing. Sell: profit on cost mean 3.2%
-# (P5 −8.8%, P95 15.5%), a profit in 67% of trials, development profit mean $578,000. `8ball
-# decision-table MODEL --vars hold --output development_profit --seed 7`: sell $578,000, hold
-# $694,000 (profit on cost 3.9%, a profit in 67%); `8ball optimize MODEL --seed 7` picks hold.
+# Results (seed 7; a plain run sells). Escalation mean 3.2% (P5 0.4%, P95 6.6%); the index rose
+# 5.5% in the 12 months to October 2026 (237.470 to 250.628). Total cost mean $18.39M (P5
+# $17.56M, P95 $19.38M); stabilised NOI about $1.15M; yield on cost 6.25% against an exit cap of
+# about 5.92%: development spread mean 0.33% (33 basis points; positive in 77% of trials), a thin
+# margin for the risks of building and leasing. Sell: profit on cost mean 3.7%
+# (P5 −8.3%, P95 16.0%), a profit in 69% of trials, development profit mean $665,000. `8ball
+# decision-table MODEL --vars hold --output development_profit --seed 7`: sell $665,000, hold
+# $782,000 (profit on cost 4.4%, a profit in 69%); `8ball optimize MODEL --seed 7` picks hold.
 # Holding wins by little, because the initial yield at the exit cap (about 5.9%) plus rent growth
 # (2.7% a year on average) is more than the 7.5% required return, even after the cap rate drifts.
-# Hand check: land $2.4M + hard $11.4M × 1.039 × 1.053 + soft $2.05M + leasing $0.48M =
-# $17.40M; interest on 60% of it at 7.25% for (0.55 × 12.7 + 10.0) months / 12 ≈ $1.07M; total
-# ≈ $18.47M. With so thin a spread the result turns on the site cost, the hard cost and the rent:
+# Hand check: land $2.4M + hard $11.4M × 1.032 × 1.053 + soft $2.05M + leasing $0.48M =
+# $17.32M; interest on 60% of it at 7.25% for (0.55 × 12.7 + 10.0) months / 12 ≈ $1.07M; total
+# ≈ $18.39M. With so thin a spread the result turns on the site cost, the hard cost and the rent:
 # a pre-lease at a higher rent or a lower contract price moves it most.
 #
 # Data (fetched; the snapshot in data/ runs offline, `8ball data refresh MODEL` fetches again):

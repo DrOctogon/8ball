@@ -117,8 +117,8 @@ fn beauty_ingredient_cost_risk_runs_offline_from_its_snapshots() {
         assert_eq!(
             run["receipt"]["outputs_sha256"],
             json!({
-                "gross_margin": "7c5301155f32cc55a9007e2c2c1bcc9a87d5a70c0915abe75351352fb5ea6898",
-                "gross_profit": "14397e786ae8ef81f4ab68525ed2742025939f0265525f2d61682110ebebfbbb",
+                "gross_margin": "ce7db977f3f3252bdc76d4aab516e12efac8a539c39a7d8cfabb57f3cc6aac69",
+                "gross_profit": "fea2eb01b0840f2fc2fa5aaf8c81a804d1094fd96556bdb327e19052e5f0a84b",
             })
         );
     }

@@ -33,29 +33,29 @@ fn fetched_data_templates_validate_cleanly_and_run_reproducibly() {
         (
             "fx-exposed-cash-flow",
             json!({
-                "fx_effect_usd": "e39eea246e70edf5d6e99e1e342eb4e0e1a881399cdadb17afcbf31d31584fb1",
-                "revenue_usd": "76381ffd524e47f4b2f00e5f22ec751c038d4442aa545457fd7cd52bb2c7b0c3",
+                "fx_effect_usd": "b12ab3e545218f08e0267987163b0520cff57f933c41da9b1b51ed3cd9bcc4bb",
+                "revenue_usd": "c9a5fd77090942d4f6ad2db26353806696c1a47a34f7ec7e64f171552fc62eba",
             }),
         ),
         (
             "weather-driven-demand",
             json!({
-                "profit": "d8ca8880f176cb5e352edf10940ed7f9fd4abd3c963692a669a4879cbe7ca1cd",
-                "shortfall": "8134e0e4bfd6d6f35e6f0ba468778ffcd3e47fc8aa3f1b20e7e719105a91523a",
+                "profit": "46ea67780ebef8a02afe92ac5a66b8a0d195f47a0e5f622fd253cd6761f89bcb",
+                "shortfall": "a07225281bf7557acba5ce0ed8807ccd33dc3dc8d644c12a73e606b3c5a51ead",
             }),
         ),
         (
             "holiday-aware-sales",
             json!({
-                "gross_margin": "d4e841817dadc42006e9bd4e089234ee70892720fe755d8b8dc07c597cbc8e93",
-                "units_december": "7ada4f5b34ace0f75be0f38fb9ca4aacbd77500885fd3c42a8313f377b5b7b29",
+                "gross_margin": "4dbe30cda91b39dce974dd36f1218bc7ad56861a073b72cd6e366bb7af3631e0",
+                "units_december": "7c224ddee2db0d29fe2763263aba8442f95b022b2e86d7147968698bb1a041b6",
             }),
         ),
         (
             "cpi-indexed-contract",
             json!({
-                "contract_value": "895af1936587fd0214bb2a0d5e02c24d37e2722a7b1c0b0d2588cb2b98524a77",
-                "indexation_uplift": "f8ebddfe4c16a7c4580eb5e7aabeb83a32c21915f77bf1134ba6d89f813dfd33",
+                "contract_value": "a7c167344c0c46f60d2530249a6e3b44a6213ada9143eb745b550c22cd29740c",
+                "indexation_uplift": "79d23d967ece617a4085eea99a1a833d752111ccbeb7e0915931f8433709a0b8",
             }),
         ),
     ];

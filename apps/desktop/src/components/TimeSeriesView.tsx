@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { api, errorText, isTauri, type DataSourceRow, type FetchPreview, type FcMethod, type FcMethodResult, type ChronosModel, type EventSpec, type FcValidation, type Model, type RegSelection, type SeriesAnalysis, type SeriesRequest } from "../api";
+import { api, errorText, isTauri, type DataSourceRow, type FetchPreview, type FcMethod, type FcMethodResult, type ChronosModel, type EventSpec, type FcRequestValidation, type FcValidation, type Model, type RegSelection, type SeriesAnalysis, type SeriesRequest } from "../api";
 import { Chart, themeColors } from "./Chart";
 import { fmt, pct } from "../format";
 import { StatTestPanel } from "./StatTestPanel";
@@ -31,6 +31,12 @@ const CLASSIC_METHODS: FcMethod[] = [
 ];
 
 type ValKind = FcValidation["kind"];
+const validationLabel = (v: FcRequestValidation) => {
+  const name = VALIDATIONS.find(([k]) => k === v.kind)?.[1].toLowerCase() ?? v.kind;
+  if (v.kind === "in_sample") return name;
+  const n = typeof v.size === "number" ? v.size : v.size.backtest_length;
+  return `${name}, ${n}`;
+};
 const VALIDATIONS: [ValKind, string][] = [
   ["in_sample", "In-sample"],
   ["holdout", "Holdout"],
@@ -73,6 +79,8 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
   const [value, setValue] = useState<string>("");
   const [horizon, setHorizon] = useState(12);
   const [valKind, setValKind] = useState<ValKind>("in_sample");
+  // Automatic: hold back the last quarter (at most 12 periods) when the series has 24+ observations.
+  const [valAuto, setValAuto] = useState(true);
   const [valSize, setValSize] = useState(12);
   const [valStride, setValStride] = useState(1);
   const [measure, setMeasure] = useState<Measure>("rmse");
@@ -110,6 +118,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
     setTime(src.time ?? "");
     setValue(src.value ?? "");
     setHorizon(spec.horizon);
+    setValAuto(false); // a saved forecast keeps the validation written in the model
     setValKind(spec.validation?.kind ?? "in_sample");
     if (spec.validation && "size" in spec.validation) setValSize(spec.validation.size);
     setValStride(spec.validation?.kind === "rolling_windows" ? spec.validation.stride ?? 1 : 1);
@@ -143,6 +152,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
         value: value || undefined,
         horizon,
         measure,
+        auto_validation: valAuto || undefined,
         validation:
           valKind === "in_sample"
             ? { kind: "in_sample" }
@@ -245,6 +255,12 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
       dataSec[name] = { source: relativeTo(res.file, path), ...(res.time ? { time: res.time } : {}), value: r.column, ...(sheet ? { table: sheet } : {}) };
       return { series: name, ...(r.lag ? { lag: r.lag } : {}) };
     });
+    // Save what the results were ranked with, so the model reproduces them.
+    const effVal = valAuto && res.validation ? res.validation : valKind === "in_sample"
+      ? { kind: "in_sample" }
+      : valKind === "rolling_windows" && valStride > 1
+        ? { kind: valKind, size: valSize, stride: valStride }
+        : { kind: valKind, size: valSize };
     const fc = unique(`${base}_forecast`, fcSec);
     fcSec[fc] = {
       series: ds,
@@ -259,13 +275,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
       ...(regEntries.length && (selection !== "standard" || !constant) ? { regression: { selection, constant } } : {}),
       ...(events.length ? { events } : {}),
       ...(eventsFrom.length ? { events_from: eventsFrom.length === 1 ? eventsFrom[0] : eventsFrom } : {}),
-      ...(valKind === "in_sample"
-        ? {}
-        : {
-            validation: (valKind === "rolling_windows" && valStride > 1
-              ? { kind: valKind, size: valSize, stride: valStride }
-              : { kind: valKind, size: valSize }) as FcValidation,
-          }),
+      ...(effVal.kind === "in_sample" ? {} : { validation: effVal as FcValidation }),
       ...(measure === "rmse" ? {} : { metric: measure }),
     };
     m.assumptions ??= {};
@@ -344,14 +354,18 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
           </label>
           <label className="field inline compact">
             <span>Validation</span>
-            <select value={valKind} onChange={(e) => setValKind(e.target.value as ValKind)} aria-label="Validation">
-              {VALIDATIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            <select value={valAuto ? "auto" : valKind} onChange={(e) => { const v = e.target.value; setValAuto(v === "auto"); if (v !== "auto") setValKind(v as ValKind); }} aria-label="Validation">
+              <option value="auto">Automatic (hold back the last quarter)</option>
+              {VALIDATIONS.map(([k, l]) => {
+                const short = !!res && res.labels.length < 12 && k !== "in_sample";
+                return <option key={k} value={k} disabled={short} title={short ? "Needs at least 12 observations to hold any back" : undefined}>{l}{short ? " (needs 12+ observations)" : ""}</option>;
+              })}
             </select>
           </label>
-          {valKind !== "in_sample" && (
+          {!valAuto && valKind !== "in_sample" && (
             <input type="number" min={1} value={valSize} onChange={(e) => setValSize(Math.max(1, Number(e.target.value) || 1))} style={{ width: 56 }} aria-label="Validation size" />
           )}
-          {valKind === "rolling_windows" && (
+          {!valAuto && valKind === "rolling_windows" && (
             <label className="field inline compact">
               <span>every</span>
               <input type="number" min={1} value={valStride} onChange={(e) => setValStride(Math.max(1, Number(e.target.value) || 1))} style={{ width: 44 }} aria-label="Validation stride" />
@@ -512,7 +526,9 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
           <div className="panel">
             <div className="certainty-bar" style={{ marginBottom: 6 }}>
               <b>Methods</b>
-              <span className="muted">ranked by {measure.toUpperCase()} ({VALIDATIONS.find(([k]) => k === valKind)?.[1].toLowerCase()}{valKind !== "in_sample" ? `, ${valSize}` : ""})</span>
+              <span className="muted">ranked by {measure.toUpperCase()} ({validationLabel(res.validation)})</span>
+              {res.validation_note && <span className="warn hint">{res.validation_note}</span>}
+              {error && <span className="warn hint">Showing the last result, computed with the settings above.</span>}
               <div className="spacer" />
               {only && <button className="ghost small" onClick={() => setOnly(null)}>Compare all methods</button>}
               {!only && <button className="ghost small" onClick={() => setOnly("garch")} title="Constant mean with GARCH(1,1) volatility, for return series">Volatility (GARCH)</button>}

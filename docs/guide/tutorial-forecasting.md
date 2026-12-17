@@ -17,13 +17,14 @@ synthetic: 72 months of units and list price from January 2019. Replace it with 
 
 ## 1. Open the series
 
-**Desktop.** Choose **Forecasting → Time series**, press **Open data…** and pick
+**Desktop.** Choose **Forecasting → Time series**, press **Open data file…** and pick
 `templates/data/promo-price-demand.csv`. Set **Value** to `units` and **Time** to `month`.
 
 8ball compares forecasting methods on months it has held back. **Validation** says
 *Automatic (hold back the last quarter)*: with 72 observations the last 12 months are held back,
 and the line above the method table reads "ranked by RMSE (holdout, 12)". A series with fewer
-than 24 observations is ranked on the data it was fitted to instead, and the view says so.
+than 24 observations is ranked in-sample, on the data the methods were fitted to, and the view
+says so.
 
 **Command line.** The same ranking, with the last 12 months held back:
 
@@ -35,28 +36,35 @@ than 24 observations is ranked on the data it was fitted to instead, and the vie
 ## 2. Add the price as a driver
 
 **Desktop.** Under **Regressors**, tick **price**. The method table now includes **Standard
-regression**, and **Regression with ARIMA errors** appears once you tick **Regression with ARIMA
-errors** next to the regression options. A driver's own future values are forecast with its best
-method; under *Driver values for the forecast periods* you see them month by month.
+regression**. Tick **Regression with ARIMA errors** next to the regression options to rank that
+method too: it fits the price effect and lets the leftover demand shocks persist from month to
+month. With the automatic error order it ranks behind plain regression on the 12 held-back
+months, and the starred method is **Standard regression**, whose coefficient table shows the
+price coefficient with its *t* and *p*. Under *Driver values for the forecast periods* you see
+the price month by month: price is itself forecast with its own best method.
 
-Price enters the forecast, so a wrong price forecast moves the demand forecast. If a driver
-cannot be forecast (too few values, or a gap in the horizon), the message appears next to the
-regressor row naming the driver.
+If a driver cannot be forecast (too few values, or a gap in the horizon), the message appears
+next to that driver in the regressor row.
 
 **Command line.**
 
 ```sh run
-8ball forecast templates/data/promo-price-demand.csv --value units --regressor price --methods regression,regression_arima --arima 1,0,0 --arima-constant --validation holdout:12 --horizon 6
+8ball forecast templates/data/promo-price-demand.csv --value units --regressor price --methods regression,regression_arima --validation holdout:12 --horizon 6
 # => Standard regression
 ```
 
-## 3. Read the coefficients
+## 3. Fix the error model
 
-**Desktop.** The panel for the starred method is a coefficient table: the price coefficient, its
-standard error, and *z* and *p* for regression with ARIMA errors (*t* for standard regression).
-The price coefficient is about −187 units a month for each dollar. The ARIMA errors absorb the
-month-to-month persistence, so the standard error is honest where plain regression's would be
-too small.
+The automatic search picks a complicated error model here. The price plan is easier to trust with a
+simple one that is read off the regression residuals: AR(1) errors with a mean.
+
+**Desktop.** Open the **Promo price demand** template (**Templates → Forecasting & data**) and
+choose **Forecasting → Time series**. The view loads the model's forecast `demand_fc`: units with
+price as the driver, the order (1, 0, 0) with a constant, and Rolling windows validation. The
+**Coefficients, regression with ARIMA errors** panel lists the price coefficient, about −187
+units a month for each dollar, with its standard error and *z* and normal *p*. The ARIMA errors
+absorb the month-to-month persistence, so the standard error is honest where plain regression's
+would be too small.
 
 **Command line.**
 
@@ -68,21 +76,32 @@ too small.
 ## 4. Read the interval and its coverage
 
 **Desktop.** The **Forecast** table gives each month's forecast with its low and high. The
-**Interval coverage** panel says how often past actuals fell inside the interval. Under holdout
-validation it is measured for the total and the average over the window; choose **Rolling
-windows** under **Validation** to measure it month by month. "Not measured" means the validation
-did not test it. A 95% interval that covered 85% of past months is too narrow: take it as a
-lower bound on the uncertainty.
+**Interval coverage** panel says how often past actuals fell inside the interval, per level, and
+for the total and the average over each held-back window. Rolling windows measures it; a plain
+holdout measures only the totals; in-sample validation measures nothing and the panel says
+"Not measured" and what to choose. With a driver, Rolling windows needs **Regression with ARIMA
+errors** ticked, because the engine cannot refit plain regression on each window: the option is
+disabled with that reason until you tick it. A 95% interval that covered 85% of past months is
+too narrow: take it as a lower bound on the uncertainty.
+
+**Command line.**
+
+```sh run
+8ball forecast templates/data/promo-price-demand.csv --value units --regressor price --methods regression_arima --arima 1,0,0 --arima-constant --validation holdout:12 --horizon 6
+# => backtest coverage
+```
 
 ## 5. Use the forecast in a model
 
-**Desktop.** Under the Forecast table, choose what to take in **Use**: the **Total of the
-forecast**, the **Average per period**, **Each period**, or one period, then press **Use in
-model**. The data file's path is saved relative to the model. The model gets a `forecasts:` entry
-and assumptions with `from_forecast`.
+**Desktop.** Above the Forecast table, choose what to take in **Use**: the **Total of the
+forecast**, the **Average per period**, the **Last period**, **Each period**, or one period, then
+press **Use in model**. For a forecast that is already in the model, as here, 8ball says it uses
+the forecast *as saved* in the model: its horizon and settings, not what you changed on screen.
+For a data file, the model gets a `forecasts:` entry and data entries whose paths are relative to
+the model once it is saved.
 
-The **Promo price demand** template (**Templates → Forecasting & data**) does this and goes on
-to the order decision. Open it, then **Run**.
+The template does this and goes on to the order decision: its assumption
+`units_at_forecast_prices` is the sum of `demand_fc`. Press **Run**.
 
 **Command line.**
 

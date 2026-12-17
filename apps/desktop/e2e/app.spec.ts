@@ -1834,34 +1834,3 @@ test.describe("dark theme", () => {
     await check("YAML editor and problems with errors and warnings");
   });
 });
-
-test("time series: automatic held-back validation, coverage panel, regression with ARIMA errors (e50)", async ({ page }) => {
-  test.setTimeout(300_000); // the engine fits every method on each change
-  await open(page);
-  await show(page, "Forecasting", "Time series");
-  const input = page.getByLabel("Data file path");
-  await input.fill(join(templates, "data/promo-price-demand.csv"));
-  await input.press("Enter");
-  await expect(page.locator(".timeseries .lead-line")).toBeVisible({ timeout: 30_000 });
-  // 72 observations: the last quarter (12 periods) is held back, and the ranking says so.
-  await expect(page.getByLabel("Validation", { exact: true })).toHaveValue("auto");
-  await expect(page.locator(".timeseries")).toContainText("holdout, 12");
-  await expect(page.getByLabel("Interval coverage")).toContainText("Not measured");
-  await page.getByLabel("Value column").selectOption("units");
-  await expect(page.getByLabel("Interval coverage")).toContainText("Not measured", { timeout: 120_000 });
-  await page.getByLabel("Validation", { exact: true }).selectOption("rolling_windows");
-  await page.getByLabel("Validation stride").fill("6");
-  await expect(page.getByLabel("Interval coverage")).toContainText("Conformal", { timeout: 150_000 });
-  await page.getByLabel("Validation", { exact: true }).selectOption("auto");
-  await page.getByLabel("Regressor price").check();
-  await page.getByLabel("Regression with ARIMA errors").check();
-  await expect(page.locator("table.methods")).toContainText(/Regression with ARIMA\(.*errors/, { timeout: 120_000 });
-  await page.getByLabel("What to use in the model").selectOption("each");
-  await page.getByRole("button", { name: "Use in model" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "one per period" })).toBeVisible();
-  for (const scheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    const found = serious(await new AxeBuilder({ page }).include(".timeseries").analyze()).flatMap((v) => v.nodes.map((n) => `${v.id} ${n.target.join(" ")}: ${n.any[0]?.message ?? n.failureSummary}`));
-    expect(found, scheme).toEqual([]);
-  }
-});

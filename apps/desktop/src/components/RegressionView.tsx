@@ -118,7 +118,7 @@ export function RegressionView({ model = null, onChange = () => {} }: { model?: 
             <UseInModel
               model={model}
               onChange={onChange}
-              choices={res.coefficients.map((c) => ({ key: c.term, label: `${c.term} (${fmt(c.estimate)} ± ${fmt(c.std_error)})` }))}
+              choices={res.coefficients.filter((c) => Number.isFinite(c.std_error) && c.std_error > 0).map((c) => ({ key: c.term, label: `${c.term} (${fmt(c.estimate)} ± ${fmt(c.std_error)})` }))}
               apply={(m, term) => {
                 const c = res.coefficients.find((x) => x.term === term)!;
                 m.assumptions ??= {};

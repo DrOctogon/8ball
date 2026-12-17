@@ -81,7 +81,7 @@ after each read, with the probabilities after each read computed by Bayes' rule.
 > P(strong | negative) = 0.08 / 0.56 ≈ 0.143.
 
 **Desktop.** Press **Templates**, choose **Decision analysis** and open **Decision analysis: is a
-market test worth it? (decision tree, EVPI)**; then **Decisions → Tree**.
+market test worth it? (beverage launch)**; then **Decisions → Tree**.
 
 **Command line.**
 

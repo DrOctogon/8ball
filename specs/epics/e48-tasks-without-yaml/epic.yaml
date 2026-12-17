@@ -8,6 +8,13 @@ evidence: specs/ux/AUDIT-v9-design.md (2), AUDIT-v9-journeys.md (2, 4, 8, 9, 12)
 stories:
   - {id: e48s01, status: todo, title: "Define-forecast panel (label, format, certainty range saved to the model) from the output toggle; editable model name and description in the header"}
   - {id: e48s02, status: todo, title: "+ Decision in the Sheet (integer, continuous, list; bounds, step) and an objective/requirements form in Optimize; infeasible candidates name the failed requirement"}
-  - {id: e48s03, status: todo, title: "Shared 'Use in model' for forecast, fit, estimate and regression results — total, average, each period or one period; data paths saved relative to the model"}
+  - {id: e48s03, status: done, title: "Shared 'Use in model' for forecast, fit, estimate and regression results — total, average, each period or one period; data paths saved relative to the model"}
   - {id: e48s04, status: todo, title: "Excel import shows row labels and current values next to formula cells, with search"}
   - {id: e48s05, status: todo, title: "Tutorials' desktop steps rewritten to the new flows; e2e journey tests for winery, portfolio optimization and forecast-to-assumption"}
+handoff_e48s03: |
+  Shared components/UseInModel.tsx (UseInModel control, unique, relativeTo, ident, useForecast): forecast
+  (total, average, each period, one period), fit (replace an assumption's distribution), estimate (data,
+  estimates: entry and from_estimate assumption per parameter) and regression (a coefficient as a normal
+  assumption with its standard error). Data paths are saved relative to the model. Estimate/Regression views
+  now take model/onChange from App.tsx. Not done: undo-grouping across the several edits (one onChange per
+  click, so one undo step).

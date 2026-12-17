@@ -1,12 +1,36 @@
 epic_id: e50
 slug: honest-forecasting-ui
 title: Honest forecasting in the desktop, shipped with the v8 forecasting UI
-status: todo
+status: done
 scope_ref: specs/product/SCOPE_v9.yaml#e50
 depends_on: [e44s02]
 evidence: specs/ux/AUDIT-v9-journeys.md (5, 6, 7, 14, "UI the v8 features will need")
 stories:
-  - {id: e50s01, status: todo, title: "Held-back validation by default when the series is long enough (visible note on fallback); incompatible options disabled with the reason; kept results labelled by the settings they were computed with"}
-  - {id: e50s02, status: todo, title: "Interval coverage shown and measurable in the Time series view"}
-  - {id: e50s03, status: todo, title: "Placement and shared patterns for e44s03 (method row, coefficient table, per-period future driver values, missing-value message by the driver) and e45s03 (Forecasting → Impact of a change, linked from Time series)"}
-  - {id: e50s04, status: todo, title: "Desktop-first forecasting tutorial (CI-checked) and guide name fixes"}
+  - {id: e50s01, status: done, title: "Held-back validation by default when the series is long enough (visible note on fallback); incompatible options disabled with the reason; kept results labelled by the settings they were computed with"}
+  - {id: e50s02, status: done, title: "Interval coverage shown and measurable in the Time series view"}
+  - {id: e50s03, status: done, title: "Placement and shared patterns for e44s03 (method row, coefficient table, per-period future driver values, missing-value message by the driver) and e45s03 (Forecasting → Impact of a change, linked from Time series)"}
+  - {id: e50s04, status: done, title: "Desktop-first forecasting tutorial (CI-checked) and guide name fixes"}
+handoff: |
+  e50 (lane C, v9 phase 2). e50s01: SeriesRequest.auto_validation (default on in the Time series view)
+  holds back the last quarter (at most 12 periods) when the series has 24+ observations, else ranks in-sample
+  and returns validation_note; the answer carries the validation actually used, shown in the Methods header
+  and written to the model when "Use in model" adds a forecast. Holdout/rolling options are disabled under
+  12 observations with the reason in the option. A forecast loaded from a model keeps the model's validation
+  (auto off). When a refit errors the last result stays and says which settings it was computed with.
+  e50s02: Interval coverage panel (calibration per level, model and conformal, windows; aggregate sum/mean
+  coverage); "Not measured" with how to measure under in-sample/plain holdout.
+  e50s03: "Regression with ARIMA errors" is an opt-in checkbox beside the regression options (the engine
+  never ranks it by default); coefficient table (z, normal p) and error order for whichever regression
+  method is starred; "Driver values for the forecast periods" table (each driver forecast with its own best
+  method). The engine takes no typed-in future driver values yet, so the grid is read-only; a missing-driver
+  error shows next to the regressor row. promo-price-demand is in Forecasting & data; the parity gap is
+  now view:timeseries. Where e45s03 goes: a new item "Impact of a change" in the Forecasting group of the
+  Analysis tabs, after Time series, linked from the Time series view's Forecast panel ("What if this
+  driver changes?") and opening with the same series, drivers and validation; it reuses UseInModel and the
+  DriverValues table. Not built here.
+  e50s04: docs/guide/tutorial-forecasting.md (promo-price-demand, CLI blocks run by doc_examples);
+  README "Panel tab" -> "Forecasting -> Many series (panel)"; tutorial-da-decision-trees template name fixed.
+  Gap: TreeView's empty state still says "Product launch decision tree templates" (not my file).
+  Shared-file edits: api.ts (regression_arima, auto_validation, validation, calibration types), App.tsx
+  (pass model/onChange to RegressionView and EstimateView), lib.rs (SeriesRequest/SeriesAnalysis only).
+  Evidence: playwright e50 test (light+dark axe), updated time-series/undo/fit tests green; doc_examples green.

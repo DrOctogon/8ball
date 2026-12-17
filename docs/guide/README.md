@@ -7,6 +7,7 @@ The guide is organised by task. Each page moves the matching sections of the for
 | Build and run from source | [Getting started](getting-started.md) |
 | Learn step by step: a winery frost-protection decision, desktop and CLI | [Tutorial: winery](tutorial-winery.md) |
 | Step-by-step: grow and keep a wine club — club design, retention spend, tiers, sign-up budget, loyalty points, Pareto front, P5 risk and value of information (desktop and CLI) | [Tutorial: wine club](tutorial-wine-club.md) |
+| Step-by-step: forecast demand from a price plan — held-back validation, a price driver, regression with ARIMA errors, interval coverage, use in a model (desktop and CLI) | [Tutorial: forecasting](tutorial-forecasting.md) |
 | Step-by-step: a functional drink launch, go or no-go (desktop and CLI) | [Functional beverage tutorial](tutorial-beverage.md) |
 | Step-by-step: should you buy a house to rent out? IRR, scenarios and a deal memo (desktop and CLI) | [Real estate tutorials](tutorial-real-estate.md): [residential](tutorial-real-estate-residential.md) |
 | Step-by-step: buy a multi-tenant commercial building — levered IRR, DSCR, scenarios and a deal memo (desktop and CLI) | [Commercial real estate tutorial](tutorial-real-estate-commercial.md) |
@@ -34,17 +35,17 @@ Which surface offers each capability — model file, CLI, MCP, Python, R and des
 
 | Feature | CLI | MCP | Python | Desktop controls |
 |---|---|---|---|---|
-| Long-format panel forecasting | `forecast --id` | `forecast_data` with `id` | `forecast(..., id=...)` | Panel tab |
+| Long-format panel forecasting | `forecast --id` | `forecast_data` with `id` | `forecast(..., id=...)` | Forecasting → Many series (panel) |
 | Fast automatic ARIMA (opt-in; [forecast](forecast.md#faster-automatic-arima-opt-in)) | `forecast --arima-search fast`; `arima: { search: fast }` in the model | `arima_search` | `forecast(..., arima_search="fast")` | Model files |
-| Expanding-window backtests | `--backtest-length`, `--stride` | Same argument names | Same keyword arguments | Panel tab |
-| Calibrated intervals and coverage | automatic with backtests | `calibration` in results | same | Panel tab |
+| Expanding-window backtests | `--backtest-length`, `--stride` | Same argument names | Same keyword arguments | Forecasting → Many series (panel) |
+| Calibrated intervals and coverage | automatic with backtests | `calibration` in results | same | Forecasting → Many series (panel) |
 | Coverage of model forecasts (`from_forecast`), including sums and means over each backtest window | `validation: { kind: rolling_windows, size: N, stride: K }` (or `holdout`: sums and means only) in the model; `run --json` `forecasts`, HTML report "Forecasts" | `forecasts` in `run_simulation` results | `Result.forecasts` | HTML report; Results → Distribution “Forecasts” table |
 | Johnson SU, kernel density and mixture distributions ([build a model](build-a-model.md#johnson-su-kernel-density-and-mixtures)) | `dist: { type: johnson_su \| kde \| mixture, … }`; `fit` lists Johnson SU and `kde` | same; `fit_distribution` | same; `fit()` | Distribution gallery (“Johnson SU”, “Data & mixtures”) |
-| Intermittent demand (Croston/SBA/TSB) | automatic or `--methods croston,sba,tsb` | `methods` | `methods=` | Panel tab and single-series view |
-| Learned ensembles | automatic with ≥ 6 backtest folds | `learned_ensemble` | same | Panel tab (tooltip) |
-| Data-quality findings | printed before the ranking | `quality` | same | Panel tab |
-| Reconciliation (bottom-up, top-down, middle-out, OLS, WLS, MinT; trees or grouped aggregates; optional non-negative) | `reconcile REQUEST.json [--method M] [--non-negative]` | `reconcile_forecasts` | `reconcile(..., method=)` | Panel tab |
-| Hierarchical forecast from data (every level, joint paths, reconciled intervals) | `forecast-hierarchy` | `forecast_hierarchy` | `forecast_hierarchy()` | Panel tab (“from the data”) |
+| Intermittent demand (Croston/SBA/TSB) | automatic or `--methods croston,sba,tsb` | `methods` | `methods=` | Forecasting → Many series (panel) and Time series |
+| Learned ensembles | automatic with ≥ 6 backtest folds | `learned_ensemble` | same | Forecasting → Many series (panel) (tooltip) |
+| Data-quality findings | printed before the ranking | `quality` | same | Forecasting → Many series (panel) |
+| Reconciliation (bottom-up, top-down, middle-out, OLS, WLS, MinT; trees or grouped aggregates; optional non-negative) | `reconcile REQUEST.json [--method M] [--non-negative]` | `reconcile_forecasts` | `reconcile(..., method=)` | Forecasting → Many series (panel) |
+| Hierarchical forecast from data (every level, joint paths, reconciled intervals) | `forecast-hierarchy` | `forecast_hierarchy` | `forecast_hierarchy()` | Forecasting → Many series (panel) (“from the data”) |
 | Hierarchy node as a model assumption | `forecasts.*.hierarchy` in the model | same | same | Model files |
 | ABC/XYZ classification | `classify DATA --id COL` | `classify_items` | `classify()` | Classify tab (matrix, sortable items, CSV export) |
 | Decision table, 2D simulation | `decision-table`, `sim2d` | `decision_table`, `two_dimensional_simulation` | `Model.decision_table()`, `Model.simulate_2d()` | Decisions → Decision table · 2D |

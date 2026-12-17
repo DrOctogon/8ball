@@ -650,8 +650,8 @@ test("regression forecast for Toledo Gas shows coefficients and responds to regr
   // Pin regression to inspect it; unbiased holdout is free to prefer a time-series method.
   await page.locator("table.methods tbody tr", { hasText: "Standard regression" }).click();
   await expect(page.locator(".timeseries .lead-line")).toContainText("Standard regression", { timeout: 30_000 });
-  await expect(page.locator(".regression tbody tr")).toHaveCount(4);
-  await expect(page.locator(".regression tbody tr", { hasText: "permits (lag 1)" })).toBeVisible();
+  await expect(page.locator(".regression > table tbody tr")).toHaveCount(4);
+  await expect(page.locator(".regression > table tbody tr", { hasText: "permits (lag 1)" })).toBeVisible();
   // The data profile lists every column with its type and statistics.
   await page.locator(".data-profile summary").click();
   await expect(page.locator(".data-profile")).toContainText("72 rows · 5 columns");
@@ -659,7 +659,7 @@ test("regression forecast for Toledo Gas shows coefficients and responds to regr
   await expect(page.locator(".data-profile tbody tr", { hasText: "month" }).first()).toContainText("date");
   // Dropping temperature, the main driver, leaves a regression that no longer wins.
   await page.getByLabel("Regressor avg_temperature_f").uncheck();
-  await expect(page.locator(".regression tbody tr")).toHaveCount(3);
+  await expect(page.locator(".regression > table tbody tr")).toHaveCount(3);
   await page.getByRole("button", { name: "Compare all methods" }).click();
   await expect(page.locator(".timeseries .lead-line")).not.toContainText("regression");
 });

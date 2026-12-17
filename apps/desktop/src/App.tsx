@@ -881,8 +881,8 @@ export default function App() {
               {rightView === "classify" && <ClassifyView />}
               {rightView === "prepare" && <PrepareView model={model} text={text} path={path} onChange={editModel} />}
               {rightView === "resample" && <ResampleView />}
-              {rightView === "regression" && <RegressionView />}
-              {rightView === "estimate" && <EstimateView />}
+              {rightView === "regression" && <RegressionView model={model} onChange={editModel} />}
+              {rightView === "estimate" && <EstimateView model={model} path={path} onChange={editModel} />}
               {rightView === "sources" && (model ? <DataSourcesPanel model={model} path={path} onChange={editModel} /> : <div className="empty">Fix the YAML to add data sources.</div>)}
               {rightView === "optimize" && <OptimizeView text={text} path={path} model={model} errors={errors} onApply={editText} onChange={editModel} />}
               {rightView === "whatif" && <WhatIfView text={text} path={path} model={model} errors={errors} />}

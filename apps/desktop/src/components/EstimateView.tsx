@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, isTauri, type ElasticityReport, type LiftReport, type RegressionReport } from "../api";
+import { api, errorText, isTauri, type ElasticityReport, type LiftReport, type Model, type RegressionReport } from "../api";
 import { fmt, pct, pValue } from "../format";
 
 import { ErrorBanner } from "./ErrorBanner";
+import { UseInModel, ident, relativeTo, unique } from "./UseInModel";
 
 type Kind = "elasticity" | "lift";
 const DATA = ["csv", "tsv", "txt", "xlsx", "xls", "xlsm", "ods", "json", "parquet", "sqlite", "sqlite3", "db"];
@@ -40,7 +41,7 @@ function Coefficients({ fit, label }: { fit: RegressionReport; label: string }) 
 
 /// Price elasticity or promotion lift from a sales history (the engine's `estimate_elasticity`
 /// and `estimate_lift`), as `8ball estimate` prints it.
-export function EstimateView() {
+export function EstimateView({ model = null, path = null, onChange = () => {} }: { model?: Model | null; path?: string | null; onChange?: (m: Model) => void }) {
   const [kind, setKind] = useState<Kind>("elasticity");
   const [file, setFile] = useState("");
   const [sheet, setSheet] = useState("");
@@ -81,6 +82,28 @@ export function EstimateView() {
   };
 
   const ready = file && units.trim() && (kind === "elasticity" ? price.trim() : promotion.trim());
+  // Add the data, an `estimates:` entry and an assumption drawing `parameter` from the estimate.
+  const useParameter = (m: Model, parameter: string) => {
+    const dataSec = (m.data ??= {}) as Record<string, unknown>;
+    const estSec = ((m as Record<string, unknown>).estimates ??= {}) as Record<string, unknown>;
+    const src = (f: string, extra: Record<string, unknown> = {}) => ({ source: relativeTo(f, path), ...(time.trim() ? { time: time.trim() } : {}), ...(sheet.trim() ? { table: sheet.trim() } : {}), ...extra });
+    const d = unique(ident(file.split(/[/\\]/).pop()!.replace(/\.[^.]*$/, "")), dataSec);
+    dataSec[d] = src(file);
+    let h: string | undefined;
+    if (holidays.trim()) {
+      h = unique("holidays", dataSec);
+      dataSec[h] = { source: relativeTo(holidays.trim(), path), time: "date" };
+    }
+    const opt = (k: string, v: string) => (v.trim() ? { [k]: v.trim() } : {});
+    const est = unique(`${kind}_estimate`, estSec);
+    estSec[est] = kind === "elasticity"
+      ? { kind, data: d, units: units.trim(), price: price.trim(), ...opt("promotion", promotion), ...opt("depth", depth), seasonality, ...(h ? { holidays: h } : {}) }
+      : { kind, data: d, units: units.trim(), promotion: promotion.trim(), seasonality, trend, dip_periods: dipPeriods, ...(h ? { holidays: h } : {}) };
+    m.assumptions ??= {};
+    const a = unique(ident(parameter), m.assumptions);
+    m.assumptions[a] = { label: parameter, from_estimate: { estimate: est, parameter } };
+    return `Added ${a}, drawn from the ${parameter} estimate.`;
+  };
   const e = res?.kind === "elasticity" ? (res.r as ElasticityReport) : null;
   const l = res?.kind === "lift" ? (res.r as LiftReport) : null;
   return (
@@ -144,6 +167,7 @@ export function EstimateView() {
           </h3>
           <Coefficients fit={e.regression} label="Elasticity regression" />
           <p className="interpretation">{e.interpretation}</p>
+          <UseInModel model={model} onChange={onChange} choices={[{ key: "elasticity", label: "Price elasticity" }, ...e.regression.coefficients.filter((c) => c.term !== "log_price" && c.term !== "const" && c.term !== "intercept").map((c) => ({ key: c.term, label: c.term }))]} apply={useParameter} />
         </section>
       )}
       {l && (
@@ -178,6 +202,7 @@ export function EstimateView() {
           <h4>Baseline <span className="muted">fitted to {l.baseline_periods} unpromoted periods</span></h4>
           <Coefficients fit={l.baseline} label="Baseline regression" />
           <p className="interpretation">{l.interpretation}</p>
+          <UseInModel model={model} onChange={onChange} choices={[{ key: "average_lift", label: "Average lift" }, ...(l.average_dip ? [{ key: "average_dip", label: "Average dip after" }] : [])]} apply={useParameter} />
         </section>
       )}
     </div>

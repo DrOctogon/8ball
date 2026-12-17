@@ -5,6 +5,7 @@ import { describeDist } from "../dists";
 import { fmt } from "../format";
 import { Help } from "./Help";
 import { ErrorBanner } from "./ErrorBanner";
+import { UseInModel, unique } from "./UseInModel";
 
 /** MCP `fit_distribution` (crates/eightball-stats/src/fit.rs `FitResult`); `null` where a fit has no score. */
 type Fit = { dist: Dist; params: number; aic: number | null; bic: number | null; ks: number; ks_p_value: number; anderson_darling: number; ranked: boolean };
@@ -22,7 +23,6 @@ export function FitView({ model, onChange }: { model: Model | null; onChange: (m
   const assumptions = Object.keys(model?.assumptions ?? {});
   const [target, setTarget] = useState("");
   const into = assumptions.includes(target) ? target : assumptions[0] ?? "";
-  const [used, setUsed] = useState<string | null>(null);
 
   const choose = async () => {
     const p = await open({ multiple: false, filters: [{ name: "Data", extensions: ["csv", "tsv", "txt", "xlsx", "xls", "xlsm", "ods", "json", "parquet", "sqlite", "sqlite3", "db"] }] });
@@ -33,7 +33,6 @@ export function FitView({ model, onChange }: { model: Model | null; onChange: (m
     setBusy(true);
     setError(null);
     setRes(null);
-    setUsed(null);
     try {
       setRes(await api.engineCall<{ n: number; fits: Fit[] }>("fit_distribution", { file, rank_by: rank, ...(column.trim() ? { column: column.trim() } : {}) }));
     } catch (e) {
@@ -43,12 +42,13 @@ export function FitView({ model, onChange }: { model: Model | null; onChange: (m
     }
   };
 
-  const use = (f: Fit) => {
-    if (!model || !into) return;
-    const m: Model = JSON.parse(JSON.stringify(model));
-    m.assumptions![into] = { ...m.assumptions![into], dist: f.dist };
-    onChange(m);
-    setUsed(`${into} now uses ${describeDist(f.dist)}.`);
+  // Replace the chosen assumption's distribution, or add a new assumption when the model has none.
+  const use = (m: Model, key: string) => {
+    const f = res!.fits[Number(key)];
+    m.assumptions ??= {};
+    const name = into || unique("fitted", m.assumptions);
+    m.assumptions[name] = { ...m.assumptions[name], dist: f.dist };
+    return `${name} now uses ${describeDist(f.dist)}.`;
   };
 
   return (
@@ -98,7 +98,6 @@ export function FitView({ model, onChange }: { model: Model | null; onChange: (m
                 <th scope="col" className="num">KS p</th>
                 <th scope="col" className="num">AIC</th>
                 <th scope="col" className="num">BIC</th>
-                <th scope="col"><span className="sr-only">Action</span></th>
               </tr>
             </thead>
             <tbody>
@@ -110,15 +109,11 @@ export function FitView({ model, onChange }: { model: Model | null; onChange: (m
                   <td className="num">{fmt(f.ks_p_value)}</td>
                   <td className="num">{fmt(f.aic)}</td>
                   <td className="num">{fmt(f.bic)}</td>
-                  <td>
-                    {into && <button className="small" onClick={() => use(f)} aria-label={`Use ${describeDist(f.dist)} for ${into}`}>Use</button>}
-                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {used && <p role="status">{used}</p>}
-          {assumptions.length === 0 && <p className="muted">Add an assumption to the model to use a fit for it.</p>}
+          <UseInModel model={model} onChange={onChange} choices={res.fits.map((f, i) => ({ key: String(i), label: describeDist(f.dist) }))} apply={use} />
         </section>
       )}
     </div>

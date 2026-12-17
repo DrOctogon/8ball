@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, isTauri, type RegressionReport } from "../api";
+import { api, errorText, isTauri, type Model, type RegressionReport } from "../api";
 import { fmt, pValue } from "../format";
 
 import { ErrorBanner } from "./ErrorBanner";
+import { UseInModel, ident, unique } from "./UseInModel";
 
 const list = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
 /// Linear or logistic regression on columns of a data file (the engine's `regression`), with
 /// the coefficient table, fit statistics, residual checks and a plain-language reading.
-export function RegressionView() {
+export function RegressionView({ model = null, onChange = () => {} }: { model?: Model | null; onChange?: (m: Model) => void }) {
   const [file, setFile] = useState("");
   const [sheet, setSheet] = useState("");
   const [y, setY] = useState("");
@@ -113,6 +114,20 @@ export function RegressionView() {
             </ul>
           )}
           <p className="interpretation">{res.interpretation}</p>
+          {res.model === "linear" && (
+            <UseInModel
+              model={model}
+              onChange={onChange}
+              choices={res.coefficients.map((c) => ({ key: c.term, label: `${c.term} (${fmt(c.estimate)} ± ${fmt(c.std_error)})` }))}
+              apply={(m, term) => {
+                const c = res.coefficients.find((x) => x.term === term)!;
+                m.assumptions ??= {};
+                const a = unique(ident(`${res.outcome}_${term}`), m.assumptions);
+                m.assumptions[a] = { label: `${term} effect on ${res.outcome}`, dist: { type: "normal", mean: c.estimate, sd: c.std_error } };
+                return `Added ${a}: normal with the estimate as its mean and its standard error as spread.`;
+              }}
+            />
+          )}
         </section>
       )}
     </div>

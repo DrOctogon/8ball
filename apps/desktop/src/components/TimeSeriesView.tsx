@@ -3,6 +3,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { api, errorText, isTauri, type DataSourceRow, type FetchPreview, type FcMethod, type FcMethodResult, type ChronosModel, type EventSpec, type FcRequestValidation, type FcValidation, type Model, type RegSelection, type SeriesAnalysis, type SeriesRequest } from "../api";
 import { Chart, themeColors } from "./Chart";
 import { fmt, pct } from "../format";
+import { UseInModel, forecastChoices, ident, relativeTo, unique, useForecast } from "./UseInModel";
 import { StatTestPanel } from "./StatTestPanel";
 import { Banner, ChartFrame } from "./ui";
 import { ErrorBanner } from "./ErrorBanner";
@@ -62,25 +63,6 @@ const VALIDATIONS: [ValKind, string][] = [
   ["rolling_origin", "Rolling origin"],
   ["rolling_windows", "Rolling windows"],
 ];
-
-/** `name` → valid model identifier (letters, digits, underscores; not a cell reference). */
-function ident(s: string): string {
-  let n = s.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "") || "series";
-  if (/^[0-9]/.test(n)) n = `s_${n}`;
-  if (/^[a-z]{1,3}[0-9]+$/.test(n)) n = n.replace(/([0-9]+)$/, "_$1");
-  return n;
-}
-
-function relativeTo(file: string, modelPath: string | null): string {
-  if (!modelPath) return file;
-  const dir = modelPath.replace(/[/\\][^/\\]*$/, "");
-  return file.startsWith(dir + "/") ? file.slice(dir.length + 1) : file;
-}
-
-function unique(base: string, taken: Record<string, unknown> | undefined): string {
-  if (!taken?.[base]) return base;
-  for (let i = 2; ; i++) if (!taken[`${base}_${i}`]) return `${base}_${i}`;
-}
 
 /// Predictor-style time-series view: pick a series, see the method ranking, the fitted values and
 /// the forecast with its interval, and add the forecast to the model as an assumption.
@@ -261,9 +243,10 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
 
   const option = useMemo(() => (res ? chartOption(res) : null), [res]);
 
-  const addToModel = () => {
-    if (!model || !res) return;
-    const m: Model = JSON.parse(JSON.stringify(model));
+  // Shared "Use in model": an existing model forecast is used as it is; a file forecast is added first.
+  const addToModel = (m: Model, key: string): string => {
+    if (!res) return "";
+    if (pick.startsWith("fc:")) return useForecast(m, pick.slice(3), key, horizon, res.value);
     const dataSec = (m.data ??= {}) as Record<string, DataSource>;
     const fcSec = (m.forecasts ??= {}) as Record<string, ForecastSpec>;
     const base = ident(res.value);
@@ -297,11 +280,9 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
       ...(effVal.kind === "in_sample" ? {} : { validation: effVal as FcValidation }),
       ...(measure === "rmse" ? {} : { metric: measure }),
     };
-    m.assumptions ??= {};
-    const an = unique(`${base}_total`, m.assumptions);
-    m.assumptions[an] = { label: `${res.value}, next ${horizon} periods (sum)`, from_forecast: { forecast: fc, aggregate: "sum" } };
-    onChange(m);
+    const said = useForecast(m, fc, key, horizon, res.value);
     setPick(`fc:${fc}`);
+    return said;
   };
 
   const inModel = pick.startsWith("fc:");
@@ -689,9 +670,9 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
               <b>Forecast</b>
               <span className="muted">{Math.round(f.interval * 100)}% prediction interval</span>
               <div className="spacer" />
-              {model && !inModel && <button className="primary small" onClick={addToModel}>Add to model as assumption</button>}
-              {inModel && <span className="muted">Used by assumptions with <code>from_forecast: {pick.slice(3)}</code></span>}
+              {inModel && <span className="muted">Forecast <code>{pick.slice(3)}</code> is in the model.</span>}
             </div>
+            <UseInModel model={model} onChange={onChange} choices={forecastChoices(horizon)} apply={addToModel} />
             <table className="sobol">
               <thead>
                 <tr><th>Period</th><th className="num">Forecast</th><th className="num">Low</th><th className="num">High</th>{f.volatility && <th className="num">Volatility</th>}</tr>

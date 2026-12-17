@@ -241,7 +241,7 @@ capabilities:
     mcp: forecast_data(methods, regressors)
     python: forecast(methods, regressors)
     r: eb_forecast
-    desktop: "gap: desktop UI in v9 e50"
+    desktop: view:timeseries
   - id: forecast_hierarchy
     title: Hierarchical forecast
     model_file: forecasts.hierarchy

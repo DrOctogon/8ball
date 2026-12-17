@@ -656,6 +656,10 @@ pub struct SeriesRequest {
     pub measure: eightball_forecast::ErrorMeasure,
     #[serde(default)]
     pub validation: eightball_forecast::Validation,
+    /// Hold back the last quarter of the series (at most 12 periods) when it has at least 24
+    /// observations, else rank in-sample; the answer says which (`validation_note`).
+    #[serde(default)]
+    pub auto_validation: bool,
     pub period: Option<usize>,
     /// Clip outliers beyond this many robust standard deviations.
     pub screen: Option<f64>,
@@ -732,6 +736,11 @@ pub struct SeriesAnalysis {
     pub raw: Vec<Option<f64>>,
     pub future: Vec<String>,
     pub forecast: eightball_forecast::Forecast,
+    /// The validation the methods were ranked with (differs from the request under `auto_validation`).
+    pub validation: eightball_forecast::Validation,
+    /// Why automatic validation fell back to in-sample.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub validation_note: Option<String>,
     /// Event occurrences over history + horizon: `(first period, periods, event name)`.
     pub event_marks: Vec<(usize, usize, String)>,
 }
@@ -818,11 +827,20 @@ pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
                 .map_err(err)?,
         );
     }
+    let n_obs = series.values.len();
+    let (validation, validation_note) = match (req.auto_validation, n_obs) {
+        (false, _) => (req.validation, None),
+        (true, n) if n >= 24 => (eightball_forecast::Validation::Holdout((n / 4).clamp(1, 12)), None),
+        (true, n) => (
+            req.validation,
+            Some(format!("Only {n} observations, too few to hold any back, so methods are ranked on the data they were fitted to (in-sample).")),
+        ),
+    };
     let opts = eightball_forecast::Options {
         horizon,
         methods: req.methods.clone(),
         measure: req.measure,
-        validation: req.validation,
+        validation,
         period: req.period,
         period_hint: series.frequency.season(),
         screen_outliers: req
@@ -894,6 +912,8 @@ pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
         raw: series.values,
         future,
         forecast,
+        validation,
+        validation_note,
         event_marks,
     })
 }

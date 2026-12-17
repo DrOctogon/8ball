@@ -15,14 +15,14 @@
 #
 # Results (seed 7). Budget at today's prices: 20,000 × ($10.80 glass + $7.50 other) = $366,000.
 # The forecast (damped trend, chosen on a 12-month holdout) puts the glass index's average over
-# the next 12 months about 2.1% above the latest value (P95 about +6.3%); the index rose 3.2% in
+# the next 12 months about 1.6% above the latest value (P95 about +5.8%); the index rose 3.2% in
 # the last 12 months, 2.0% the year before and 6-11% a year in 2021-2024. Buying all glass at
-# market: budget variance ≈ −$10,000 (P5 ≈ −$21,500, CVaR ≈ −$26,200; under budget in about 2%
+# market: budget variance ≈ −$8,900 (P5 ≈ −$20,500, CVaR ≈ −$25,100; under budget in about 3%
 # of trials, because other packaging also inflates). `8ball decision-table MODEL --vars
 # locked_share --output budget_variance` with `--stat mean` and `--stat cvar`: each 25% locked
-# costs about $1,030 in expectation (a 4% premium against an expected 2.1% rise) and raises the
-# CVaR by about $1,000-2,100; all locked ≈ −$14,100 mean, CVaR ≈ −$19,300. `8ball optimize
-# MODEL` locks 50% (mean ≈ −$12,100, CVaR ≈ −$22,000): the cheapest share that keeps the worst
+# costs about $1,300 in expectation (a 4% premium against an expected 1.6% rise) and raises the
+# CVaR by about $760-1,850; all locked ≈ −$14,100 mean, CVaR ≈ −$19,300. `8ball optimize
+# MODEL` locks 50% (mean ≈ −$11,500, CVaR ≈ −$21,500): the cheapest share that keeps the worst
 # years within the floor. Lock half the glass unless the supplier's premium is below the
 # expected rise, in which case lock it all.
 #

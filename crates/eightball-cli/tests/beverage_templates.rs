@@ -109,7 +109,7 @@ fn beverage_kombucha_shelf_life_keeps_the_90_day_code() {
 }
 
 #[test]
-fn beverage_ingredient_cost_risk_fixes_half_the_cans() {
+fn beverage_ingredient_cost_risk_fixes_a_quarter_of_the_cans() {
     let run = clean_run("beverage-ingredient-cost-risk");
     let profit = output(&run, "gross_profit");
     let m = profit["summary"]["mean"].as_f64().unwrap();
@@ -120,7 +120,7 @@ fn beverage_ingredient_cost_risk_fixes_half_the_cans() {
         &model("beverage-ingredient-cost-risk"),
     );
     let best = &v["candidates"][v["best"].as_u64().unwrap() as usize];
-    assert_eq!(best["decisions"]["can_fixed_share"], 0.5, "{best}");
+    assert_eq!(best["decisions"]["can_fixed_share"], 0.25, "{best}");
     assert_eq!(best["decisions"]["sugar_forward_share"], 0.0, "{best}");
 }
 

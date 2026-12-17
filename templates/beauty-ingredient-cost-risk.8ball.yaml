@@ -12,12 +12,12 @@
 # CVaR 95% (the average of the worst 5% of years) is at least $16.93M; margin at risk is the gap
 # between the budget ($17.3M at today's prices) and VaR.
 #
-# With these inputs, unhedged: expected gross profit about $17.25M, VaR 95% about $16.67M (about
-# $0.6M of margin at risk), CVaR about $16.39M. The cheapest insurance is the fragrance contract:
-# its 3% premium is little more than the forecast's expected rise (the forecast paths average
-# about 2.5% above the latest index), while the forward is about 3% above the forecast's average
-# rate. The optimizer fixes all of the fragrance spend and hedges half of the euros: expected
-# gross profit about $17.18M (−$70,000) for a CVaR about $0.57M higher. The whole grid:
+# With these inputs, unhedged: expected gross profit about $17.33M, VaR 95% about $16.77M (about
+# $0.53M of margin at risk), CVaR about $16.51M. The fragrance contract is the insurance that
+# raises CVaR: its 3% premium is paid against a forecast whose paths average the latest index,
+# while the forward is about 2.6% above the forecast's average rate and, on its own, does not
+# raise CVaR. The optimizer fixes all of the fragrance spend and hedges half of the euros:
+# expected gross profit about $17.17M (−$150,000) for a CVaR about $0.45M higher. The whole grid:
 # `8ball decision-table MODEL --vars fx_hedge_ratio,fragrance_fixed_share --output gross_profit
 # --stat cvar --points 5`.
 #

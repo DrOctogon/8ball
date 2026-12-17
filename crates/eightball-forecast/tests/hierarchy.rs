@@ -129,6 +129,45 @@ fn joint_paths_keep_cross_series_dependence_and_reconcile_coherently() {
     assert!(r.notes.iter().any(|n| n.contains("same dates")));
 }
 
+/// Joint residual blocks must be centred: simple exponential smoothing lags a trend, so its
+/// residuals have a positive mean that would lift every path above the forecast.
+#[test]
+fn joint_path_means_match_point_forecasts() {
+    let data: Vec<_> = shops()
+        .into_iter()
+        .map(|(id, v)| {
+            let v = v
+                .iter()
+                .enumerate()
+                .map(|(t, x)| x.map(|x| x + 2.0 * t as f64))
+                .collect();
+            (id, v)
+        })
+        .collect();
+    let r = forecast(&request(
+        &data,
+        Structure::Tree(edges()),
+        Method::BottomUp,
+        2000,
+    ))
+    .unwrap();
+    for s in &r.reconciliation.series {
+        let n = s.paths.len() as f64;
+        for k in 0..4 {
+            let mean = s.paths.iter().map(|p| p[k]).sum::<f64>() / n;
+            let sd = (s.paths.iter().map(|p| (p[k] - mean).powi(2)).sum::<f64>() / n).sqrt();
+            assert!(
+                (mean - s.forecast[k]).abs() < 4.0 * sd / n.sqrt(),
+                "{} lead {}: path mean − forecast {} vs Monte Carlo SE {}",
+                s.id,
+                k + 1,
+                mean - s.forecast[k],
+                sd / n.sqrt()
+            );
+        }
+    }
+}
+
 #[test]
 fn nested_keys_build_a_tree_and_support_top_down() {
     let data = shops();

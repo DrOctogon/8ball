@@ -858,12 +858,13 @@ pub fn paths(spec: &Spec, y: &[f64], h: usize, n_paths: usize, seed: u64) -> Vec
         return r.paths(y, h, n_paths, seed);
     }
     let (fitted, _) = run(spec, y, 0);
-    let resid: Vec<f64> = y
-        .iter()
-        .zip(&fitted)
-        .filter(|(_, f)| f.is_finite())
-        .map(|(a, f)| a - f)
-        .collect();
+    let resid = centred(
+        y.iter()
+            .zip(&fitted)
+            .filter(|(_, f)| f.is_finite())
+            .map(|(a, f)| a - f)
+            .collect(),
+    );
     let stream =
         eightball_stats::rng::Stream::new(seed, eightball_stats::rng::stream_id("forecast/paths"));
     paths_with(spec, y, h, n_paths, &|p, k| {
@@ -874,6 +875,15 @@ pub fn paths(spec: &Spec, y: &[f64], h: usize, n_paths: usize, seed: u64) -> Vec
             resid[((u * resid.len() as f64) as usize).min(resid.len() - 1)]
         }
     })
+}
+
+/// Residuals minus their mean, for bootstrapping shocks: point forecasts assume zero-mean
+/// errors, so a non-zero mean would pull path means off the forecast (as R forecast's
+/// `simulate(bootstrap = TRUE)`; the spread is kept, not rescaled).
+pub(crate) fn centred(mut resid: Vec<f64>) -> Vec<f64> {
+    let mean = resid.iter().sum::<f64>() / resid.len().max(1) as f64;
+    resid.iter_mut().for_each(|r| *r -= mean);
+    resid
 }
 
 /// In-sample one-step residuals aligned with `y` (NaN where the method has no prediction).

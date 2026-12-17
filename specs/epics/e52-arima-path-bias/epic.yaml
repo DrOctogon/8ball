@@ -1,0 +1,92 @@
+epic_id: e52
+slug: arima-path-bias
+title: Simulated forecast paths centred on the forecast
+status: done (2026-12-16)
+depends_on: [e44]
+# Found in the e44s02 review: arima::simulate bootstraps standardized innovations whose sample
+# mean is not zero, so path means drift from the point forecast (ARIMA(2,1,2)(1,0,1)12 errors:
+# path mean − forecast +0.17 at lead 1, +0.77 at lead 6). Reference: R forecast's
+# simulate.Arima / simulate.ets / simulate.nnetar with bootstrap = TRUE sample from
+# residuals − mean(residuals) (centred, not rescaled).
+stories:
+  - id: e52s01
+    title: "ARIMA — confirm the cause with a failing test (over many seeds the path mean at every lead equals the point forecast within the Monte Carlo standard error, on integrated cases) and centre the bootstrapped innovations; point forecasts and analytic intervals unchanged; simulated_paths_agree_with_analytic_intervals still passes"
+    bcps: 1
+    delta: MODIFIED
+    status: done
+    depends_on: []
+  - id: e52s02
+    title: "Other path generators — check methods::paths/paths_with (ETS and the other smoothing methods), intermittent, regression, regression_arima, garch, Chronos, ensemble and conformal path code for the same non-centred bootstrap; centre where it applies, with a test"
+    bcps: 1
+    delta: MODIFIED
+    status: done
+    depends_on: [e52s01]
+  - id: e52s03
+    title: "Record — decision in specs/state.yaml (existing results change), CHANGELOG Unreleased Fixed entry with the size of the change on an affected template, templates whose seed-7 numbers change updated (logic unchanged)"
+    bcps: 1
+    delta: MODIFIED
+    status: done
+    depends_on: [e52s02]
+acceptance:
+  - On integrated ARIMA cases the mean of simulated paths at each lead is within 4 Monte Carlo standard errors of the point forecast.
+  - Point forecasts and analytic forecast standard errors are bit-identical; path standard deviations still agree with the analytic standard errors.
+  - Every changed template is listed with before → after headline numbers in the handoff.
+handoff: |
+  Cause (e52s01): arima::simulate bootstrapped standardized innovations v/√F whose sample mean is
+  not zero; on integrated models the mean accumulates, so path means drifted from the point
+  forecast with the lead (review finding: +0.17 at lead 1, +0.77 at lead 6 on ARIMA(2,1,2)(1,0,1)12
+  errors; without centring, the fixture case (2,1,1)(0,1,0)12 is +1.39 at lead 1 against a Monte
+  Carlo SE of 0.13). Fix: subtract the mean before drawing (methods::centred: residuals minus their
+  mean, spread kept, as R forecast's simulate(bootstrap = TRUE)). Point forecasts and analytic
+  standard errors are untouched; simulated_paths_agree_with_analytic_intervals still passes.
+  Tests: tests/arima.rs simulated_path_means_match_point_forecasts (every integrated fixture case,
+  8 × 1000 paths, |mean − forecast| < 4 MC SE at every lead to 12).
+  Generators (e52s02). Affected and centred: arima::simulate (so regression_arima and XregFit
+  paths, which call arima::paths), methods::paths (single/double exponential smoothing, damped
+  trend, Holt-Winters, ETS and the other smoothing methods; SES without centring: +1.91 at lead 1
+  against an MC SE of 0.15 on the seasonal test series), the multiple linear regression candidate
+  (OLS with an intercept already has near-zero mean residuals, so centring is a guard there) and
+  the joint hierarchy residual blocks (centred over the common dates; SES on trending shops without
+  centring: +8.85 at lead 1 against an MC SE of 0.53). Tests: tests/forecast.rs
+  simulated_path_means_match_point_forecasts (SES, damped trend, Holt-Winters additive) and
+  tests/hierarchy.rs joint_path_means_match_point_forecasts; all three fail with centring removed.
+  Not affected: intermittent (sizes are rescaled by z / mean, so path means already match), garch
+  (standard normal shocks, no bootstrap), Chronos (draws from its marginal quantiles), the classic
+  + Chronos ensemble and learned ensembles (averages of methods::paths and Chronos paths, centred
+  through them), conformal paths (point forecast + whole backtest error vectors: their mean is the
+  observed out-of-sample bias, the evidence conformal calibration uses, so it is kept).
+  Record (e52s03): decision D25 in specs/state.yaml, CHANGELOG Unreleased Fixed. Seed-7 runs of
+  all 72 templates, base a51e886 against this branch: 15 change (outputs or assumptions), 57 are
+  identical. Before → after (mean unless noted):
+  - airline-capacity: profit 175,841 → 171,641; load factor 0.935 → 0.929.
+  - beauty-ingredient-cost-risk: fragrance index paths +2.3% → −0.05% vs the latest value; gross
+    profit $17.26M → $17.33M, VaR $16.70M → $16.77M, CVaR $16.44M → $16.51M; optimizer still all
+    fragrance fixed + half the euros ($17.17M, −$150k, CVaR +$0.45M; was −$75k, +$0.53M).
+  - beverage-ingredient-cost-risk: gross profit $4.49M → $4.52M, VaR $4.30M → $4.33M, CVaR
+    $4.23M → $4.26M; the optimizer now fixes a quarter of the cans, not half ($4.50M, CVaR
+    $4.28M); test renamed beverage_ingredient_cost_risk_fixes_a_quarter_of_the_cans.
+  - cpi-indexed-contract: indexation uplift $95,666 → $90,870 (P(≤ $150k) 93.1% → 94.7%).
+  - fx-exposed-cash-flow: revenue $12.65M → $12.69M; FX effect −$223k → −$188k.
+  - holiday-aware-sales: December units 11,881 → 11,862 (P(≥ 12,000) 17.9% → 14.6%).
+  - nail-shade-seasonality-inventory: profit $173,099 → $173,146; optimizer unchanged (36,000
+    core, 14,000 trend).
+  - promo-price-demand: planned units 26,711 → 26,750; shortfall 175 → 189; profit $313,230 →
+    $313,664; SD of the six-month total unchanged (740).
+  - re-com-industrial-development: escalation 3.9% → 3.2%; total cost $18.47M → $18.39M;
+    development profit (sell) $578k → $665k, hold $694k → $782k; optimizer still holds.
+  - re-com-refinance-rate-risk: Treasury median 5.05% → 4.99%; mean gap −$822k → −$712k; equity
+    needed $1.57M → $1.50M (P95 $4.82M → $4.74M); loan covers balance 36.7% → 38.1%.
+  - shop-hierarchy-plan: staff needed 68.54 → 68.17; shortfall 0.21 → 0.11 (P(none) 72.9% → 79.3%).
+  - toledo-gas: shortfall 188.5 → 228.3; purchase cost $62,139 → $62,196.
+  - tropical-shampoo: extra profit −$381 → −$378; units 20,546 → 20,554.
+  - weather-driven-demand: profit $196,854 → $197,135; shortfall 198.5 → 215.1.
+  - winery-packaging-cost-lock: glass index average +2.1% → +1.6%; budget variance −$10,008 →
+    −$8,924 (CVaR −$26.2k → −$25.1k); optimizer still locks 50%.
+  Headers updated where their numbers changed: beauty-ingredient-cost-risk,
+  beverage-ingredient-cost-risk, promo-price-demand, re-com-industrial-development,
+  re-com-refinance-rate-risk, winery-packaging-cost-lock (the others state no changed figures);
+  receipt fingerprints in fetched_templates.rs and beauty_templates.rs re-recorded (macOS arm64).
+  Coverage: promo-price-demand backtest 95% model coverage 82.2% → 80.0% of 45 months (80%
+  level 66.7% → 64.4%); six-month totals unchanged at 87.5% of 8 (docs/guide/forecast.md
+  updated). Python template tests were not run (pytest and the extension build are not set up
+  in this worktree); they pin no changed figures.

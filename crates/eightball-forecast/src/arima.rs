@@ -1562,12 +1562,13 @@ fn simulate(model: &Arima, y: &[f64], h: usize, n_paths: usize, shocks: Shocks) 
     let fl = filter(&ssm, &w, model.mean);
     let r = ssm.r;
     let sigma = model.sigma2.max(0.0).sqrt();
-    let resid: Vec<f64> =
+    let resid = crate::methods::centred(
         fl.v.iter()
             .zip(&fl.f)
             .map(|(v, f)| v / f.sqrt())
             .skip(k.min(fl.v.len() / 4))
-            .collect();
+            .collect(),
+    );
     // State uncertainty beyond the next shock: P₁ − R Rᵀ (≥ 0), Cholesky with clamped pivots.
     let mut s: Vec<f64> = (0..r * r)
         .map(|i| fl.p[i] - ssm.rv[i / r] * ssm.rv[i % r])

@@ -1464,12 +1464,13 @@ fn regression_candidate(
         .collect();
     let forecast = reg_predict(&fit, &regs, &full, n, n + h);
     // Paths: each regressor's simulated path drives the equation; residuals are bootstrapped.
-    let resid: Vec<f64> = y
-        .iter()
-        .zip(&fitted)
-        .filter(|(_, f)| f.is_finite())
-        .map(|(a, f)| a - f)
-        .collect();
+    let resid = methods::centred(
+        y.iter()
+            .zip(&fitted)
+            .filter(|(_, f)| f.is_finite())
+            .map(|(a, f)| a - f)
+            .collect(),
+    );
     let stream = eightball_stats::rng::Stream::new(
         opts.seed,
         eightball_stats::rng::stream_id("forecast/regression"),

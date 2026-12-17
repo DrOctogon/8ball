@@ -14,14 +14,14 @@
 #
 # Checks. At today's prices COGS is 0.13 + 0.025 + 0.09 + 0.32 = $0.565 a can, so the budget is
 # 12M × (0.95 − 0.565) = $4.62M of gross profit.
-# Results (seed 7), unhedged: expected gross profit about $4.49M, VaR 95% about $4.30M (about
-# $0.32M of margin at risk against the budget), CVaR about $4.23M. The functional ingredients
+# Results (seed 7), unhedged: expected gross profit about $4.52M, VaR 95% about $4.33M (about
+# $0.29M of margin at risk against the budget), CVaR about $4.26M. The functional ingredients
 # carry about 60% of the variance and cannot be hedged here, cans about 39% and sugar 1% (about
-# 20 g a can is a small cost). Each 25% of the cans on the fixed-price contract costs about $11k
+# 20 g a can is a small cost). Each 25% of the cans on the fixed-price contract costs about $17k
 # of expected profit (its 4% premium is above the forecast's expected rise) and raises CVaR by
-# up to about $26k; the sugar forward costs about $1.5k per step and does not raise CVaR. The
-# optimizer fixes half of the cans and no sugar: expected gross profit about $4.47M (−$22k) for
-# a CVaR about $4.28M (+$43k). To cut the remaining risk, look for fixed-price or multi-source
+# up to about $20k; the sugar forward costs about $2k per step and does not raise CVaR. The
+# optimizer fixes a quarter of the cans and no sugar: expected gross profit about $4.50M (−$17k)
+# for a CVaR about $4.28M (+$20k). To cut the remaining risk, look for fixed-price or multi-source
 # supply of the functional ingredients. The whole grid: `8ball decision-table MODEL --vars
 # can_fixed_share,sugar_forward_share --output gross_profit --stat cvar --points 5`.
 #

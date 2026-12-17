@@ -18,16 +18,16 @@
 # sell, or pay down). The output `binding_test` shows which test sizes the loan.
 #
 # Results (seed 7). The Treasury forecast (single exponential smoothing, chosen on a 24-month
-# holdout) is centred on the latest month: median 5.05% at maturity, P5 2.94%, P95 7.06%; new loan
-# rate median 7.21%. The new loan covers the balance in 36.7% of trials; mean gap −$822,000
-# (median −$1.03M). Equity needed: mean $1.57M, P95 $4.82M, CVaR 95% (the average of the worst 5%)
-# $5.52M. LTV sizes the loan in 79% of trials, DSCR in 13%, debt yield in 8%. The tornado puts the
-# Treasury at maturity first (swing about $7.5M), then the cap spread ($2.5M) and NOI growth
+# holdout) is centred on the latest month: median 4.99% at maturity, P5 2.88%, P95 7.00%; new loan
+# rate median 7.16%. The new loan covers the balance in 38.1% of trials; mean gap −$712,000
+# (median −$0.91M). Equity needed: mean $1.50M, P95 $4.74M, CVaR 95% (the average of the worst 5%)
+# $5.45M. LTV sizes the loan in 78% of trials, DSCR in 13%, debt yield in 9%. The tornado puts the
+# Treasury at maturity first (swing about $7.4M), then the cap spread ($2.5M) and NOI growth
 # ($1.7M); the lender spread changes the loan only when DSCR binds. Hand check at today's Treasury
 # and the most likely spreads: NOI $1.9M × 1.02² = $1.98M, cap 4.97% + 2.25% = 7.22%, value
 # $27.4M, LTV loan $17.8M (DSCR would allow about $19.1M, debt yield $22.0M), less 1% = $17.6M:
 # just enough. The median gap is negative because NOI growth and the cap spread are skewed against
-# the owner. Under these assumptions the owner needs about $1.6M of equity on average and $4.8M or
+# the owner. Under these assumptions the owner needs about $1.5M of equity on average and $4.7M or
 # more in the worst 5% of trials, or an extension or a sale instead. A Treasury forecast from
 # history cannot see policy changes; the tails (Treasury below 2% or above 8%) are the series' own
 # past volatility.

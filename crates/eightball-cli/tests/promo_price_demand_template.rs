@@ -83,7 +83,7 @@ fn promo_price_demand_is_registered_and_runs_cleanly_at_seed_7() {
         .iter()
         .find(|o| o["name"] == "planned_units")
         .unwrap();
-    // Hand check in the header: about 27,750 at the forecast prices minus 187.09 × 5.53.
+    // Hand check in the header: about 27,780 at the forecast prices minus 187.09 × 5.53.
     let mean = units["summary"]["mean"].as_f64().unwrap();
     let sd = units["summary"]["std"].as_f64().unwrap();
     assert!((26_600.0..26_800.0).contains(&mean), "mean {mean}");

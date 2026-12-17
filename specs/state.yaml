@@ -80,6 +80,8 @@ decisions:
     what: "An idle-machine benchmark rerun is not a priority. User decision 2026-12-02"
   - id: D24
     what: "Infinite trials count in every statistic (run and optimizer); only NaN trials are excluded, and runs warn about infinite trials. A candidate that sometimes produces infinite outcomes loses. Decided 2026-12-02 (user delegated)"
+  - id: D25
+    what: "Simulated paths centred: bootstrapped innovations and residuals (ARIMA, the smoothing methods, regression, joint hierarchy blocks) have their mean subtracted, as R forecast's simulate(bootstrap = TRUE), so path means match the point forecast; existing simulated results change (bias fix, e52). Approved by user 2026-12-16"
 assumptions_to_confirm:
   - Performance targets in SCOPE_v1.md (user said 'use your best judgement'); new multi-window performance remains unmeasured
   - Additional TSFM licenses/artifacts must pass ADR-0010/0014 gates; their inclusion is not promised

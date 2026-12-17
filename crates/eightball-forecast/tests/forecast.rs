@@ -170,6 +170,38 @@ fn paths_are_deterministic() {
     assert_ne!(paths(&s, &y, 6, 50, 9), paths(&s, &y, 6, 50, 10));
 }
 
+/// Bootstrapped residuals must be centred: a method that lags a trend has positive one-step
+/// residuals, and feeding them back would pull path means away from the point forecast.
+#[test]
+fn simulated_path_means_match_point_forecasts() {
+    let y: Vec<f64> = seasonal_series(60)
+        .into_iter()
+        .map(Option::unwrap)
+        .collect();
+    for (method, period) in [
+        (Method::SingleExponentialSmoothing, 1),
+        (Method::DampedTrend, 1),
+        (Method::HoltWintersAdditive, 12),
+    ] {
+        let s = eightball_forecast::methods::fit(method, &y, period);
+        let h = 6;
+        let fc = run(&s, &y, h).1;
+        let sims = paths(&s, &y, h, 4000, 3);
+        let n = sims.len() as f64;
+        for k in 0..h {
+            let mean = sims.iter().map(|p| p[k]).sum::<f64>() / n;
+            let sd = (sims.iter().map(|p| (p[k] - mean).powi(2)).sum::<f64>() / n).sqrt();
+            assert!(
+                (mean - fc[k]).abs() < 4.0 * sd / n.sqrt(),
+                "{method:?} lead {}: path mean − forecast {} vs Monte Carlo SE {}",
+                k + 1,
+                mean - fc[k],
+                sd / n.sqrt()
+            );
+        }
+    }
+}
+
 #[test]
 fn mase_and_crps() {
     use eightball_forecast::methods::metrics;

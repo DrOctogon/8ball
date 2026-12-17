@@ -159,6 +159,37 @@ fn fast_search_refits_one_candidate_and_never_beats_exact_aicc() {
     }
 }
 
+/// Bootstrapped innovations must be centred: on integrated models a non-zero innovation mean
+/// accumulates, so path means drift away from the point forecast with the lead.
+#[test]
+fn simulated_path_means_match_point_forecasts() {
+    let f = fixture();
+    for c in f["cases"].as_array().unwrap() {
+        let (model, y) = case_model(c);
+        if model.order.d + model.order.sd == 0 {
+            continue;
+        }
+        let h = 12;
+        let fc = arima::forecast(&model, &y, h);
+        let paths: Vec<Vec<f64>> = (0..8)
+            .flat_map(|seed| arima::paths(&model, &y, h, 1000, seed))
+            .collect();
+        let n = paths.len() as f64;
+        for k in 0..h {
+            let mean = paths.iter().map(|p| p[k]).sum::<f64>() / n;
+            let sd = (paths.iter().map(|p| (p[k] - mean).powi(2)).sum::<f64>() / n).sqrt();
+            let mc_se = sd / n.sqrt();
+            assert!(
+                (mean - fc.forecast[k]).abs() < 4.0 * mc_se,
+                "{:?} lead {}: path mean − forecast {} vs Monte Carlo SE {mc_se}",
+                model.order,
+                k + 1,
+                mean - fc.forecast[k]
+            );
+        }
+    }
+}
+
 #[test]
 fn simulated_paths_agree_with_analytic_intervals() {
     let f = fixture();

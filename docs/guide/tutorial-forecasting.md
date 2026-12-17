@@ -38,9 +38,11 @@ says so.
 **Desktop.** Under **Regressors**, tick **price**. The method table now includes **Standard
 regression**. Tick **Regression with ARIMA errors** next to the regression options to rank that
 method too: it fits the price effect and lets the leftover demand shocks persist from month to
-month. With the automatic error order it ranks behind plain regression on the 12 held-back
-months, and the starred method is **Standard regression**, whose coefficient table shows the
-price coefficient with its *t* and *p*. Under *Driver values for the forecast periods* you see
+month. Both regressions join the ranking, but on the 12 held-back months Holt-Winters, which
+ignores price, ranks first (RMSE 248 against 294 for standard regression). A forecast that
+ignores price cannot answer a price plan, so click the **Standard regression** row: it pins that
+method and shows its coefficient table, the price coefficient with its *t* and *p*. Press
+**Compare all methods** to go back. Under *Driver values for the forecast periods* you see
 the price month by month: price is itself forecast with its own best method.
 
 If a driver cannot be forecast (too few values, or a gap in the horizon), the message appears

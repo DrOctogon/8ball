@@ -34,3 +34,25 @@ handoff: |
   Shared-file edits: api.ts (regression_arima, auto_validation, validation, calibration types), App.tsx
   (pass model/onChange to RegressionView and EstimateView), lib.rs (SeriesRequest/SeriesAnalysis only).
   Evidence: playwright e50 test (light+dark axe), updated time-series/undo/fit tests green; doc_examples green.
+review_fixes: |
+  Independent review (laneC-review.md) fixes, all in this branch. B1 docs/parity.md regenerated. M1: the
+  automatic fallback is Validation::InSample (choose_validation, Rust unit test at 23/24/200 observations;
+  note says fewer than 24); Use in model saves toModelValidation(...) in the model's format (rolling
+  windows size/stride). M2: with drivers, rolling windows sends the classic methods plus regression_arima
+  without plain regression; the option is disabled with the reason (drivers without ARIMA errors, events,
+  Chronos); "Not measured" names the case; tutorial step 4 rewritten. M3: pValue is null/NaN safe. M4: Use in
+  model on a forecast already in the model uses its saved horizon and says "as saved". M5: SeriesRequest.arima
+  carries the model's fixed order (loaded from and saved to the forecast), so the template's -187.1 shows.
+  M7: App.tsx writeModel rewrites data sources relative (with ../) on first Save / Save As via
+  modelUse.relocateSources (unit-tested; the native Save dialog is not reachable from the web e2e). M8:
+  e2e/forecasting-ui.spec.ts (axe light and dark; YAML assertions; fallback note; disabled options; kept
+  result label; Estimate and Regression Use in model); unit tests src/modelUse.test.mjs in test:unit.
+  Minors 1-12 done: result label from the shown result, Automatic restored for new files, disable rule
+  needs 2x validation size and only for held-back kinds, coverage table wording, full error-model label,
+  driver error beside its driver, section regions and an always-mounted status, "Last period" choice,
+  Estimate uses the settings that ran and reuses entries (holidays time column left to the engine),
+  Regression skips coefficients with no standard error, docs names. 13: the e2e follows tutorial steps 1-5.
+  Shared-file edits this round: App.tsx (writeModel + import), format.ts (pValue null-safe), api.ts
+  (SeriesRequest.arima), lib.rs (SeriesRequest.arima, choose_validation). M6 (Results.tsx hint) is lane B's.
+  Tutorial correction: with drivers, Holt-Winters ranks first on the 12 held-back months; the regression rows
+  are pinned by clicking them.

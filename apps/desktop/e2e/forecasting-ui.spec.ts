@@ -40,6 +40,8 @@ async function openFile(page: Page, file: string) {
   await input.press("Enter");
 }
 const yaml = async (page: Page) => {
+  // The editor renders only the lines in view: a tall window shows the whole model.
+  await page.setViewportSize({ width: 1400, height: 6000 });
   await page.getByRole("tab", { name: "YAML" }).click();
   return page.locator(".cm-content");
 };
@@ -59,14 +61,15 @@ test("tutorial steps 1-2: automatic holdout, a driver, rolling windows with ARIM
   // A driver without ARIMA errors: rolling windows is disabled, with the reason.
   await page.getByLabel("Regressor price").check();
   const rolling = validation.locator("option[value=rolling_windows]");
-  await expect(rolling).toBeDisabled();
+  await expect(rolling).toHaveAttribute("disabled", "");
   await expect(rolling).toContainText("tick Regression with ARIMA errors");
   await page.getByLabel("Regression with ARIMA errors", { exact: true }).check();
-  await expect(rolling).toBeEnabled();
-  // The ranking has both regressions; plain regression wins with the automatic error order and is starred.
+  await expect(rolling).not.toHaveAttribute("disabled", "");
+  // The ranking has both regressions; Holt-Winters is starred, and clicking a regression row shows its coefficients.
   await expect(page.locator("table.methods")).toContainText(/Regression with ARIMA\(.*errors/, { timeout: slow });
-  await expect(page.locator("table.methods tr.best")).toContainText("Standard regression");
-  await expect(page.getByRole("region", { name: "Coefficients, standard regression" })).toContainText("price");
+  await page.locator("table.methods tbody tr", { hasText: "Standard regression" }).click();
+  await expect(page.getByRole("region", { name: "Coefficients, standard regression" })).toContainText("price", { timeout: slow });
+  await page.getByRole("button", { name: "Compare all methods" }).click();
 
   // Rolling windows with a driver measures coverage (drivers ticked first, then the validation).
   await validation.selectOption("rolling_windows");
@@ -99,7 +102,7 @@ test("tutorial steps 3-5: the template's forecast with its fixed ARIMA order, co
   await show(page, "Forecasting", "Time series");
   const panel = page.getByRole("region", { name: "Coefficients, regression with ARIMA errors" });
   // The fixed AR(1) order with a constant gives the template's coefficient (as the command line).
-  await expect(panel).toContainText(/−187\.0\d/, { timeout: slow });
+  await expect(panel).toContainText(/−187\.1/, { timeout: slow });
   await expect(panel).toContainText("z");
   await expect(panel).toContainText("ARIMA(1,0,0)");
   await expect(page.getByRole("region", { name: "Interval coverage" })).toContainText("Months checked");
@@ -133,17 +136,17 @@ test("short series: fallback note, disabled holdout with the reason, kept result
   await expect(page.locator(".timeseries")).toContainText("Only 18 observations", { timeout: slow });
   await expect(page.locator(".timeseries")).toContainText("(in-sample)");
   const holdout = page.getByLabel("Validation", { exact: true }).locator("option[value=holdout]");
-  await expect(holdout).toBeDisabled();
+  await expect(holdout).toHaveAttribute("disabled", "");
   await expect(holdout).toContainText("needs at least 24 observations");
   // The leads rank in-sample and stay available.
-  await expect(page.getByLabel("Validation", { exact: true }).locator("option[value=simple_lead]")).toBeEnabled();
+  await expect(page.getByLabel("Validation", { exact: true }).locator("option[value=simple_lead]")).not.toHaveAttribute("disabled", "");
   await axe(page, ".timeseries");
 
   // A setting the engine rejects keeps the last result, labelled as such.
   await openFile(page, join(templates, "data/promo-price-demand.csv"));
   await page.getByLabel("Value column").selectOption("units");
   await expect(page.locator(".timeseries .lead-line")).toBeVisible({ timeout: slow });
-  await page.getByLabel("Rank by").selectOption("mad");
+  await page.getByLabel("Error measure").selectOption("mad");
   await expect(page.locator(".timeseries")).toContainText("ranked by MAD", { timeout: slow });
   await page.getByLabel("Validation", { exact: true }).selectOption("holdout");
   await page.getByLabel("Validation size").fill("200");

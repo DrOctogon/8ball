@@ -705,7 +705,7 @@ export function TimeSeriesView({ model, path, onChange, onShowDataSources, onBro
               {inModel && <span className="muted">Forecast <code>{pick.slice(3)}</code> is in the model.</span>}
             </div>
             {inModel && <p className="hint">Uses forecast <code>{pick.slice(3)}</code> as saved in the model ({useHorizon} periods); settings changed on screen are not written to it.</p>}
-            <UseInModel model={model} onChange={onChange} choices={forecastChoices(useHorizon)} apply={addToModel} resetKey={key} />
+            <UseInModel model={model} onChange={onChange} choices={forecastChoices(useHorizon)} apply={addToModel} resetKey={`${res.file}|${res.value}`} />
             <table className="sobol">
               <thead>
                 <tr><th>Period</th><th className="num">Forecast</th><th className="num">Low</th><th className="num">High</th>{f.volatility && <th className="num">Volatility</th>}</tr>

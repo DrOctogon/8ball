@@ -273,8 +273,8 @@ test("time series view ranks methods, charts the forecast and adds it to the mod
   await expect(page.locator(".timeseries .lead-line")).toContainText("Holt-Winters multiplicative", { timeout: 30_000 });
   await expect(page.locator(".timeseries .lead-line")).toContainText("season 12");
   await expect(page.locator("table.methods tbody tr")).toHaveCount(12);
-  // The model's forecast is used by an assumption, so it is not offered again.
-  await expect(page.getByRole("button", { name: "Add to model as assumption" })).toHaveCount(0);
+  // The model's forecast is already in the model; Use in model adds more assumptions from it.
+  await expect(page.locator(".timeseries")).toContainText("is in the model");
   // Pinning a method re-fits with only that method.
   await page.locator("table.methods tbody tr", { hasText: "Single moving average" }).click();
   await expect(page.locator(".timeseries .lead-line")).toContainText("Single moving average");
@@ -300,7 +300,7 @@ test("time series view ranks methods, charts the forecast and adds it to the mod
   await input.fill(join(templates, "data/airline-passengers.csv"));
   await input.press("Enter");
   await expect(page.locator(".timeseries .lead-line")).toContainText(/Holt-Winters|ARIMA\(/, { timeout: 30_000 });
-  await page.getByRole("button", { name: "Add to model as assumption" }).click();
+  await page.getByRole("button", { name: "Use in model" }).click();
   await page.getByRole("tab", { name: "YAML" }).click();
   await expect(page.locator(".cm-content")).toContainText("passengers_total");
   await expect(page.locator(".cm-content")).toContainText("from_forecast");
@@ -522,7 +522,7 @@ test("GARCH volatility forecast shows volatility and backs an assumption", async
   await expect(page.locator(".timeseries .lead-line")).toContainText("GARCH(1,1)", { timeout: 30_000 });
   await expect(page.locator(".timeseries")).toContainText("long-run volatility");
   await expect(page.locator("th", { hasText: "Volatility" })).toBeVisible();
-  await page.getByRole("button", { name: "Add to model as assumption" }).click();
+  await page.getByRole("button", { name: "Use in model" }).click();
   await page.getByRole("tab", { name: "YAML" }).click();
   await expect(page.locator(".cm-content")).toContainText("garch");
   // The model accepts `methods: [garch]` (only the "unused assumption" hint is expected).
@@ -650,8 +650,8 @@ test("regression forecast for Toledo Gas shows coefficients and responds to regr
   // Pin regression to inspect it; unbiased holdout is free to prefer a time-series method.
   await page.locator("table.methods tbody tr", { hasText: "Standard regression" }).click();
   await expect(page.locator(".timeseries .lead-line")).toContainText("Standard regression", { timeout: 30_000 });
-  await expect(page.locator(".regression tbody tr")).toHaveCount(4);
-  await expect(page.locator(".regression tbody tr", { hasText: "permits (lag 1)" })).toBeVisible();
+  await expect(page.locator(".regression > table tbody tr")).toHaveCount(4);
+  await expect(page.locator(".regression > table tbody tr", { hasText: "permits (lag 1)" })).toBeVisible();
   // The data profile lists every column with its type and statistics.
   await page.locator(".data-profile summary").click();
   await expect(page.locator(".data-profile")).toContainText("72 rows · 5 columns");
@@ -659,7 +659,7 @@ test("regression forecast for Toledo Gas shows coefficients and responds to regr
   await expect(page.locator(".data-profile tbody tr", { hasText: "month" }).first()).toContainText("date");
   // Dropping temperature, the main driver, leaves a regression that no longer wins.
   await page.getByLabel("Regressor avg_temperature_f").uncheck();
-  await expect(page.locator(".regression tbody tr")).toHaveCount(3);
+  await expect(page.locator(".regression > table tbody tr")).toHaveCount(3);
   await page.getByRole("button", { name: "Compare all methods" }).click();
   await expect(page.locator(".timeseries .lead-line")).not.toContainText("regression");
 });
@@ -1654,11 +1654,10 @@ test("fit to data ranks distributions for a column and puts the chosen fit into 
   await expect(table).toContainText("not ranked");
   expect(serious(await new AxeBuilder({ page }).include('[data-testid="fit-view"]').analyze())).toEqual([]);
   await page.getByLabel("Assumption to replace").selectOption("units_rented");
-  const first = table.locator("tbody tr").first().getByRole("button");
-  const label = (await first.getAttribute("aria-label"))!;
-  await first.click();
+  const label = (await view.getByLabel("What to use in the model").locator("option").first().textContent())!;
+  await view.getByRole("button", { name: "Use in model" }).click();
   await expect(view.getByRole("status")).toContainText("units_rented now uses");
-  await expect(page.locator(".sheet tr", { hasText: "units_rented" })).toContainText(label.replace(/^Use (.*) for units_rented$/, "$1"));
+  await expect(page.locator(".sheet tr", { hasText: "units_rented" })).toContainText(label);
 });
 
 test("precision view bootstraps an output's statistics with standard errors and intervals", async ({ page }) => {

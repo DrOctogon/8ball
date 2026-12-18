@@ -1,3 +1,4 @@
+import { relocateSources } from "./modelUse";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -413,10 +414,17 @@ export default function App() {
       p = chosen;
     }
     const target = p;
-    await withPassphrase(target, () => api.writeText(target, text));
-    await api.historySnapshot(p, text, "save").catch(() => undefined);
+    // First Save / Save As: data files the model names are rewritten relative to where it now lives.
+    let out = text;
+    const moved = model && target !== path ? relocateSources(model, path, target) : null;
+    if (moved) {
+      out = await api.toYaml(moved);
+      commit(out, "Make data paths relative to the saved model");
+    }
+    await withPassphrase(target, () => api.writeText(target, out));
+    await api.historySnapshot(p, out, "save").catch(() => undefined);
     setPath(p);
-    setSavedText(text);
+    setSavedText(out);
     setNotice(null);
     setHistoryVersion((v) => v + 1);
     return true;
@@ -881,8 +889,8 @@ export default function App() {
               {rightView === "classify" && <ClassifyView />}
               {rightView === "prepare" && <PrepareView model={model} text={text} path={path} onChange={editModel} />}
               {rightView === "resample" && <ResampleView />}
-              {rightView === "regression" && <RegressionView />}
-              {rightView === "estimate" && <EstimateView />}
+              {rightView === "regression" && <RegressionView model={model} onChange={editModel} />}
+              {rightView === "estimate" && <EstimateView model={model} path={path} onChange={editModel} />}
               {rightView === "sources" && (model ? <DataSourcesPanel model={model} path={path} onChange={editModel} /> : <div className="empty">Fix the YAML to add data sources.</div>)}
               {rightView === "optimize" && <OptimizeView text={text} path={path} model={model} errors={errors} onApply={editText} onChange={editModel} />}
               {rightView === "whatif" && <WhatIfView text={text} path={path} model={model} errors={errors} />}

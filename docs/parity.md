@@ -32,7 +32,7 @@ Every capability of 8ball and its entry point on each surface: the model file (a
 | Value of information (EVPI, EVPPI) | `decisions` | `voi` | `value_of_information` | `Model.value_of_information` | `eb_voi` | `view:voi` |
 | Decision tree rollback | `decision_tree` | `tree` | `decision_tree` | `Model.decision_tree` | `eb_tree` | `view:tree` |
 | Time-series forecast | `forecasts` | `forecast` | `forecast_data` | `forecast` | `eb_forecast` | `view:timeseries` |
-| Regression with ARIMA errors (forecast method `regression_arima`) | `forecasts.regressors` | `forecast --methods --regressor --arima` | `forecast_data(methods, regressors)` | `forecast(methods, regressors)` | `eb_forecast` | **gap** |
+| Regression with ARIMA errors (forecast method `regression_arima`) | `forecasts.regressors` | `forecast --methods --regressor --arima` | `forecast_data(methods, regressors)` | `forecast(methods, regressors)` | `eb_forecast` | `view:timeseries` |
 | Hierarchical forecast | `forecasts.hierarchy` | `forecast-hierarchy` | `forecast_hierarchy` | `forecast_hierarchy` | `eb_forecast_hierarchy` | `engine:forecast_hierarchy` |
 | Forecast reconciliation | `forecasts.hierarchy` | `reconcile` | `reconcile_forecasts` | `reconcile` | `eb_reconcile` | `engine:reconcile_forecasts` |
 | ABC/XYZ classification and demand patterns | *n/a* | `classify` | `classify_items` | `classify` | `eb_classify` | `view:classify` |
@@ -103,8 +103,6 @@ Every capability of 8ball and its entry point on each surface: the model file (a
   - Model file n/a: an analysis of the model
 - **Two-dimensional simulation**
   - Model file n/a: an analysis of the model
-- **Regression with ARIMA errors (forecast method `regression_arima`)**
-  - Desktop **gap**: desktop UI in v9 e50
 - **ABC/XYZ classification and demand patterns**
   - Model file n/a: an analysis of a data file
 - **Fit distributions to data**

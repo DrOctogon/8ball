@@ -640,6 +640,23 @@ pub fn tornado_for(
     eightball_sim::tornado::tornado(&model, &opts, percentiles).map_err(Into::into)
 }
 
+/// The validation the Time series view ranks with. Automatic holds back the last quarter (at most 12
+/// periods) from 24 observations; below that it ranks in-sample, whatever the manual setting was.
+fn choose_validation(
+    auto: bool,
+    manual: eightball_forecast::Validation,
+    n: usize,
+) -> (eightball_forecast::Validation, Option<String>) {
+    match (auto, n) {
+        (false, _) => (manual, None),
+        (true, n) if n >= 24 => (eightball_forecast::Validation::Holdout((n / 4).clamp(1, 12)), None),
+        (true, n) => (
+            eightball_forecast::Validation::InSample,
+            Some(format!("Only {n} observations, fewer than the 24 needed to hold a quarter back, so methods are ranked on the data they were fitted to (in-sample).")),
+        ),
+    }
+}
+
 /// A time-series analysis request from the desktop's Time series view.
 #[derive(Debug, Deserialize)]
 pub struct SeriesRequest {
@@ -656,6 +673,12 @@ pub struct SeriesRequest {
     pub measure: eightball_forecast::ErrorMeasure,
     #[serde(default)]
     pub validation: eightball_forecast::Validation,
+    /// Hold back the last quarter of the series (at most 12 periods) when it has at least 24
+    /// observations, else rank in-sample; the answer says which (`validation_note`).
+    #[serde(default)]
+    pub auto_validation: bool,
+    /// A fixed ARIMA order (a model forecast's `arima:`); `m` 0 takes the series' season.
+    pub arima: Option<eightball_forecast::arima::Order>,
     pub period: Option<usize>,
     /// Clip outliers beyond this many robust standard deviations.
     pub screen: Option<f64>,
@@ -732,6 +755,11 @@ pub struct SeriesAnalysis {
     pub raw: Vec<Option<f64>>,
     pub future: Vec<String>,
     pub forecast: eightball_forecast::Forecast,
+    /// The validation the methods were ranked with (differs from the request under `auto_validation`).
+    pub validation: eightball_forecast::Validation,
+    /// Why automatic validation fell back to in-sample.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub validation_note: Option<String>,
     /// Event occurrences over history + horizon: `(first period, periods, event name)`.
     pub event_marks: Vec<(usize, usize, String)>,
 }
@@ -818,11 +846,20 @@ pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
                 .map_err(err)?,
         );
     }
+    // Observations up to the last value: Chronos-2 covariate rows after it are not history.
+    let n_obs = series.values.iter().rposition(Option::is_some).map_or(0, |i| i + 1);
+    let (validation, validation_note) = choose_validation(req.auto_validation, req.validation, n_obs);
     let opts = eightball_forecast::Options {
         horizon,
         methods: req.methods.clone(),
         measure: req.measure,
-        validation: req.validation,
+        validation,
+        arima: req.arima.map(|mut o| {
+            if o.m == 0 && (o.sp + o.sd + o.sq > 0) {
+                o.m = series.frequency.season().unwrap_or(0);
+            }
+            o
+        }),
         period: req.period,
         period_hint: series.frequency.season(),
         screen_outliers: req
@@ -894,6 +931,8 @@ pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
         raw: series.values,
         future,
         forecast,
+        validation,
+        validation_note,
         event_marks,
     })
 }
@@ -1802,6 +1841,17 @@ mod tests {
         let codes: Vec<_> = v.diagnostics.iter().map(|d| d.code).collect();
         assert!(!v.ok);
         assert!(codes.contains(&"W104"), "{codes:?}");
+    }
+
+    #[test]
+    fn automatic_validation_holds_back_from_24_observations_else_in_sample() {
+        use eightball_forecast::Validation as V;
+        let manual = V::Holdout(5);
+        assert_eq!(super::choose_validation(true, manual, 23).0, V::InSample);
+        assert!(super::choose_validation(true, manual, 23).1.unwrap().contains("23 observations"));
+        assert_eq!(super::choose_validation(true, manual, 24), (V::Holdout(6), None));
+        assert_eq!(super::choose_validation(true, manual, 200), (V::Holdout(12), None));
+        assert_eq!(super::choose_validation(false, manual, 10), (manual, None));
     }
 
     #[test]

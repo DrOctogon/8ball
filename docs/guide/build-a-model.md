@@ -59,7 +59,7 @@ All three match SciPy (`scipy.stats.johnsonsu`, `gaussian_kde`, and weighted sum
 ## Keeping your work safe in the desktop app
 
 - **Unsaved changes are never replaced silently.** New blank model, opening a template, **Open…**, **Import Excel…**, opening a shared model and closing the window ask **Save changes to …?** (**Save**, **Don't save**, **Cancel**) when the model has unsaved changes.
-- **Undo and redo.** ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Shift+Z) undo and redo edits the app makes: the Sheet, the distribution editor, the tree, **Add to model**, applying an optimization. After deleting a Sheet row a toast offers **Undo**. The YAML editor keeps its own undo while it has the focus, and text fields undo their own typing.
+- **Undo and redo.** ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Shift+Z) undo and redo edits the app makes: the Sheet, the distribution editor, the tree, **Use in model**, applying an optimization. After deleting a Sheet row a toast offers **Undo**. The YAML editor keeps its own undo while it has the focus, and text fields undo their own typing.
 - **Sheet cells that are not numbers** are marked invalid ("Not a number: the model still uses 500") instead of being dropped. A new assumption is added to the model only when you press **Apply** in its editor.
 - **Forecast- and estimate-backed assumptions** open a source panel (forecast or estimate, series, horizon, aggregate, a link to its view) instead of the distribution editor; **Replace with a distribution…** swaps the source explicitly and can be undone.
 - **Open, save and export failures** appear under the toolbar with what to do next (**Details** holds the raw text). A file that is not an 8ball model is refused at **Open** with a hint. If the screen itself fails, an error screen keeps your model text (**Copy model text**, **Try again**, **Reload**).
@@ -320,7 +320,7 @@ One template per decision method, with winery and beverage examples; tutorials a
 
 When past observations of an uncertain quantity exist, let the data choose the distribution. `8ball fit DATA --column COL`, MCP `fit_distribution` and Python `fit()` rank candidate families by Anderson–Darling (or Kolmogorov–Smirnov, AIC, BIC) and list a kernel density last.
 
-In the desktop app, **Results → Fit to data** does the same: enter the data file (**Browse…**) and, if it is not the first numeric column, the column; pick the ranking and press **Fit distributions**. The table lists each fit with its scores (lower fits better); choose an assumption under **Use for assumption** and press **Use** on a row to make that fit the assumption's distribution. The `?` next to the button explains the scores.
+In the desktop app, **Results → Fit to data** does the same: enter the data file (**Browse…**) and, if it is not the first numeric column, the column; pick the ranking and press **Fit distributions**. The table lists each fit with its scores (lower fits better); choose an assumption under **Use for assumption**, choose a fit under **Use** and press **Use in model** to make that fit the assumption's distribution. The `?` next to the button explains the scores.
 
 ## Expert judgement to a distribution
 

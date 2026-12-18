@@ -148,7 +148,7 @@ export type Template = { id: string; name: string; text: string };
 export type FcMethod =
   | "single_moving_average" | "double_moving_average" | "single_exponential_smoothing" | "double_exponential_smoothing"
   | "damped_trend" | "seasonal_additive" | "seasonal_multiplicative" | "holt_winters_additive"
-  | "holt_winters_multiplicative" | "damped_trend_additive" | "damped_trend_multiplicative" | "arima" | "regression"
+  | "holt_winters_multiplicative" | "damped_trend_additive" | "damped_trend_multiplicative" | "arima" | "regression" | "regression_arima"
   | "chronos_bolt" | "ensemble" | "garch";
 export type RegSelection = "standard" | "forward" | "iterative";
 export type RegressionFit = {
@@ -171,6 +171,10 @@ export type FcRequestValidation =
 export type SeriesRequest = {
   file: string; model_path?: string; sheet?: string; time?: string; value?: string; horizon?: number;
   methods?: FcMethod[]; measure?: "rmse" | "mad" | "mape" | "mase" | "crps" | "wape" | "smape"; validation?: FcRequestValidation; period?: number;
+  /** Hold back the last quarter (at most 12 periods) when the series has 24+ observations; the result says what was used. */
+  auto_validation?: boolean;
+  /** A model forecast's fixed ARIMA order (`arima:`). */
+  arima?: { p: number; d: number; q: number; sp?: number; sd?: number; sq?: number; constant?: boolean };
   screen?: number; interval?: number;
   regressors?: { column: string; lag: number }[];
   regression?: { selection: RegSelection; constant: boolean };
@@ -205,10 +209,19 @@ export type SeriesAnalysis = {
     /** GARCH forecasts: conditional standard deviation per period. */
     volatility?: number[];
     regression?: { fit: RegressionFit; inputs: { name: string; lag: number; method: string; forecast: number[] }[] };
+    /** Regression with ARIMA errors: z (as t) and normal p per term, the error model, how each driver was forecast. */
+    regression_arima?: { arima: ArimaFit; coefficients: RegressionFit["coefficients"]; inputs: { name: string; lag: number; method: string; forecast: number[] }[] };
+    /** Rolling windows only: backtest coverage of the interval per level. */
+    calibration?: { interval_method: "model" | "conformal"; min_windows: number; coverage: ForecastCoverage[]; note?: string };
+    /** Holdout and rolling windows: coverage of the sum and mean over each backtest window. */
+    aggregate_coverage?: { level: number; interval_method: "model" | "conformal"; sum: number | null; mean: number | null; windows: number };
     events?: { name: string; effect: number[]; relative: number[]; historical_occurrences: number; future_periods: number[] }[];
     notes?: string[];
   };
   event_marks: [number, number, string][];
+  /** The validation the methods were ranked with (what `auto_validation` chose). */
+  validation: FcRequestValidation;
+  validation_note?: string;
 };
 export type StatTestKind =
   | "t" | "paired_t" | "one_sample_t" | "mann_whitney" | "wilcoxon" | "anova" | "kruskal" | "tukey" | "dunn"

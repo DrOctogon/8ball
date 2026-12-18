@@ -43,6 +43,7 @@ const CATEGORY_BY_ID: Record<string, Category> = {
   "fx-exposed-cash-flow": "Forecasting & data",
   "weather-driven-demand": "Forecasting & data",
   "holiday-aware-sales": "Forecasting & data",
+  "promo-price-demand": "Forecasting & data",
   "cpi-indexed-contract": "Forecasting & data",
   "loan-process-quality": "Quality & process",
   "loan-process-improvement": "Quality & process",

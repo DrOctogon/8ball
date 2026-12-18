@@ -1,12 +1,58 @@
 epic_id: e50
 slug: honest-forecasting-ui
 title: Honest forecasting in the desktop, shipped with the v8 forecasting UI
-status: todo
+status: done
 scope_ref: specs/product/SCOPE_v9.yaml#e50
 depends_on: [e44s02]
 evidence: specs/ux/AUDIT-v9-journeys.md (5, 6, 7, 14, "UI the v8 features will need")
 stories:
-  - {id: e50s01, status: todo, title: "Held-back validation by default when the series is long enough (visible note on fallback); incompatible options disabled with the reason; kept results labelled by the settings they were computed with"}
-  - {id: e50s02, status: todo, title: "Interval coverage shown and measurable in the Time series view"}
-  - {id: e50s03, status: todo, title: "Placement and shared patterns for e44s03 (method row, coefficient table, per-period future driver values, missing-value message by the driver) and e45s03 (Forecasting → Impact of a change, linked from Time series)"}
-  - {id: e50s04, status: todo, title: "Desktop-first forecasting tutorial (CI-checked) and guide name fixes"}
+  - {id: e50s01, status: done, title: "Held-back validation by default when the series is long enough (visible note on fallback); incompatible options disabled with the reason; kept results labelled by the settings they were computed with"}
+  - {id: e50s02, status: done, title: "Interval coverage shown and measurable in the Time series view"}
+  - {id: e50s03, status: done, title: "Placement and shared patterns for e44s03 (method row, coefficient table, per-period future driver values, missing-value message by the driver) and e45s03 (Forecasting → Impact of a change, linked from Time series)"}
+  - {id: e50s04, status: done, title: "Desktop-first forecasting tutorial (CI-checked) and guide name fixes"}
+handoff: |
+  e50 (lane C, v9 phase 2). e50s01: SeriesRequest.auto_validation (default on in the Time series view)
+  holds back the last quarter (at most 12 periods) when the series has 24+ observations, else ranks in-sample
+  and returns validation_note; the answer carries the validation actually used, shown in the Methods header
+  and written to the model when "Use in model" adds a forecast. Holdout/rolling options are disabled under
+  12 observations with the reason in the option. A forecast loaded from a model keeps the model's validation
+  (auto off). When a refit errors the last result stays and says which settings it was computed with.
+  e50s02: Interval coverage panel (calibration per level, model and conformal, windows; aggregate sum/mean
+  coverage); "Not measured" with how to measure under in-sample/plain holdout.
+  e50s03: "Regression with ARIMA errors" is an opt-in checkbox beside the regression options (the engine
+  never ranks it by default); coefficient table (z, normal p) and error order for whichever regression
+  method is starred; "Driver values for the forecast periods" table (each driver forecast with its own best
+  method). The engine takes no typed-in future driver values yet, so the grid is read-only; a missing-driver
+  error shows next to the regressor row. promo-price-demand is in Forecasting & data; the parity gap is
+  now view:timeseries. Where e45s03 goes: a new item "Impact of a change" in the Forecasting group of the
+  Analysis tabs, after Time series, linked from the Time series view's Forecast panel ("What if this
+  driver changes?") and opening with the same series, drivers and validation; it reuses UseInModel and the
+  DriverValues table. Not built here.
+  e50s04: docs/guide/tutorial-forecasting.md (promo-price-demand, CLI blocks run by doc_examples);
+  README "Panel tab" -> "Forecasting -> Many series (panel)"; tutorial-da-decision-trees template name fixed.
+  Gap: TreeView's empty state still says "Product launch decision tree templates" (not my file).
+  Shared-file edits: api.ts (regression_arima, auto_validation, validation, calibration types), App.tsx
+  (pass model/onChange to RegressionView and EstimateView), lib.rs (SeriesRequest/SeriesAnalysis only).
+  Evidence: playwright e50 test (light+dark axe), updated time-series/undo/fit tests green; doc_examples green.
+review_fixes: |
+  Independent review (laneC-review.md) fixes, all in this branch. B1 docs/parity.md regenerated. M1: the
+  automatic fallback is Validation::InSample (choose_validation, Rust unit test at 23/24/200 observations;
+  note says fewer than 24); Use in model saves toModelValidation(...) in the model's format (rolling
+  windows size/stride). M2: with drivers, rolling windows sends the classic methods plus regression_arima
+  without plain regression; the option is disabled with the reason (drivers without ARIMA errors, events,
+  Chronos); "Not measured" names the case; tutorial step 4 rewritten. M3: pValue is null/NaN safe. M4: Use in
+  model on a forecast already in the model uses its saved horizon and says "as saved". M5: SeriesRequest.arima
+  carries the model's fixed order (loaded from and saved to the forecast), so the template's -187.1 shows.
+  M7: App.tsx writeModel rewrites data sources relative (with ../) on first Save / Save As via
+  modelUse.relocateSources (unit-tested; the native Save dialog is not reachable from the web e2e). M8:
+  e2e/forecasting-ui.spec.ts (axe light and dark; YAML assertions; fallback note; disabled options; kept
+  result label; Estimate and Regression Use in model); unit tests src/modelUse.test.mjs in test:unit.
+  Minors 1-12 done: result label from the shown result, Automatic restored for new files, disable rule
+  needs 2x validation size and only for held-back kinds, coverage table wording, full error-model label,
+  driver error beside its driver, section regions and an always-mounted status, "Last period" choice,
+  Estimate uses the settings that ran and reuses entries (holidays time column left to the engine),
+  Regression skips coefficients with no standard error, docs names. 13: the e2e follows tutorial steps 1-5.
+  Shared-file edits this round: App.tsx (writeModel + import), format.ts (pValue null-safe), api.ts
+  (SeriesRequest.arima), lib.rs (SeriesRequest.arima, choose_validation). M6 (Results.tsx hint) is lane B's.
+  Tutorial correction: with drivers, Holt-Winters ranks first on the 12 held-back months; the regression rows
+  are pinned by clicking them.

@@ -23,6 +23,9 @@ handoff:
   e44s03_s04: "regression_arima on every non-desktop surface (model, CLI, MCP, Python, R, docs, parity) and template promo-price-demand (honest backtest: beats ARIMA, ties regression) — branch feat/e44-regression-arima-errors, merged into specs/v9-ui-ux 2026-12-16; desktop UI in v9 e50."
   v9: "UI/UX scope drafted 2026-12-12 (specs/product/SCOPE_v9.yaml, branch specs/v9-ui-ux) from three audits (specs/ux/AUDIT-v9-*.md): e46 never lose work, e47 numbers and names + design foundation, e48 tasks without YAML, e49 results and reports, e50 honest forecasting UI, e51 accessible/responsive/fast."
   v9_progress: "Approved 2026-12-16. e46 and e47 phase 1 implemented, independently reviewed, fixed and merged into specs/v9-ui-ux; next e47s04-s05, e48, e49, e50 (with e44 desktop UI), e51. e45s01 and e52 (ARIMA path bias) in progress on their own branches."
+  followups:
+    - "README desktop screenshot: README.md has <!-- TODO: screenshot docs/assets/desktop.png -->; needs a capture of the desktop app (docs/assets/ does not exist yet)."
+    - "README rewrite (58f1f13) is only on gitea specs/v9-ui-ux; GitHub visitors see it once merged to origin main."
   next_skill: v9 phase 2 lanes; e36-e38 (v7) still awaiting approval
 reference_docs:
   - docs/reference/crystal_ball_tutorials.pdf

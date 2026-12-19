@@ -13,7 +13,7 @@ These are intended coverage comparisons, not a certification or a completed-feat
 | Define assumption on a cell via Distribution Gallery | CBT, CB73 | I | Gallery with live preview, fit-from-data, elicitation, search; also in model file | M1/M2 |
 | Distributions: Normal, Triangular, Uniform, Lognormal, Beta, BetaPERT, Gamma, Weibull, Exponential, Logistic, Student t, Pareto, Max/Min Extreme, Binomial, Poisson, Geometric, Hypergeometric, Negative Binomial, Discrete Uniform, Yes-No, Custom | CBT, CB73, CB* | P | Rust impls; tested vs SciPy | M1 |
 | Truncation of any distribution | CB* | P | Generic truncation wrapper (inverse-CDF) | M1 |
-| Extra distributions | — | N | Metalog and custom entries implemented; Johnson SU, Kumaraswamy, KDE and mixtures are not claimed | M1/M5 + future |
+| Extra distributions | — | N | Metalog, custom entries, Johnson SU, KDE and mixtures implemented (e18); Kumaraswamy is not claimed | M1/M5 + future |
 | Define forecast (output) cells | CBT, CB73 | P | `outputs:` in model; any formula node | M1 |
 | Define decision variables | CBT | P | `decisions:` (continuous, discrete, categorical) | M4 |
 | Sampling: Monte Carlo and Latin Hypercube, initial seed | CBT | P | Plus Sobol QMC; counter-based Philox RNG | M1 |

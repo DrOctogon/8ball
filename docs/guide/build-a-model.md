@@ -67,7 +67,7 @@ All three match SciPy (`scipy.stats.johnsonsu`, `gaussian_kde`, and weighted sum
 
 ## Spreadsheet functions
 
-Unreleased (e28). Formulas use Excel syntax over the model's names. The functions:
+Since 5.0.0-rc.1 (e28). Formulas use Excel syntax over the model's names. The functions:
 
 | Group | Functions |
 |---|---|

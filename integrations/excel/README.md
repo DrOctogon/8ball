@@ -1,4 +1,4 @@
-# 8ball Excel add-in (unreleased v2)
+# 8ball Excel add-in (prerelease since 2.0.0-rc.1)
 
 A task-pane add-in for desktop Excel: read model inputs and decisions from workbook cells, run an 8ball model, and write a statistics table (output, mean, std, P5, P50, P95, certainty) back to the sheet. The engine runs on your machine through `8ball serve`; nothing leaves it.
 

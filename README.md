@@ -4,7 +4,9 @@
 
 # 8ball
 
-**Monte Carlo simulation, time-series forecasting, and optimization under uncertainty, running locally.**
+**Monte Carlo simulation, forecasting and optimization under uncertainty. Free, open source, and on your own machine.**
+
+For analysts and finance and ops teams who build risk models in spreadsheet add-ins like @RISK or Crystal Ball, and want models they can version, script and share.
 
 Desktop app · CLI · Python · R · Excel · MCP server for AI agents
 
@@ -16,25 +18,20 @@ Desktop app · CLI · Python · R · Excel · MCP server for AI agents
 [![MCP](https://img.shields.io/badge/MCP-server-black)](#-ai-agents-mcp)
 [![No telemetry](https://img.shields.io/badge/telemetry-none-success)](SECURITY.md)
 
-[**Install**](#-install) · [**Quick start**](#-quick-start) · [**CLI**](#-command-line) · [**Forecasting**](#-forecasting) · [**AI**](#-ai-assistant) · [**Integrations**](#-integrations) · [**Docs**](#-documentation)
+[**Install**](#-install) · [**Quick start**](#-quick-start) · [**Why 8ball**](#-why-8ball-vs-spreadsheet-add-ins) · [**CLI**](#-command-line) · [**Forecasting**](#-forecasting) · [**AI**](#-ai-assistant) · [**Integrations**](#-integrations) · [**Docs**](#-documentation)
 
 </div>
 
 ---
 
+- **See the range of outcomes, not just one number.** Every run reports the mean, percentiles, the chance of hitting a target you set and which assumption drives the result. Under the hood: Latin hypercube sampling, 26 distribution types, correlated assumptions, and tornado and Sobol sensitivity.
+- **Bring your spreadsheet model with you.** `8ball import-excel` converts a workbook's formulas into an 8ball model and lists every cell it could not convert exactly. You can also run models from an Excel task pane.
+- **Review a model the way you review code.** Models are readable `.8ball.yaml` files, so a change shows up as a line in a diff. A run with the same seed gives the same numbers, and `8ball replay` re-runs a saved receipt and checks that the results are identical.
+- **Forecast, simulate and decide in one tool.** Forecasts feed the simulation as uncertain inputs, and the same model drives optimization, decision tables and value-of-information analysis.
+- **Keep your data on your machine.** 8ball runs offline, sends no telemetry and is MIT-licensed. Network calls happen only when you ask for them.
+
 > [!WARNING]
 > **Draft v7 release candidate.** [`7.0.0-rc.3`](https://github.com/DrOctogon/8ball/releases/tag/v7.0.0-rc.3) is a testing prerelease with **unsigned** installers. Features and file formats may still change.
-
-## ✨ Why 8ball
-
-| | |
-|---|---|
-| 🎲 **Monte Carlo** | Latin hypercube sampling, correlated assumptions, tornado and Sobol sensitivity, 2-D uncertainty, PRIM scenario discovery, value of information, bootstrap |
-| 📈 **Forecasting** | Classical methods, ARIMA/SARIMA, regression and events, backtests, panel and hierarchical forecasts with MinT reconciliation, plus optional local **Chronos** foundation models |
-| 🎯 **Optimization** | Constrained and multi-objective optimization, plus decision tables over a grid of choices |
-| 📄 **Plain-text models** | Readable, diffable `.8ball.yaml` files with a published JSON Schema |
-| 🤖 **AI-native** | Local LLMs by default (Ollama, LM Studio, llama.cpp) and an MCP server for Claude and other agents |
-| 🔒 **Private by default** | Runs fully offline, sends no telemetry, keeps keys in the OS keychain, and can encrypt files with age |
 
 ## 📦 Install
 
@@ -44,7 +41,7 @@ See [INSTALL.md](INSTALL.md) for CLI and desktop builds, Python, MCP and optiona
 
 ## 🚀 Quick start
 
-Save this as `launch.8ball.yaml`:
+Save this as `launch.8ball.yaml`. It models a product launch where the price and fixed cost are known but unit sales are uncertain:
 
 ```yaml
 schema: 8ball/v0
@@ -70,9 +67,80 @@ Then validate, run, and create a report:
 8ball report launch.8ball.yaml -o launch-report.html
 ```
 
-Example models and datasets are in [`templates/`](templates/), including [beauty & cosmetics decision models](docs/guide/build-a-model.md#beauty--cosmetics-templates), [nail-industry templates](docs/guide/build-a-model.md#nail-industry-templates), [winery templates](docs/guide/build-a-model.md#winery-templates) (step by step: [winery tutorial](docs/guide/tutorial-winery.md), [wine club tutorial](docs/guide/tutorial-wine-club.md)), [functional beverage templates](docs/guide/build-a-model.md#functional-beverage-templates) (step by step: [beverage tutorial](docs/guide/tutorial-beverage.md)), [real estate templates](docs/guide/build-a-model.md#real-estate-templates) (residential and [commercial](docs/guide/build-a-model.md#commercial-real-estate-templates); step by step: [real estate tutorials](docs/guide/tutorial-real-estate.md)) and [decision analysis templates](docs/guide/build-a-model.md#decision-analysis-templates) (overview: [decision analysis](docs/guide/decision-analysis.md)).
+`8ball run` prints this (real output from `8ball 7.0.0-rc.3`; your timing will differ):
+
+```text
+10000 trials · LatinHypercube · seed 1 · 3 ms · stop: TrialsReached
+
+profit — Profit
+  mean             18,333.18
+  median           17,681.22
+  std dev           6,235.99
+  P5                8,878.21
+  P95              29,513.80
+  min               5,094.17
+  max              34,885.07
+  certainty P(0 ≤ x ≤ +inf) = 100.00%
+  sensitivity (contribution to variance):
+    units_sold            100.0%  ██████████████████████████████
+```
+
+Re-run it with `--seed 1` and you get the same numbers. `8ball report` writes a self-contained HTML file you can open offline or send to someone.
+
+<!-- TODO: screenshot docs/assets/desktop.png -->
+
+Example models and datasets are in [`templates/`](templates/), covering beauty and cosmetics, the nail industry, wineries and wine clubs, functional beverages, residential and commercial real estate, and decision analysis.
+
+<details>
+<summary><b>All template collections and step-by-step tutorials</b></summary>
+
+- [Beauty & cosmetics decision models](docs/guide/build-a-model.md#beauty--cosmetics-templates)
+- [Nail-industry templates](docs/guide/build-a-model.md#nail-industry-templates)
+- [Winery templates](docs/guide/build-a-model.md#winery-templates). Step by step: [winery tutorial](docs/guide/tutorial-winery.md), [wine club tutorial](docs/guide/tutorial-wine-club.md)
+- [Functional beverage templates](docs/guide/build-a-model.md#functional-beverage-templates). Step by step: [beverage tutorial](docs/guide/tutorial-beverage.md)
+- [Real estate templates](docs/guide/build-a-model.md#real-estate-templates), residential and [commercial](docs/guide/build-a-model.md#commercial-real-estate-templates). Step by step: [real estate tutorials](docs/guide/tutorial-real-estate.md)
+- [Decision analysis templates](docs/guide/build-a-model.md#decision-analysis-templates). Overview: [decision analysis](docs/guide/decision-analysis.md)
+
+</details>
+
+## 🆚 Why 8ball vs. spreadsheet add-ins
+
+If you have built models in a spreadsheet Monte Carlo add-in, most of the concepts carry over. The [parity matrix](specs/product/parity-matrix.md) maps Crystal Ball, OptQuest and Predictor features to 8ball row by row, with each row's source and whether 8ball matches, extends or defers it:
+
+| In Crystal Ball you… | In 8ball you… |
+|---|---|
+| Define an assumption on a cell | Add it under `assumptions:` with one of 26 distribution types, optionally truncated. Lognormal uses the arithmetic mean and standard deviation, as Crystal Ball does by default |
+| Define a forecast cell and read its certainty | Add it under `outputs:` with a `certainty:` range |
+| Correlate assumptions | Use rank correlation (Iman-Conover) or Gaussian, t or Clayton copulas, with repair of matrices that are not positive semi-definite |
+| Read a sensitivity or tornado chart | Run `8ball tornado` for a one-at-a-time sweep or `8ball sensitivity` for Sobol indices |
+| Run OptQuest | Run `8ball optimize` (CMA-ES, NSGA-II for multi-objective Pareto fronts, or Bayesian optimization), with chance constraints such as P(cost > X) < 5% |
+| Forecast with Predictor | Run `8ball forecast`: exponential smoothing, Holt-Winters, ARIMA/SARIMA and regression, with backtests and prediction intervals |
+| Use decision tables, 2-D simulation and bootstrap | Run `8ball decision-table`, `8ball sim2d` and `8ball bootstrap` |
+
+What you get with 8ball:
+
+- **It's free and open source.** 8ball is [MIT-licensed](LICENSE), with no seats or license keys, and it processes models, data and results on your machine by default.
+- **There's no telemetry.** 8ball goes on the network only when you start it: a Chronos weight download, an LLM endpoint you configure, a data connector you call or a LAN share. See the [trust boundary](SECURITY.md).
+- **Models are plain text.** A `.8ball.yaml` file has a published JSON Schema. `8ball diff` explains what changed between two versions in plain sentences, and `8ball history` and the desktop app keep snapshots and branches.
+- **It's scriptable.** The same engine runs from the desktop app, the CLI, Python, R and MCP. The [surface parity table](docs/parity.md) lists each capability's entry point on every surface, including the remaining gaps, and CI checks that every entry point it lists exists.
+- **AI agents can drive it.** `8ball mcp` lets Claude and other MCP clients author, validate, run and report on models. Local LLMs are the default for the built-in assistant.
+
+There are limits. The parity matrix is a coverage comparison, not a certification, and rows not drawn from Crystal Ball's guides are marked for verification. Exact results are not claimed for tutorials whose original workbooks were unavailable. Read [Compatibility and limitations](#limitations) before you migrate a production model.
+
+## ✨ What's inside
+
+| | |
+|---|---|
+| 🎲 **Monte Carlo** | Latin hypercube sampling, correlated assumptions, tornado and Sobol sensitivity, 2-D uncertainty, PRIM scenario discovery, value of information, bootstrap |
+| 📈 **Forecasting** | Classical methods, ARIMA/SARIMA, regression and events, backtests, panel and hierarchical forecasts with MinT reconciliation, plus optional local **Chronos** foundation models |
+| 🎯 **Optimization** | Constrained and multi-objective optimization, plus decision tables over a grid of choices |
+| 📄 **Plain-text models** | Readable, diffable `.8ball.yaml` files with a published JSON Schema |
+| 🤖 **AI-native** | Local LLMs by default (Ollama, LM Studio, llama.cpp) and an MCP server for Claude and other agents |
+| 🔒 **Private by default** | Runs fully offline, sends no telemetry, keeps keys in the OS keychain, and can encrypt files with age |
 
 ## 🧰 Command line
+
+> **For developers and data scientists:** every analysis in the desktop app is also a command. Add `--json` to get machine-readable output for scripts and CI.
 
 <details>
 <summary><b>All commands</b></summary>
@@ -117,7 +185,12 @@ Classical methods, ARIMA/SARIMA, regression, events, validation, and intervals r
 8ball forecast observations.csv --methods chronos_bolt --horizon 12
 ```
 
-Chronos-Bolt Tiny (~35 MB) is the default. Chronos-Bolt Small (~191 MB, Apache-2.0, pinned third-party ONNX export checked against `chronos-forecasting`) is opt-in: `8ball models install chronos-bolt-small`, then add `--chronos-model chronos-bolt-small`. `8ball models status` lists each model's license, size and SHA-256.
+The default Chronos model is Chronos-Bolt Tiny (~35 MB). Two larger local models are opt-in, and `8ball models status` lists each model's license, size and SHA-256.
+
+<details>
+<summary><b>Chronos-Bolt Small, Chronos-2 Small and model download details</b></summary>
+
+Chronos-Bolt Small (~191 MB, Apache-2.0, pinned third-party ONNX export checked against `chronos-forecasting`) is opt-in: `8ball models install chronos-bolt-small`, then add `--chronos-model chronos-bolt-small`.
 
 Chronos-2 Small (~114 MB, Apache-2.0, our own ONNX export of `autogluon/chronos-2-small`, hosted as a GitHub release asset and checked against `chronos-forecasting`) takes regressors as known-future covariates. Leave the target empty in the rows to forecast and fill in the regressors there for the whole horizon (at most 672 periods):
 
@@ -127,6 +200,10 @@ Chronos-2 Small (~114 MB, Apache-2.0, our own ONNX export of `autogluon/chronos-
 ```
 
 The downloader pins the upstream revision, verifies SHA-256, and stores the ONNX file in the user cache. TimesFM and Granite TTM are deferred beyond v2 (license gate, ADR-0014); see [ADR-0010](specs/adr/0010-chronos-first-tsfm-scope.md).
+
+</details>
+
+Panels, expanding-window backtests and hierarchy reconciliation are covered under [Python](#-python) below and in the [forecast guide](docs/guide/forecast.md).
 
 ## 🧠 AI assistant
 
@@ -141,6 +218,8 @@ ollama pull qwen2.5:3b
 The assistant validates generated models and asks the model to repair errors before writing a file. A 3B-or-larger instruct model is recommended; 0.5B and 1.5B models did not reliably repair YAML in release testing. Ollama, LM Studio, llama.cpp, OpenAI-compatible endpoints, OpenAI, and Anthropic are supported. Cloud providers are never selected implicitly.
 
 ## 🤖 AI agents (MCP)
+
+> **For AI-agent builders:** one command gives Claude or any other MCP client 8ball's analyses as tools, running on your machine.
 
 `8ball mcp` exposes model authoring, validation, simulation, sensitivity, optimization, forecasting, fitting, connectors, PRIM, value of information, bootstrap, Excel model import and reports over stdio.
 
@@ -245,7 +324,9 @@ eb_forecast("templates/data/store-sales.csv", horizon = 6, id = "store")
 
 ### 📗 Excel
 
-A task-pane add-in in [integrations/excel](integrations/excel) runs a model on workbook cells and writes the statistics back. `8ball serve` provides the engine on `https://localhost:4888` (loopback only, per-session token) and serves the task pane; see its README for the certificate, sideloading on Mac and Windows, and security notes.
+`8ball import-excel WORKBOOK` converts a spreadsheet model (.xlsx, .xlsm, .xls, .ods) into a `.8ball.yaml` model and writes a report of every cell that did not convert exactly. The desktop app does the same from **File → Import Excel…**. See [importing an Excel model](docs/guide/excel.md#importing-an-excel-model).
+
+A task-pane add-in in [integrations/excel](integrations/excel) runs a model on workbook cells and writes the statistics back. It is tested headlessly; loading it in Excel is still a [manual check](docs/excel-addin-manual-check.md). `8ball serve` provides the engine on `https://localhost:4888` (loopback only, per-session token) and serves the task pane; see its README for the certificate, sideloading on Mac and Windows, and security notes.
 
 ### 🌐 LAN sharing
 
@@ -278,14 +359,16 @@ Endpoint prefixes (for example VictoriaMetrics `/select/0/prometheus`) are suppo
 
 Models, datasets and simulation results are processed locally by default. AI content goes to the configured endpoint: loopback stays on the device, but LAN/cloud or custom URLs may leave it. Connectors make only explicit requests. See [SECURITY.md](SECURITY.md) for reporting status and the trust boundary.
 
+<a id="limitations"></a>
+
 ## ⚠️ Compatibility and limitations
 
 The detailed, evidence-labelled comparison is in [`specs/product/parity-matrix.md`](specs/product/parity-matrix.md). Important release-candidate limits:
 
 - Exact parity is not claimed for proprietary tutorials whose original workbooks or formulas were unavailable.
-- Spreadsheet plugin/Excel add-in workflows are out of scope; 8ball uses YAML and imported data files.
+- 8ball does not run inside spreadsheet formulas the way an add-in does. Models are YAML files; `import-excel` converts a workbook once, and the Excel task pane only passes cell values to a model and writes statistics back.
 - DuckDB and arbitrary SQL transforms are post-v1; v1 readers are pure Rust.
-- Chronos-Bolt is the only v1 TSFM. Its weights require a one-time explicit download.
+- Chronos models are the only time-series foundation models: Chronos-Bolt in v1, plus opt-in Chronos-Bolt Small and Chronos-2 Small since v2. Their weights require a one-time explicit download.
 - Release-candidate desktop installers are unsigned unless a release explicitly says otherwise.
 
 ## 🛠️ Build and test

@@ -649,10 +649,15 @@ fn choose_validation(
 ) -> (eightball_forecast::Validation, Option<String>) {
     match (auto, n) {
         (false, _) => (manual, None),
-        (true, n) if n >= 24 => (eightball_forecast::Validation::Holdout((n / 4).clamp(1, 12)), None),
+        (true, n) if n >= 24 => (
+            eightball_forecast::Validation::Holdout((n / 4).clamp(1, 12)),
+            None,
+        ),
         (true, n) => (
             eightball_forecast::Validation::InSample,
-            Some(format!("Only {n} observations, fewer than the 24 needed to hold a quarter back, so methods are ranked on the data they were fitted to (in-sample).")),
+            Some(format!(
+                "Only {n} observations, fewer than the 24 needed to hold a quarter back, so methods are ranked on the data they were fitted to (in-sample)."
+            )),
         ),
     }
 }
@@ -847,8 +852,13 @@ pub fn analyze_series(req: &SeriesRequest) -> Result<SeriesAnalysis, UiError> {
         );
     }
     // Observations up to the last value: Chronos-2 covariate rows after it are not history.
-    let n_obs = series.values.iter().rposition(Option::is_some).map_or(0, |i| i + 1);
-    let (validation, validation_note) = choose_validation(req.auto_validation, req.validation, n_obs);
+    let n_obs = series
+        .values
+        .iter()
+        .rposition(Option::is_some)
+        .map_or(0, |i| i + 1);
+    let (validation, validation_note) =
+        choose_validation(req.auto_validation, req.validation, n_obs);
     let opts = eightball_forecast::Options {
         horizon,
         methods: req.methods.clone(),
@@ -1820,7 +1830,10 @@ pub fn run() {
         // ⌘Q on macOS (and the last window going away) asks to exit without a code. While the window
         // still exists, send it through its own close request so the unsaved-changes prompt runs;
         // once it is destroyed no window is left and the exit goes ahead.
-        if let tauri::RunEvent::ExitRequested { api, code: None, .. } = event {
+        if let tauri::RunEvent::ExitRequested {
+            api, code: None, ..
+        } = event
+        {
             use tauri::Manager;
             if let Some(window) = handle.get_webview_window("main") {
                 api.prevent_exit();
@@ -1848,9 +1861,20 @@ mod tests {
         use eightball_forecast::Validation as V;
         let manual = V::Holdout(5);
         assert_eq!(super::choose_validation(true, manual, 23).0, V::InSample);
-        assert!(super::choose_validation(true, manual, 23).1.unwrap().contains("23 observations"));
-        assert_eq!(super::choose_validation(true, manual, 24), (V::Holdout(6), None));
-        assert_eq!(super::choose_validation(true, manual, 200), (V::Holdout(12), None));
+        assert!(
+            super::choose_validation(true, manual, 23)
+                .1
+                .unwrap()
+                .contains("23 observations")
+        );
+        assert_eq!(
+            super::choose_validation(true, manual, 24),
+            (V::Holdout(6), None)
+        );
+        assert_eq!(
+            super::choose_validation(true, manual, 200),
+            (V::Holdout(12), None)
+        );
         assert_eq!(super::choose_validation(false, manual, 10), (manual, None));
     }
 

@@ -27,12 +27,15 @@
 # windows (the engine rejects it there), so the comparison uses both validations:
 #   holdout:12, automatic orders   regression 294.1 | ARIMA 321.2 | regression_arima 322.8
 #   holdout:12, order (1,0,0)      regression 294.1 | ARIMA 473.7 | regression_arima 293.3
-#   rolling windows 24/3, auto     ARIMA 262.7 | regression_arima 241.2 (8 origins)
+#   rolling windows 24/3, auto     ARIMA 262.7* | regression_arima 241.2 (8 origins)
 #   rolling windows 24/3, (1,0,0)  ARIMA 406.6 | regression_arima 220.7 (8 origins)
-# Result: with the driver in the model, regression_arima beats ARIMA in every comparison and,
-# with the (1,0,0) order, ties plain regression on RMSE (293.3 against 294.1, one 12-month
-# window, so no real difference). It does NOT beat regression on the point forecast with the
-# automatic order (322.8 against 294.1; the over-fitted order costs it). The price forecast
+#   * On macOS; 353.7 on Linux and 360.3 on Windows. The automatic ARIMA fits in these windows
+#     sit on or near the unit circle, where the platform's math library tips the result.
+# Result: with the driver in the model, regression_arima beats ARIMA in three comparisons and
+# ties it in the fourth (322.8 against 321.2, automatic orders on the holdout). With the (1,0,0)
+# order it ties plain regression on RMSE (293.3 against 294.1, one 12-month window, so no real
+# difference). It does NOT beat regression on the point forecast with the automatic order
+# (322.8 against 294.1; the over-fitted order costs it). The price forecast
 # dominates the six-month error, and a month's shock fades with a half-life of about two
 # months. The gain is in the uncertainty: the standard deviation of the six-month total is
 # about 740 units with regression_arima against 475 with plain regression (the AR(1) errors

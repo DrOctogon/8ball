@@ -122,7 +122,12 @@ fn promo_price_demand_backtest_matches_the_header() {
     let s = scores(&auto);
     // Automatic orders: regression_arima does not beat plain regression on the point forecast.
     assert!(s["regression"] < s["regression_arima"], "{s:?}");
-    assert!((s["regression"] - 294.1).abs() < 0.1 && (s["regression_arima"] - 322.8).abs() < 0.1);
+    assert!(
+        (s["regression"] - 294.1).abs() < 0.1
+            && (s["arima"] - 321.2).abs() < 0.1
+            && (s["regression_arima"] - 322.8).abs() < 0.1,
+        "{s:?}"
+    );
 
     let fixed = forecast(&[
         "--methods",
@@ -143,7 +148,10 @@ fn promo_price_demand_backtest_matches_the_header() {
         "{s:?}"
     );
 
-    for (extra, arima, reg_arima) in [(&[][..], 262.7, 241.2), (&FIXED[..], 406.6, 220.7)] {
+    // Automatic-order ARIMA's rolling score depends on the platform's libm (262.7 on macOS, 353.7 with
+    // glibc, 360.3 on Windows: its fit lands on the unit circle in a different window; e66), so only
+    // the header's claim is checked for it.
+    for (extra, arima, reg_arima) in [(&[][..], None, 241.2), (&FIXED[..], Some(406.6), 220.7)] {
         let mut args = vec![
             "--methods",
             "arima,regression_arima",
@@ -154,9 +162,10 @@ fn promo_price_demand_backtest_matches_the_header() {
         ];
         args.extend_from_slice(extra);
         let s = scores(&forecast(&args));
-        assert!(
-            (s["arima"] - arima).abs() < 0.1 && (s["regression_arima"] - reg_arima).abs() < 0.1,
-            "{s:?}"
-        );
+        assert!((s["regression_arima"] - reg_arima).abs() < 0.1, "{s:?}");
+        assert!(s["regression_arima"] < s["arima"], "{s:?}");
+        if let Some(arima) = arima {
+            assert!((s["arima"] - arima).abs() < 0.1, "{s:?}");
+        }
     }
 }

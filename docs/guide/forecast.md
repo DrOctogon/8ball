@@ -341,8 +341,10 @@ RMSE in units over six-month forecasts (lower is better):
 |---|---|---|---|
 | holdout 12, automatic orders | **294.1** | 321.2 | 322.8 |
 | holdout 12, errors AR(1) (`--arima 1,0,0 --arima-constant`) | 294.1 | 473.7 | **293.3** |
-| rolling windows 24/3 (8 origins), automatic orders | not allowed | 262.7 | **241.2** |
+| rolling windows 24/3 (8 origins), automatic orders | not allowed | 262.7¹ | **241.2** |
 | rolling windows 24/3 (8 origins), AR(1) | not allowed | 406.6 | **220.7** |
+
+¹ On macOS; 353.7 on Linux and 360.3 on Windows. The automatic ARIMA fits in these windows sit on or near the unit circle, where the platform's math library tips the result. Every other number in the table is the same on all three.
 
 So `regression_arima` beats ARIMA wherever the driver matters, but it does **not** beat plain regression on the point forecast: with the automatic order it loses (the search chooses an over-fitted ARMA(5,0,1)(2,0,0)₁₂), and with the AR(1) order it ties (293.3 against 294.1 on one window, no real difference). The six-month error is dominated by how well the price itself is forecast, and a shock's half-life is about two months. What it changes is the uncertainty: the standard deviation of the six-month total is about 740 units against about 475 under plain regression (AR(1) errors alone give 706 from the fitted parameters), which decides how many units to order. Even so, the backtest shows its intervals are not wide enough: the 95% interval covered 80% of 45 held-out months. When you only need a point forecast, the simpler regression is as good; use `regression_arima` when the total or the interval matters.
 

@@ -220,9 +220,11 @@ test("closing the window with unsaved changes asks first", LIMIT, async () => {
   await (await button("Cancel", promptDialog)).click();
   await waitFor(noPrompt, "prompt still open");
   assert.match(await textOf(".file"), /•/);
-  // Don't save closes it (the session ends with the window).
+  // Don't save closes it (the session ends with the window; WebKitWebDriver then never answers the click).
   await close();
-  await (await button("Don't save", promptDialog)).click();
+  await (await button("Don't save", promptDialog)).click().catch((e) => {
+    if (!/Session terminated without a reply/.test(e.message)) throw e;
+  });
   await waitFor(async () => {
     try {
       return (await driver.getAllWindowHandles()).length === 0;

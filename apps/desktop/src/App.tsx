@@ -718,7 +718,7 @@ export default function App() {
         <span className="brand" aria-label="8ball">8ball</span>
         <div className="title">
           <span className="model-name">{model?.name ?? "Untitled model"}</span>
-          <span className="file muted">{path ? path.split("/").pop() : "unsaved"}{dirty ? " •" : ""}</span>
+          <span className="file muted">{path ? path.split(/[\\/]/).pop() : "unsaved"}{dirty ? " •" : ""}</span>
         </div>
         <button className="ghost wide-only" onClick={() => setGallery({})} title="Start from a worked example">Templates</button>
         <button className="ghost wide-only" onClick={openFile} title="Open (⌘O)">Open</button>

@@ -206,13 +206,15 @@ test("Open anyway loads a text file without a schema line", LIMIT, async () => {
 test("closing the window with unsaved changes asks first", LIMIT, async () => {
   openNext(join(saveDir, "opened.8ball.yaml"));
   await (await button("Open")).click();
-  await waitFor(async () => (await textOf(".model-name")) === "Opened model", "model not reopened");
+  // The file label, not the model name: the invalid file from the test above still shows "Opened model" as its last valid model.
+  await waitFor(async () => (await textOf(".file")).startsWith("opened.8ball.yaml"), "model not reopened");
   await editFirstInput();
   const close = () =>
     driver.executeAsyncScript(
       "const done = arguments[arguments.length - 1]; window.__TAURI_INTERNALS__.invoke('plugin:event|emit', { event: 'e2e-close-window' }).then(() => done(), (e) => done(String(e)));",
     );
-  assert.equal(await close(), undefined);
+  // WebDriver returns the script's undefined result as null.
+  assert.equal(await close(), null);
   assert.match(await (await css('[role="alertdialog"]')).getText(), /Save changes to/);
   // Cancel keeps the window and the edit.
   await (await button("Cancel", promptDialog)).click();

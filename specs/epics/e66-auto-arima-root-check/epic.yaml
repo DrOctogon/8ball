@@ -1,0 +1,51 @@
+epic_id: e66
+slug: auto-arima-root-check
+title: Automatic ARIMA never returns a fit on the unit circle
+status: todo
+depends_on: [e44]
+# Found when main first ran CI on Linux and Windows (PR #86). promo-price-demand's rolling backtest
+# (`8ball --json forecast templates/data/promo-price-demand.csv --value units --regressor price
+# --horizon 6 --methods arima,regression_arima --backtest-length 24 --stride 3`) scores automatic
+# ARIMA at 262.7 on macOS, 353.7 with glibc and 360.3 on Windows. Linux on arm64 (rust:1-bookworm)
+# gives the glibc number too, so the cause is the math library, not the CPU. Every other number in
+# the template's backtest agrees across the platforms.
+# Automatic ARIMA refitted on the first 48 and 54 rows (`--methods arima`); smallest modulus of the
+# AR polynomial's roots (R polyroot):
+#   origin 48, ARIMA(3,1,2)(2,1,0)12: 1.000000 on macOS and on Linux (the AR(3) part has a unit
+#     root on top of d = 1); the seasonal roots are 1.0122 (macOS) and 1.0105 (Linux), at the
+#     1.01 cut-off.
+#   origin 54, ARIMA(5,0,2)(2,1,0)12 with drift: 1.0189 on macOS (interior); 1.000000 on Linux
+#     (four AR roots and one seasonal root on the circle, SAR [-0.4399, 0.5601]), whose six-month
+#     forecast is 1,077 units below macOS's.
+# Cause: to_stationary maps reals through tanh, which reaches ±1 exactly in f64, so the optimizer
+# can stop on the boundary. refit_best (auto_with, auto_xreg) keeps the lower exact AICc of the two
+# CSS-best candidates without checking roots, and fit_opts(thorough = false) starts only from the
+# CSS estimates.
+# Reference: R forecast, R/newarima2.R. myarima sets ic = Inf when the smallest modulus of the AR
+# (phi) or MA (theta) roots is below 1 + 1e-2; auto.arima then refits the stepwise results in IC
+# order without approximation and keeps the first with a finite ic.
+# A root check alone does not make the platforms agree: R's rule rejects origin 48 everywhere but
+# origin 54 only on Linux, so the refit from another start (e66s01) is part of the fix.
+stories:
+  - id: e66s01
+    title: "Root check — failing test first (the origin-54 Linux coefficients are rejected, the macOS ones kept), then reject an automatic exact refit whose AR (non-seasonal × seasonal) or MA polynomial has a root of modulus below 1.01, as forecast::myarima; before rejecting, refit the same order from the zero start as well (fit_opts thorough), which may reach the interior optimum another platform found; when every refitted candidate is rejected, continue down the CSS ranking as auto.arima does; fixed-order fits (--arima) unchanged"
+    bcps: 2
+    delta: MODIFIED
+    status: todo
+    depends_on: []
+  - id: e66s02
+    title: "Parity — the R auto.arima oracles still pass (or match better where R rejects the same boundary fit); promo-price-demand's rolling automatic-ARIMA score compared on macOS, Linux (rust:1-bookworm) and Windows CI; restore a cross-platform check of it in promo_price_demand_template.rs (exact if the platforms now agree, else a stated tolerance) and update the template header and the docs/guide/forecast.md footnote"
+    bcps: 1
+    delta: MODIFIED
+    status: todo
+    depends_on: [e66s01]
+  - id: e66s03
+    title: "Record — decision in specs/state.yaml (automatic ARIMA results change where a boundary fit was chosen), CHANGELOG Unreleased Fixed entry with the size of the change, seed-7 runs of every template before → after, changed templates updated"
+    bcps: 1
+    delta: MODIFIED
+    status: todo
+    depends_on: [e66s02]
+acceptance:
+  - No automatic ARIMA or regression_arima fit has an AR or MA root of modulus below 1.01, as forecast::auto.arima.
+  - Fixed-order fits are bit-identical; the R oracle cases pass.
+  - promo-price-demand's rolling automatic-ARIMA score is stated for macOS, Linux and Windows, and the test checks it on all three.
